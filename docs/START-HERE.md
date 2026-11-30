@@ -1,5 +1,16 @@
 # Initial Baseball — Start Here
 
+## November 29 — private editor conversational discovery candidate (#666)
+
+Source candidate adds bounded metadata-only date/name/edition/status discovery
+and revision-checked future draft rename to the existing secondary MCP. Reuses
+the catalog and title writer; no primary rewrite or new storage. Independent
+review, exact-head CI, matching Preview and hosted ChatGPT acceptance remain
+required. QA stable editor hostname points to reviewed #709 deployment; live
+discovery and account GET pass, unauthenticated MCP POST rejects. QA editor
+account password provisioning and server service-role configuration remain
+required before private writes; issuance stays OFF. Production unchanged.
+
 ## Editor QA build candidate (#666)
 
 The dedicated editor QA project must build the nested Next application in
