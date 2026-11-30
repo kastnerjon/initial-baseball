@@ -14,7 +14,7 @@ function configFor(request: NextRequest) {
   const config = readOfficialDailyMcpConsentConfig();
   return config && request.nextUrl.origin === config.creator.origin
     && request.headers.get('host') === new URL(config.creator.origin).host
-    && !request.nextUrl.search ? config : null;
+    ? config : null;
 }
 const fail = (status: number) => new NextResponse(null, { status, headers });
 function page(body: string) {
@@ -26,13 +26,40 @@ export async function GET(request: NextRequest) {
   const config = configFor(request);
   if (!config) return fail(404);
   const auth = creatorAuthClient(request, config.creator);
+  const query = request.nextUrl.searchParams;
+  if (request.nextUrl.search) {
+    if (query.size !== 1) return fail(400);
+    if (query.get('provider') === 'google') {
+      if (request.headers.get('sec-fetch-site') !== 'same-origin') return fail(403);
+      try {
+        const { data, error } = await auth.client.auth.signInWithOAuth({
+          provider: 'google', options: { redirectTo: config.creator.origin + '/account' },
+        });
+        if (error || !data.url) return fail(503);
+        const target = new URL(data.url);
+        if (target.origin !== config.creator.supabaseUrl || target.pathname !== '/auth/v1/authorize'
+            || target.username || target.password || target.hash) return fail(503);
+        return auth.finish(NextResponse.redirect(target, { status: 303, headers }));
+      } catch { return fail(503); }
+    }
+    const code = query.get('code');
+    if (!code || code.length > 2048) return fail(400);
+    try {
+      const { error } = await auth.client.auth.exchangeCodeForSession(code);
+      if (error) return fail(403);
+      const user = await inspectCreatorAccountSession(auth.client);
+      if (user.kind !== 'verified' || user.id !== config.editorId) return fail(403);
+      return auth.finish(NextResponse.redirect(config.creator.origin + '/account', { status: 303, headers }));
+    } catch { return fail(503); }
+  }
   const session = await inspectCreatorAccountSession(auth.client);
   if (session.kind === 'unavailable') return fail(503);
   if (session.kind === 'verified') {
     if (session.id !== config.editorId) return fail(403);
     return auth.finish(page('<p>Signed in. Return to the authorization tab and refresh it.</p>'));
   }
-  return auth.finish(page('<form method="post" action="/account"><label>Email <input type="email" name="email" autocomplete="username" required></label>'
+  return auth.finish(page('<p><a href="/account?provider=google">Continue with Google</a></p>'
+    + '<form method="post" action="/account"><label>Email <input type="email" name="email" autocomplete="username" required></label>'
     + '<label>Password <input type="password" name="password" autocomplete="current-password" required></label>'
     + '<button>Sign in</button></form>'));
 }

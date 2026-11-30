@@ -1,5 +1,13 @@
 # Initial Baseball — Start Here
 
+## Editor QA Google sign-in candidate (#666)
+
+The isolated editor account is Google-backed. The fixed `/account` callback shares the configured QA Auth Site URL origin.
+Verify the actual return in hosted QA.
+Use Continue with Google on that host, verify the signed-in editor, then return
+to the ChatGPT consent tab. Dashboard password-recovery email currently lands on
+a 404. Source and provider setup require independent and real connector verification.
+
 ## November 29 — private editor conversational discovery candidate (#666)
 
 Source candidate adds bounded metadata-only date/name/edition/status discovery
