@@ -254,3 +254,18 @@ are fixed and sanitized. Real Supabase OAuth client registration, a safe custom 
 resource-audience hook, QA-specific login and callback setup, ingress rate limiting,
 and complete ChatGPT authorization-code/PKCE acceptance remain separate owner-approved
 QA operations. Source deployment is not permission to activate issuing or scoring.
+
+### Conversational secondary lineup discovery and naming
+
+The private MCP catalog searches a bounded inclusive range of at most 31 Pacific
+calendar dates, with optional case-insensitive literal title substring, edition
+number and editorial status. Each metadata-only page scans at most 51 rows and
+returns at most 50. Follow the date/edition cursor until null, even when a title
+filter yields an empty page. Never infer uniqueness from a partial page.
+Resolve an unambiguous occurrence and privately preview its current roster and
+revision before editing. Renaming reuses the existing revision-checked draft
+title service; it preserves the occurrence, date, edition key/number and roster,
+never schedules or issues, and refuses scheduled/issued or past/current drafts.
+Published identities remain immutable. Primary Daily continues to use its
+separate existing operational adapter. This source change does not authorize
+production activation or establish hosted connector acceptance.

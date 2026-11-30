@@ -854,12 +854,19 @@ Fetch Metadata and query path are checked before credential handling.
 The endpoint never accepts an arbitrary network destination or stores
 assistant payloads in an asynchronous database queue.
 
-The seven MCP tools are \`search_official_daily_players\`,
+The nine MCP tools are \`search_official_daily_players\`,
 \`create_official_daily_draft\`, \`lookup_official_daily_draft\`,
 \`preview_official_daily_draft\`, \`revise_official_daily_draft\`,
+\`list_official_daily_drafts\`, \`rename_official_daily_draft\`,
 \`schedule_official_daily_draft\` and \`issue_official_daily_draft\`.
 These use precisely the same existing canonical search, draft validation,
 revision CAS and immutable SQL issuer as first-party editorial services.
+Discovery returns metadata only within a validated date range of at most 31
+calendar dates, with optional title substring, edition and status filters and
+a date/edition continuation cursor (including empty filtered pages). A rename
+requires the exact future draft UUID and revision, uses the existing title CAS,
+and checks title, roster and immutable identity on readback. Rename never
+schedules or issues.
 Create/revise cannot schedule; schedule and issue require distinct owner
 confirmations and exact revisions; issuance additionally requires the
 existing exact-true issuance kill switch. The issue tool returns only

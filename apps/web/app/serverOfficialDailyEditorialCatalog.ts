@@ -141,3 +141,79 @@ export async function listPrivateOfficialDailyEditorialDrafts(
     throw new OfficialDailyEditorialCatalogError('unavailable');
   }
 }
+
+type SearchCursor = Readonly<{ puzzleDate: string; editionNumber: number }>;
+type SearchQuery = Readonly<{
+  fromDate: string; toDate: string;
+  title?: string | undefined; status?: PrivateOfficialDailyEditorialEntry['status'] | undefined;
+  editionNumber?: number | undefined; cursor?: SearchCursor | undefined;
+}>;
+
+/** Bounded private discovery, using the existing metadata-only catalog projection. */
+export async function searchPrivateOfficialDailyEditorialDrafts(
+  client: SupabaseClient, input: SearchQuery,
+): Promise<Readonly<{
+  editions: readonly PrivateOfficialDailyEditorialEntry[];
+  nextCursor: SearchCursor | null;
+}>> {
+  const invalid = () => { throw new OfficialDailyEditorialCatalogError('invalid'); };
+  const validEdition = (value: number) => Number.isInteger(value) && value >= 2 && value <= MAX_EDITION_NUMBER;
+  const validateDate = (value: string) => {
+    if (typeof value !== 'string') return invalid();
+    try { validateIssuedDailyCalendarDate(value); } catch { invalid(); }
+  };
+  validateDate(input.fromDate);
+  validateDate(input.toDate);
+  if (input.toDate < input.fromDate
+      || Date.parse(input.toDate) - Date.parse(input.fromDate) > 30 * 86400000
+      || (input.title !== undefined && (typeof input.title !== 'string'
+        || !input.title.trim() || input.title.length > 120))
+      || (input.status !== undefined && !['draft', 'scheduled', 'issued'].includes(input.status))
+      || (input.editionNumber !== undefined && !validEdition(input.editionNumber))) invalid();
+  const cursor = input.cursor;
+  if (cursor !== undefined) {
+    validateDate(cursor.puzzleDate);
+    if (cursor.puzzleDate < input.fromDate || cursor.puzzleDate > input.toDate
+        || !validEdition(cursor.editionNumber)) invalid();
+  }
+  try {
+    let builder = client.from(TABLE).select(COLUMNS)
+      .gte('puzzle_date', input.fromDate).lte('puzzle_date', input.toDate)
+      .order('puzzle_date', { ascending: true }).order('edition_number', { ascending: true });
+    if (input.status !== undefined) builder = builder.eq('status', input.status);
+    if (input.editionNumber !== undefined) builder = builder.eq('edition_number', input.editionNumber);
+    if (cursor !== undefined) {
+      // Both interpolated fields have already been strictly validated.
+      builder = builder.or('puzzle_date.gt.' + cursor.puzzleDate
+        + ',and(puzzle_date.eq.' + cursor.puzzleDate + ',edition_number.gt.' + cursor.editionNumber + ')');
+    }
+    const { data, error } = await builder.limit(DEFAULT_PAGE_SIZE + 1);
+    if (error !== null || !Array.isArray(data) || data.length > DEFAULT_PAGE_SIZE + 1)
+      throw new OfficialDailyEditorialCatalogError('unavailable');
+    let previous = cursor;
+    const editions = data.map(row => {
+      const rowDate = row?.puzzle_date;
+      validateDate(rowDate);
+      const entry = parseRow(row, rowDate);
+      if (entry.puzzleDate < input.fromDate || entry.puzzleDate > input.toDate
+          || (input.status !== undefined && entry.status !== input.status)
+          || (input.editionNumber !== undefined && entry.editionNumber !== input.editionNumber)
+          || (previous && (entry.puzzleDate < previous.puzzleDate
+            || (entry.puzzleDate === previous.puzzleDate && entry.editionNumber <= previous.editionNumber))))
+        throw new OfficialDailyEditorialCatalogError('unavailable');
+      previous = entry;
+      return entry;
+    });
+    const page = editions.slice(0, DEFAULT_PAGE_SIZE);
+    const last = page.at(-1);
+    // Literal matching avoids interpolating user titles into PostgREST filter syntax.
+    const title = input.title?.trim().toLowerCase();
+    return {
+      editions: title === undefined ? page : page.filter(entry => entry.title.toLowerCase().includes(title)),
+      nextCursor: editions.length > DEFAULT_PAGE_SIZE && last
+        ? { puzzleDate: last.puzzleDate, editionNumber: last.editionNumber } : null,
+    };
+  } catch {
+    throw new OfficialDailyEditorialCatalogError('unavailable');
+  }
+}

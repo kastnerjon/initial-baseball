@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 
 import {
-  listPrivateOfficialDailyEditorialDrafts,
+  listPrivateOfficialDailyEditorialDrafts, searchPrivateOfficialDailyEditorialDrafts,
   OfficialDailyEditorialCatalogError,
 } from './serverOfficialDailyEditorialCatalog';
 
@@ -28,6 +28,7 @@ function database(rows: unknown[], error: unknown = null) {
     select: vi.fn().mockReturnThis(),
     eq: vi.fn().mockReturnThis(),
     gt: vi.fn().mockReturnThis(),
+    gte: vi.fn().mockReturnThis(), lte: vi.fn().mockReturnThis(), or: vi.fn().mockReturnThis(),
     order: vi.fn().mockReturnThis(),
     limit: vi.fn(async () => ({ data: rows, error })),
   };
@@ -145,6 +146,45 @@ describe('private official Daily editorial metadata catalog', () => {
     } catch (error) {
       expect(error).toBeInstanceOf(OfficialDailyEditorialCatalogError);
       expect(String(error)).not.toContain('PRIVATE_HINT_MARKER');
+    }
+  });
+});
+
+describe('bounded name and date discovery', () => {
+  const query = { fromDate: DATE, toDate: DATE };
+  it('returns all ambiguous title matches and no private roster', async () => {
+    const db = database([{ ...draft(2), title: 'Mets Legends' }, { ...draft(3), title: 'METS Legends' }, draft(4)]);
+    const page = await searchPrivateOfficialDailyEditorialDrafts(db.client, { ...query, title: 'mets legends' });
+    expect(page.editions.map(row => row.editionNumber)).toEqual([2, 3]);
+    expect(JSON.stringify(page)).not.toContain('PRIVATE_PLAYER_MARKER');
+    expect(db.query.select).toHaveBeenCalledWith(expect.not.stringContaining('selections'));
+  });
+  it('continues across a page with no matching names', async () => {
+    const db = database(Array.from({ length: 51 }, (_, i) => draft(i + 2)));
+    const page = await searchPrivateOfficialDailyEditorialDrafts(db.client, { ...query, title: 'Absent' });
+    expect(page).toEqual({ editions: [], nextCursor: { puzzleDate: DATE, editionNumber: 51 } });
+  });
+  it('applies date, status, edition and exact validated keyset filters', async () => {
+    const next = { ...draft(2, 'scheduled'), puzzle_date: '2026-11-07', puzzle_number: 195 };
+    const db = database([next]);
+    const page = await searchPrivateOfficialDailyEditorialDrafts(db.client, {
+      ...query, toDate: '2026-11-07', status: 'scheduled', editionNumber: 2,
+      cursor: { puzzleDate: DATE, editionNumber: 2 },
+    });
+    expect(page.editions[0]?.puzzleDate).toBe('2026-11-07');
+    expect(db.query.eq).toHaveBeenCalledWith('status', 'scheduled');
+    expect(db.query.eq).toHaveBeenCalledWith('edition_number', 2);
+    expect(db.query.or).toHaveBeenCalledWith('puzzle_date.gt.' + DATE + ',and(puzzle_date.eq.' + DATE + ',edition_number.gt.2)');
+  });
+  it('rejects oversized ranges and invalid cursors before storage', async () => {
+    const db = database([]);
+    await expect(searchPrivateOfficialDailyEditorialDrafts(db.client, { ...query, toDate: '2026-12-09' })).rejects.toMatchObject({ kind: 'invalid' });
+    await expect(searchPrivateOfficialDailyEditorialDrafts(db.client, { ...query, cursor: { puzzleDate: '2026-11-07', editionNumber: 2 } })).rejects.toMatchObject({ kind: 'invalid' });
+    expect(db.from).not.toHaveBeenCalled();
+  });
+  it('refuses duplicated or out-of-order provider rows', async () => {
+    for (const rows of [[draft(3), draft(2)], [draft(2), draft(2)]]) {
+      await expect(searchPrivateOfficialDailyEditorialDrafts(database(rows).client, query)).rejects.toMatchObject({ kind: 'unavailable' });
     }
   });
 });
