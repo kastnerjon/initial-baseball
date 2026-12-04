@@ -4,7 +4,6 @@
 
 - [x] Independently review and integrate #712; exact-head and main CI/Preview passed; isolated QA batch migration installed and rollback fixture passed.
 - [x] #713 integrated; hosted QA full 15-edition conversational preparation and issuance passed, exact per-edition readback, retry dispatch zero; protection restored.
-- [x] #714 primary scheduling: independent review, CI, hosted synthetic QA and exact readback passed, merged; protection restored.
 - [ ] Production primary-only admission: review/CI/Preview and isolated QA of scoped claim, then separately authorized production migrations and flag; schedule the owner's confirmed private dates. Retire legacy bearer and temporary QA credential after acceptance.
 - [ ] Plan coordinated primary and Archive migration before production approval. Keep scoring off.
 - Older MCP milestones below are paused. Follow the December batch checkpoint first.

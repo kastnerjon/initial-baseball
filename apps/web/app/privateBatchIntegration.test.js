@@ -210,7 +210,7 @@ it.skipIf(!process.env.DAILY_TEST_PGLITE_ROOT)(
     );
     const pg = new PGlite();
     try {
-      await pg.exec('create role anon; create role authenticated; create role service_role; create schema net; create table net.sent(url text,body jsonb,timeout_ms int); create function net.http_post(url text,body jsonb,timeout_milliseconds int) returns bigint language sql as $insert into net.sent values ($1,$2,$3) returning 1::bigint$;');
+      await pg.exec('create role anon; create role authenticated; create role service_role; create schema net; create table net.sent(url text,body jsonb,timeout_ms int); create function net.http_post(url text,body jsonb,timeout_milliseconds int) returns bigint language sql as $body$insert into net.sent values ($1,$2,$3) returning 1::bigint$body$;');
       for (const f of fs.readdirSync('../../supabase/migrations').sort().filter(f =>
         /^(20260721143000|20260923021950|20260925012000|20260929155000|20261013160000|20261105221000|20261105233000|20261115192342|20261204010000|20261204175000|20261204200000)/.test(f))) {
         await pg.exec(fs.readFileSync('../../supabase/migrations/' + f, 'utf8'));
