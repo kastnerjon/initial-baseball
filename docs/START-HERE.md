@@ -1,17 +1,20 @@
 # Initial Baseball — Start Here
 
-## December 4 — private named Daily batches (#666), QA candidate only
+## December 4 — private named Daily batches (#666), QA ingress
 
 Resume [batch acceptance](../tasks/plans/private-daily-batches.md). Custom MCP work is paused.
-The owner authorized QA implementation and collective schedule-and-issue approval for an exact reviewed batch.
-Local SQL and real editorial services verified 15 identical-roster editions including recovery after a lost reply.
-Isolated Supabase passed the rollback-only SQL fixture. No durable migration or hosted delivery has been verified.
-Review follow-up: reject cross-editor draft adoption, reconcile issued records by immutable identity,
-and re-review an advanced unfinished draft without erasing prior approvals or completed siblings.
-The revised rollback-only SQL fixture passed in isolated QA. The expanded application fixture,
-exact-head CI, matching Preview and independent final review remain required.
-Then prove protected QA delivery without moving reusable credentials into transport.
-Keep primary, Archive and production unchanged. Public release and competitive activation remain separate.
+PR #712 independently approved at `401a2efdc2798b00c9deb85d9c33ab3ac11f2612`;
+merged main `2b18a6eceec577cbbc62b3299b47300a445882a7`, identical tree, both main CI runs passed,
+matching production deployment `dpl_HqhSCm3F9V7tfVe52kcfS4wUPjpc` READY, flags absent.
+The reviewed batch migration is installed in isolated QA (history `20261204062244`).
+Rollback fixture passed and no batch rows remain. Service can claim/finish but not approve.
+The owner approved one narrowly scoped QA ingress exception. This candidate builds a separate
+single-route application within the existing editor QA Vercel project, pinned to the isolated DB.
+Require independent review, exact-head CI and matching READY Preview; only then deploy that exact
+build, verify its route inventory and bind a new isolated QA service credential using secure controls.
+Allow only an immutable QA ingress hostname exception; never weaken the existing editor or player host.
+Prove ticket-only pg_net delivery, explicit batch confirmation, concurrent recovery and private readback.
+Keep production, primary, Archive and competition unchanged. See [#666 checkpoint](https://github.com/kastnerjon/initial-baseball/issues/666#issuecomment-7403432860).
 
 ## Editor QA Google sign-in candidate (#666)
 
