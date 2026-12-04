@@ -22,6 +22,10 @@ export function createCachedPublicDailyPuzzleSource(
   return puzzleDate => getByDate(puzzleDate);
 }
 
+export function invalidatePublicDailyPuzzleCache(): void {
+  revalidateTag(PUBLIC_DAILY_PUZZLE_CACHE_TAG);
+}
+
 export function createPublicDailyPuzzleCacheInvalidatingRepository(
   repository: DailyPuzzleRepository,
 ): DailyPuzzleRepository {
@@ -30,7 +34,7 @@ export function createPublicDailyPuzzleCacheInvalidatingRepository(
     listByDateRange: (startDate, endDate) => repository.listByDateRange(startDate, endDate),
     async save(record, options) {
       const saved = await repository.save(record, options);
-      revalidateTag(PUBLIC_DAILY_PUZZLE_CACHE_TAG);
+      invalidatePublicDailyPuzzleCache();
       return saved;
     },
   };

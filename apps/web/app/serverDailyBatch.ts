@@ -1,4 +1,5 @@
 import 'server-only';
+import { processPrimaryDailyNotification } from './serverPrimaryDailyBatch';
 import { isDeepStrictEqual } from 'node:util';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { OfficialDailyDraftPreview as Preview } from './serverOfficialDailyEditorialDrafts';
@@ -81,10 +82,17 @@ async function publish(db: SupabaseClient, approved: Preview) {
   return (await issuePrivateOfficialDaily(db, id, approved.revision + 1)).puzzleId;
 }
 
-export async function processDailyNotification(db: SupabaseClient, ticket: string, issuanceEnabled: boolean) {
+export async function processDailyNotification(db: SupabaseClient, ticket: string, issuanceEnabled: boolean, primarySchedulingEnabled = false) {
   const claim = await db.rpc('claim_daily_batch_item', { p_ticket: ticket });
   if (claim.error || !claim.data) return;
   const { lease, requested, reviewed } = claim.data;
+  if (claim.data.kind === 'primary') {
+    try { await processPrimaryDailyNotification(db, claim.data, primarySchedulingEnabled); }
+    catch {
+      await db.rpc('finish_daily_batch_item', { p_lease: lease, p_preview: null, p_puzzle: null, p_failed: true });
+    }
+    return;
+  }
   let preview: Preview | null = null;
   let puzzle: string | null = null;
   let failed = false;

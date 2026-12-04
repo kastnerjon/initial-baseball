@@ -29,6 +29,7 @@ export async function POST(request: Request): Promise<Response> {
         createServerSupabaseClient(),
         value.ticket,
         env.OFFICIAL_DAILY_EDITOR_ISSUANCE_ENABLED === 'true',
+        env.OFFICIAL_DAILY_PRIMARY_SCHEDULING_QA_ENABLED === 'true',
       );
     } catch {
       // Private state remains recoverable after lease expiry. Never return diagnostics to transport.

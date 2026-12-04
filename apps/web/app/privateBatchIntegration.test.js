@@ -201,3 +201,24 @@ it.skipIf(!process.env.DAILY_TEST_PGLITE_ROOT)(
   },
   120000,
 );
+
+it.skipIf(!process.env.DAILY_TEST_PGLITE_ROOT)(
+  'primary schedule is atomic, exact and distinct from secondary issuance',
+  async () => {
+    const { PGlite } = createRequire(process.env.DAILY_TEST_PGLITE_ROOT + '/package.json')(
+      '@electric-sql/pglite',
+    );
+    const pg = new PGlite();
+    try {
+      await pg.exec('create role anon; create role authenticated; create role service_role;');
+      for (const f of fs.readdirSync('../../supabase/migrations').sort().filter(f =>
+        /^(20260721143000|20260923021950|20260925012000|20260929155000|20261013160000|20261105221000|20261105233000|20261115192342|20261204010000|20261204175000)/.test(f))) {
+        await pg.exec(fs.readFileSync('../../supabase/migrations/' + f, 'utf8'));
+      }
+      await pg.exec(fs.readFileSync('../../supabase/tests/primary_daily_batch_schedule.sql','utf8'));
+      const rows = (await pg.query('select count(*)::int as count from public.daily_editorial_puzzles')).rows;
+      expect(rows[0].count).toBe(0);
+      await pg.exec(fs.readFileSync('../../supabase/tests/private_daily_batches.sql','utf8'));
+    } finally { await pg.close(); }
+  }, 120000,
+);

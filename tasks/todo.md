@@ -3,7 +3,8 @@
 ## Active — private named Daily batches (#666)
 
 - [x] Independently review and integrate #712; exact-head and main CI/Preview passed; isolated QA batch migration installed and rollback fixture passed.
-- [ ] Review and integrate the owner-approved single-route QA ingress build; verify exact hosted route isolation, credential binding, ticket-only delivery, concurrent recovery and private results from ChatGPT.
+- [x] #713 integrated; hosted QA full 15-edition conversational preparation and issuance passed, exact per-edition readback, retry dispatch zero; protection restored.
+- [ ] Primary missing-future-date ticket scheduling candidate: independent review, CI, QA acceptance and explicit production rollout. Owner supplies rosters privately. Retire temporary QA key after tests.
 - [ ] Plan coordinated primary and Archive migration before production approval. Keep scoring off.
 - Older MCP milestones below are paused. Follow the December batch checkpoint first.
 
