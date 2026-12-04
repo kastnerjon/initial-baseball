@@ -35,6 +35,18 @@ begin
   begin perform public.finish_primary_daily_schedule((c->>'lease')::uuid,rec||jsonb_build_object('selections','[]'::jsonb));
   exception when raise_exception then rejected:=true; end;
   assert rejected;
+  update private.daily_batch_items set lease_until=clock_timestamp()-interval '1 second' where batch=b;
+  assert not public.finish_primary_daily_schedule((c->>'lease')::uuid,rec);
+  update private.daily_batch_items set lease_until=clock_timestamp()+interval '1 minute' where batch=b;
+  -- A different editor can claim the date between review and commit.
+  insert into public.daily_editorial_puzzles select (jsonb_populate_record(null::public.daily_editorial_puzzles,
+    rec||jsonb_build_object('created_by','other-editor','updated_by','other-editor','scheduled_by','other-editor'))).*;
+  rejected := false;
+  begin perform public.finish_primary_daily_schedule((c->>'lease')::uuid,rec);
+  exception when raise_exception then rejected:=true; end;
+  assert rejected;
+  assert (select created_by='other-editor' from public.daily_editorial_puzzles where puzzle_date=date_text::date);
+  delete from public.daily_editorial_puzzles where puzzle_date=date_text::date;
   assert public.finish_primary_daily_schedule((c->>'lease')::uuid,rec);
   assert not public.finish_primary_daily_schedule((c->>'lease')::uuid,rec);
   assert private.daily_batch_report(b)->'items'->0->>'verifiedPrimaryRecordId'='daily-'||date_text||'-v1';

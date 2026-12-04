@@ -51,10 +51,13 @@ export async function processPrimaryDailyNotification(
     if (done.error || done.data !== true) throw new Error('Primary review reconciliation required');
     return;
   }
-  // New sibling schedules may alter advisory recent-use warnings. Identity
-  // and ordered names must still be identical to the approved review.
+  // Never silently add a new warning after review. Sibling scheduling may
+  // remove a fallback-use warning, but cannot authorize a newly repeated player.
   const approved = claim.reviewed as Partial<typeof preview>;
-  if (!schedulingEnabled || approved.recordId !== preview.recordId ||
+  if (!schedulingEnabled || !approved.validation || preview.validation.slots.some((slot, index) =>
+      slot.warnings.some(warning => !approved.validation?.slots[index]?.warnings.includes(warning))) ||
+    preview.validation.warnings.some(warning => !approved.validation?.warnings.includes(warning)) ||
+    approved.recordId !== preview.recordId ||
     approved.puzzleDate !== preview.puzzleDate || approved.puzzleNumber !== preview.puzzleNumber ||
     JSON.stringify(approved.selections?.map(s => [s.slot,s.canonicalPlayerId,s.displayName])) !==
       JSON.stringify(preview.selections.map(s => [s.slot,s.canonicalPlayerId,s.displayName]))) {
