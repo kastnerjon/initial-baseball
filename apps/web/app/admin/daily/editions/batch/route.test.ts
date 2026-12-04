@@ -8,8 +8,10 @@ const mocks = vi.hoisted(() => ({
   issue: vi.fn(),
   find: vi.fn(),
   create: vi.fn(),
+  primary: vi.fn(),
 }));
 vi.mock('server-only', () => ({}));
+vi.mock('../../../../serverPrimaryDailyBatch', () => ({ processPrimaryDailyNotification: mocks.primary }));
 vi.mock('../../../../serverSupabaseClient', () => ({ createServerSupabaseClient: () => mocks }));
 vi.mock('../../../../serverOfficialDailyEditorialDrafts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../../../serverOfficialDailyEditorialDrafts')>()),
@@ -56,6 +58,8 @@ beforeEach(() => {
   vi.resetAllMocks();
   for (const [key, value] of Object.entries({
     VERCEL_ENV: 'preview',
+    OFFICIAL_DAILY_PRIMARY_BATCH_PRODUCTION_ENABLED: 'false',
+    OFFICIAL_DAILY_PRIMARY_SCHEDULING_QA_ENABLED: 'false',
     OFFICIAL_DAILY_BATCH_QA_ENABLED: 'true',
     OFFICIAL_DAILY_EDITOR_DRAFTS_ENABLED: 'true',
     OFFICIAL_DAILY_EDITOR_ISSUANCE_ENABLED: 'true',
@@ -146,4 +150,55 @@ it('keeps uncertain outcomes private and retryable', async () => {
     p_puzzle: null,
     p_failed: true,
   });
+});
+
+const production = () => {
+  vi.stubEnv('VERCEL_ENV','production');
+  vi.stubEnv('SUPABASE_URL','https://dwreeiydvwikpamlokji.supabase.co');
+  vi.stubEnv('OFFICIAL_DAILY_PRIMARY_BATCH_PRODUCTION_ENABLED','true');
+};
+it('production primary gate ignores even enabled QA and secondary flags and uses only a primary claim', async () => {
+  production();
+  const item = { kind:'primary', lease:'private', requested:{}, reviewed:null };
+  mocks.rpc.mockResolvedValueOnce({data:item});
+  expect((await send()).status).toBe(204);
+  expect(mocks.rpc).toHaveBeenCalledWith('claim_primary_daily_batch_item',{p_ticket:ticket});
+  expect(mocks.primary).toHaveBeenCalledWith(mocks,item,true);
+  expect(mocks.create).not.toHaveBeenCalled();
+  expect(mocks.issue).not.toHaveBeenCalled();
+});
+it('production never processes a secondary claim even if the database misbehaves', async () => {
+  production();
+  mocks.rpc.mockResolvedValueOnce({data:{kind:'secondary',lease:'private',requested,reviewed}});
+  expect((await send()).status).toBe(204);
+  expect(mocks.rpc).toHaveBeenCalledTimes(1);
+  expect(mocks.primary).not.toHaveBeenCalled();
+  expect(mocks.create).not.toHaveBeenCalled();
+  expect(mocks.issue).not.toHaveBeenCalled();
+});
+it.each([
+  ['OFFICIAL_DAILY_PRIMARY_BATCH_PRODUCTION_ENABLED','false'],
+  ['OFFICIAL_DAILY_PRIMARY_BATCH_PRODUCTION_ENABLED','TRUE'],
+  ['SUPABASE_URL','https://iklbnlicgsxxhaoiscor.supabase.co'],
+  ['SUPABASE_URL','https://other.invalid'],
+])('production fails closed on %s=%s',async (key,value)=>{
+  production();
+  vi.stubEnv(key,value);
+  expect((await send()).status).toBe(404);
+  expect(mocks.rpc).not.toHaveBeenCalled();
+});
+it('production flag alone cannot enable Preview',async ()=>{
+  production();
+  vi.stubEnv('VERCEL_ENV','preview');
+  expect((await send()).status).toBe(404);
+  expect(mocks.rpc).not.toHaveBeenCalled();
+});
+it('QA primary-only acceptance exercises the same claim path',async ()=>{
+  vi.stubEnv('OFFICIAL_DAILY_PRIMARY_SCHEDULING_QA_ENABLED','true');
+  vi.stubEnv('OFFICIAL_DAILY_EDITOR_ISSUANCE_ENABLED','false');
+  const item = {kind:'primary',lease:'private',requested:{},reviewed:null};
+  mocks.rpc.mockResolvedValueOnce({data:item});
+  expect((await send()).status).toBe(204);
+  expect(mocks.rpc).toHaveBeenCalledWith('claim_primary_daily_batch_item',{p_ticket:ticket});
+  expect(mocks.primary).toHaveBeenCalledWith(mocks,item,true);
 });

@@ -82,9 +82,14 @@ async function publish(db: SupabaseClient, approved: Preview) {
   return (await issuePrivateOfficialDaily(db, id, approved.revision + 1)).puzzleId;
 }
 
-export async function processDailyNotification(db: SupabaseClient, ticket: string, issuanceEnabled: boolean, primarySchedulingEnabled = false) {
-  const claim = await db.rpc('claim_daily_batch_item', { p_ticket: ticket });
-  if (claim.error || !claim.data) return;
+export async function processDailyNotification(
+  db: SupabaseClient, ticket: string, issuanceEnabled: boolean,
+  primarySchedulingEnabled = false, primaryOnly = false,
+) {
+  const claim = await db.rpc(primaryOnly ? 'claim_primary_daily_batch_item' : 'claim_daily_batch_item', {
+    p_ticket: ticket,
+  });
+  if (claim.error || !claim.data || (primaryOnly && claim.data.kind !== 'primary')) return;
   const { lease, requested, reviewed } = claim.data;
   if (claim.data.kind === 'primary') {
     try { await processPrimaryDailyNotification(db, claim.data, primarySchedulingEnabled); }

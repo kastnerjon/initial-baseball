@@ -1,9 +1,10 @@
 # Initial Baseball — Start Here
 
-## December 4 — primary Daily ticket scheduling (#666)
+## December 4 — production primary ticket admission (#666)
 
-Secondary private batch hosted acceptance passed: 15 approved synthetic editions, 15 distinct immutable IDs and exact date/title/edition/roster matches; repeat dispatch 0. [Evidence](https://github.com/kastnerjon/initial-baseball/issues/666#issuecomment-7418796128). Main #713 `3f2f0cda5388e557d2c6440258a5e7f7a7096d66`, CI 47382785912 SUCCESS. QA ingress exception revoked, flags false, temporary secret retirement pending.
-Production primary editorial schedule ends Dec 6. Owner will supply new rosters. This candidate reuses the private batch transport for missing future primary dates: virtual read-only review, separate schedule-only approval, atomic exact-record insert plus private completion, no overwrite. QA only; require independent review, exact-head CI and Preview, synthetic hosted acceptance and explicit production rollout/legacy credential retirement approval. No production writes, scoring or MCP/OAuth restart.
+Secondary hosted 15-edition acceptance passed (#712–713). #714 primary scheduling merged main `651da98f3faef727f57cc870bbf0ad0a4dd8a1a6` after exact-head CI 47406484828, Codex/CodeRabbit and READY Preview. Hosted synthetic primary dates 2026-12-21 and 2027-03-25 verified exact scheduled records; retry zero, no writes before approval, protection restored. See [checkpoint](https://github.com/kastnerjon/initial-baseball/issues/666#issuecomment-7421896530). First extreme 2099 fixture exceeded the fallback generator's practical horizon, unapproved and no editorial writes.
+
+Production schedule ends Dec 6; owner supplied ten confirmed rosters privately. This candidate adds exact production DB/environment/flag admission for primary-only claim and fixed-origin dispatch, no secondary processing even if other flags are set. Review, exact-head CI/Preview, isolated primary-only route QA, production migration/activation authorization and private exact-review readback remain. Never use old queue, direct editorial writes, real rosters in GitHub, or enable secondary, Archive or competition. Retire old bearer separately after new path verified.
 
 ## Editor QA Google sign-in candidate (#666)
 
