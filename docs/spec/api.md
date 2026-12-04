@@ -879,3 +879,15 @@ This is a **source candidate** and not evidence of a connected ChatGPT
 plugin, OAuth authorization-server setup, hosted QA acceptance, production
 permission, editor activation, issued edition or scored play. Existing
 primary Daily gameplay and primary ChatOps paths remain unchanged.
+
+### Private named Daily batch candidate (#666)
+
+Preview only, disabled by default. The batch workflow allows one explicit owner confirmation
+covering both scheduling and irreversible issuance of the exact ordered review. Individual editor
+routes retain separate confirmations. The private database report is authoritative for batch
+processing outcomes. A verified publication is distinct from public availability.
+A changed unfinished draft requires an advanced revision and a new explicit review; the private
+operator reset invalidates stale tickets/leases and retains prior approval evidence and completed
+siblings. Already issued readback uses immutable identity and ordered canonical IDs.
+The notification endpoint accepts only a disposable ticket and returns no editorial content.
+See [operator sequence and remaining gates](../../tasks/plans/private-daily-batches.md).

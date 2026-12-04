@@ -1,5 +1,11 @@
 # Initial Baseball — Current Work
 
+## Active — private named Daily batches (#666)
+
+- [ ] Review and integrate the disabled QA candidate. Verify hosted delivery, concurrent recovery and private results from ChatGPT.
+- [ ] Plan coordinated primary and Archive migration before production approval. Keep scoring off.
+- Older MCP milestones below are paused. Follow the December batch checkpoint first.
+
 ## Mandatory ChatGPT publication transport — #663 / #666
 
 - [x] #701 default-OFF OAuth consent source independently reviewed and merged main `75c1c350`, CI and source deployment READY; review of #702 subsequently exposed native form Origin=null under no-referrer HTML policy. No OAuth feature enabled.
