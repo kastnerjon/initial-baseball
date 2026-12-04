@@ -18,7 +18,11 @@ for (const file of ['player-index.json', 'reveal-shard-manifest.json']) {
     'Batch deployment must include ' + file);
 }
 const routes = read('routes-manifest.json');
-assert.equal(routes.rewrites.beforeFiles.length, 0);
-assert.equal(routes.rewrites.afterFiles.length, 0);
-assert.equal(routes.rewrites.fallback.length, 0);
+const rewrites = routes.rewrites;
+if (Array.isArray(rewrites)) assert.equal(rewrites.length, 0);
+else {
+  assert.equal(rewrites.beforeFiles.length, 0);
+  assert.equal(rewrites.afterFiles.length, 0);
+  assert.equal(rewrites.fallback.length, 0);
+}
 console.log('Batch ingress contains one application route, no rewrites and the required runtime data.');

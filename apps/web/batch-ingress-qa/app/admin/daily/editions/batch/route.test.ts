@@ -18,7 +18,8 @@ afterEach(() => vi.unstubAllEnvs());
 it('delegates only when the isolated database is configured', async () => {
   const req = request();
   expect((await POST(req)).status).toBe(204);
-  expect(handler).toHaveBeenCalledExactlyOnceWith(req);
+  expect(handler).toHaveBeenCalledTimes(1);
+  expect(handler).toHaveBeenCalledWith(req);
 });
 it.each([
   ['SUPABASE_URL', 'https://other.invalid'],
