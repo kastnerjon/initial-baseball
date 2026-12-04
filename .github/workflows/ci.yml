@@ -138,6 +138,11 @@ jobs:
           pnpm --filter @initial-baseball/daily build
           pnpm --filter @initial-baseball/web build
 
+      - name: Verify 15 private editions and recovery in disposable PostgreSQL
+        run: |
+          npm install --prefix "$RUNNER_TEMP/batch-test" --ignore-scripts --no-package-lock @electric-sql/pglite@0.6.1
+          DAILY_TEST_PGLITE_ROOT="$RUNNER_TEMP/batch-test" pnpm --filter @initial-baseball/web exec vitest run app/privateBatchIntegration.test.js
+
       - name: Build isolated editor QA and verify the compiled route inventory
         run: |
           pnpm --filter @initial-baseball/web exec next build editor-qa
