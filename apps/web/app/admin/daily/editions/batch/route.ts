@@ -13,7 +13,7 @@ export async function POST(request: Request): Promise<Response> {
   const qa = env.VERCEL_ENV === 'preview' &&
     env.OFFICIAL_DAILY_BATCH_QA_ENABLED === 'true' &&
     env.OFFICIAL_DAILY_EDITOR_DRAFTS_ENABLED === 'true' &&
-    !!env.OFFICIAL_DAILY_BATCH_QA_DATABASE_URL &&
+    env.OFFICIAL_DAILY_BATCH_QA_DATABASE_URL === 'https://iklbnlicgsxxhaoiscor.supabase.co' &&
     env.SUPABASE_URL === env.OFFICIAL_DAILY_BATCH_QA_DATABASE_URL;
   if (!productionPrimary && !qa) {
     return new Response(null, { status: 404, headers });

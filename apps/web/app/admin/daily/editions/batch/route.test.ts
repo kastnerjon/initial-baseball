@@ -63,8 +63,8 @@ beforeEach(() => {
     OFFICIAL_DAILY_BATCH_QA_ENABLED: 'true',
     OFFICIAL_DAILY_EDITOR_DRAFTS_ENABLED: 'true',
     OFFICIAL_DAILY_EDITOR_ISSUANCE_ENABLED: 'true',
-    SUPABASE_URL: 'fixture',
-    OFFICIAL_DAILY_BATCH_QA_DATABASE_URL: 'fixture',
+    SUPABASE_URL: 'https://iklbnlicgsxxhaoiscor.supabase.co',
+    OFFICIAL_DAILY_BATCH_QA_DATABASE_URL: 'https://iklbnlicgsxxhaoiscor.supabase.co',
   }))
     vi.stubEnv(key, value);
   mocks.rpc.mockResolvedValue({ data: true });
@@ -201,4 +201,12 @@ it('QA primary-only acceptance exercises the same claim path',async ()=>{
   expect((await send()).status).toBe(204);
   expect(mocks.rpc).toHaveBeenCalledWith('claim_primary_daily_batch_item',{p_ticket:ticket});
   expect(mocks.primary).toHaveBeenCalledWith(mocks,item,true);
+});
+
+it('matching production URLs cannot make Preview a QA database',async ()=>{
+  production();
+  vi.stubEnv('VERCEL_ENV','preview');
+  vi.stubEnv('OFFICIAL_DAILY_BATCH_QA_DATABASE_URL','https://dwreeiydvwikpamlokji.supabase.co');
+  expect((await send()).status).toBe(404);
+  expect(mocks.rpc).not.toHaveBeenCalled();
 });
