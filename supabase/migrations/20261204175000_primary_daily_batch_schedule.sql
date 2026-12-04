@@ -26,7 +26,7 @@ begin
       or (select count(distinct id) from jsonb_array_elements(v->'canonicalPlayerIds') a(id)) <> 9
       or exists (select 1 from jsonb_array_elements(v->'canonicalPlayerIds') a(id)
         where jsonb_typeof(id) <> 'string' or id#>>'{}' = ''
-          or (id#>>'{}') ~ '[[:space:]]'))
+          or (id#>>'{}') collate "C" !~ '^[A-Za-z0-9_-]+$'))
     then raise exception 'Invalid primary player IDs'; end if;
   insert into private.daily_batch_items(batch,position,kind,requested)
     select b,n,'primary',v from jsonb_array_elements(p_items) with ordinality as x(v,n);

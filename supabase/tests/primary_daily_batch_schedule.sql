@@ -13,6 +13,16 @@ begin
       jsonb_set(req,'{canonicalPlayerIds,0}','" fixture-primary-1 "'::jsonb)));
   exception when raise_exception then rejected:=true; end;
   assert rejected;
+  -- All ECMAScript trim code points, independent of the database locale.
+  for n in select unnest(array[9,10,11,12,13,32,160,5760,8192,8193,8194,8195,8196,8197,8198,8199,8200,8201,8202,8232,8233,8239,8287,12288,65279]) loop
+    rejected := false;
+    begin
+      perform private.prepare_primary_daily_batch(jsonb_build_array(
+        jsonb_set(req,'{canonicalPlayerIds,0}',to_jsonb(chr(n)||'fixture-primary-1'||chr(n)))));
+    exception when raise_exception then rejected:=true; end;
+    assert rejected;
+  end loop;
+  n := ('2099-12-29'::date-'2026-04-27'::date)+1;
   b := private.prepare_primary_daily_batch(jsonb_build_array(req));
   review := jsonb_build_object('recordId','daily-'||date_text||'-v1','puzzleDate',date_text,
     'puzzleNumber',n,'selections',selection);
