@@ -5,6 +5,8 @@ import { dailyEligiblePlayers } from '@initial-baseball/baseball-data';
 import { rankPlayersByRecognizability, createCanonicalDailyLineupCandidates } from '@initial-baseball/daily';
 import { resolveCanonicalPlayerId } from './serverCanonicalData';
 import { processDailyNotification } from './serverDailyBatch';
+import { createOfficialDailyEditorialDraft, renameOfficialDailyEditorialDraft } from './serverOfficialDailyEditorialDrafts';
+import * as canonicalLookup from './canonicalDailyPlayerLookup';
 vi.mock('server-only', () => ({}));
 // Optional disposable PostgreSQL fixture. The application has no PGlite dependency.
 it.skipIf(!process.env.DAILY_TEST_PGLITE_ROOT)(
@@ -61,6 +63,10 @@ it.skipIf(!process.env.DAILY_TEST_PGLITE_ROOT)(
             where.push(k + '=' + param(v));
             return this;
           },
+          gt(k, v) {
+            where.push(k + '>' + param(v));
+            return this;
+          },
           insert(obj) {
             op =
               'insert into ' +
@@ -109,24 +115,88 @@ it.skipIf(!process.env.DAILY_TEST_PGLITE_ROOT)(
       canonicalPlayerIds: ids,
     }));
     const b = (await q('select private.prepare_daily_batch($1) b', [JSON.stringify(items)]))[0].b;
-    async function run() {
-      await q("select private.dispatch_daily_batch($1,'https://fixture.vercel.app')", [b]);
+    async function dispatch(batchId = b) {
+      await q("select private.dispatch_daily_batch($1,'https://fixture.vercel.app')", [batchId]);
+    }
+    async function deliver() {
       for (const { body } of await q('delete from net.sent returning body'))
         await processDailyNotification(db, body.ticket, true);
     }
+    async function run(batchId = b) {
+      await dispatch(batchId);
+      await deliver();
+    }
+    const report = async (batchId = b) =>
+      (await q('select private.daily_batch_report($1) r', [batchId]))[0].r;
     const count = async () =>
       Number((await q('select count(*) n from private.daily_batch_items where puzzle_id is not null'))[0].n);
     await run();
     expect(await count()).toBe(0);
-    await q(
-      "select private.approve_daily_schedule_and_issue($1,private.daily_batch_report($1)->>'reviewDigest')",
-      [b],
+    const firstReview = await report();
+    const originalDigest = firstReview.reviewDigest;
+    await q('select private.approve_daily_schedule_and_issue($1,$2)', [b, originalDigest]);
+    const changed = firstReview.items[1].preview;
+    const revisedItem = { ...items[1], title: 'Revised fixture' };
+    await renameOfficialDailyEditorialDraft(
+      db, changed.occurrenceId, changed.revision, revisedItem.title, 'chatops:assistant',
     );
     await run();
+    // One committed publication lost its reply; another draft changed after approval.
+    expect(await count()).toBe(13);
+    expect((await q('select puzzle_id from official_daily_publications')).length).toBe(14);
+    await dispatch();
+    await q('select private.re_review_daily_batch_item($1,2,$2)', [b, JSON.stringify(revisedItem)]);
+    const originalLookup = canonicalLookup.getCanonicalDailyPlayer;
+    const correctedLookup = vi.spyOn(canonicalLookup, 'getCanonicalDailyPlayer').mockImplementation(id => {
+      const player = originalLookup(id);
+      return player && id === ids[0] ? { ...player, displayName: player.displayName + ' (corrected)' } : player;
+    });
+    try {
+      // The old ticket for the edited draft cannot authorize a new write.
+      // The already-issued lost reply must reconcile despite the live name change.
+      await deliver();
+    } finally {
+      correctedLookup.mockRestore();
+    }
     expect(await count()).toBe(14);
+    expect((await report()).items[1]).toMatchObject({
+      preview: null, approvedAt: null, verifiedPuzzleId: null, priorReviewCount: 1,
+    });
+    await run();
+    const nextReview = await report();
+    expect(nextReview.reviewDigest).not.toBe(originalDigest);
+    expect(nextReview.items[1].preview.title).toBe(revisedItem.title);
+    await expect(q('select private.approve_daily_schedule_and_issue($1,$2)', [b, originalDigest])).rejects.toThrow();
+    await q('select private.approve_daily_schedule_and_issue($1,$2)', [b, nextReview.reviewDigest]);
     await run();
     expect(await count()).toBe(15);
-    expect((await q('select puzzle_id from official_daily_publications')).length).toBe(15);
+    const publications = await q(
+      'select puzzle_id,puzzle_date::text,edition_key,edition_number,title from official_daily_publications',
+    );
+    expect(publications).toHaveLength(15);
+    const finalReport = await report();
+    for (const [index, entry] of finalReport.items.entries()) {
+      const expected = index === 1 ? revisedItem : items[index];
+      expect(entry.position).toBe(index + 1);
+      expect(entry.approvalDigest).toBe(index === 1 ? nextReview.reviewDigest : originalDigest);
+      expect(publications.find(row => row.puzzle_id === entry.verifiedPuzzleId)).toMatchObject({
+        puzzle_date: expected.puzzleDate,
+        edition_key: expected.editionKey,
+        edition_number: expected.editionNumber,
+        title: expected.title,
+      });
+      expect(entry.verifiedPuzzleId).toBe('daily-ed-v1-' + firstReview.items[index].preview.occurrenceId);
+    }
+    // An identical draft owned by a different editor must never be adopted.
+    const foreignItem = { ...items[0], editionKey: 'foreign-editor', editionNumber: 17 };
+    await createOfficialDailyEditorialDraft(db, foreignItem, 'other-editor');
+    const foreignBatch = (await q('select private.prepare_daily_batch($1) b', [JSON.stringify([foreignItem])]))[0].b;
+    await run(foreignBatch);
+    expect((await report(foreignBatch)).items[0]).toMatchObject({
+      preview: null, needsAttention: true, verifiedPuzzleId: null,
+    });
+    expect((await q('select status,revision,created_by from official_daily_editorial_drafts where edition_key=$1', ['foreign-editor']))[0])
+      .toMatchObject({ status: 'draft', revision: 0, created_by: 'other-editor' });
     await pg.close();
   },
   120000,

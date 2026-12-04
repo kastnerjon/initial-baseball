@@ -6,7 +6,11 @@ Resume [batch acceptance](../tasks/plans/private-daily-batches.md). Custom MCP w
 The owner authorized QA implementation and collective schedule-and-issue approval for an exact reviewed batch.
 Local SQL and real editorial services verified 15 identical-roster editions including recovery after a lost reply.
 Isolated Supabase passed the rollback-only SQL fixture. No durable migration or hosted delivery has been verified.
-Obtain final review, CI and Preview, then prove protected QA delivery without moving reusable credentials into transport.
+Review follow-up: reject cross-editor draft adoption, reconcile issued records by immutable identity,
+and re-review an advanced unfinished draft without erasing prior approvals or completed siblings.
+The revised rollback-only SQL fixture passed in isolated QA. The expanded application fixture,
+exact-head CI, matching Preview and independent final review remain required.
+Then prove protected QA delivery without moving reusable credentials into transport.
 Keep primary, Archive and production unchanged. Public release and competitive activation remain separate.
 
 ## Editor QA Google sign-in candidate (#666)

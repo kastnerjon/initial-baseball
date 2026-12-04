@@ -15,7 +15,13 @@ const actor = 'chatops:assistant';
 
 async function prepare(db: SupabaseClient, requested: unknown) {
   const input = parseOfficialDailyDraftInput(requested, new Date());
-  const existing = await findOfficialDailyEditorialDraftForRecovery(db, input.puzzleDate, input.editionKey);
+  const existing = await findOfficialDailyEditorialDraftForRecovery(
+    db,
+    input.puzzleDate,
+    input.editionKey,
+    new Date(),
+    actor,
+  );
   const draft =
     existing ??
     (await readOfficialDailyEditorialDraftPreview(
@@ -56,7 +62,16 @@ async function publish(db: SupabaseClient, approved: Preview) {
           canSchedule: false,
           revision: approved.revision + 1,
         };
-  if (approved.status !== 'draft' || !approved.canSchedule || !isDeepStrictEqual(current, expected)) {
+  // An issued occurrence is verified against its immutable snapshot by the
+  // issuer. Live display-name corrections cannot change that identity.
+  const stable = ({ selections, ...identity }: Preview) => ({
+    ...identity,
+    selections: selections.map(({ slot, canonicalPlayerId }) => ({ slot, canonicalPlayerId })),
+  });
+  const matches = current.status === 'issued'
+    ? isDeepStrictEqual(stable(current), stable(expected))
+    : isDeepStrictEqual(current, expected);
+  if (approved.status !== 'draft' || !approved.canSchedule || !matches) {
     throw new Error('Review changed');
   }
   if (current.status === 'draft') {

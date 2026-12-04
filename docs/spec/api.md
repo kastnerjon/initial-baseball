@@ -886,5 +886,8 @@ Preview only, disabled by default. The batch workflow allows one explicit owner 
 covering both scheduling and irreversible issuance of the exact ordered review. Individual editor
 routes retain separate confirmations. The private database report is authoritative for batch
 processing outcomes. A verified publication is distinct from public availability.
+A changed unfinished draft requires an advanced revision and a new explicit review; the private
+operator reset invalidates stale tickets/leases and retains prior approval evidence and completed
+siblings. Already issued readback uses immutable identity and ordered canonical IDs.
 The notification endpoint accepts only a disposable ticket and returns no editorial content.
 See [operator sequence and remaining gates](../../tasks/plans/private-daily-batches.md).

@@ -31,7 +31,16 @@ The existing trusted Supabase operator represents the owner. The database cannot
    review's digest. Never substitute a newly fetched digest. Dispatch again and read the private report.
 5. Report each verifiedPuzzleId separately from pending or uncertain items. A failed item may already
    have committed. Redispatch unfinished work after retryAfter and reconcile against the editorial
-   records. A changed draft needs a fresh review. Never recreate a whole partially completed batch.
+   records. Never recreate a whole partially completed batch.
+   For a changed, still-unscheduled draft, make any correction through the existing editorial writer
+   (the draft revision must advance). Call private.re_review_daily_batch_item with the original batch,
+   position and corrected draft input for the same date/edition. It locks the draft, archives the
+   previous review and approval digest, invalidates old tickets and leases, and clears only that
+   item's approval. Dispatch, show the full updated review and request explicit approval again
+   using its new digest. Previously approved and verified siblings retain their original approvals.
+   A scheduled or issued occurrence cannot be replaced here; reconcile it through the issuer.
+   Recovery only adopts matching drafts created by the batch actor. Issued readback uses immutable
+   identity and ordered canonical IDs, not current display names.
    This is resumable per item, not all-or-nothing. No automatic retry daemon runs.
 6. Pause by disabling the QA route and stopping dispatch. Reconcile in-flight work before resuming.
    Do not delete history. Review retention and operator query logging before any real content.
