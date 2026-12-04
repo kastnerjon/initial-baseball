@@ -2,7 +2,7 @@ import { readDailyResultJsonBody } from '../../../../dailyResultRequestBody';
 import { processDailyNotification } from '../../../../serverDailyBatch';
 import { createServerSupabaseClient } from '../../../../serverSupabaseClient';
 
-export async function POST(request: Request) {
+export async function POST(request: Request): Promise<Response> {
   const headers = { 'Cache-Control': 'private, no-store' };
   const env = process.env;
   if (
