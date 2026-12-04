@@ -1,5 +1,20 @@
 # Daily lineup ChatOps
 
+## December 4 — primary-only production candidate
+
+Do not use legacy shared-queue transport below for new rosters. The primary ticket worker passed
+isolated hosted scheduling QA in #714. Production admission requires exact Vercel production,
+exact production Supabase URL and exact-true `OFFICIAL_DAILY_PRIMARY_BATCH_PRODUCTION_ENABLED`.
+It always uses `claim_primary_daily_batch_item` and cannot claim secondary work. The fixed
+operator-only `private.dispatch_primary_daily_batch_production(batch)` sends only a disposable ticket
+to the existing public production hostname. All three batch migrations must be reviewed and explicitly
+authorized before production installation. After rollout, privately prepare the exact dates/IDs,
+dispatch and read report, show reviewed roster and warnings, approve its displayed digest via
+`private.approve_primary_daily_schedule`, dispatch again and verify every scheduled record. Never
+recreate or overwrite existing dates. Production secondary, scoring and Archive flags remain OFF.
+A rollback disables the production admission flag; do not delete previously scheduled editorial records.
+Legacy credential retirement is separate and must not precede verified replacement.
+
 ## Additional official editions — source-staged, not enabled
 
 Issue #663 tracks the owner's request to manage multiple official Daily editions through ChatGPT. The existing primary-only workflow below is unchanged. The separate edition **server route and editorial service are source-staged**; no additional-edition database/assistant transport is supplied or approved, and this is not evidence of production authorization.

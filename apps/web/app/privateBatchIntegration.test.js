@@ -210,15 +210,26 @@ it.skipIf(!process.env.DAILY_TEST_PGLITE_ROOT)(
     );
     const pg = new PGlite();
     try {
-      await pg.exec('create role anon; create role authenticated; create role service_role;');
+      await pg.exec('create role anon; create role authenticated; create role service_role; create schema net; create table net.sent(url text,body jsonb,timeout_ms int); create function net.http_post(url text,body jsonb,timeout_milliseconds int) returns bigint language sql as $body$insert into net.sent values ($1,$2,$3) returning 1::bigint$body$;');
       for (const f of fs.readdirSync('../../supabase/migrations').sort().filter(f =>
-        /^(20260721143000|20260923021950|20260925012000|20260929155000|20261013160000|20261105221000|20261105233000|20261115192342|20261204010000|20261204175000)/.test(f))) {
+        /^(20260721143000|20260923021950|20260925012000|20260929155000|20261013160000|20261105221000|20261105233000|20261115192342|20261204010000|20261204175000|20261204200000)/.test(f))) {
         await pg.exec(fs.readFileSync('../../supabase/migrations/' + f, 'utf8'));
       }
       await pg.exec(fs.readFileSync('../../supabase/tests/primary_daily_batch_schedule.sql','utf8'));
       const rows = (await pg.query('select count(*)::int as count from public.daily_editorial_puzzles')).rows;
       expect(rows[0].count).toBe(0);
       await pg.exec(fs.readFileSync('../../supabase/tests/private_daily_batches.sql','utf8'));
+      await pg.exec(fs.readFileSync('../../supabase/tests/primary_daily_production_admission.sql','utf8'));
+      // Stubbed network only: prove the production dispatch is fixed-origin and ticket-only.
+      const batch = (await pg.query("select private.prepare_primary_daily_batch($1) as b", [
+        JSON.stringify([{puzzleDate:'2099-12-30',canonicalPlayerIds:Array.from({length:9},(_,i)=>'fixture-'+i),schedule:true}]),
+      ])).rows[0].b;
+      expect((await pg.query("select private.dispatch_primary_daily_batch_production($1) as n",[batch])).rows[0].n).toBe(1);
+      const sent = (await pg.query('select * from net.sent')).rows;
+      expect(sent).toHaveLength(1);
+      expect(sent[0].url).toBe('https://initial-baseball-web.vercel.app/admin/daily/editions/batch');
+      expect(Object.keys(sent[0].body)).toEqual(['ticket']);
+      expect(sent[0].timeout_ms).toBe(30000);
     } finally { await pg.close(); }
   }, 120000,
 );
