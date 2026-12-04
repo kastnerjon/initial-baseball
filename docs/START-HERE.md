@@ -1,20 +1,9 @@
 # Initial Baseball — Start Here
 
-## December 4 — private named Daily batches (#666), QA ingress
+## December 4 — primary Daily ticket scheduling (#666)
 
-Resume [batch acceptance](../tasks/plans/private-daily-batches.md). Custom MCP work is paused.
-PR #712 independently approved at `401a2efdc2798b00c9deb85d9c33ab3ac11f2612`;
-merged main `2b18a6eceec577cbbc62b3299b47300a445882a7`, identical tree, both main CI runs passed,
-matching production deployment `dpl_HqhSCm3F9V7tfVe52kcfS4wUPjpc` READY, flags absent.
-The reviewed batch migration is installed in isolated QA (history `20261204062244`).
-Rollback fixture passed and no batch rows remain. Service can claim/finish but not approve.
-The owner approved one narrowly scoped QA ingress exception. This candidate builds a separate
-single-route application within the existing editor QA Vercel project, pinned to the isolated DB.
-Require independent review, exact-head CI and matching READY Preview; only then deploy that exact
-build, verify its route inventory and bind a new isolated QA service credential using secure controls.
-Allow only an immutable QA ingress hostname exception; never weaken the existing editor or player host.
-Prove ticket-only pg_net delivery, explicit batch confirmation, concurrent recovery and private readback.
-Keep production, primary, Archive and competition unchanged. See [#666 checkpoint](https://github.com/kastnerjon/initial-baseball/issues/666#issuecomment-7403432860).
+Secondary private batch hosted acceptance passed: 15 approved synthetic editions, 15 distinct immutable IDs and exact date/title/edition/roster matches; repeat dispatch 0. [Evidence](https://github.com/kastnerjon/initial-baseball/issues/666#issuecomment-7418796128). Main #713 `3f2f0cda5388e557d2c6440258a5e7f7a7096d66`, CI 47382785912 SUCCESS. QA ingress exception revoked, flags false, temporary secret retirement pending.
+Production primary editorial schedule ends Dec 6. Owner will supply new rosters. This candidate reuses the private batch transport for missing future primary dates: virtual read-only review, separate schedule-only approval, atomic exact-record insert plus private completion, no overwrite. QA only; require independent review, exact-head CI and Preview, synthetic hosted acceptance and explicit production rollout/legacy credential retirement approval. No production writes, scoring or MCP/OAuth restart.
 
 ## Editor QA Google sign-in candidate (#666)
 

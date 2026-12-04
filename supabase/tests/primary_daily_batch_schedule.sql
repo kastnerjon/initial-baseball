@@ -1,0 +1,46 @@
+begin;
+do $$
+declare b uuid; t uuid; c jsonb; req jsonb; ids jsonb; selection jsonb; review jsonb;
+  rec jsonb; rejected boolean; date_text text := '2099-12-29'; n integer := ('2099-12-29'::date-'2026-04-27'::date)+1;
+begin
+  select jsonb_agg('fixture-primary-'||i order by i) into ids from generate_series(1,9) i;
+  select jsonb_agg(jsonb_build_object('slot',i,'canonicalPlayerId','fixture-primary-'||i,'source','manual') order by i)
+    into selection from generate_series(1,9) i;
+  req := jsonb_build_object('puzzleDate',date_text,'canonicalPlayerIds',ids,'schedule',true);
+  b := private.prepare_primary_daily_batch(jsonb_build_array(req));
+  review := jsonb_build_object('recordId','daily-'||date_text||'-v1','puzzleDate',date_text,
+    'puzzleNumber',n,'selections',selection);
+  rec := jsonb_build_object('id','daily-'||date_text||'-v1','puzzle_date',date_text,
+    'puzzle_number',n,'version',1,'revision',1,'status','scheduled','lineup_contract_version',1,
+    'selections',selection,'created_at',clock_timestamp(),'updated_at',clock_timestamp(),
+    'scheduled_at',clock_timestamp(),'created_by','chatops:assistant','updated_by','chatops:assistant','scheduled_by','chatops:assistant');
+  t := gen_random_uuid();
+  update private.daily_batch_items set ticket_hash=sha256(uuid_send(t)),expires=clock_timestamp()+interval '1 minute' where batch=b;
+  c := public.claim_daily_batch_item(t);
+  assert c->>'kind'='primary';
+  assert not public.finish_primary_daily_schedule((c->>'lease')::uuid,rec);
+  assert public.finish_daily_batch_item((c->>'lease')::uuid,review,null,false);
+  assert not exists(select 1 from public.daily_editorial_puzzles where puzzle_date=date_text::date);
+  rejected := false;
+  begin perform private.approve_daily_schedule_and_issue(b,private.daily_batch_report(b)->>'reviewDigest');
+  exception when raise_exception then rejected:=true; end;
+  assert rejected;
+  perform private.approve_primary_daily_schedule(b,private.daily_batch_report(b)->>'reviewDigest');
+  t := gen_random_uuid();
+  update private.daily_batch_items set ticket_hash=sha256(uuid_send(t)),expires=clock_timestamp()+interval '1 minute' where batch=b;
+  c := public.claim_daily_batch_item(t);
+  assert not public.finish_daily_batch_item((c->>'lease')::uuid,null,'daily-ed-v1-any',false);
+  assert not public.finish_primary_daily_schedule(gen_random_uuid(),rec);
+  rejected := false;
+  begin perform public.finish_primary_daily_schedule((c->>'lease')::uuid,rec||jsonb_build_object('selections','[]'::jsonb));
+  exception when raise_exception then rejected:=true; end;
+  assert rejected;
+  assert public.finish_primary_daily_schedule((c->>'lease')::uuid,rec);
+  assert not public.finish_primary_daily_schedule((c->>'lease')::uuid,rec);
+  assert private.daily_batch_report(b)->'items'->0->>'verifiedPrimaryRecordId'='daily-'||date_text||'-v1';
+  assert (select count(*)=1 from public.daily_editorial_puzzles where puzzle_date=date_text::date and status='scheduled' and selections=selection);
+  assert not has_function_privilege('anon','public.finish_primary_daily_schedule(uuid,jsonb)','execute');
+  assert not has_function_privilege('authenticated','public.finish_primary_daily_schedule(uuid,jsonb)','execute');
+  assert not has_function_privilege('service_role','private.approve_primary_daily_schedule(uuid,text)','execute');
+end $$;
+rollback;

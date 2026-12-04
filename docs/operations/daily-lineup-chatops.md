@@ -16,6 +16,10 @@ Create retries use the existing date/edition uniqueness and exact-draft recovery
 
 Status: operational in production; smoke-tested September 16 and exercised for routine owner-supplied future lineups September 17, 2026.
 
+## Primary transport remediation (December 4, source candidate)
+
+Do not send new real rosters or reusable credentials through legacy pg_net. The reviewed secondary ticket transport passed hosted acceptance; the new primary branch reuses its private storage, claim, dispatch and report, with a separate scheduling approval and atomic insert of an exact domain-constructed scheduled record. It only supports missing future primary dates, not same-day corrections, replacement, publication or Archive. Use QA only until separately authorized production rollout and legacy credential retirement; do not write editorial tables directly. See the private batch plan.
+
 ## Goal
 
 Allow the owner to provide a future Daily date and nine players in conversation and have an authorized assistant apply that exact lineup without manually editing nine slots in `/admin/daily`. The same private path also supports bounded same-day correction while an editorial record remains `scheduled`, plus an exceptional owner-authorized reset of today's live deterministic fallback via an explicit draft replacement and immediate scheduling.
