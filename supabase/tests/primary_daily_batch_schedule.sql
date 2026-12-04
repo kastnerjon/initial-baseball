@@ -7,6 +7,12 @@ begin
   select jsonb_agg(jsonb_build_object('slot',i,'canonicalPlayerId','fixture-primary-'||i,'source','manual') order by i)
     into selection from generate_series(1,9) i;
   req := jsonb_build_object('puzzleDate',date_text,'canonicalPlayerIds',ids,'schedule',true);
+  rejected := false;
+  begin
+    perform private.prepare_primary_daily_batch(jsonb_build_array(
+      jsonb_set(req,'{canonicalPlayerIds,0}','" fixture-primary-1 "'::jsonb)));
+  exception when raise_exception then rejected:=true; end;
+  assert rejected;
   b := private.prepare_primary_daily_batch(jsonb_build_array(req));
   review := jsonb_build_object('recordId','daily-'||date_text||'-v1','puzzleDate',date_text,
     'puzzleNumber',n,'selections',selection);

@@ -19,6 +19,15 @@ begin
       or jsonb_typeof(v->'canonicalPlayerIds') is distinct from 'array'
       or v->'schedule' is distinct from 'true'::jsonb)
     then raise exception 'Invalid primary request'; end if;
+  -- Reject padded, empty, or nonstring IDs rather than reviewing a different
+  -- normalized roster from the one persisted in the operator record.
+  if exists (select 1 from jsonb_array_elements(p_items) x(v)
+    where jsonb_array_length(v->'canonicalPlayerIds') <> 9
+      or (select count(distinct id) from jsonb_array_elements(v->'canonicalPlayerIds') a(id)) <> 9
+      or exists (select 1 from jsonb_array_elements(v->'canonicalPlayerIds') a(id)
+        where jsonb_typeof(id) <> 'string' or id#>>'{}' = ''
+          or (id#>>'{}') ~ '[[:space:]]'))
+    then raise exception 'Invalid primary player IDs'; end if;
   insert into private.daily_batch_items(batch,position,kind,requested)
     select b,n,'primary',v from jsonb_array_elements(p_items) with ordinality as x(v,n);
   if exists (select 1 from private.daily_batch_items where batch=b
