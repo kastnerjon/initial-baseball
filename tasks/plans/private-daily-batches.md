@@ -17,7 +17,22 @@ Stop for a new authority model, production changes or changes to existing publis
 Use synthetic lineups only. Confirm the reviewed deployment and isolated database before enabling
 the Preview-only batch flag, matching QA database URL and existing draft and issuance flags.
 Never put reusable credentials, protection headers, rosters or results into HTTP delivery.
-Keep protected hosting intact. If notifications cannot reach Preview, stop and resolve delivery.
+Keep existing protected editor/player hosting intact. December 4 owner approval permits one
+domain-specific exception for a dedicated, immutable Preview of the route-only
+`apps/web/batch-ingress-qa` build, in the existing isolated editor QA project.
+The application must compile only the batch route, no rewrites, no editor, OAuth,
+MCP, public gameplay or administrative pages. The entry point additionally
+requires the exact isolated Supabase URL and a configured server key.
+Use the exact reviewed deployment with a new isolated QA-only server secret;
+never copy the existing player QA key or introduce production authority.
+The shared handler still requires Preview, matching QA URLs, draft/batch flags
+and separate issuance enablement. Do not expose the current editor alias or
+a branch alias that moves on future deploys. Before exception, check the exact
+deployment route inventory and verify other paths reject; after exception,
+repeat anonymous probes and test one invalid ticket. Revoke the exception on
+any mismatch. pg_net sends only the short-lived ticket; no reusable protection
+secret is sent. The operator must treat every transport result as unverified
+until the private database report confirms it.
 The existing trusted Supabase operator represents the owner. The database cannot attest to a chat message.
 
 1. Resolve players privately. Call private.prepare_daily_batch with an ordered array of 1–15
