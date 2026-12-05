@@ -1,5 +1,12 @@
 # Initial Baseball — Current Work
 
+## December 5 — finish Multiple Dailies
+
+1. Verify #720 main and #721 protected QA integration in #657. Exercise fresh and restored play, comparisons, ranks, history, sharing, recovery and rollover on the integrated host.
+2. Continue #589 from the [reconstruction evidence](https://github.com/kastnerjon/initial-baseball/issues/589#issuecomment-7443527219). Review private forward storage, then bind authorized new schedules and live reads to immutable issuance before exposing replay. Historical provenance and older rules remain separate gates.
+3. Preserve all production gates and full parity. Private Custom follows.
+4. Approved [unified lineup experience](../docs/product/daily-inning-blueprint.md#december-5--approved-unified-lineup-experience): one shared game, single-screen normal play and optional expansion, Today/Discover/Create/My Baseball, one library for public official/community lineups. Plan a coherent shared UX slice at a safe integration boundary, not a competing Daily release stream. Public Custom discovery remains separately gated.
+
 ## Active release order — December 4 ET
 
 Follow the acceptance steps at the top of docs/START-HERE.md. Older queues below are historical where inconsistent.
@@ -149,9 +156,9 @@ Remaining tasks only; completed verification and production evidence are recorde
 - [ ] Complete creator and friend gameplay on actual iPhone Safari and Android Chrome using the protected isolated-QA link: player search, hints, navigation, sharing, owner-code separation, scoring, results, refresh and usability. Chromium tests do not count as physical-device acceptance.
 - [ ] After the authenticated creator, guest friend-play and other gates pass, run the controlled production Custom flag rollout. Verify issuance, gameplay/scoring, completion admission, database integrity, runtime errors and a new enabled-feature rollback path. The disabled-feature rollback drill does not prove rollback safety after Custom is enabled. Preserve both flags OFF until the rollout criteria are met.
 
-## 3. Next product milestone — shared Custom gameplay and completion design
+## 3. Next product milestone — shared Lineup Play gameplay and completion design
 
-- [ ] Review one shared Private/Unlisted and future Public Custom gameplay/completion journey in four contexts (guest friend, authenticated nonowner, creator preview, future Discover entrant). Review the complete Create → owner preview → share → independent friend play → results journey with the product owner. Agree on a design direction before substantial visual implementation. Refine screen hierarchy, labels, buttons, navigation, loading/errors, results, accessibility, responsive mobile layouts, typography, color and brand consistency while preserving gameplay, scoring and privacy contracts. Prior HTML/branding concepts were exploratory, not approved specifications.
+- [ ] Review one shared Private/Unlisted and future Public Custom gameplay/completion journey in four contexts (guest friend, authenticated nonowner, creator preview, future Discover entrant). Review the complete Create → owner preview → share → independent friend play → results journey with the product owner. Apply the December 5 approved design direction and agree on exact layouts before substantial visual implementation. Refine screen hierarchy, labels, buttons, navigation, loading/errors, results, accessibility, responsive mobile layouts, typography, color and brand consistency while preserving gameplay, scoring and privacy contracts. Prior HTML/branding concepts were exploratory, not approved specifications.
 
 - [ ] Before broad repeated-play expansion: measure per-puzzle cookie growth/eviction and reopened progress in real browsers; consider bounded credentials only after stress evidence, preserving legacy challenge-cookie precedence. Verify lifetime archive completeness for My Creations after the source-integrated #654 keyset pagination; hosted account-switch/empty-page and device acceptance remain outstanding.
 

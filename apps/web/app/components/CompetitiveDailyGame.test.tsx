@@ -59,6 +59,7 @@ vi.mock('./GameCompleteView', () => ({
   },
 }));
 
+import { readBrowserCompletedGameHistory } from '../browserCompletedGameHistory';
 import { CompetitiveDailyGame } from './CompetitiveDailyGame';
 
 const PUZZLE_ID = 'daily-ed-v1-907f33db-c38f-43c3-8e6b-a3aaf19bbd08';
@@ -104,15 +105,20 @@ afterEach(async () => {
 
 describe('competitive Daily authoritative response-loss recovery', () => {
   it('restores the completed competitive comparison without passing an exclusion or practice flag', async () => {
-    const puzzle = { id: PUZZLE_ID, puzzleDate: DATE, pitches: Array.from({ length: 9 }, (_, i) => ({ pitchNumber: i + 1 })) };
-    const points = { points: 18, completed: true };
+    const puzzle = { id: PUZZLE_ID, puzzleDate: DATE, puzzleNumber: 207, pitches: Array.from({ length: 9 }, (_, i) => ({ pitchNumber: i + 1 })) };
+    const points = { points: 36, completed: true };
     mocks.scorecard.mockResolvedValue({
       status: 'completed', scorecardAnswers: {}, gameState: {
-        puzzle, rulesetVersion: 'points-v4', points, completedAtBats: [],
+        puzzle, rulesetVersion: 'points-v4', points, completedAtBats: puzzle.pitches.map(({ pitchNumber }) => ({
+          pitchNumber, initials: 'AB', outcome: 'HR', hintsRevealed: 0, wrongGuesses: 0, resolution: 'correct',
+        })),
       },
     });
     await act(async () => {
-      root!.render(<CompetitiveDailyGame puzzleId={PUZZLE_ID} date={DATE} />);
+      root!.render(<CompetitiveDailyGame title="Night game" puzzleId={PUZZLE_ID} date={DATE} />);
+    });
+    expect(readBrowserCompletedGameHistory(localStorage)).toMatchObject({
+      status: 'ready', games: [{ puzzleId: PUZZLE_ID, editionTitle: 'Night game', score: 36 }],
     });
     expect(container!.textContent).toContain('Completed scorecard');
     expect(mocks.finalComparison).toHaveBeenCalledWith(expect.objectContaining({ puzzle, points }));

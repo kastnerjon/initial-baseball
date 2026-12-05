@@ -1,7 +1,7 @@
 'use client';
 
-import type { JSX } from 'react';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCompletedEditionHistory } from '../useCompletedEditionHistory';
+import { useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { formatDailyShareText, type PlayerSearchResult } from '@initial-baseball/engine';
 import {
   POINTS_V4_DAILY_RULESET_VERSION,
@@ -25,10 +25,7 @@ import { createOfficialDailyCompetitiveHttpTransport } from '../officialDailyCom
 import { createOfficialEditionResolutionTransport } from '../officialEditionResolutionTransport';
 import type { CanonicalRevealViewModel } from '../canonicalRevealViewModel';
 import { type DailyAtBatUiState, createInitialAtBatUiState, createInitialDailyGameState, withConfirmedIncorrectGuess } from '../dailyClientState';
-import type {
-  DailyBootstrapRulesetVersion,
-  DailyHintBundle,
-} from '../dailyRuntimeContracts';
+import type { DailyBootstrapRulesetVersion, DailyHintBundle } from '../dailyRuntimeContracts';
 import { createDailyScorecardPoints, type DailyScorecardAnswers } from '../dailyScorecard';
 import { createDailyNineInningScoreboardPresentation } from '../dailyNineInningScoreboardPresentation';
 import { isYourNineEnabled } from '../dailyNineYourNineLayout';
@@ -57,6 +54,7 @@ type DailyInningGameProps = {
   initialHintBundle: DailyHintBundle;
   archivePath?: string;
   officialEditionPractice?: boolean;
+  editionTitle?: string | undefined;
   competitiveCard?: Extract<ReturnType<typeof restoreCompetitiveScorecard>, { status: 'active' }>;
   onCompetitiveActionFailure?: () => void;
 };
@@ -66,7 +64,7 @@ export function DailyInningGame({
   initialProgressionToken,
   initialHintBundle,
   archivePath,
-  officialEditionPractice = false, competitiveCard, onCompetitiveActionFailure,
+  editionTitle, officialEditionPractice = false, competitiveCard, onCompetitiveActionFailure,
 }: DailyInningGameProps): JSX.Element {
   const archive = isArchiveDailyPuzzleId(puzzle.id);
   const editionPractice = officialEditionPractice && isSecondaryOfficialDailyEditionId(puzzle.id);
@@ -179,6 +177,7 @@ export function DailyInningGame({
     () => createCompletedDailyShareResult(gameState, isGameComplete, archivePath),
     [gameState, isGameComplete, archivePath],
   );
+  useCompletedEditionHistory(competitive ? editionTitle : undefined, shareResult ? gameState : null);
   if (gameplayPersistence.access === 'checking'
     || gameplayPersistence.access === 'follower'
     || gameplayPersistence.access === 'blocked') {
