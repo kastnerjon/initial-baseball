@@ -1,7 +1,7 @@
 import 'server-only';
 import type { createSupabaseOfficialDailyAtomicCompletionStore } from './supabaseOfficialDailyAtomicCompletionStore';
 import { deriveOfficialDailyScorecard } from './deriveOfficialDailyScorecard';
-import type { DailyCompletedAtBat, DailyPublicPuzzle } from '@initial-baseball/shared';
+import type { DailyAtBatResult, DailyCompletedAtBat, DailyPublicPuzzle } from '@initial-baseball/shared';
 import type { DailyProgressionClaims, DailyProgressionTokenCodec } from './dailyProgressionToken';
 import type { DailyRuntimeService } from './dailyRuntimeContracts';
 import type { OfficialDailyAttemptReservation } from './officialDailyAttemptReservation';
@@ -16,7 +16,7 @@ type ProgressionStore = {
   read: (reservation: OfficialDailyAttemptReservation) => Promise<OfficialDailyProgressionSnapshot>;
   advance: (input: {
     reservation: OfficialDailyAttemptReservation; expectedToken: string; nextToken: string;
-    terminalAtBats: DailyCompletedAtBat[]; completed: boolean;
+    terminalAtBats: DailyCompletedAtBat[]; completed: boolean; atBats: DailyAtBatResult[];
   }) => Promise<OfficialDailyProgressionOutcome>;
 };
 
@@ -220,6 +220,10 @@ export function createOfficialDailyCompetitiveCASRuntime(input: {
         } catch { return fail(); }
         return response;
       }
+      // Persist each verified terminal prefix in the same transaction as the
+      // nonfinal progression winner. The existing final writer reconciles it.
+      const scorecard = deriveOfficialDailyScorecard(v.puzzle, nextProof, false);
+      if (!scorecard) return fail();
       let applied;
       try {
         applied = await input.progression.advance({
@@ -227,7 +231,8 @@ export function createOfficialDailyCompetitiveCASRuntime(input: {
           expectedToken,
           nextToken: response.progressionToken,
           terminalAtBats: nextProof.atBats,
-          completed: nextClaims.completed,
+          completed: false,
+          atBats: scorecard.atBats,
         });
       } catch { return fail(); }
       if ((applied.outcome !== 'advanced' && applied.outcome !== 'existing') ||

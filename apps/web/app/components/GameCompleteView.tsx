@@ -1,8 +1,8 @@
 import type { JSX } from 'react';
-import { isDailyPointsRulesetVersion, POINTS_V4_DAILY_RULESET_VERSION, type DailyCompletedAtBat, type DailyPublicPuzzle, type DailyShareResult } from '@initial-baseball/shared';
+import { isDailyPointsRulesetVersion, POINTS_V4_DAILY_RULESET_VERSION, type DailyShareResult } from '@initial-baseball/shared';
 import { PitchResultList } from './PitchResultList';
 import { DailyShareCard } from './DailyShareCard';
-import { DailyNineLeaderboard } from './DailyNineLeaderboard';
+import { DailyNineLeaderboard, type DailyNineLeaderboardProps } from './DailyNineLeaderboard';
 import { formatDailyScorecardPoints, type DailyScorecardAnswers, type DailyScorecardPoints } from '../dailyScorecard';
 import type { DailyNineCompletedComparisonState } from '../useDailyNineCompletedComparison';
 import type { DailyNineScorecardComparisons } from '../useDailyNineScorecardComparisons';
@@ -24,11 +24,7 @@ type GameCompleteViewProps = {
   inningScoreboard?: InningScoreboardProps;
   onResetToday?: () => void;
   practiceOnly?: boolean;
-  leaderboard?: {
-    puzzle: Pick<DailyPublicPuzzle, 'id' | 'puzzleDate' | 'puzzleNumber'>;
-    completedAtBats: DailyCompletedAtBat[];
-    attemptId: string | null;
-  } | undefined;
+  leaderboard?: DailyNineLeaderboardProps | undefined;
 };
 
 export function GameCompleteView({
@@ -105,7 +101,7 @@ export function GameCompleteView({
       />
       {leaderboard === undefined || practiceOnly ? null : (
         <ResultsDisclosure title="Top 10">
-          <DailyNineLeaderboard {...leaderboard} showHeading={false} />
+          <DailyNineLeaderboard key={leaderboard.puzzle.id} {...leaderboard} showHeading={false} />
         </ResultsDisclosure>
       )}
       {shareResult.rulesetVersion === POINTS_V4_DAILY_RULESET_VERSION && !practiceOnly ? (

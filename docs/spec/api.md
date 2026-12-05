@@ -891,3 +891,22 @@ operator reset invalidates stale tickets/leases and retains prior approval evide
 siblings. Already issued readback uses immutable identity and ordered canonical IDs.
 The notification endpoint accepts only a disposable ticket and returns no editorial content.
 See [operator sequence and remaining gates](../../tasks/plans/private-daily-batches.md).
+
+
+## Released official edition comparison reads (competitive gate)
+
+`GET /api/daily/editions/{puzzleId}/comparison/at-bat?date=YYYY-MM-DD&ruleset=points-v4&pitch=1`
+and `GET /api/daily/editions/{puzzleId}/comparison/completed?date=YYYY-MM-DD&ruleset=points-v4`
+reuse the Daily aggregate response schema. The competitive visibility and global comparison-disable
+gates apply before private reads. Exact released ID/date and a valid existing edition-scoped HttpOnly
+attempt credential are required; no start, score or name write occurs. The server derives self-exclusion
+from the authoritative reservation (attempt UUID for pitch rows; official-prefixed completion ID for
+completed rows), never from request parameters. Responses omit the private exclusion ID and use
+private, no-store caching. Practice, primary and Archive beta behavior is unchanged. The completed
+scorecard and live game share the same aggregate hooks. This source change does not enable production
+competition or leaderboard writes; hosted parity and release approval remain required.
+
+
+### Exact-edition official competitive leaderboard (source staged)
+
+`GET /api/daily/editions/{puzzleId}/leaderboard?date=YYYY-MM-DD&ruleset=points-v4` and same-origin HTTPS `POST` to that path with exactly `{date,ruleset,displayName}` require the existing competitive visibility gate, released exact edition/date and valid edition-scoped signed browser credential (including retained signing keys). The service reads the existing reservation only, derives the immutable official completion ID server-side and matches its stored exact ID/date/number/ruleset before naming or personal rank. Active attempts may read Top 10 but cannot submit a name. No new attempt, primary score submission, caller-selected ID, score or answer is accepted. All responses are private/no-store; errors are sanitized; a same-name retry is idempotent and conflicting replacement is 409. Existing primary endpoints continue to reject reserved edition IDs. Shared playing, fresh finish and restored finish use the same optional name/rank display. Practice and Custom are unchanged. No schema or production flag change; hosted isolation and release acceptance remain mandatory.

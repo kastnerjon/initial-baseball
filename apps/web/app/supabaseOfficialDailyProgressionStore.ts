@@ -1,7 +1,9 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { DailyCompletedAtBat } from '@initial-baseball/shared';
+import type { DailyAtBatResult, DailyCompletedAtBat } from '@initial-baseball/shared';
 import type { OfficialDailyAttemptReservation } from './officialDailyAttemptReservation';
+
+import { encodeDailyAtBatResultRow } from './supabaseDailyAtBatResultRowCodec';
 
 const PROOF_PREFIX = 'official-daily-competitive-proof-v1.';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -61,7 +63,7 @@ export function createSupabaseOfficialDailyProgressionStore(client: SupabaseClie
   }
 
   async function rpc(
-    name: 'initialize_official_daily_progression' | 'advance_official_daily_progression',
+    name: 'initialize_official_daily_progression' | 'advance_official_daily_active_results',
     args: Record<string, unknown>,
     reservation: OfficialDailyAttemptReservation,
   ): Promise<OfficialDailyProgressionOutcome> {
@@ -127,15 +129,24 @@ export function createSupabaseOfficialDailyProgressionStore(client: SupabaseClie
       nextToken: string;
       terminalAtBats: DailyCompletedAtBat[];
       completed: boolean;
+      atBats: DailyAtBatResult[];
     }) {
-      const stored = await rpc('advance_official_daily_progression', {
+      // The ninth terminal fact must continue through the existing atomic final writer.
+      if (input.completed || input.atBats.length !== input.terminalAtBats.length ||
+          input.atBats.length > 8 || input.atBats.some((row, index) =>
+            row.attemptId !== input.reservation.attemptId || row.puzzleId !== input.reservation.puzzleId ||
+            row.puzzleDate !== input.reservation.puzzleDate || row.rulesetVersion !== input.reservation.rulesetVersion ||
+            !sameFacts([row.atBat], [input.terminalAtBats[index]!]))) {
+        throw new Error('Private official Daily active result prefix invalid.');
+      }
+      const stored = await rpc('advance_official_daily_active_results', {
         p_puzzle_id: input.reservation.puzzleId,
         p_browser_key_digest: input.reservation.browserKeyDigest,
         p_attempt_id: input.reservation.attemptId,
         p_expected_token: input.expectedToken,
         p_next_token: input.nextToken,
         p_terminal_at_bats: input.terminalAtBats,
-        p_completed: input.completed,
+        p_at_bat_rows: input.atBats.map(encodeDailyAtBatResultRow),
       }, input.reservation);
       if (stored.outcome === 'initialized' ||
         ((stored.outcome === 'advanced' || stored.outcome === 'existing') &&
