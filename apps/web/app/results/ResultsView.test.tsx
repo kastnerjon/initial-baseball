@@ -63,3 +63,11 @@ describe('My Results presentation', () => {
     expect(html).not.toContain('0 /');
   });
 });
+
+it('names the edition and reopens its exact dated scorecard', () => {
+  const puzzleId = 'daily-ed-v1-907f33db-c38f-43c3-8e6b-a3aaf19bbd08';
+  const html = renderToStaticMarkup(<ResultsList history={{ status: 'ready', unreadableRecords: 0,
+    games: [{ ...game, puzzleId, editionTitle: 'Night game' }] }} />);
+  expect(html).toContain('Night game');
+  expect(html).toContain('href="/daily/editions/' + puzzleId + '?date=2026-10-01"');
+});

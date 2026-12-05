@@ -6,7 +6,7 @@ import {
 import {
   createDailyCompletedResultClient, getDailyCompletedResultStorageKey,
 } from './dailyCompletedResultClient';
-import { readBrowserCompletedGameHistory } from './browserCompletedGameHistory';
+import { rememberCompletedEdition, readBrowserCompletedGameHistory } from './browserCompletedGameHistory';
 import { clearSavedDailyGame, getDailyStorageKey } from './dailyLocalStorage';
 import { DEMO_DAILY_PUZZLE } from './mockDailyPuzzle';
 
@@ -146,4 +146,28 @@ describe('read-only completed game history', () => {
     const unavailable = { get length(): number { throw Error('Denied'); }, key: () => null, getItem: () => null };
     expect(readBrowserCompletedGameHistory(unavailable)).toEqual({ status: 'unavailable' });
   });
+});
+
+it('keeps identical-roster editions separate from submissions and repairs history on reopen', () => {
+  const storage = memoryStorage();
+  put(storage);
+  const save = (suffix: string, title: string, completedAtBats = facts) =>
+    rememberCompletedEdition(storage, title, {
+      puzzle: { ...puzzle, id: 'daily-ed-v1-54c90023-0284-48ab-97a3-0e04f6891d0' + suffix },
+      rulesetVersion: POINTS_V4_DAILY_RULESET_VERSION, completedAtBats,
+    });
+  save('1', 'First');
+  save('2', 'Second');
+  save('3', 'Incomplete', facts.slice(0, 8));
+  save('1', 'First');
+  expect(games(storage).games).toHaveLength(3);
+  expect(games(storage).games.filter(g => g.editionTitle).map(g => g.editionTitle).sort()).toEqual(['First', 'Second']);
+  const first = games(storage).games.find(g => g.editionTitle === 'First')!;
+  expect(first.score).toBe(36);
+  storage.setItem(first.key, '{');
+  expect(games(storage).unreadableRecords).toBe(1);
+  save('1', 'First');
+  expect(games(storage).unreadableRecords).toBe(0);
+  storage.setItem(first.key + '/wrong', storage.getItem(first.key)!);
+  expect(games(storage).unreadableRecords).toBe(1);
 });
