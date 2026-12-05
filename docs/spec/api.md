@@ -854,12 +854,19 @@ Fetch Metadata and query path are checked before credential handling.
 The endpoint never accepts an arbitrary network destination or stores
 assistant payloads in an asynchronous database queue.
 
-The seven MCP tools are \`search_official_daily_players\`,
+The nine MCP tools are \`search_official_daily_players\`,
 \`create_official_daily_draft\`, \`lookup_official_daily_draft\`,
 \`preview_official_daily_draft\`, \`revise_official_daily_draft\`,
+\`list_official_daily_drafts\`, \`rename_official_daily_draft\`,
 \`schedule_official_daily_draft\` and \`issue_official_daily_draft\`.
 These use precisely the same existing canonical search, draft validation,
 revision CAS and immutable SQL issuer as first-party editorial services.
+Discovery returns metadata only within a validated date range of at most 31
+calendar dates, with optional title substring, edition and status filters and
+a date/edition continuation cursor (including empty filtered pages). A rename
+requires the exact future draft UUID and revision, uses the existing title CAS,
+and checks title, roster and immutable identity on readback. Rename never
+schedules or issues.
 Create/revise cannot schedule; schedule and issue require distinct owner
 confirmations and exact revisions; issuance additionally requires the
 existing exact-true issuance kill switch. The issue tool returns only
@@ -872,3 +879,15 @@ This is a **source candidate** and not evidence of a connected ChatGPT
 plugin, OAuth authorization-server setup, hosted QA acceptance, production
 permission, editor activation, issued edition or scored play. Existing
 primary Daily gameplay and primary ChatOps paths remain unchanged.
+
+### Private named Daily batch candidate (#666)
+
+Preview only, disabled by default. The batch workflow allows one explicit owner confirmation
+covering both scheduling and irreversible issuance of the exact ordered review. Individual editor
+routes retain separate confirmations. The private database report is authoritative for batch
+processing outcomes. A verified publication is distinct from public availability.
+A changed unfinished draft requires an advanced revision and a new explicit review; the private
+operator reset invalidates stale tickets/leases and retains prior approval evidence and completed
+siblings. Already issued readback uses immutable identity and ordered canonical IDs.
+The notification endpoint accepts only a disposable ticket and returns no editorial content.
+See [operator sequence and remaining gates](../../tasks/plans/private-daily-batches.md).

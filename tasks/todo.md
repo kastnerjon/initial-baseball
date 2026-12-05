@@ -1,5 +1,20 @@
 # Initial Baseball — Current Work
 
+## Active release order — December 4 ET
+
+Follow the acceptance steps at the top of docs/START-HERE.md. Older queues below are historical where inconsistent.
+
+1. Daily first. Review and integrate released edition identity on play. Verify the candidate on isolated QA, including rollback, publication timing and score isolation (#657, #664). Owner requires full gameplay parity. Restore exact-edition comparisons and ranking on play and reload, align history and sharing, and finish permanent primary replay (#589). Production primary scheduling through Dec 16 is confirmed. No production activation without approval.
+2. After observed Daily acceptance, finish private Custom gameplay parity, hosted creator-to-guest acceptance, migration rehearsal and enabled rollback. Obtain separate release approval.
+
+## Active — private named Daily batches (#666)
+
+- [x] Independently review and integrate #712; exact-head and main CI/Preview passed; isolated QA batch migration installed and rollback fixture passed.
+- [x] #713 integrated; hosted QA full 15-edition conversational preparation and issuance passed, exact per-edition readback, retry dispatch zero; protection restored.
+- [ ] Production primary-only admission: review/CI/Preview and isolated QA of scoped claim, then separately authorized production migrations and flag; schedule the owner's confirmed private dates. Retire legacy bearer and temporary QA credential after acceptance.
+- [ ] Plan coordinated primary and Archive migration before production approval. Keep scoring off.
+- Older MCP milestones below are paused. Follow the December batch checkpoint first.
+
 ## Mandatory ChatGPT publication transport — #663 / #666
 
 - [x] #701 default-OFF OAuth consent source independently reviewed and merged main `75c1c350`, CI and source deployment READY; review of #702 subsequently exposed native form Origin=null under no-referrer HTML policy. No OAuth feature enabled.

@@ -4,12 +4,16 @@ on:
     paths:
       - 'supabase/migrations/20261105233000_create_official_daily_editorial_drafts.sql'
       - 'supabase/tests/official_daily_editorial_drafts.sql'
+      - 'supabase/migrations/20261204010000_private_daily_batches.sql'
+      - 'supabase/tests/private_daily_batches.sql'
       - '.github/workflows/official-daily-editorial.yml'
   push:
     branches: [main]
     paths:
       - 'supabase/migrations/20261105233000_create_official_daily_editorial_drafts.sql'
       - 'supabase/tests/official_daily_editorial_drafts.sql'
+      - 'supabase/migrations/20261204010000_private_daily_batches.sql'
+      - 'supabase/tests/private_daily_batches.sql'
       - '.github/workflows/official-daily-editorial.yml'
 permissions:
   contents: read
@@ -43,3 +47,5 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261105221000_create_official_daily_publications.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261105233000_create_official_daily_editorial_drafts.sql
           psql -v ON_ERROR_STOP=1 -f supabase/tests/official_daily_editorial_drafts.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261204010000_private_daily_batches.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/tests/private_daily_batches.sql

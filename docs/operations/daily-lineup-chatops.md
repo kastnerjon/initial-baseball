@@ -1,5 +1,20 @@
 # Daily lineup ChatOps
 
+## December 4 — primary-only production candidate
+
+Do not use legacy shared-queue transport below for new rosters. The primary ticket worker passed
+isolated hosted scheduling QA in #714. Production admission requires exact Vercel production,
+exact production Supabase URL and exact-true `OFFICIAL_DAILY_PRIMARY_BATCH_PRODUCTION_ENABLED`.
+It always uses `claim_primary_daily_batch_item` and cannot claim secondary work. The fixed
+operator-only `private.dispatch_primary_daily_batch_production(batch)` sends only a disposable ticket
+to the existing public production hostname. All three batch migrations must be reviewed and explicitly
+authorized before production installation. After rollout, privately prepare the exact dates/IDs,
+dispatch and read report, show reviewed roster and warnings, approve its displayed digest via
+`private.approve_primary_daily_schedule`, dispatch again and verify every scheduled record. Never
+recreate or overwrite existing dates. Production secondary, scoring and Archive flags remain OFF.
+A rollback disables the production admission flag; do not delete previously scheduled editorial records.
+Legacy credential retirement is separate and must not precede verified replacement.
+
 ## Additional official editions — source-staged, not enabled
 
 Issue #663 tracks the owner's request to manage multiple official Daily editions through ChatGPT. The existing primary-only workflow below is unchanged. The separate edition **server route and editorial service are source-staged**; no additional-edition database/assistant transport is supplied or approved, and this is not evidence of production authorization.
@@ -15,6 +30,10 @@ An HTTP or transport timeout does not prove the write failed. Never issue a diff
 Create retries use the existing date/edition uniqueness and exact-draft recovery; do not change input or create a second edition after a timeout. If the occurrence ID is unknown, use private `lookup` with the exact future date and edition key and verify the full returned identity, revision, status and ordered roster. An existing matching draft is consistent with success but does not prove which concurrent request created it; review the state. A missing or conflicting result, unknown outcome, or failed read requires investigation, not a blind mutation. The lookup and this manual recovery sequence still require independent review and hosted timeout/concurrency acceptance.
 
 Status: operational in production; smoke-tested September 16 and exercised for routine owner-supplied future lineups September 17, 2026.
+
+## Primary transport remediation (December 4, source candidate)
+
+Do not send new real rosters or reusable credentials through legacy pg_net. The reviewed secondary ticket transport passed hosted acceptance; the new primary branch reuses its private storage, claim, dispatch and report, with a separate scheduling approval and atomic insert of an exact domain-constructed scheduled record. It only supports missing future primary dates, not same-day corrections, replacement, publication or Archive. Use QA only until separately authorized production rollout and legacy credential retirement; do not write editorial tables directly. See the private batch plan.
 
 ## Goal
 
@@ -254,3 +273,18 @@ are fixed and sanitized. Real Supabase OAuth client registration, a safe custom 
 resource-audience hook, QA-specific login and callback setup, ingress rate limiting,
 and complete ChatGPT authorization-code/PKCE acceptance remain separate owner-approved
 QA operations. Source deployment is not permission to activate issuing or scoring.
+
+### Conversational secondary lineup discovery and naming
+
+The private MCP catalog searches a bounded inclusive range of at most 31 Pacific
+calendar dates, with optional case-insensitive literal title substring, edition
+number and editorial status. Each metadata-only page scans at most 51 rows and
+returns at most 50. Follow the date/edition cursor until null, even when a title
+filter yields an empty page. Never infer uniqueness from a partial page.
+Resolve an unambiguous occurrence and privately preview its current roster and
+revision before editing. Renaming reuses the existing revision-checked draft
+title service; it preserves the occurrence, date, edition key/number and roster,
+never schedules or issues, and refuses scheduled/issued or past/current drafts.
+Published identities remain immutable. Primary Daily continues to use its
+separate existing operational adapter. This source change does not authorize
+production activation or establish hosted connector acceptance.

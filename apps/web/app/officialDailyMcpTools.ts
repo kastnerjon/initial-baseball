@@ -8,7 +8,9 @@ import { createServerSupabaseClient } from './serverSupabaseClient';
 import { OfficialDailyDraftError, createOfficialDailyEditorialDraft,
   findOfficialDailyEditorialDraftForRecovery, parseOfficialDailyDraftInput,
   readOfficialDailyEditorialDraftPreview, replaceOfficialDailyEditorialDraftRoster,
-  scheduleOfficialDailyEditorialDraft } from './serverOfficialDailyEditorialDrafts';
+  renameOfficialDailyEditorialDraft, scheduleOfficialDailyEditorialDraft } from './serverOfficialDailyEditorialDrafts';
+import { parseCustomLineupTitle } from '@initial-baseball/shared';
+import { OfficialDailyEditorialCatalogError, searchPrivateOfficialDailyEditorialDrafts } from './serverOfficialDailyEditorialCatalog';
 import { OfficialDailyIssueError, issuePrivateOfficialDaily } from './serverOfficialDailyIssuance';
 
 const uuid = z.uuid();
@@ -33,6 +35,7 @@ async function safe(work: () => Promise<unknown>): Promise<ToolContent> {
   try { return result(await work()); }
   catch (error) {
     const kind = error instanceof OfficialDailyDraftError || error instanceof OfficialDailyIssueError
+      || error instanceof OfficialDailyEditorialCatalogError
       ? error.kind : 'unavailable';
     return { content: [{ type: 'text', text: JSON.stringify({ error: kind }) }], isError: true };
   }
@@ -70,6 +73,17 @@ export function createOfficialDailyMcpServer(
   }, async ({ query }) => safe(async () => ({
     results: services.search(services.createClient(), query),
   })));
+
+  server.registerTool('list_official_daily_drafts', {
+    description: 'Privately discover secondary lineups by date range (up to 31 calendar days), title substring, edition or status. Follow every nextCursor even if the current page has no matches. Do not guess between ambiguous names; preview the exact occurrence before editing.',
+    inputSchema: z.strictObject({
+      fromDate: date, toDate: date, title: z.string().trim().min(1).max(120).optional(),
+      status: z.enum(['draft', 'scheduled', 'issued']).optional(),
+      editionNumber: z.number().int().min(2).max(2147483647).optional(),
+      cursor: z.strictObject({ puzzleDate: date, editionNumber: z.number().int().min(2).max(2147483647) }).optional(),
+    }),
+    annotations: { readOnlyHint: true },
+  }, async input => safe(async () => searchPrivateOfficialDailyEditorialDrafts(services.createClient(), input)));
 
   server.registerTool('create_official_daily_draft', {
     description: 'Create private future-date secondary nine-player draft; does not schedule or publish.',
@@ -118,6 +132,30 @@ export function createOfficialDailyMcpServer(
         || draft.selections.length !== canonicalPlayerIds.length
         || !draft.selections.every((item, i) => item.slot === i + 1
           && item.canonicalPlayerId === canonicalPlayerIds[i]))
+      throw new OfficialDailyDraftError('conflict');
+    return { result: saved, draft };
+  }));
+
+  server.registerTool('rename_official_daily_draft', {
+    description: 'Rename an unscheduled future draft only; preview exact occurrence and revision before changing. Does not schedule or change its roster or edition identity.',
+    inputSchema: revInput.extend({ title: z.string().trim().min(1).max(120) }),
+  }, async ({ occurrenceId, expectedRevision, title }) => safe(async () => {
+    const parsed = parseCustomLineupTitle(title);
+    if (!parsed.ok) throw new OfficialDailyDraftError('invalid');
+    const client = services.createClient();
+    const before = await readOfficialDailyEditorialDraftPreview(client, occurrenceId);
+    if (before.occurrenceId !== occurrenceId || before.status !== 'draft' || before.revision !== expectedRevision)
+      throw new OfficialDailyDraftError('conflict');
+    const saved = await renameOfficialDailyEditorialDraft(client, occurrenceId, expectedRevision, parsed.title, actorId);
+    const draft = await readOfficialDailyEditorialDraftPreview(client, occurrenceId);
+    if (saved.occurrenceId !== occurrenceId || saved.revision !== expectedRevision + 1
+        || draft.occurrenceId !== occurrenceId || draft.puzzleDate !== before.puzzleDate
+        || draft.puzzleNumber !== before.puzzleNumber
+        || draft.editionKey !== before.editionKey || draft.editionNumber !== before.editionNumber
+        || draft.status !== 'draft' || draft.revision !== saved.revision || draft.title !== parsed.title
+        || draft.selections.length !== before.selections.length
+        || !draft.selections.every((item, i) => item.slot === before.selections[i]?.slot
+          && item.canonicalPlayerId === before.selections[i]?.canonicalPlayerId))
       throw new OfficialDailyDraftError('conflict');
     return { result: saved, draft };
   }));

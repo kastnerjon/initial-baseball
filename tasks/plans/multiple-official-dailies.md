@@ -1,6 +1,10 @@
 # Multiple official Daily Lineups and private Custom launch
 Approved November 5, 2026. The windows below are estimates from a November 9 planning baseline. Release depends on verified behavior.
 
+## December 4 decision on feature parity
+
+Use the live primary Daily as the reference from first pitch through results, sharing and reopening. Extra Dailies must include equivalent comparisons and history at launch. Apply the same standard to private Custom friend play. Preserve different lineup lengths, strike rules, access and score eligibility where applicable. Never pool editions or expose private games. Test fresh completion and restored completion side by side. The release checklist is at the top of docs/START-HERE.md.
+
 ## November 19 decision on scored archive play
 
 Players can start or resume any released official edition from its archive entry. Record the score once against that edition regardless of the play date. The Pacific release date controls first availability. Returning players with the same browser credential can resume their signed progress and revisit their completed scorecard. Future editions remain closed.

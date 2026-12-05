@@ -331,6 +331,7 @@ export async function replaceOfficialDailyEditorialDraftPlayer(
 /** Find an exact future edition for private recovery after a lost create response. */
 export async function findOfficialDailyEditorialDraftForRecovery(
   client: SupabaseClient, puzzleDate: unknown, editionKey: unknown, now: Date = new Date(),
+  expectedCreator?: string,
 ) {
   if (!Number.isFinite(now.getTime()) || !validDate(puzzleDate)
       || puzzleDate <= getPacificDailyDateString(now) || typeof editionKey !== 'string'
@@ -342,6 +343,9 @@ export async function findOfficialDailyEditorialDraftForRecovery(
     if (found.data === null) return null;
     const draft = readDraft(found.data);
     if (draft.puzzle_date !== puzzleDate || draft.edition_key !== editionKey) unavailable();
+    if (expectedCreator !== undefined && draft.created_by !== expectedCreator) {
+      throw new OfficialDailyDraftError('conflict');
+    }
     const preview = await readOfficialDailyEditorialDraftPreview(client, draft.occurrence_id, now);
     if (preview.puzzleDate !== puzzleDate || preview.editionKey !== editionKey) unavailable();
     return preview;

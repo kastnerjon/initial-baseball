@@ -9,8 +9,13 @@ vi.mock('./serverOfficialDailyEditorialDrafts', () => {
   return { OfficialDailyDraftError,
     createOfficialDailyEditorialDraft: vi.fn(), findOfficialDailyEditorialDraftForRecovery: vi.fn(),
     parseOfficialDailyDraftInput: vi.fn(), readOfficialDailyEditorialDraftPreview: vi.fn(),
-    replaceOfficialDailyEditorialDraftRoster: vi.fn(), scheduleOfficialDailyEditorialDraft: vi.fn() };
+    replaceOfficialDailyEditorialDraftRoster: vi.fn(), renameOfficialDailyEditorialDraft: vi.fn(), scheduleOfficialDailyEditorialDraft: vi.fn() };
 });
+vi.mock('./serverOfficialDailyEditorialCatalog', () => ({
+  OfficialDailyEditorialCatalogError: class extends Error {},
+  searchPrivateOfficialDailyEditorialDrafts: vi.fn(),
+}));
+import { searchPrivateOfficialDailyEditorialDrafts } from './serverOfficialDailyEditorialCatalog';
 vi.mock('./serverOfficialDailyIssuance', () => {
   class OfficialDailyIssueError extends Error {
     constructor(readonly kind: string) { super('private future clues must not leak'); }
@@ -21,7 +26,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { createOfficialDailyMcpServer, type OfficialDailyMcpServices } from './officialDailyMcpTools';
 import { createOfficialDailyEditorialDraft, findOfficialDailyEditorialDraftForRecovery,
   parseOfficialDailyDraftInput, readOfficialDailyEditorialDraftPreview,
-  replaceOfficialDailyEditorialDraftRoster, scheduleOfficialDailyEditorialDraft,
+  replaceOfficialDailyEditorialDraftRoster, renameOfficialDailyEditorialDraft, scheduleOfficialDailyEditorialDraft,
   OfficialDailyDraftError } from './serverOfficialDailyEditorialDrafts';
 import { issuePrivateOfficialDaily, OfficialDailyIssueError } from './serverOfficialDailyIssuance';
 
@@ -64,11 +69,13 @@ beforeEach(() => {
 });
 afterEach(() => { vi.clearAllMocks(); vi.unstubAllEnvs(); });
 describe('real MCP protocol for private secondary publishing', () => {
-  it('advertises 7 separate tools, not one unsafe multi-action publisher', async () => {
+  it('advertises 9 separate tools, not one unsafe multi-action publisher', async () => {
     const x = await send('tools/list', {});
     expect(x.status).toBe(200);
     const names = x.body.result.tools.map((t: { name: string }) => t.name);
-    expect(names).toHaveLength(7);
+    expect(names).toHaveLength(9);
+    expect(names).toContain('list_official_daily_drafts');
+    expect(names).toContain('rename_official_daily_draft');
     expect(names).toContain('schedule_official_daily_draft');
     expect(names).toContain('issue_official_daily_draft');
   });
@@ -91,6 +98,37 @@ describe('real MCP protocol for private secondary publishing', () => {
     const x = await call('lookup_official_daily_draft', { puzzleDate: draft.puzzleDate, editionKey: draft.editionKey });
     expect(x.body.result.content[0].text).toContain(id);
     expect(createOfficialDailyEditorialDraft).not.toHaveBeenCalled();
+  });
+  it('discovers matching metadata and preserves an empty-page continuation', async () => {
+    const cursor = { puzzleDate: draft.puzzleDate, editionNumber: 2 };
+    vi.mocked(searchPrivateOfficialDailyEditorialDrafts).mockResolvedValueOnce({ editions: [], nextCursor: cursor });
+    const input = { fromDate: draft.puzzleDate, toDate: draft.puzzleDate, title: 'Mets' };
+    const x = await call('list_official_daily_drafts', input);
+    expect(JSON.parse(x.body.result.content[0].text)).toEqual({ editions: [], nextCursor: cursor });
+    expect(searchPrivateOfficialDailyEditorialDrafts).toHaveBeenCalledWith(expect.anything(), input);
+    expect(createOfficialDailyEditorialDraft).not.toHaveBeenCalled();
+  });
+  it('renames only the exact draft revision without changing roster or identity', async () => {
+    vi.mocked(renameOfficialDailyEditorialDraft).mockResolvedValueOnce({ status: 'renamed', occurrenceId: id, revision: 1 });
+    vi.mocked(readOfficialDailyEditorialDraftPreview).mockResolvedValueOnce({
+      ...state, puzzleNumber: 225, canSchedule: true, selections: selections.map(item => ({ ...item, displayName: 'Test' })),
+    }).mockResolvedValueOnce({
+      ...state, puzzleNumber: 225, title: 'Mets Legends', revision: 1, canSchedule: true,
+      selections: selections.map(item => ({ ...item, displayName: 'Test' })),
+    });
+    const x = await call('rename_official_daily_draft', { occurrenceId: id, expectedRevision: 0, title: 'Mets Legends' });
+    expect(JSON.parse(x.body.result.content[0].text).draft.title).toBe('Mets Legends');
+    expect(renameOfficialDailyEditorialDraft).toHaveBeenCalledWith(expect.anything(), id, 0, 'Mets Legends', 'mcp:reviewer');
+    expect(scheduleOfficialDailyEditorialDraft).not.toHaveBeenCalled();
+    const stale = await call('rename_official_daily_draft', { occurrenceId: id, expectedRevision: 8, title: 'Other' });
+    expect(stale.body.result.isError).toBe(true);
+    expect(renameOfficialDailyEditorialDraft).toHaveBeenCalledTimes(1);
+  });
+  it('fails closed on a mismatched rename readback', async () => {
+    vi.mocked(renameOfficialDailyEditorialDraft).mockResolvedValueOnce({ status: 'renamed', occurrenceId: id, revision: 1 });
+    const x = await call('rename_official_daily_draft', { occurrenceId: id, expectedRevision: 0, title: 'Mets Legends' });
+    expect(x.body.result.isError).toBe(true);
+    expect(issuePrivateOfficialDaily).not.toHaveBeenCalled();
   });
   it('requires explicit confirmed:true and exact revision for schedule and issue', async () => {
     for (const name of ['schedule_official_daily_draft', 'issue_official_daily_draft']) {
