@@ -3,7 +3,7 @@
 ## December 5 — finish Multiple Dailies
 
 1. #725 integrated, matching protected QA READY; #726 integrated and main CI SUCCESS. Execute fresh/restored hosted play, comparisons, ranks, history, sharing, recovery and rollover in #657 with existing authenticated access.
-2. Continue #589: prove opt-in immutable seal persistence with the disposable native PostgreSQL candidate and exact-head independent review; generate reviewed additive migration only after proof. Then implement date-scoped rollover/live read boundary, authorized caller and exact-cohort Archive replay. Preserve existing unsealed schedules and correction behavior. Historical provenance and older rules remain separate gates.
+2. Continue #589: #727 independently proved opt-in immutable seal persistence. Verify the actual CLI-generated additive migration in final-head CI and independent review, then install in isolated QA only and verify effective permissions and rollback. Then implement date-scoped rollover/live read boundary, authorized caller and exact-cohort Archive replay. Preserve existing unsealed schedules and correction behavior. Historical provenance and older rules remain separate gates.
 3. Preserve all production gates and full parity. Private Custom follows.
 4. Approved [unified lineup experience](../docs/product/daily-inning-blueprint.md#december-5--approved-unified-lineup-experience): one shared game, single-screen normal play and optional expansion, Today/Discover/Create/My Baseball, one library for public official/community lineups. Plan a coherent shared UX slice at a safe integration boundary, not a competing Daily release stream. Public Custom discovery remains separately gated.
 
