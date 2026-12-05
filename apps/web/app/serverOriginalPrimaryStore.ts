@@ -1,29 +1,76 @@
 import 'server-only';
 import { isDeepStrictEqual } from 'node:util';
+import { validateIssuedDailyCalendarDate } from '@initial-baseball/daily';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { DailyPuzzle } from '@initial-baseball/shared';
-import { captureOriginalPrimary } from './serverOriginalPrimarySnapshot';
+import { getPacificDailyDateString } from './getPacificDailyDateString';
+import {
+  captureOriginalPrimary, verifyOriginalPrimarySnapshot, type OriginalPrimarySnapshot,
+} from './serverOriginalPrimarySnapshot';
 
-/** Private staging only. Supply an authorized future schedule and its reviewed revision. */
+const table = 'original_primary_snapshots';
+const columns = 'puzzle_id,puzzle_date,puzzle_number,ruleset_version,editorial_revision,clue_snapshot,issued_at';
+const unavailable = () => new Error('Unable to verify original Daily issuance.');
+type StoredOriginalPrimary = OriginalPrimarySnapshot & Readonly<{ editorialRevision: number; issuedAt: string }>;
+const validRevision = (value: unknown): value is number =>
+  typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= 2147483647;
+
+function decode(value: unknown, date: string): StoredOriginalPrimary {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw unavailable();
+  const row = value as Record<string, unknown>;
+  if (typeof row.puzzle_id !== 'string' || row.puzzle_date !== date ||
+      typeof row.puzzle_number !== 'number' || !Number.isSafeInteger(row.puzzle_number) ||
+      typeof row.ruleset_version !== 'string' || !validRevision(row.editorial_revision) ||
+      typeof row.issued_at !== 'string' || !/T.*(?:Z|[+-]\d{2}:\d{2})$/.test(row.issued_at) ||
+      !Number.isFinite(Date.parse(row.issued_at)) ||
+      getPacificDailyDateString(new Date(row.issued_at)) >= date) throw unavailable();
+  const cohort = { puzzleId: row.puzzle_id, puzzleDate: date,
+    puzzleNumber: row.puzzle_number, rulesetVersion: row.ruleset_version };
+  return {
+    ...verifyOriginalPrimarySnapshot({
+      ...cohort, clueSnapshot: row.clue_snapshot as OriginalPrimarySnapshot['clueSnapshot'],
+    }, cohort),
+    editorialRevision: row.editorial_revision, issuedAt: row.issued_at,
+  };
+}
+
+/** Private staging readback only; not evidence of authorization to serve a live or archived puzzle. */
+export async function readOriginalPrimary(client: SupabaseClient, date: string): Promise<StoredOriginalPrimary | null> {
+  try {
+    validateIssuedDailyCalendarDate(date);
+    const { data, error } = await client.from(table).select(columns).eq('puzzle_date', date).maybeSingle();
+    if (error) throw unavailable();
+    return data === null ? null : decode(data, date);
+  } catch { throw unavailable(); }
+}
+
+/** Supply the originally authorized scheduled puzzle and its reviewed revision, not a regenerated candidate. */
 export async function storeOriginalPrimary(client: SupabaseClient, puzzle: DailyPuzzle,
   rulesetVersion: string, editorialRevision: number) {
   try {
-    if (puzzle.status !== 'scheduled' || !Number.isSafeInteger(editorialRevision) || editorialRevision < 0) {
-      throw new Error();
-    }
+    if (puzzle.status !== 'scheduled' || !validRevision(editorialRevision)) throw unavailable();
     const snapshot = captureOriginalPrimary(puzzle, rulesetVersion);
+    const matches = (stored: StoredOriginalPrimary) => isDeepStrictEqual({
+      puzzleId: stored.puzzleId, puzzleDate: stored.puzzleDate, puzzleNumber: stored.puzzleNumber,
+      rulesetVersion: stored.rulesetVersion, clueSnapshot: stored.clueSnapshot,
+    }, snapshot) && stored.editorialRevision === editorialRevision;
+
+    // The BEFORE INSERT guard checks current date and revision before uniqueness.
+    // Read the immutable receipt first, so retries do not depend on mutable editorial state.
+    const existing = await readOriginalPrimary(client, snapshot.puzzleDate);
+    if (existing) return matches(existing) ? 'existing' as const : 'conflict' as const;
+
     const row = {
       puzzle_id: snapshot.puzzleId, puzzle_date: snapshot.puzzleDate,
       puzzle_number: snapshot.puzzleNumber, ruleset_version: snapshot.rulesetVersion,
       editorial_revision: editorialRevision, clue_snapshot: snapshot.clueSnapshot,
     };
-    const table = client.from('original_primary_snapshots');
-    const columns = Object.keys(row).join(',');
-    const inserted = await table.insert(row).select(columns).single();
-    if (!inserted.error && isDeepStrictEqual(inserted.data, row)) return 'created' as const;
-    if (inserted.error?.code !== '23505') throw new Error();
-    const existing = await table.select(columns).eq('puzzle_date', puzzle.puzzleDate).single();
-    if (existing.error) throw new Error();
-    return isDeepStrictEqual(existing.data, row) ? 'existing' as const : 'conflict' as const;
-  } catch { throw new Error('Unable to verify original Daily issuance.'); }
+    try {
+      const inserted = await client.from(table).insert(row).select(columns).single();
+      if (!inserted.error && matches(decode(inserted.data, snapshot.puzzleDate))) return 'created' as const;
+    } catch { /* An ambiguous response may have committed. Reconcile once, never blindly retry insertion. */ }
+    const recovered = await readOriginalPrimary(client, snapshot.puzzleDate);
+    if (!recovered) throw unavailable();
+    return matches(recovered) ? 'existing' as const : 'conflict' as const;
+  } catch { throw unavailable(); }
 }
