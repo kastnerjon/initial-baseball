@@ -1,4 +1,6 @@
 import React, { type JSX } from 'react';
+import { readReleasedOfficialDailyTitle } from '../../../serverOfficialDailyEditionCatalog';
+import { createServerSupabaseClient } from '../../../serverSupabaseClient';
 import { notFound } from 'next/navigation';
 import { isOfficialDailyArchiveVisible } from '../../../serverOfficialDailyArchiveSection';
 import { isOfficialDailyOccurrenceId, validateIssuedDailyCalendarDate } from '@initial-baseball/daily/official-edition-identity';
@@ -43,9 +45,12 @@ export default async function OfficialDailyPracticePage({
   const date = query.date;
   try { validateIssuedDailyCalendarDate(date); } catch { notFound(); }
 
-  const competitivePreview = isOfficialDailyEditionCompetitiveVisible();
+  const title = await readReleasedOfficialDailyTitle(createServerSupabaseClient(), puzzleId, date);
+  if (title === null) notFound();
+
+  const competitive = isOfficialDailyEditionCompetitiveVisible();
   let bootstrap = null;
-  if (!competitivePreview) {
+  if (!competitive) {
     try {
       bootstrap = validateOfficialDailyEditionBootstrap(
         await createServerOfficialDailyEditionRuntime(puzzleId).getBootstrap(date), puzzleId, date,
@@ -61,9 +66,9 @@ export default async function OfficialDailyPracticePage({
       <section className="daily-card">
         <header className="daily-masthead">
           <div>
-            <p className="eyebrow">Initial Baseball · Official Daily</p>
-            <h1>Daily Nine</h1>
-            <p className="daily-deck">{date} · {competitivePreview ? 'Competitive Daily' : 'Practice — scores are not submitted'}</p>
+            <p className="eyebrow">Initial Baseball · Official Daily Nine</p>
+            <h1 style={{ overflowWrap: 'anywhere' }}>{title}</h1>
+            <p className="daily-deck">{date} · {competitive ? 'Competitive Daily' : 'Practice — scores are not submitted'}</p>
           </div>
           <DailyHowToDialog
             key={`${puzzleId}:${ruleset}`}

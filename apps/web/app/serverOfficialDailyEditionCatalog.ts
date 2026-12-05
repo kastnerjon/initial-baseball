@@ -212,3 +212,22 @@ export async function listPrivateOfficialDailyArchivePage(
     throw new OfficialDailyCatalogError('unavailable');
   }
 }
+
+/** Resolve a shared link independently of chooser pagination. Never trust a URL title. */
+export async function readReleasedOfficialDailyTitle(
+  client: SupabaseClient, puzzleId: string, puzzleDate: string, now = new Date(),
+): Promise<string | null> {
+  parseQuery({ puzzleDate });
+  if (!puzzleId.startsWith(PREFIX) || !isOfficialDailyOccurrenceId(puzzleId.slice(PREFIX.length))
+      || puzzleDate > getPacificDailyDateString(now)) return null;
+  try {
+    const { data, error } = await client.from(TABLE).select(COLUMNS)
+      .eq('puzzle_id', puzzleId).eq('puzzle_date', puzzleDate).limit(1);
+    if (error || !Array.isArray(data)) throw new OfficialDailyCatalogError('unavailable');
+    if (data.length === 0) return null;
+    const edition = parseRow(data[0], puzzleDate);
+    return edition.puzzleId === puzzleId ? edition.title : null;
+  } catch {
+    throw new OfficialDailyCatalogError('unavailable');
+  }
+}
