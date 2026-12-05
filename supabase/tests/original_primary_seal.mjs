@@ -1,10 +1,11 @@
-// Disposable native PostgreSQL only; run using pg_virtualenv in the CI runner.
+// Actual sealing migration against disposable native PostgreSQL only; run using pg_virtualenv.
 // Never point at hosted QA or production. No secrets or network clients needed.
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { readFileSync, readdirSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
+import { testPostgrest } from './original_primary_seal_postgrest.mjs';
 
 assert.equal(process.env.IB_DISPOSABLE_SEAL_PROOF, '1');
 assert.ok(process.env.PGHOST === 'localhost' || process.env.PGHOST === '127.0.0.1'
@@ -27,11 +28,28 @@ for (const f of readdirSync(new URL('migrations/',root)).sort().filter(f => vers
   file(new URL('migrations/' + f, root));
 // Reproduce broad table grants actually found in isolated QA before installing proof.
 q('grant all on public.daily_editorial_puzzles to service_role');
-file(new URL('tests/fixtures/original_primary_seal_candidate.sql', root));
+const migration = new URL('migrations/20261205210921_seal_original_primary.sql', root);
+const install = () => execFileSync('psql', [...args, '--single-transaction', '-f', migration.pathname], { encoding: 'utf8' });
+// A grant inherited through another role must abort the whole installation.
+q('create role unexpected_editorial_grant; grant truncate on public.daily_editorial_puzzles to unexpected_editorial_grant; grant unexpected_editorial_grant to service_role');
+assert.throws(install, error => error.stderr?.toString().includes('Unexpected inherited editorial privileges'));
+assert.equal(q("select count(*) from information_schema.columns where table_schema='public' and table_name='daily_editorial_puzzles' and column_name='sealed_snapshot_date'"), '0');
+assert.equal(q("select to_regprocedure('public.seal_original_primary(date,integer,text,integer,jsonb,text)') is null"), 't');
+for (const permission of ['UPDATE','TRUNCATE','TRIGGER']) assert.equal(q("select has_table_privilege('service_role','public.daily_editorial_puzzles','"+permission+"')"), 't');
+q('revoke unexpected_editorial_grant from service_role; revoke truncate on public.daily_editorial_puzzles from unexpected_editorial_grant; drop role unexpected_editorial_grant');
+install();
 assert.equal(q("select has_function_privilege('anon','public.seal_original_primary(date,integer,text,integer,jsonb,text)','execute') or has_function_privilege('authenticated','public.seal_original_primary(date,integer,text,integer,jsonb,text)','execute') or has_column_privilege('service_role','public.daily_editorial_puzzles','sealed_snapshot_date','update') or has_table_privilege('service_role','public.daily_editorial_puzzles','truncate') or has_table_privilege('service_role','public.daily_editorial_puzzles','trigger')"), 'f');
 assert.equal(q("select has_function_privilege('service_role','public.seal_original_primary(date,integer,text,integer,jsonb,text)','execute') and has_column_privilege('service_role','public.daily_editorial_puzzles','selections','update')"), 't');
 
-// Re-run the existing schedule and snapshot rollback contracts against the candidate schema.
+// Actual role-level ACL checks, not only metadata: no clue or editorial reads or RPC invocation.
+for (const role of ['anon','authenticated']) {
+  for (const table of ['daily_editorial_puzzles','original_primary_snapshots']) {
+    assert.throws(() => q('set role '+role+'; select * from public.'+table), e => e.stderr?.toString().includes('permission denied'));
+  }
+  assert.throws(() => q("set role "+role+"; select public.seal_original_primary(null,null,null,null,null,null)"), e => e.stderr?.toString().includes('permission denied'));
+}
+for (const operation of ['update public.original_primary_snapshots set editorial_revision=1','delete from public.original_primary_snapshots','truncate public.original_primary_snapshots']) denied(operation,'permission denied');
+// Re-run the existing schedule and snapshot rollback contracts against the installed schema.
 file(new URL('tests/primary_daily_batch_schedule.sql', root));
 file(new URL('tests/original_primary_snapshots.sql', root));
 assert.equal(q('select count(*) from public.original_primary_snapshots'), '0');
@@ -58,6 +76,7 @@ assert.equal(inspect(8), '');
 q("set role service_role; insert into public.original_primary_snapshots(puzzle_date,puzzle_number,puzzle_id,ruleset_version,editorial_revision,clue_snapshot) values ('"+date(1)+"',"+num(1)+",'"+id(1)+"','points-v4',0,'"+clues+"')");
 assert.equal(q('set role service_role; '+edit(1)), '1');
 assert.equal(inspect(1), '1:unsealed');
+assert.equal(q("set role service_role; select id||':'||revision from public.daily_editorial_puzzles where puzzle_date='"+date(1)+"'"), 'daily-'+date(1)+'-v1:1');
 assert.equal(runSeal(1), 'conflict');
 // Staged receipts must satisfy the same canonical editorial identity as fresh inserts.
 q("set role service_role; insert into public.original_primary_snapshots(puzzle_date,puzzle_number,puzzle_id,ruleset_version,editorial_revision,clue_snapshot) values ('"+date(9)+"',"+num(9)+",'"+id(9)+"','points-v4',0,'"+clues+"')");
@@ -164,4 +183,6 @@ try {
 } finally {
   for(const child of children)if(child.exitCode===null)child.kill();
 }
+assert.ok(process.env.IB_SEAL_POSTGREST_BIN, 'Require pinned disposable PostgREST binary');
+await testPostgrest(q,process.env.IB_SEAL_POSTGREST_BIN);
 console.log('Original primary seal proof PASS: permissions, legacy compatibility, immutability, rollback, two race orders, stale RR and identical retry.');

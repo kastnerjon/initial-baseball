@@ -1,4 +1,36 @@
--- DISPOSABLE POSTGRESQL PROOF ONLY. Not an installable migration or release authorization.
+-- Run as the existing table owner in a single migration transaction.
+-- Refuse unexpected ownership, RLS or inherited receipt privileges before changing ACLs.
+do $$
+declare t regclass; r text;
+begin
+  foreach t in array array['public.daily_editorial_puzzles'::regclass,
+                           'public.original_primary_snapshots'::regclass] loop
+    if not exists (select 1 from pg_class where oid=t
+      and relowner=(select oid from pg_roles where rolname=current_user)
+      and relrowsecurity)
+    then raise exception 'Unexpected original primary table owner or RLS: %', t; end if;
+    foreach r in array array['anon','authenticated','service_role'] loop
+      if pg_has_role(r,current_user,'MEMBER')
+        or exists (select 1 from pg_roles where rolname=r and rolsuper)
+      then raise exception 'Unexpected privileged role: %', r; end if;
+    end loop;
+    foreach r in array array['anon','authenticated'] loop
+      if has_table_privilege(r,t,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+        or has_any_column_privilege(r,t,'SELECT,INSERT,UPDATE,REFERENCES')
+      then raise exception 'Unexpected public editorial privileges: % %', r,t; end if;
+    end loop;
+  end loop;
+  if not has_table_privilege('service_role','public.original_primary_snapshots','SELECT')
+    or has_table_privilege('service_role','public.original_primary_snapshots','INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+    or has_any_column_privilege('service_role','public.original_primary_snapshots','UPDATE,REFERENCES')
+    or has_column_privilege('service_role','public.original_primary_snapshots','issued_at','INSERT')
+  then raise exception 'Unexpected original primary receipt privileges'; end if;
+  if not has_table_privilege('service_role','public.daily_editorial_puzzles','SELECT')
+    or not has_table_privilege('service_role','public.daily_editorial_puzzles','INSERT')
+  then raise exception 'Missing existing editorial privileges'; end if;
+end $$;
+
+-- Additive private original-primary sealing. No live caller or release authorization.
 -- Existing staged receipts and editorial rows are deliberately not backfilled.
 alter table public.daily_editorial_puzzles
   add column sealed_snapshot_date date references public.original_primary_snapshots(puzzle_date)
@@ -7,7 +39,7 @@ alter table public.daily_editorial_puzzles
     (sealed_snapshot_date is null or sealed_snapshot_date = puzzle_date);
 
 -- Preserve the former editorial update surface, but require the explicit seal RPC
--- to set the new column. This must be rechecked against installed grants before migration.
+-- to set the new column. Installation checks the effective grants below.
 -- TRUNCATE is not MVCC-safe; a trigger reading sealed rows under an older snapshot
 -- cannot reliably protect them. No application workflow requires this destructive privilege.
 revoke update, truncate, trigger on public.daily_editorial_puzzles from service_role;
@@ -80,7 +112,7 @@ on public.daily_editorial_puzzles for each row execute function public.guard_sea
 
 -- Narrow privileged boundary: only this RPC may set the marker via service_role.
 -- Trusted server must validate full clue payload, compute ID and obtain explicit
--- editorial approval before invocation. No caller exists in this proof.
+-- editorial approval before invocation. No application caller exists in this migration.
 create function public.seal_original_primary(p_date date,p_number integer,p_id text,
   p_revision integer,p_clues jsonb,p_actor text) returns text
 language plpgsql security definer set search_path = '' as $$
@@ -120,3 +152,38 @@ end $$;
 revoke all on function public.seal_original_primary(date,integer,text,integer,jsonb,text)
   from public,anon,authenticated,service_role;
 grant execute on function public.seal_original_primary(date,integer,text,integer,jsonb,text) to service_role;
+
+-- Effective postconditions, including inherited grants and the new RPC boundary.
+do $$
+declare c text; r text; t regclass;
+begin
+  foreach c in array array['id','puzzle_date','puzzle_number','version','revision','status',
+    'lineup_contract_version','selections','created_at','created_by','updated_at','updated_by',
+    'scheduled_at','scheduled_by','published_at','published_by','archived_at','archived_by'] loop
+    if not has_column_privilege('service_role','public.daily_editorial_puzzles',c,'UPDATE')
+    then raise exception 'Missing legacy editorial update privilege: %',c; end if;
+  end loop;
+  foreach c in array array['puzzle_date','puzzle_number','puzzle_id','ruleset_version','editorial_revision','clue_snapshot'] loop
+    if not has_column_privilege('service_role','public.original_primary_snapshots',c,'INSERT')
+    then raise exception 'Missing staging insert privilege: %',c; end if;
+  end loop;
+  foreach t in array array['public.daily_editorial_puzzles'::regclass,
+                           'public.original_primary_snapshots'::regclass] loop
+    foreach r in array array['anon','authenticated'] loop
+      if has_table_privilege(r,t,'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER')
+        or has_any_column_privilege(r,t,'SELECT,INSERT,UPDATE,REFERENCES')
+      then raise exception 'Unexpected public original primary privileges: % %', r,t; end if;
+    end loop;
+  end loop;
+  foreach r in array array['anon','authenticated','service_role'] loop
+    if has_function_privilege(r,'public.guard_sealed_original_primary_editorial()','EXECUTE')
+    then raise exception 'Unexpected seal guard execution privilege: %',r; end if;
+  end loop;
+  if not has_function_privilege('service_role','public.seal_original_primary(date,integer,text,integer,jsonb,text)','EXECUTE')
+    or has_function_privilege('anon','public.seal_original_primary(date,integer,text,integer,jsonb,text)','EXECUTE')
+    or has_function_privilege('authenticated','public.seal_original_primary(date,integer,text,integer,jsonb,text)','EXECUTE')
+  then raise exception 'Unexpected seal RPC execution privileges'; end if;
+  if not exists (select 1 from pg_proc where oid='public.seal_original_primary(date,integer,text,integer,jsonb,text)'::regprocedure
+    and prosecdef and proowner=(select oid from pg_roles where rolname=current_user))
+  then raise exception 'Unexpected seal RPC ownership'; end if;
+end $$;
