@@ -9,6 +9,9 @@ const mocks = vi.hoisted(() => ({
   scorecard: vi.fn(),
   bootstrap: vi.fn(),
   lock: vi.fn(),
+  complete: vi.fn(),
+  scorecardComparison: vi.fn(),
+  finalComparison: vi.fn(),
 }));
 vi.mock('../officialDailyCompetitiveHttpTransport', () => ({
   createOfficialDailyCompetitiveHttpTransport: () => ({
@@ -29,6 +32,31 @@ vi.mock('./DailyInningGame', () => ({
   }) => React.createElement('button', {
     type: 'button', onClick: onCompetitiveActionFailure,
   }, 'Simulate competitive action failure'),
+}));
+
+vi.mock('../dailyCompletedShareResult', () => ({ createCompletedDailyShareResult: () => ({}) }));
+vi.mock('@initial-baseball/engine', async importOriginal => ({
+  ...await importOriginal<typeof import('@initial-baseball/engine')>(),
+  formatDailyShareText: () => 'share',
+}));
+vi.mock('../useDailyNineCompletedComparison', () => ({
+  createDailyNineCompletedComparisonInput: (input: unknown) => input,
+  useDailyNineCompletedComparison: (input: unknown) => {
+    mocks.finalComparison(input);
+    return { state: { status: 'success' } };
+  },
+}));
+vi.mock('../useDailyNineScorecardComparisons', () => ({
+  useDailyNineScorecardComparisons: (input: unknown) => {
+    mocks.scorecardComparison(input);
+    return { comparisons: {} };
+  },
+}));
+vi.mock('./GameCompleteView', () => ({
+  GameCompleteView: (props: unknown) => {
+    mocks.complete(props);
+    return React.createElement('div', {}, 'Completed scorecard');
+  },
 }));
 
 import { CompetitiveDailyGame } from './CompetitiveDailyGame';
@@ -52,6 +80,9 @@ beforeEach(() => {
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   mocks.scorecard.mockReset().mockResolvedValue(winner);
   mocks.bootstrap.mockReset();
+  mocks.complete.mockClear();
+  mocks.finalComparison.mockClear();
+  mocks.scorecardComparison.mockClear();
   mocks.lock.mockReset().mockImplementation((_key: string, _signal: AbortSignal,
     callback: () => Promise<void>) => {
     // The real exclusive callback remains held until unmount. For this view
@@ -72,6 +103,26 @@ afterEach(async () => {
 });
 
 describe('competitive Daily authoritative response-loss recovery', () => {
+  it('restores the completed competitive comparison without passing an exclusion or practice flag', async () => {
+    const puzzle = { id: PUZZLE_ID, puzzleDate: DATE, pitches: Array.from({ length: 9 }, (_, i) => ({ pitchNumber: i + 1 })) };
+    const points = { points: 18, completed: true };
+    mocks.scorecard.mockResolvedValue({
+      status: 'completed', scorecardAnswers: {}, gameState: {
+        puzzle, rulesetVersion: 'points-v4', points, completedAtBats: [],
+      },
+    });
+    await act(async () => {
+      root!.render(<CompetitiveDailyGame puzzleId={PUZZLE_ID} date={DATE} />);
+    });
+    expect(container!.textContent).toContain('Completed scorecard');
+    expect(mocks.finalComparison).toHaveBeenCalledWith(expect.objectContaining({ puzzle, points }));
+    expect(mocks.scorecardComparison).toHaveBeenCalledWith(expect.objectContaining({
+      puzzle, enabled: true, excludedResultId: null, completedPitchNumbers: [1, 2, 3, 4, 5, 6, 7, 8, 9],
+    }));
+    expect(mocks.complete.mock.lastCall?.[0]).not.toHaveProperty('practiceOnly', true);
+    expect(mocks.bootstrap).not.toHaveBeenCalled();
+  });
+
   it('remounts from the exact edition scorecard after a failed action without replaying it', async () => {
     await act(async () => {
       root!.render(<CompetitiveDailyGame puzzleId={PUZZLE_ID} date={DATE} />);

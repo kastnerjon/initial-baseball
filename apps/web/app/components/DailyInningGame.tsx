@@ -127,8 +127,8 @@ export function DailyInningGame({
     onPersistenceSessionInvalidated: resolutionRequests.invalidate,
     submitCompletedResultCreationIfEligible: completedResultSubmission.submitCreationIfEligible,
   });
-  const comparisonExcludedResultId = gameplayPersistence.comparisonExcludedResultId;
-  const completedComparison = useDailyNineCompletedComparison(!hasLoadedSavedState || isolatedEdition ? null : createDailyNineCompletedComparisonInput({
+  const comparisonExcludedResultId = competitive ? null : gameplayPersistence.comparisonExcludedResultId;
+  const completedComparison = useDailyNineCompletedComparison(!hasLoadedSavedState || editionPractice ? null : createDailyNineCompletedComparisonInput({
     puzzle,
     rulesetVersion: gameState.rulesetVersion,
     points: gameState.points,
@@ -146,14 +146,14 @@ export function DailyInningGame({
     [gameState.completedPitchLines.length, puzzle.pitches],
   );
   const scorecardComparisons = useDailyNineScorecardComparisons({
-    enabled: hasLoadedSavedState && !isolatedEdition,
+    enabled: hasLoadedSavedState && !editionPractice,
     puzzle,
     rulesetVersion: gameState.rulesetVersion,
     requestedPitchNumbers,
     completedPitchNumbers,
     excludedResultId: comparisonExcludedResultId,
   });
-  const atBatComparisonInput = hasLoadedSavedState && !isolatedEdition
+  const atBatComparisonInput = hasLoadedSavedState && !editionPractice
     ? createDailyNineAtBatComparisonInput({
         puzzle, rulesetVersion: gameState.rulesetVersion, pitch: currentPitch, result: atBatState.submittedResult,
         currentPoints: gameState.points.points, terminalPoints: pendingAdvance?.points.points ?? null,
@@ -197,7 +197,7 @@ export function DailyInningGame({
       : undefined;
     return (
       <GameCompleteView
-        practiceOnly={isolatedEdition}
+        practiceOnly={editionPractice}
         scorecardAnswers={scorecardAnswers}
         shareResult={shareResult}
         shareText={`${archive ? 'Archive beta\n' : ''}${formatDailyShareText(shareResult)}`}
@@ -273,7 +273,7 @@ export function DailyInningGame({
         giveUpPending={resolutionRequests.pendingAction === 'give_up'}
         requestError={requestError}
         comparison={atBatComparisonState}
-        practiceOnly={isolatedEdition}
+        practiceOnly={editionPractice}
         terminalAwardedPoints={terminalAwardedPoints} cumulativePoints={displayedPoints.points}
         nextActionLabel={terminalPending ? 'View Results' : 'Next At Bat'}
         onQueryChange={(query) => {
@@ -300,7 +300,7 @@ export function DailyInningGame({
       />
       {performanceLayout || gameState.completedPitchLines.length > 0 ? (
         <PitchResultList
-          practiceOnly={isolatedEdition}
+          practiceOnly={editionPractice}
           answers={scorecardAnswers}
           {...(performanceLayout ? {
             performanceLayout,
