@@ -171,3 +171,26 @@ it('keeps identical-roster editions separate from submissions and repairs histor
   storage.setItem(first.key + '/wrong', storage.getItem(first.key)!);
   expect(games(storage).unreadableRecords).toBe(1);
 });
+
+it('uses the publication title contract for supplementary Unicode and rejects malformed history titles', () => {
+  const storage = memoryStorage();
+  const title = 'A'.repeat(58) + '⚾' + '🏆';
+  // Two supplementary characters exercise the UTF-16/code-point distinction.
+  const unicodeTitle = 'A'.repeat(58) + '🏆' + '😀';
+  const input = {
+    puzzle: { ...puzzle, id: 'daily-ed-v1-54c90023-0284-48ab-97a3-0e04f6891d04' },
+    rulesetVersion: POINTS_V4_DAILY_RULESET_VERSION, completedAtBats: facts,
+  } as const;
+  rememberCompletedEdition(storage, unicodeTitle, input);
+  expect(games(storage).games[0]?.editionTitle).toBe(unicodeTitle);
+  const key = games(storage).games[0]!.key;
+  const row = JSON.parse(storage.getItem(key)!);
+  for (const malformed of [unicodeTitle + 'A', '<bad>', '  noncanonical  ', 'AB']) {
+    storage.setItem(key, JSON.stringify({ ...row, title: malformed }));
+    expect(games(storage)).toMatchObject({ games: [], unreadableRecords: 1 });
+  }
+  rememberCompletedEdition(storage, title, input);
+  expect(games(storage)).toMatchObject({ games: [{ editionTitle: title }], unreadableRecords: 0 });
+  rememberCompletedEdition(storage, unicodeTitle, input);
+  expect(games(storage)).toMatchObject({ games: [{ editionTitle: unicodeTitle }], unreadableRecords: 0 });
+});

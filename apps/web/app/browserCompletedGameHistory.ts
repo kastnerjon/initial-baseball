@@ -4,7 +4,7 @@ import {
 } from '@initial-baseball/engine';
 import {
   CLASSIC_DAILY_RULESET_VERSION, DEFAULT_DAILY_BASE_STATE, DEFAULT_DAILY_SCORE_SUMMARY,
-  type DailyCompletedAtBat,
+  parseCustomLineupTitle, type DailyCompletedAtBat,
 } from '@initial-baseball/shared';
 import {
   DAILY_COMPLETED_RESULT_STORAGE_PREFIX, getDailyCompletedResultStorageKey,
@@ -120,16 +120,17 @@ const EDITION_HISTORY = 'initial-baseball:official-history:v1:';
 function readEdition(key: string, value: unknown): BrowserCompletedGame | null {
   if (!value || typeof value !== 'object') return null;
   const { puzzleId, puzzleDate, puzzleNumber, rulesetVersion, title, facts } = value as Record<string, unknown>;
+  const parsedTitle = parseCustomLineupTitle(title);
   if (typeof puzzleId !== 'string' || !puzzleId.startsWith('daily-ed-v1-') ||
       !isOfficialDailyOccurrenceId(puzzleId.slice('daily-ed-v1-'.length)) ||
       typeof puzzleDate !== 'string' || !isCalendarDate(puzzleDate) ||
       key !== EDITION_HISTORY + puzzleId + ':' + puzzleDate ||
       typeof puzzleNumber !== 'number' || !Number.isSafeInteger(puzzleNumber) || puzzleNumber < 1 ||
-      rulesetVersion !== 'points-v4' || typeof title !== 'string' || !title.trim() || title.length > 60 ||
+      rulesetVersion !== 'points-v4' || !parsedTitle.ok || parsedTitle.title !== title ||
       !Array.isArray(facts) || facts.length !== 9) return null;
   const replay = replayCompletedAtBats(facts, rulesetVersion);
   if (!replay) return null;
-  return { key, puzzleId, puzzleDate, puzzleNumber, rulesetVersion, editionTitle: title,
+  return { key, puzzleId, puzzleDate, puzzleNumber, rulesetVersion, editionTitle: parsedTitle.title,
     mode: 'Daily', submissionStatus: 'submitted', score: replay.state.points.points,
     maximum: replay.state.points.maximumPoints, totalAtBats: 9, atBats: replay.atBats };
 }
