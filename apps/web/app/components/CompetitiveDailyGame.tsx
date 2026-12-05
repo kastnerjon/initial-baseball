@@ -1,5 +1,6 @@
 'use client';
 
+import { useCompletedEditionHistory } from '../useCompletedEditionHistory';
 import React, { type JSX, useEffect, useState } from 'react';
 import { formatDailyShareText } from '@initial-baseball/engine';
 import { createOfficialDailyCompetitiveHttpTransport } from '../officialDailyCompetitiveHttpTransport';
@@ -13,7 +14,7 @@ import { GameCompleteView } from './GameCompleteView';
 import { createDailyNineCompletedComparisonInput, useDailyNineCompletedComparison } from '../useDailyNineCompletedComparison';
 import { useDailyNineScorecardComparisons } from '../useDailyNineScorecardComparisons';
 
-export function CompetitiveDailyGame({ puzzleId, date }: { puzzleId: string; date: string }): JSX.Element {
+export function CompetitiveDailyGame({ puzzleId, date, title }: { puzzleId: string; date: string; title?: string }): JSX.Element {
   const [card, setCard] = useState<ReturnType<typeof restoreCompetitiveScorecard> | null>(null);
   const [localBootstrap, setLocalBootstrap] = useState<ReturnType<typeof restoreCompetitiveHintSafely> | null>(null);
   const [retry, setRetry] = useState(0);
@@ -48,6 +49,7 @@ export function CompetitiveDailyGame({ puzzleId, date }: { puzzleId: string; dat
     void play().catch(() => { if (!closed) setMessage('Your scorecard could not be opened.'); });
     return () => { closed = true; controller.abort(); release(); };
   }, [puzzleId, date, retry]);
+  useCompletedEditionHistory(title, card?.status === 'completed' ? card.gameState : null);
   if (!card) return <section aria-live="polite"><p>{message}</p>
     {message !== 'Opening your scorecard…' && <button onClick={() => setRetry(value => value + 1)}>Reload scorecard</button>}</section>;
   const path = '/daily/editions/' + puzzleId + '?date=' + date;
@@ -55,7 +57,7 @@ export function CompetitiveDailyGame({ puzzleId, date }: { puzzleId: string; dat
     return <CompletedCompetitiveDailyGame key={puzzleId} card={card} path={path} />;
   }
   const bootstrap = localBootstrap ?? card.bootstrap;
-  return <DailyInningGame competitiveCard={card} puzzle={card.bootstrap.puzzle}
+  return <DailyInningGame editionTitle={title} competitiveCard={card} puzzle={card.bootstrap.puzzle}
     rulesetVersion={card.bootstrap.rulesetVersion} initialProgressionToken={bootstrap.progressionToken}
     initialHintBundle={bootstrap.hintBundle} archivePath={path}
     onCompetitiveActionFailure={() => {

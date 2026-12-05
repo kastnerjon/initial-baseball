@@ -38,7 +38,7 @@ export function ResultsList({ history, archivePuzzleId = null }: {
           <li key={game.key}>
             <details className="my-result">
               <summary>
-                <span className="my-result-title">{game.mode} #{game.puzzleNumber}
+                <span className="my-result-title">{game.mode} #{game.puzzleNumber}{game.editionTitle && ` · ${game.editionTitle}`}
                   <time dateTime={game.puzzleDate}>{game.puzzleDate}</time>
                 </span>
                 <strong className="my-result-score">{game.maximum === null
@@ -47,6 +47,7 @@ export function ResultsList({ history, archivePuzzleId = null }: {
               </summary>
               <p className="my-result-status">{game.submissionStatus === 'submitted'
                 ? 'Saved result' : 'Saved locally · not confirmed as submitted'}</p>
+              {game.editionTitle && <p><a href={`/daily/editions/${game.puzzleId}?date=${game.puzzleDate}`}>Open scorecard</a></p>}
               <table className="my-result-table">
                 <caption>{game.mode} #{game.puzzleNumber} · At-bat results</caption>
                 <thead><tr><th scope="col">AB</th><th scope="col">Initials</th>
