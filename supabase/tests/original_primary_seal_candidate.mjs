@@ -49,7 +49,7 @@ const seal = (n, rev=0, payload=clues) => "select public.seal_original_primary('
 const inspect = n => q("select revision||':'||coalesce(sealed_snapshot_date::text,'unsealed') from public.daily_editorial_puzzles where puzzle_date='"+date(n)+"'");
 const edit = n => "update public.daily_editorial_puzzles set revision=revision+1,selections=jsonb_set(selections,'{0,canonicalPlayerId}','\"replacement\"') where puzzle_date='"+date(n)+"' and revision=0 returning revision;";
 const runSeal = (n, rev, payload) => q('set role service_role; '+seal(n,rev,payload));
-for (let n=1;n<=8;n++) schedule(n);
+for (let n=1;n<=9;n++) schedule(n);
 // Destructive table-wide operations are never an application capability.
 denied('truncate public.daily_editorial_puzzles', 'permission denied');
 q("set role service_role; delete from public.daily_editorial_puzzles where puzzle_date='"+date(8)+"'");
@@ -59,6 +59,19 @@ q("set role service_role; insert into public.original_primary_snapshots(puzzle_d
 assert.equal(q('set role service_role; '+edit(1)), '1');
 assert.equal(inspect(1), '1:unsealed');
 assert.equal(runSeal(1), 'conflict');
+// Staged receipts must satisfy the same canonical editorial identity as fresh inserts.
+q("set role service_role; insert into public.original_primary_snapshots(puzzle_date,puzzle_number,puzzle_id,ruleset_version,editorial_revision,clue_snapshot) values ('"+date(9)+"',"+num(9)+",'"+id(9)+"','points-v4',0,'"+clues+"')");
+q("set role service_role; update public.daily_editorial_puzzles set id='noncanonical' where puzzle_date='"+date(9)+"'");
+assert.equal(runSeal(9), 'conflict');
+assert.equal(inspect(9), '0:unsealed');
+// Restore the canonical record and prove staged-receipt recovery, including rollback.
+q("set role service_role; update public.daily_editorial_puzzles set id='daily-"+date(9)+"-v1' where puzzle_date='"+date(9)+"'");
+q("begin; set local role service_role; "+seal(9)+" rollback;");
+assert.equal(inspect(9), '0:unsealed');
+assert.equal(q("select count(*) from public.original_primary_snapshots where puzzle_date='"+date(9)+"'"), '1');
+assert.equal(runSeal(9), 'created');
+assert.equal(runSeal(9), 'existing');
+assert.equal(inspect(9), '1:'+date(9));
 assert.equal(runSeal(2), 'created');
 assert.equal(inspect(2), '1:'+date(2));
 assert.equal(runSeal(2), 'existing');

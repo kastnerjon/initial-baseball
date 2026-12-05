@@ -43,6 +43,8 @@ begin
     select * into s from public.original_primary_snapshots where puzzle_date=old.puzzle_date;
     if not found or new.sealed_snapshot_date is distinct from old.puzzle_date
       or old.status <> 'scheduled' or old.version <> 1 or old.lineup_contract_version <> 1
+      or old.id <> 'daily-' || old.puzzle_date::text || '-v1'
+      or split_part(s.puzzle_id, '-editorial-', 1) <> 'daily-' || old.puzzle_date::text
       or new.revision::bigint <> old.revision::bigint + 1
       or (to_jsonb(new)-array['sealed_snapshot_date','revision','updated_at','updated_by'])
          is distinct from (to_jsonb(old)-array['sealed_snapshot_date','revision','updated_at','updated_by'])
@@ -101,6 +103,8 @@ begin
   end if;
   if e.status <> 'scheduled' or e.revision <> p_revision or e.puzzle_number <> p_number
     or e.version <> 1 or e.lineup_contract_version <> 1
+    or e.id <> 'daily-' || p_date::text || '-v1'
+    or split_part(p_id, '-editorial-', 1) <> 'daily-' || p_date::text
     or p_date <= (clock_timestamp() at time zone 'America/Los_Angeles')::date
   then return 'conflict'; end if;
   if s.puzzle_date is null then
