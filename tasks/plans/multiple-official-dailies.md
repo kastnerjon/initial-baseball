@@ -1,6 +1,10 @@
 # Multiple official Daily Lineups and private Custom launch
 Approved November 5, 2026. The windows below are estimates from a November 9 planning baseline. Release depends on verified behavior.
 
+## December 5 — unified lineup UX direction
+
+See the approved [unified lineup experience in the canonical blueprint](../../docs/product/daily-inning-blueprint.md#december-5--approved-unified-lineup-experience) and [owner decision](https://github.com/kastnerjon/initial-baseball/issues/478#issuecomment-7443648191). Keep the primary and additional editions on one gameplay surface, with single-screen routine guessing/advancement and optional expanded statistics, scorecard and leaderboard. Later Today/Discover/Create/My Baseball navigation unifies Archive and published community content into one filtered library without combining score populations or losing existing URLs. The initial official-only Archive may ship before public Custom discovery. The current full-parity Daily release, then private Custom, remain the release order. Do not treat UI redesign as an additional activation gate or create a competing workstream; implement one shared UX slice at a safe integration boundary.
+
 ## December 4 decision on feature parity
 
 Use the live primary Daily as the reference from first pitch through results, sharing and reopening. Extra Dailies must include equivalent comparisons and history at launch. Apply the same standard to private Custom friend play. Preserve different lineup lengths, strike rules, access and score eligibility where applicable. Never pool editions or expose private games. Test fresh completion and restored completion side by side. The release checklist is at the top of docs/START-HERE.md.
