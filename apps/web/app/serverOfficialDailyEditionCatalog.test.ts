@@ -302,6 +302,16 @@ describe('released edition heading', () => {
     );
   });
 
+  it('preserves direct links to issued edition one even though discovery reserves that slot', async () => {
+    const historic = { ...row, edition_number: 1, edition_key: 'reserved-qa-one', title: 'Original' };
+    const db = database([historic]);
+    expect(await readReleasedOfficialDailyTitle(db.client, row.puzzle_id, DATE, NOW)).toBe('Original');
+    expect(db.query.gte).not.toHaveBeenCalled();
+    const invalid = database([{ ...historic, edition_number: 0 }]);
+    await expect(readReleasedOfficialDailyTitle(invalid.client, row.puzzle_id, DATE, NOW))
+      .rejects.toThrow(OfficialDailyCatalogError);
+  });
+
   it('never substitutes a sibling or discloses provider errors', async () => {
     const read = (db: ReturnType<typeof database>) =>
       readReleasedOfficialDailyTitle(db.client, row.puzzle_id, DATE, NOW);
