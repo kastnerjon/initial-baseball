@@ -5,6 +5,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { readFileSync, readdirSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
+import { testOriginalPrimaryReader, testOriginalPrimaryReaderHttp } from './original_primary_reader.mjs';
 import { testPostgrest } from './original_primary_seal_postgrest.mjs';
 
 assert.equal(process.env.IB_DISPOSABLE_SEAL_PROOF, '1');
@@ -184,5 +185,11 @@ try {
   for(const child of children)if(child.exitCode===null)child.kill();
 }
 assert.ok(process.env.IB_SEAL_POSTGREST_BIN, 'Require pinned disposable PostgREST binary');
-await testPostgrest(q,process.env.IB_SEAL_POSTGREST_BIN);
+const readerMigration = readdirSync(new URL('migrations/',root)).find(f => f.endsWith('_synchronize_original_primary_reader.sql'));
+assert.ok(readerMigration);
+execFileSync('psql',[...args,'--single-transaction','-f',new URL('migrations/'+readerMigration,root).pathname]);
+try {
+  await testOriginalPrimaryReader({q,session,waitBlocked});
+  await testPostgrest(q,process.env.IB_SEAL_POSTGREST_BIN, ctx => testOriginalPrimaryReaderHttp({q,session,...ctx}));
+} finally { for(const child of children)if(child.exitCode===null)child.kill(); }
 console.log('Original primary seal proof PASS: permissions, legacy compatibility, immutability, rollback, two race orders, stale RR and identical retry.');

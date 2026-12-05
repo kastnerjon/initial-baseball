@@ -4,6 +4,8 @@ import type { DailyBootstrapRulesetVersion } from '../dailyRuntimeContracts';
 import { isClassicInningEnabled } from '../gameAvailability';
 import { isCustomLineupV2GameplayTransportEnabled } from '../serverCustomLineupV2GameplayHttp';
 import { getPacificDailyDateString } from '../getPacificDailyDateString';
+import { loadCurrentDailyBootstrap } from '../currentDailyBootstrap';
+import { isAuthoritativeOriginalPrimaryReadEnabled } from '../originalPrimaryReadAvailability';
 import { dailyRuntime } from '../serverCanonicalRuntime';
 import { getDailyHowToContent } from '../dailyHowTo';
 import { DailyHowToDialog } from './DailyHowToDialog';
@@ -23,7 +25,9 @@ type DailyModeConfig = {
 };
 
 export async function DailyModePage({ rulesetVersion }: DailyModePageProps): Promise<JSX.Element> {
-  const bootstrap = await dailyRuntime.getBootstrap(getPacificDailyDateString(), rulesetVersion);
+  const bootstrap = isAuthoritativeOriginalPrimaryReadEnabled()
+    ? await loadCurrentDailyBootstrap(dailyRuntime, rulesetVersion)
+    : await dailyRuntime.getBootstrap(getPacificDailyDateString(), rulesetVersion);
   const mode = getModeConfig(bootstrap.rulesetVersion);
   const howTo = getDailyHowToContent(bootstrap.rulesetVersion);
 

@@ -26,7 +26,7 @@ const record = (date,revision,actor='qa-http') => {
     archived_at:null,archived_by:null};
 };
 
-export async function testPostgrest(q, binary) {
+export async function testPostgrest(q, binary, extra) {
   assert.equal(process.env.IB_DISPOSABLE_SEAL_PROOF,'1');
   assert.match(process.env.PGHOST,/^(localhost|127\.0\.0\.1|\/)/);
   q("create role seal_http_authenticator noinherit login password '"+password+"'; grant anon, authenticated, service_role to seal_http_authenticator;");
@@ -104,6 +104,7 @@ export async function testPostgrest(q, binary) {
     assert.equal(await ok('/rpc/finish_primary_daily_schedule','POST',{p_lease:second.lease,p_record:batchRow}),true);
     assert.equal((await ok(table+'&puzzle_date=eq.'+bdate))[0].id,batchRow.id);
     assert.equal(q("select sealed_snapshot_date is null from public.daily_editorial_puzzles where puzzle_date='"+bdate+"'"),'t');
+    if (extra) await extra({request,ok});
     console.log('Original primary seal PostgREST PASS: legacy explicit projection, insert/CAS, role denial, sealed RPC and legacy batch RPC.');
   } finally {
     child.kill();
