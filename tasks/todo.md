@@ -1,5 +1,11 @@
 # Initial Baseball — Current Work
 
+## December 5 — finish Multiple Dailies
+
+1. Verify #720 main and #721 protected QA integration in #657. Exercise fresh and restored play, comparisons, ranks, history, sharing, recovery and rollover on the integrated host.
+2. Continue #589 from the [reconstruction evidence](https://github.com/kastnerjon/initial-baseball/issues/589#issuecomment-7443527219). Review private forward storage, then bind authorized new schedules and live reads to immutable issuance before exposing replay. Historical provenance and older rules remain separate gates.
+3. Preserve all production gates and full parity. Private Custom follows.
+
 ## Active release order — December 4 ET
 
 Follow the acceptance steps at the top of docs/START-HERE.md. Older queues below are historical where inconsistent.
