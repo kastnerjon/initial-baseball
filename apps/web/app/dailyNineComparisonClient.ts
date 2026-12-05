@@ -10,6 +10,7 @@ import {
   type DailyNineCompletedComparisonApiResponse,
 } from '@initial-baseball/shared';
 import { isArchiveDailyPuzzleId } from './dailyModeStorage';
+import { isSecondaryOfficialDailyEditionId } from './dailyGameplayPersistenceAuthority';
 
 export type DailyNineAtBatComparisonRequestKey = DailyNineComparisonApiKey & {
   kind: 'at-bat';
@@ -89,19 +90,22 @@ function atBatPath(key: DailyNineAtBatComparisonRequestKey): string {
     ruleset: key.rulesetVersion,
     pitch: String(key.pitchNumber),
   });
-  if (isArchiveDailyPuzzleId(key.puzzleId)) search.set('puzzleId', key.puzzleId);
-  appendExcludedResultId(search, key.excludedResultId);
-  return `/api/daily/comparison/at-bat?${search}`;
+  return comparisonPath(key, search);
 }
 
 function completedPath(key: DailyNineCompletedComparisonRequestKey): string {
-  const search = new URLSearchParams({
-    date: key.puzzleDate,
-    ruleset: key.rulesetVersion,
-  });
+  return comparisonPath(key, new URLSearchParams({ date: key.puzzleDate, ruleset: key.rulesetVersion }));
+}
+
+function comparisonPath(key: DailyNineAtBatComparisonRequestKey | DailyNineCompletedComparisonRequestKey, search: URLSearchParams): string {
+  if (isSecondaryOfficialDailyEditionId(key.puzzleId)) {
+    // The HttpOnly credential is scoped to the exact edition API path.
+    if (key.excludedResultId !== undefined) invalidResponse('Secondary exclusion is server-owned.');
+    return `/api/daily/editions/${encodeURIComponent(key.puzzleId)}/comparison/${key.kind}?${search}`;
+  }
   if (isArchiveDailyPuzzleId(key.puzzleId)) search.set('puzzleId', key.puzzleId);
   appendExcludedResultId(search, key.excludedResultId);
-  return `/api/daily/comparison/completed?${search}`;
+  return `/api/daily/comparison/${key.kind}?${search}`;
 }
 
 function appendExcludedResultId(search: URLSearchParams, excludedResultId?: string): void {

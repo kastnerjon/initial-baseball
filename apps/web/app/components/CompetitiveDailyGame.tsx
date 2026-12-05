@@ -10,6 +10,8 @@ import { restoreCompetitiveHintSafely } from '../competitiveDailyLocalHint';
 import { getBrowserDailyAtBatLockPort } from '../dailyAtBatOwnershipCoordinator';
 import { DailyInningGame } from './DailyInningGame';
 import { GameCompleteView } from './GameCompleteView';
+import { createDailyNineCompletedComparisonInput, useDailyNineCompletedComparison } from '../useDailyNineCompletedComparison';
+import { useDailyNineScorecardComparisons } from '../useDailyNineScorecardComparisons';
 
 export function CompetitiveDailyGame({ puzzleId, date }: { puzzleId: string; date: string }): JSX.Element {
   const [card, setCard] = useState<ReturnType<typeof restoreCompetitiveScorecard> | null>(null);
@@ -50,9 +52,7 @@ export function CompetitiveDailyGame({ puzzleId, date }: { puzzleId: string; dat
     {message !== 'Opening your scorecard…' && <button onClick={() => setRetry(value => value + 1)}>Reload scorecard</button>}</section>;
   const path = '/daily/editions/' + puzzleId + '?date=' + date;
   if (card.status === 'completed') {
-    const share = createCompletedDailyShareResult(card.gameState, true, path)!;
-    return <GameCompleteView practiceOnly scorecardAnswers={card.scorecardAnswers} shareResult={share} shareText={formatDailyShareText(share)}
-      atBatPoints={createDailyScorecardPoints(card.gameState.completedAtBats, card.gameState.rulesetVersion)} />;
+    return <CompletedCompetitiveDailyGame key={puzzleId} card={card} path={path} />;
   }
   const bootstrap = localBootstrap ?? card.bootstrap;
   return <DailyInningGame competitiveCard={card} puzzle={card.bootstrap.puzzle}
@@ -67,4 +67,27 @@ export function CompetitiveDailyGame({ puzzleId, date }: { puzzleId: string; dat
       setMessage('Restoring your saved scorecard after a failed action…');
       setRetry(value => value + 1);
     }} />;
+}
+
+/** The restored authoritative scorecard uses the same comparison hooks as a fresh finish. */
+function CompletedCompetitiveDailyGame({ card, path }: {
+  card: Extract<ReturnType<typeof restoreCompetitiveScorecard>, { status: 'completed' }>;
+  path: string;
+}): JSX.Element {
+  const { gameState, scorecardAnswers } = card;
+  const { puzzle, rulesetVersion, points } = gameState;
+  const comparison = useDailyNineCompletedComparison(createDailyNineCompletedComparisonInput({
+    puzzle, rulesetVersion, points, terminalPoints: null,
+  }));
+  const pitchNumbers = puzzle.pitches.map(pitch => pitch.pitchNumber);
+  const scorecard = useDailyNineScorecardComparisons({
+    enabled: true, puzzle, rulesetVersion, requestedPitchNumbers: pitchNumbers,
+    completedPitchNumbers: pitchNumbers, excludedResultId: null,
+  });
+  const share = createCompletedDailyShareResult(gameState, true, path)!;
+  return <GameCompleteView scorecardAnswers={scorecardAnswers} shareResult={share}
+    shareText={formatDailyShareText(share)} comparison={comparison.state}
+    atBatComparisons={scorecard.comparisons}
+    leaderboard={{ puzzle, officialEdition: true }}
+    atBatPoints={createDailyScorecardPoints(gameState.completedAtBats, rulesetVersion)} />;
 }

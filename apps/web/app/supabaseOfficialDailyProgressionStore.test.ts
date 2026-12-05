@@ -13,6 +13,7 @@ const FIRST = 'official-daily-competitive-proof-v1.first.sig';
 const NEXT = 'official-daily-competitive-proof-v1.second.sig';
 const FACT = { pitchNumber: 1, initials: 'HP', outcome: 'K' as const,
   hintsRevealed: 1 as const, wrongGuesses: 0, resolution: 'give_up' as const };
+const ROW = { ...reservation, puzzleNumber: 1, schemaVersion: 1 as const, atBat: FACT, awardedPoints: 0 };
 const valid = {
   outcome: 'initialized', attempt_id: reservation.attemptId,
   puzzle_id: reservation.puzzleId, browser_key_digest: reservation.browserKeyDigest,
@@ -79,7 +80,7 @@ describe('private official Daily monotonic SQL progression adapter', () => {
 
   it('returns atomic advance, duplicate retry and conflicting fork outcomes without confusing them', async () => {
     const input = { reservation, expectedToken: FIRST, nextToken: NEXT,
-      terminalAtBats: [FACT], completed: false };
+      terminalAtBats: [FACT], completed: false, atBats: [ROW] };
     const advanced = { ...valid, outcome: 'advanced',
       revision: 1, current_progression_token: NEXT,
       // PostgreSQL jsonb may reorder object keys; comparison is field-based.
@@ -90,15 +91,22 @@ describe('private official Daily monotonic SQL progression adapter', () => {
     await expect(store.advance(input)).resolves.toMatchObject({
       outcome: 'advanced', state: { token: NEXT, revision: 1, terminalAtBats: [FACT] },
     });
-    expect(rpc).toHaveBeenCalledWith('advance_official_daily_progression', {
+    expect(rpc).toHaveBeenCalledWith('advance_official_daily_active_results', {
       p_puzzle_id: reservation.puzzleId,
       p_browser_key_digest: reservation.browserKeyDigest,
       p_attempt_id: reservation.attemptId,
       p_expected_token: FIRST, p_next_token: NEXT,
-      p_terminal_at_bats: [FACT], p_completed: false,
+      p_terminal_at_bats: [FACT], p_at_bat_rows: [{ attempt_id: reservation.attemptId,
+        schema_version: 1, puzzle_id: reservation.puzzleId, puzzle_date: reservation.puzzleDate,
+        puzzle_number: 1, ruleset_version: 'points-v4', pitch_number: 1, initials: 'HP', outcome: 'K',
+        hints_revealed: 1, wrong_guesses: 0, resolution: 'give_up', awarded_points: 0 }],
     });
     await expect(mock({ ...advanced, outcome: 'existing' }).store.advance(input))
       .resolves.toMatchObject({ outcome: 'existing', state: { token: NEXT } });
+    await expect(store.advance({ ...input, atBats: [] })).rejects.toThrow('active result prefix invalid');
+    await expect(store.advance({ ...input, atBats: [{ ...ROW, puzzleId: 'other' }] })).rejects.toThrow('active result prefix invalid');
+    await expect(store.advance({ ...input, completed: true })).rejects.toThrow('active result prefix invalid');
+    expect(rpc).toHaveBeenCalledTimes(1);
     await expect(mock({ ...advanced, outcome: 'conflict' }).store.advance(input))
       .resolves.toMatchObject({ outcome: 'conflict', state: { token: NEXT } });
   });
@@ -126,7 +134,7 @@ describe('private official Daily monotonic SQL progression adapter', () => {
     const damaged = { ...valid, outcome: 'advanced',
       revision: 1, current_progression_token: NEXT, terminal_at_bats: [FACT] };
     await expect(mock(damaged).store.advance({ reservation, expectedToken: FIRST,
-      nextToken: NEXT, terminalAtBats: [], completed: false }))
+      nextToken: NEXT, terminalAtBats: [], completed: false, atBats: [] }))
       .rejects.toThrow('Private official Daily progression invalid.');
   });
 });

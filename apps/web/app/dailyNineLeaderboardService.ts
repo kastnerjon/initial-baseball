@@ -98,7 +98,7 @@ function readSubmission(input: unknown): { submissionId: string; displayName: st
   return { submissionId: id, displayName: parsed.displayName };
 }
 
-function formatLeaderboard(rows: readonly DailyNineLeaderboardRow[]): DailyNineLeaderboardView {
+export function formatLeaderboard(rows: readonly DailyNineLeaderboardRow[]): DailyNineLeaderboardView {
   const leaders = rows.slice(0, 10).map(row => ({ displayName: row.displayName, points: row.points, rank: row.rank }));
   const own = rows.find(row => row.isOwnEntry);
   return {
