@@ -8,8 +8,11 @@ const mocked = vi.hoisted(() => ({
   createRuntime: vi.fn(),
   dailyGame: vi.fn(),
   readChoice: vi.fn(),
+  title: vi.fn(),
 }));
 vi.mock('server-only', () => ({}));
+vi.mock('../../../serverSupabaseClient', () => ({ createServerSupabaseClient: () => ({}) }));
+vi.mock('../../../serverOfficialDailyEditionCatalog', () => ({ readReleasedOfficialDailyTitle: mocked.title }));
 vi.mock('next/navigation', () => ({ notFound: mocked.notFound }));
 vi.mock('../../../serverOfficialDailyEditionRuntime', () => ({
   createServerOfficialDailyEditionRuntime: mocked.createRuntime,
@@ -87,6 +90,7 @@ function safeBootstrap(puzzleId = ID, date = DATE) {
 beforeEach(() => {
   vi.unstubAllEnvs();
   vi.clearAllMocks();
+  mocked.title.mockResolvedValue('October Classics');
   vi.mocked(isOfficialDailyEditionChooserVisible).mockReturnValue(false);
   mocked.createRuntime.mockReturnValue({
     getBootstrap: vi.fn(async () => safeBootstrap()),
@@ -100,6 +104,8 @@ describe('default-OFF exact-ID official Daily practice page', () => {
     vi.stubEnv('OFFICIAL_DAILY_EDITION_COMPETITIVE_HTTP_ENABLED', 'true');
     vi.stubEnv('VERCEL_ENV', 'preview');
     const preview = renderToStaticMarkup(await OfficialDailyPracticePage(input()));
+    expect(mocked.title).toHaveBeenCalledWith({}, ID, DATE);
+    expect(preview).toContain('October Classics');
     expect(preview).toContain('Opening your scorecard');
     expect(mocked.createRuntime).not.toHaveBeenCalled();
     vi.stubEnv('VERCEL_ENV', 'production');
@@ -110,6 +116,17 @@ describe('default-OFF exact-ID official Daily practice page', () => {
     expect(launched).toContain('Opening your scorecard');
     expect(mocked.createRuntime).toHaveBeenCalledOnce();
   });
+  it('refuses unpublished links before opening a scorecard or practice runtime', async () => {
+    enable();
+    mocked.title.mockResolvedValue(null);
+    await expect(OfficialDailyPracticePage(input())).rejects.toThrow('NOT_FOUND');
+    vi.stubEnv('VERCEL_ENV', 'production');
+    vi.stubEnv('OFFICIAL_DAILY_COMPETITIVE_PRODUCTION_ENABLED', 'true');
+    vi.stubEnv('OFFICIAL_DAILY_EDITION_COMPETITIVE_HTTP_ENABLED', 'true');
+    await expect(OfficialDailyPracticePage(input())).rejects.toThrow('NOT_FOUND');
+    expect(mocked.createRuntime).not.toHaveBeenCalled();
+  });
+
   it('is not indexed or described with private answer details', () => {
     expect(metadata.robots).toEqual({ index: false, follow: false, nocache: true });
     expect(JSON.stringify(metadata)).not.toContain(ID);
@@ -163,6 +180,7 @@ describe('default-OFF exact-ID official Daily practice page', () => {
     const page = await OfficialDailyPracticePage(input());
     const html = renderToStaticMarkup(page);
     expect(html).toContain('Practice — scores are not submitted');
+    expect(html).toContain('October Classics');
     expect(html).toContain('shared-daily-game');
     expect(html).toContain('href="/archive">Archive beta</a>');
     expect(html).toContain('href="/"');

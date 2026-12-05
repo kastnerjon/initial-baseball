@@ -72,7 +72,9 @@ function parseQuery(query: CatalogQuery): Required<Pick<CatalogQuery, 'puzzleDat
 }
 
 /** Reject malformed, cross-date, or answer-bearing publication metadata. */
-function parseRow(value: unknown, expectedDate: string): OfficialDailyCatalogEdition {
+function parseRow(
+  value: unknown, expectedDate: string, purpose: 'discovery' | 'exact-link',
+): OfficialDailyCatalogEdition {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
     throw new OfficialDailyCatalogError('unavailable');
   }
@@ -84,7 +86,9 @@ function parseRow(value: unknown, expectedDate: string): OfficialDailyCatalogEdi
       || row.puzzle_date !== expectedDate
       || !isOfficialDailyPositiveNumber(row.puzzle_number)
       || row.puzzle_number !== getDailyPuzzleNumber(expectedDate)
-      || !isOfficialDailyPositiveNumber(row.edition_number) || row.edition_number < 2
+      || !isOfficialDailyPositiveNumber(row.edition_number)
+      // Edition one is reserved in discovery. Older issued links can have signed attempts.
+      || (purpose === 'discovery' && row.edition_number < 2)
       || !isOfficialDailyEditionKey(row.edition_key)
       || typeof title !== 'string'
       || row.schema_version !== 1
@@ -138,7 +142,7 @@ export async function listPrivateOfficialDailyEditionsByDate(
     if (error !== null || !Array.isArray(data) || data.length > query.pageSize + 1) {
       throw new OfficialDailyCatalogError('unavailable');
     }
-    const editions = data.map(row => parseRow(row, query.puzzleDate));
+    const editions = data.map(row => parseRow(row, query.puzzleDate, 'discovery'));
     let last = after ?? 0;
     for (const edition of editions) {
       if (edition.editionNumber <= last) throw new OfficialDailyCatalogError('unavailable');
@@ -195,7 +199,7 @@ export async function listPrivateOfficialDailyArchivePage(
     for (const [index, row] of data.entries()) {
       if (typeof row?.puzzle_date !== 'string' || row.puzzle_date >= today) throw new OfficialDailyCatalogError('unavailable');
       validateIssuedDailyCalendarDate(row.puzzle_date);
-      const edition = parseRow(row, row.puzzle_date);
+      const edition = parseRow(row, row.puzzle_date, 'discovery');
       if (previous && (edition.puzzleDate > previous.puzzleDate ||
         (edition.puzzleDate === previous.puzzleDate && edition.editionNumber <= previous.editionNumber))) {
         throw new OfficialDailyCatalogError('unavailable');
@@ -208,6 +212,25 @@ export async function listPrivateOfficialDailyArchivePage(
       else dates.push({ puzzleDate: edition.puzzleDate, editions: [edition] });
     }
     return { dates, nextCursor: data.length > pageSize ? lastReturned : null };
+  } catch {
+    throw new OfficialDailyCatalogError('unavailable');
+  }
+}
+
+/** Resolve a shared link independently of chooser pagination. Never trust a URL title. */
+export async function readReleasedOfficialDailyTitle(
+  client: SupabaseClient, puzzleId: string, puzzleDate: string, now = new Date(),
+): Promise<string | null> {
+  parseQuery({ puzzleDate });
+  if (!puzzleId.startsWith(PREFIX) || !isOfficialDailyOccurrenceId(puzzleId.slice(PREFIX.length))
+      || puzzleDate > getPacificDailyDateString(now)) return null;
+  try {
+    const { data, error } = await client.from(TABLE).select(COLUMNS)
+      .eq('puzzle_id', puzzleId).eq('puzzle_date', puzzleDate).limit(1);
+    if (error || !Array.isArray(data)) throw new OfficialDailyCatalogError('unavailable');
+    if (data.length === 0) return null;
+    const edition = parseRow(data[0], puzzleDate, 'exact-link');
+    return edition.puzzleId === puzzleId ? edition.title : null;
   } catch {
     throw new OfficialDailyCatalogError('unavailable');
   }

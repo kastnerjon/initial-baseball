@@ -1,5 +1,12 @@
 # Initial Baseball — Current Work
 
+## Active release order — December 4 ET
+
+Follow the acceptance steps at the top of docs/START-HERE.md. Older queues below are historical where inconsistent.
+
+1. Daily first. Review and integrate released edition identity on play. Verify the candidate on isolated QA, including rollback, publication timing and score isolation (#657, #664). Owner requires full gameplay parity. Restore exact-edition comparisons and ranking on play and reload, align history and sharing, and finish permanent primary replay (#589). Production primary scheduling through Dec 16 is confirmed. No production activation without approval.
+2. After observed Daily acceptance, finish private Custom gameplay parity, hosted creator-to-guest acceptance, migration rehearsal and enabled rollback. Obtain separate release approval.
+
 ## Active — private named Daily batches (#666)
 
 - [x] Independently review and integrate #712; exact-head and main CI/Preview passed; isolated QA batch migration installed and rollback fixture passed.
