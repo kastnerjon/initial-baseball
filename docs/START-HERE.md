@@ -1,6 +1,13 @@
 # Initial Baseball — Start Here
 
-## December 5 ET — latest integration checkpoint
+## December 5 ET — Multiple Dailies integration and original primary evidence
+
+- #720 merged at 654bd368. Exact source Preview and CI passed. Main deployment dpl_5q3YUnpox8V5fVzcHNMsZ6ERDobM READY. Check push CI 47555775666 and [#657](https://github.com/kastnerjon/initial-baseball/issues/657) for current QA sync #721 and hosted acceptance.
+- Installed 20261205063000_add_official_daily_active_results in isolated QA only, provider ledger **20261205185050**. Do not reinstall. Pre-install rehearsal and post-install service-role SQL regression passed with rollback. No production migration or activation.
+- [Original-primary evidence](https://github.com/kastnerjon/initial-baseball/issues/589#issuecomment-7443527219) narrows 62 candidate cohorts to 61 matching original IDs. October 6 has another ID. Teams hints changed across builds. No historical admission until deployment and publication lineage are verified.
+- This candidate stages private capture, evidence comparison, immutable future storage and restoration only. No public caller, schedule change or historical write. Before use bind authorized scheduling to issuance, prevent later editorial divergence, make the authoritative snapshot serve live and replay paths, verify exact scoring and history, and review release gating. Keep existing schedules and beta links intact. Full #657 parity before Custom.
+
+## December 5 ET — earlier integration checkpoint
 
 - #718 independently approved with release conditions and merged at main `d319d202460f1bec63f1b224c982873096152b59`, reviewed tree `472e2b855dd9f888c3d04ce9401f7a3cc70bbd86`, exact CI `47484907954` SUCCESS and matching Preview READY. [Verified checkpoint](https://github.com/kastnerjon/initial-baseball/issues/657#issuecomment-7432880836). Main push CI `47485542652` SUCCESS and matching production source deployment `dpl_7TGMzw7hCQvK4vBukZaZwBdSXdDY` READY; competitive flags unchanged. Protected browser acceptance remains separate.
 - QA read-only proof: 126 slot and 14 completion aggregate exclusion checks, no mismatch including two same-roster sibling pairs. New release blocker: 19 active attempts have 21 terminal facts with zero stored pitch-result rows; secondary comparison populations currently omit unfinished games. Resolve with engine-derived atomic signed per-slot admission and idempotent final writer before launch. No migration or production activation authorized.
