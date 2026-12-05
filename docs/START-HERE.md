@@ -1,5 +1,62 @@
 # Initial Baseball — Start Here
 
+## December 4 ET — release order and acceptance (supersedes queues below)
+
+**Neither release is live.** Baseline main `8605349f`, [push CI passed](https://github.com/kastnerjon/initial-baseball/actions/runs/47413272279), production deployment `dpl_DDSUyvrtU3HERojDxhmJimkRtM3S` READY. Fresh GETs returned 200 on home and Archive beta, 404 on the chooser. SQL confirmed ten scheduled primary dates Dec 7–16. Leave those, existing results and beta URLs intact. No production change approved here.
+
+### 1. Multiple Dailies
+
+- **Evidence.** The home link, Pacific chooser, private reviewed issuer, exact-ID shared game, signed attempts, atomic completion, share path, Archive pagination and independent new-start brake exist. Production has zero secondary publications/attempts. Both databases have RLS and deny anonymous/authenticated SELECT on all three official tables. Do not reinstall the seven mapped migrations. Protected QA `dd04270a` / `dpl_865kgE5tMtCbfaoXBt9cjxvCWSYv` served home, chooser (empty today) and scored Archive. [#657](https://github.com/kastnerjon/initial-baseball/issues/657) records identical-roster switching, reload and completion there. Fresh QA totals are 23 publications, 70 attempts, 14 completions, 14 results and 126 at-bats. A fresh join by edition and attempt matched all 14 to one completion and nine distinct pitches each. This checks stored attribution, not rejection of forged requests. Earlier iPhone pass and Android waiver apply to Daily only. QA lacks production primary history.
+- **First integration.** Carry the released catalog title into play by exact ID/date, including shared links. Reject mismatches and future dates before game mount. Require independent final review, CI, matching Preview, merge and main verification. Repeat affected checks on protected QA at the candidate revision. Do not assume the older host contains this change.
+- **Owner decision, December 4. Feature parity is required.** Use live primary Daily Nine as the reference for every applicable interaction in extra Dailies and later private Custom. No reduced personal-score launch. Compare side by side from entry through immediate hints, strike feedback, guess/Give Up, next batter, refresh, scorecard, comparisons, ranking, sharing, reopening and history on phone and desktop. Keep layout, copy, timing and navigation consistent. Only actual rules, identity, access and eligibility differ. Keep private links unlisted and comparisons confined to the exact game. Never make private results publicly discoverable.
+- **Next after #716.** Restore the shared at-bat and final comparison experience in scored editions, including completed reload. DailyInningGame suppresses reads and GameCompleteView hides comparisons for these games. Verify the read API resolves released IDs and filters exact date, ID and rules before rendering. Use two identical rosters with different outcomes, test sparse populations, retries and reload. Reuse primary displays and prove leaderboard isolation before enabling names. Never route secondary writes through primary submission. Compare fresh finish and restored share text and destination with the primary. Test My Results and reset behavior without granting a second eligible attempt.
+- **Archive is required.** [#589](https://github.com/kastnerjon/initial-baseball/issues/589) requires playable original primaries. The unified list currently shows published editorial placeholders. Production has 61 published rows before Dec 4, 17 still marked scheduled, and only 60 frozen records, all beta. Neither date nor matching roster proves original identity. Reconcile issuance, frozen clues, rules and result keys before linking any primary. Preserve beta links/populations. Establish forward primary issuance and verified historical coverage, flag any unrecoverable gaps for owner disposition. Verify choosing/naming the primary before release without altering already scheduled games. All new editions must remain findable and playable after rollover.
+- **Rehearse.** Use the existing restricted admin review/issue flow on isolated QA with two identically ordered rosters and distinct titles. Confirm immutable retry, stale edit refusal and future denial. Check Pacific release, chooser → play → share → reopen → Archive, local hints without requests, no early answers, switching and refresh. Reject swapped credentials/proofs, recover a lost response, verify one completion and nine matching rows per finished attempt, no primary changes. Disable discovery and new starts, prove fresh refusal and existing resume/finish/read, then restore. Test pagination at boundaries in fixtures rather than publishing 120 live puzzles.
+- **Outstanding safeguards.** Close [#664](https://github.com/kastnerjon/initial-baseball/issues/664) with a held writer spanning Pacific midnight on QA, and rehearse active → replacement → original keys with retained verifiers on disposable QA credentials per the rotation runbook. Never overwrite the non-exportable QA key. Recommend accepting a deterministic blocked transaction against identical DB code plus a real Pacific release observation instead of requiring a human-timed lock race, and making live rotation a pre-rotation gate if continuity is demonstrated with disposable keys. Record explicit disposition before relaxing existing gates. Broader #656, new publishing automation and repeating unaffected device matrices add no first-release proof.
+- **Production stop.** Present evidence, exact future title/date/slots privately, rollback owner and switches. Obtain explicit approval for production secret/config, issuer access, immutable issuance, discovery, Archive and scoring. Verify primary first, use one additional edition, observe pre-release denial and post-release discovery, legitimate score/readback and errors. Stop on leakage, wrong cohort, duplicate writes or primary regression. Hide choice/Archive and close new starts first while keeping signed reads/resolutions and keys compatible. No deleting issued games or synthetic competitive production results.
+
+### 2. Private Custom Lineups, after Daily acceptance
+
+- Source includes guest drafting, authenticated issuance, My Creations, link-based guest play, exclusion and completion work (#514–517, #528–529). Isolated QA has 93 issued rows and creator/strike columns. Production /create returned 404 and has one legacy row and neither column. The deployment referenced by the old qa/private-custom head returned Vercel deployment-not-found. Refresh protected QA before claiming acceptance. Preserve it. Counts do not establish hosted account acceptance. Private means unlisted, anyone with the link can play.
+- Use the same gameplay and results components for guest play, with length, strikes, eligibility and private access supplied by Custom. Finish shared play parity first. CustomLineupGame still sends a request per hint. Reuse active-batter signed checkpoints, retain immediate hints, wrong guesses, Give Up, resume and completion across lengths 1–10 and immutable 1/2/3 strikes (default 3). Verify actual creator controls and result identity through the final screen. No future clues or answer IDs.
+- Reconcile and rehearse only missing owner, exclusion, strike and completion migrations including grants and legacy defaults. On protected hosting test each offered sign-in, interrupted draft restoration, verified creation/retry/quota, owner-only listing across devices, link recipient without login, forged ownership denial, creator exclusion including late login, duplicate tabs/lost replies and one durable result. Check mobile sharing and refresh on iPhone and Android. A scheduled runner is optional if equivalent evidence is recorded. Defer public discovery, analytics, new management tools and historical claims.
+- Prove closing creation leaves existing links, attempts and results usable. Require reviewed source, exact CI/Preview, verified main, explicit production schema/Auth/flag approval and an approved private canary. Observe creator → guest completion, exclusions, errors and Daily health before wider exposure. Close creation on regression. No Custom rollout bundled into Daily.
+
+## December 4 — production primary ticket admission (#666)
+
+Secondary hosted 15-edition acceptance passed (#712–713). #714 primary scheduling merged main `651da98f3faef727f57cc870bbf0ad0a4dd8a1a6` after exact-head CI 47406484828, Codex/CodeRabbit and READY Preview. Hosted synthetic primary dates 2026-12-21 and 2027-03-25 verified exact scheduled records; retry zero, no writes before approval, protection restored. See [checkpoint](https://github.com/kastnerjon/initial-baseball/issues/666#issuecomment-7421896530). First extreme 2099 fixture exceeded the fallback generator's practical horizon, unapproved and no editorial writes.
+
+Production schedule ends Dec 6; owner supplied ten confirmed rosters privately. This candidate adds exact production DB/environment/flag admission for primary-only claim and fixed-origin dispatch, no secondary processing even if other flags are set. Review, exact-head CI/Preview, isolated primary-only route QA, production migration/activation authorization and private exact-review readback remain. Never use old queue, direct editorial writes, real rosters in GitHub, or enable secondary, Archive or competition. Retire old bearer separately after new path verified.
+
+## Editor QA Google sign-in candidate (#666)
+
+The isolated editor account is Google-backed. The fixed `/account` callback shares the configured QA Auth Site URL origin.
+Verify the actual return in hosted QA.
+Use Continue with Google on that host, verify the signed-in editor, then return
+to the ChatGPT consent tab. Dashboard password-recovery email currently lands on
+a 404. Source and provider setup require independent and real connector verification.
+
+## November 29 — private editor conversational discovery candidate (#666)
+
+Source candidate adds bounded metadata-only date/name/edition/status discovery
+and revision-checked future draft rename to the existing secondary MCP. Reuses
+the catalog and title writer; no primary rewrite or new storage. Independent
+review, exact-head CI, matching Preview and hosted ChatGPT acceptance remain
+required. QA stable editor hostname points to reviewed #709 deployment; live
+discovery and account GET pass, unauthenticated MCP POST rejects. QA editor
+account password provisioning and server service-role configuration remain
+required before private writes; issuance stays OFF. Production unchanged.
+
+## Editor QA build candidate (#666)
+
+The dedicated editor QA project must build the nested Next application in
+`apps/web/editor-qa`. Its route entry points reuse the existing MCP,
+resource discovery, consent and decision handlers. CI checks the compiled
+route inventory. Do not connect this project with the root web build settings:
+those build the player site. This source candidate is for disabled-route QA.
+The dedicated /account route signs in an existing password-enabled QA editor and issues browser cookies only after checking the verified editor ID. Complete provider
+consent routing, rate limits and real ChatGPT testing before enabling writes.
+
 ## November 22 — secure MCP connector source candidate (#666), activation OFF
 
 - PR #698 independently reviewed/merged into named protected QA at `a6af0f900e4b485d34cc027a9f37323abb7586b3`; full tree `3ebca0c007034818ce83becd1c72714e9ad25629` equals main and matching branch Vercel `dpl_47a55Mk8bNDmFpw7Bi2o6dTEhG5v` is READY. Production unchanged.

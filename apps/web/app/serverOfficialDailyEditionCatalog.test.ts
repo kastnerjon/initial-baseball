@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 
 import {
+  readReleasedOfficialDailyTitle,
   listPrivateOfficialDailyEditionsByDate,
   listPrivateOfficialDailyArchivePage,
   OfficialDailyCatalogError,
@@ -282,5 +283,41 @@ describe('private cross-date Archive catalog', () => {
       await expect(listPrivateOfficialDailyArchivePage(database(rows).client,
         { after: { puzzleDate: DATE, editionNumber: 2 } }, NOW)).rejects.toMatchObject({ kind: 'unavailable' });
     }
+  });
+});
+
+describe('released edition heading', () => {
+  const row = edition(2);
+  it('opens at Pacific midnight by exact ID and date without selecting answers', async () => {
+    const db = database([row]);
+    const read = (instant: string) =>
+      readReleasedOfficialDailyTitle(db.client, row.puzzle_id, DATE, new Date(instant));
+    expect(await read('2026-11-06T07:59:59Z')).toBeNull();
+    expect(db.from).not.toHaveBeenCalled();
+    expect(await read('2026-11-06T08:00:00Z')).toBe(row.title);
+    expect(db.query.eq.mock.calls).toEqual([['puzzle_id', row.puzzle_id], ['puzzle_date', DATE]]);
+    expect(db.query.limit).toHaveBeenCalledWith(1);
+    expect(db.query.select).toHaveBeenCalledWith(
+      'puzzle_id,puzzle_date,puzzle_number,edition_key,edition_number,title,schema_version,ruleset_version',
+    );
+  });
+
+  it('preserves direct links to issued edition one even though discovery reserves that slot', async () => {
+    const historic = { ...row, edition_number: 1, edition_key: 'reserved-qa-one', title: 'Original' };
+    const db = database([historic]);
+    expect(await readReleasedOfficialDailyTitle(db.client, row.puzzle_id, DATE, NOW)).toBe('Original');
+    expect(db.query.gte).not.toHaveBeenCalled();
+    const invalid = database([{ ...historic, edition_number: 0 }]);
+    await expect(readReleasedOfficialDailyTitle(invalid.client, row.puzzle_id, DATE, NOW))
+      .rejects.toThrow(OfficialDailyCatalogError);
+  });
+
+  it('never substitutes a sibling or discloses provider errors', async () => {
+    const read = (db: ReturnType<typeof database>) =>
+      readReleasedOfficialDailyTitle(db.client, row.puzzle_id, DATE, NOW);
+    expect(await read(database([]))).toBeNull();
+    expect(await read(database([edition(3)]))).toBeNull();
+    await expect(read(database([{ ...row, puzzle_date: '2026-11-05' }]))).rejects.toThrow(OfficialDailyCatalogError);
+    await expect(read(database([], { message: 'private' }))).rejects.toThrow(OfficialDailyCatalogError);
   });
 });

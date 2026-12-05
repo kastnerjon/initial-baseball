@@ -1,0 +1,52 @@
+import { beforeEach, expect, it, vi } from 'vitest';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { processPrimaryDailyNotification } from './serverPrimaryDailyBatch';
+
+const mock = vi.hoisted(() => ({ rpc: vi.fn(), getByDate: vi.fn(), getHorizon: vi.fn(), invalidate: vi.fn() }));
+vi.mock('server-only', () => ({}));
+vi.mock('./supabaseDailyPuzzleRepository', () => ({
+  createSupabaseDailyPuzzleRepository: () => ({ getByDate: mock.getByDate, listByDateRange: async () => [] }),
+}));
+vi.mock('./dailyAdminWorkflow', () => ({ createDailyAdminWorkflow: () => ({ getHorizon: mock.getHorizon }) }));
+vi.mock('./publicDailyPuzzleCache', () => ({ invalidatePublicDailyPuzzleCache: mock.invalidate }));
+const db = { rpc: mock.rpc } as unknown as SupabaseClient;
+const requested = { puzzleDate: '2099-12-29', canonicalPlayerIds: Array.from({ length: 9 }, (_, i) => 'fixture-' + i), schedule: true };
+const roster = requested.canonicalPlayerIds.map((id, i) => ({
+  slot: i + 1, player: { canonicalPlayerId: id, revealReady: true, player: { displayName: 'Fixture ' + i } },
+}));
+const validation = { warnings: [], slots: roster.map(s => ({ slot: s.slot, warnings: [] as string[] })) };
+beforeEach(() => {
+  vi.resetAllMocks();
+  mock.getByDate.mockResolvedValue(null);
+  mock.getHorizon.mockResolvedValue([{ selections: roster, validation }]);
+  mock.rpc.mockResolvedValue({ error: null, data: true });
+});
+async function review() {
+  await processPrimaryDailyNotification(db, { lease: 'review', requested, reviewed: null }, false);
+  return mock.rpc.mock.calls[0]![1].p_preview;
+}
+it('reviews exact roster without a primary write even when scheduling is disabled', async () => {
+  const preview = await review();
+  expect(preview.selections.map((s: {canonicalPlayerId: string}) => s.canonicalPlayerId)).toEqual(requested.canonicalPlayerIds);
+  expect(mock.rpc).toHaveBeenCalledTimes(1);
+  expect(mock.rpc.mock.calls[0]![0]).toBe('finish_daily_batch_item');
+});
+it('commits only through the atomic RPC after approval and separate scheduling gate', async () => {
+  const reviewed = await review();
+  await expect(processPrimaryDailyNotification(db,{lease:'schedule',requested,reviewed},false)).rejects.toThrow();
+  await processPrimaryDailyNotification(db,{lease:'schedule',requested,reviewed},true);
+  expect(mock.rpc).toHaveBeenLastCalledWith('finish_primary_daily_schedule', expect.objectContaining({
+    p_lease:'schedule',p_record:expect.objectContaining({status:'scheduled',revision:1,puzzle_date:requested.puzzleDate}),
+  }));
+  expect(mock.invalidate).toHaveBeenCalledTimes(1);
+});
+it('refuses existing date, changed identities and newly discovered warnings', async () => {
+  const reviewed = await review();
+  mock.getByDate.mockResolvedValueOnce({status:'draft'});
+  await expect(processPrimaryDailyNotification(db,{lease:'schedule',requested,reviewed},true)).rejects.toThrow();
+  const changed = {...reviewed,selections:[...reviewed.selections].reverse()};
+  await expect(processPrimaryDailyNotification(db,{lease:'schedule',requested,reviewed:changed},true)).rejects.toThrow();
+  mock.getHorizon.mockResolvedValue([{selections:roster,validation:{...validation,slots:validation.slots.map((s,i)=>i===0?{...s,warnings:['recently-used']}:s)}}]);
+  await expect(processPrimaryDailyNotification(db,{lease:'schedule',requested,reviewed},true)).rejects.toThrow();
+  expect(mock.rpc).toHaveBeenCalledTimes(1);
+});
