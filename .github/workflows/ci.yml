@@ -45,6 +45,13 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Prove original-primary seal in a fresh native PostgreSQL cluster
+        timeout-minutes: 3
+        env:
+          IB_DISPOSABLE_SEAL_PROOF: '1'
+        run: |
+          command -v pg_virtualenv
+          pg_virtualenv node supabase/tests/original_primary_seal_candidate.mjs
       - run: pnpm typecheck
       - run: pnpm test
       - name: Verify isolated Custom QA startup and loopback-origin guards
