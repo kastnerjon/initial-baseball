@@ -1,5 +1,10 @@
 # Initial Baseball — Start Here
 
+## December 4 ET — latest integration checkpoint
+
+- #717 independently approved and merged to protected QA at `d7230822bea65415d6034d3abcfe674668c153b7`; source tree identical to main `d3904304c1cab7fe77d946b3851fc64c9c6c8340`. Main push CI and exact candidate CI passed; QA deployment `dpl_A2MmouLaPezRxKAdXcz12wX7QSHk` READY. See [#657 checkpoint](https://github.com/kastnerjon/initial-baseball/issues/657#issuecomment-7431159486).
+- Hosted title/link acceptance still requires existing authorized protected access, not a new bypass link or disabled protection. No production change. This comparison slice is source-only until independently reviewed, merged and tested on hosted QA. Then complete exact-edition leaderboard and original-primary Archive replay before any Multiple Dailies production activation; private Custom follows.
+
 ## December 4 ET — release order and acceptance (supersedes queues below)
 
 **Neither release is live.** Baseline main `8605349f`, [push CI passed](https://github.com/kastnerjon/initial-baseball/actions/runs/47413272279), production deployment `dpl_DDSUyvrtU3HERojDxhmJimkRtM3S` READY. Fresh GETs returned 200 on home and Archive beta, 404 on the chooser. SQL confirmed ten scheduled primary dates Dec 7–16. Leave those, existing results and beta URLs intact. No production change approved here.

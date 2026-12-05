@@ -891,3 +891,17 @@ operator reset invalidates stale tickets/leases and retains prior approval evide
 siblings. Already issued readback uses immutable identity and ordered canonical IDs.
 The notification endpoint accepts only a disposable ticket and returns no editorial content.
 See [operator sequence and remaining gates](../../tasks/plans/private-daily-batches.md).
+
+
+## Released official edition comparison reads (competitive gate)
+
+`GET /api/daily/editions/{puzzleId}/comparison/at-bat?date=YYYY-MM-DD&ruleset=points-v4&pitch=1`
+and `GET /api/daily/editions/{puzzleId}/comparison/completed?date=YYYY-MM-DD&ruleset=points-v4`
+reuse the Daily aggregate response schema. The competitive visibility and global comparison-disable
+gates apply before private reads. Exact released ID/date and a valid existing edition-scoped HttpOnly
+attempt credential are required; no start, score or name write occurs. The server derives self-exclusion
+from the authoritative reservation (attempt UUID for pitch rows; official-prefixed completion ID for
+completed rows), never from request parameters. Responses omit the private exclusion ID and use
+private, no-store caching. Practice, primary and Archive beta behavior is unchanged. The completed
+scorecard and live game share the same aggregate hooks. This source change does not enable production
+competition or leaderboard writes; hosted parity and release approval remain required.
