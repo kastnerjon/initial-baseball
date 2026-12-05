@@ -9,8 +9,8 @@ export type DailyNineLeaderboardProps = {
   showHeading?: boolean;
   puzzle: Pick<DailyPublicPuzzle, 'id' | 'puzzleDate' | 'puzzleNumber'>;
 } & (
-  | { officialEdition: true; viewOnly?: boolean; completedAtBats?: never; attemptId?: never }
-  | { officialEdition?: false; viewOnly: true; completedAtBats?: never; attemptId?: never }
+  | { viewOnly: true; officialEdition?: boolean; completedAtBats?: never; attemptId?: never }
+  | { officialEdition: true; viewOnly?: false; completedAtBats?: never; attemptId?: never }
   | { officialEdition?: false; viewOnly?: false; completedAtBats: DailyCompletedAtBat[]; attemptId: string | null }
 );
 export function DailyNineLeaderboard({ puzzle, showHeading = true, ...submission }: DailyNineLeaderboardProps): JSX.Element {
