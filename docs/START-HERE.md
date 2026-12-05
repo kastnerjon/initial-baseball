@@ -1,5 +1,12 @@
 # Initial Baseball — Start Here
 
+## December 5 ET — latest integration checkpoint
+
+- #718 independently approved with release conditions and merged at main `d319d202460f1bec63f1b224c982873096152b59`, reviewed tree `472e2b855dd9f888c3d04ce9401f7a3cc70bbd86`, exact CI `47484907954` SUCCESS and matching Preview READY. [Verified checkpoint](https://github.com/kastnerjon/initial-baseball/issues/657#issuecomment-7432880836). Main push CI `47485542652` SUCCESS and matching production source deployment `dpl_7TGMzw7hCQvK4vBukZaZwBdSXdDY` READY; competitive flags unchanged. Protected browser acceptance remains separate.
+- QA read-only proof: 126 slot and 14 completion aggregate exclusion checks, no mismatch including two same-roster sibling pairs. New release blocker: 19 active attempts have 21 terminal facts with zero stored pitch-result rows; secondary comparison populations currently omit unfinished games. Resolve with engine-derived atomic signed per-slot admission and idempotent final writer before launch. No migration or production activation authorized.
+- Isolated QA lacked the existing primary leaderboard table and RPC. Applied unchanged repository migration `20261009004830_create_daily_nine_leaderboard.sql` to QA only (provider ledger version `20261205055341`); do not reinstall. RLS and service-role-only insert/RPC verified, no update or public access. Rolled-back fixture names on identical-roster siblings passed separate rank/points/name and wrong date/number/ruleset checks; zero durable entries. Production already has both objects; zero official publications/attempts verified read-only.
+- #719 implements signed exact-edition optional leaderboard read/name/rank and shared playing/fresh/restored UI. Independently review final HEAD, CI and Preview before merging; then address per-pitch population parity, original-primary Archive replay, protected hosted acceptance, and existing release safeguards. Private Custom follows Multiple Dailies. No partial release.
+
 ## December 4 ET — latest integration checkpoint
 
 - #717 independently approved and merged to protected QA at `d7230822bea65415d6034d3abcfe674668c153b7`; source tree identical to main `d3904304c1cab7fe77d946b3851fc64c9c6c8340`. Main push CI and exact candidate CI passed; QA deployment `dpl_A2MmouLaPezRxKAdXcz12wX7QSHk` READY. See [#657 checkpoint](https://github.com/kastnerjon/initial-baseball/issues/657#issuecomment-7431159486).

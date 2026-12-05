@@ -127,6 +127,7 @@ export function DailyInningGame({
     onPersistenceSessionInvalidated: resolutionRequests.invalidate,
     submitCompletedResultCreationIfEligible: completedResultSubmission.submitCreationIfEligible,
   });
+  const primaryLeaderboard = !archive && !isolatedEdition && gameState.rulesetVersion === POINTS_V4_DAILY_RULESET_VERSION;
   const comparisonExcludedResultId = competitive ? null : gameplayPersistence.comparisonExcludedResultId;
   const completedComparison = useDailyNineCompletedComparison(!hasLoadedSavedState || editionPractice ? null : createDailyNineCompletedComparisonInput({
     puzzle,
@@ -205,10 +206,9 @@ export function DailyInningGame({
         atBatPoints={scorecardPoints}
         atBatComparisons={scorecardComparisons.comparisons}
         {...(completedInningScoreboard !== undefined ? { inningScoreboard: completedInningScoreboard } : {})}
-        leaderboard={!archive && !isolatedEdition && gameState.rulesetVersion === POINTS_V4_DAILY_RULESET_VERSION ? {
+        leaderboard={competitive ? { puzzle, officialEdition: true } : primaryLeaderboard ? {
           puzzle, completedAtBats: gameState.completedAtBats,
-          attemptId: gameplayPersistence.contribution?.status === 'active'
-            ? gameplayPersistence.contribution.attemptId : null,
+          attemptId: gameplayPersistence.contribution?.status === 'active' ? gameplayPersistence.contribution.attemptId : null,
         } : undefined}
         {...(!competitive ? { onResetToday: handleResetToday } : {})}
       />
@@ -322,7 +322,7 @@ export function DailyInningGame({
           compact
         />
       ) : null}
-      {!archive && !isolatedEdition && gameState.rulesetVersion === POINTS_V4_DAILY_RULESET_VERSION && <DailyNineLeaderboard puzzle={puzzle} viewOnly />}
+      {(competitive || primaryLeaderboard) && <DailyNineLeaderboard key={puzzle.id} puzzle={puzzle} officialEdition={competitive} viewOnly />}
       {!competitive && <button type="button" className="reset-local-result-button" onClick={handleResetToday}>
         Reset today's local result
       </button>}
