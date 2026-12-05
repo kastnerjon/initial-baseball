@@ -1,5 +1,12 @@
 # Initial Baseball — Start Here
 
+## December 5 ET — named history integrated; private original-primary receipt recovery candidate
+
+- #723 independently APPROVE WITH CONDITIONS (release-only), [exact review](https://github.com/kastnerjon/initial-baseball/pull/723#pullrequestreview-6205497318), HEAD 0ca9896cb58b7762be2964b6a04dc429a2010851, CI 47557535677 SUCCESS, Preview dpl_4puzxY39jKrS3pcd93zpiLJFenkH READY. Merged main 238f9943014951615cdd47b1d8f00aa86ed9bd1c, tree 260260080eb79c583795215e338f3144d1428266, source deployment dpl_2SvnNunp3ob8qbX4aRJA11yWhHdJ READY; verify push CI 47560753103. Production flags unchanged.
+- #725 mechanical exact-main-tree sync to protected QA, head 382871ffe97374e5bd34761fac1fda9dc8d70e6c, CI 47560857774 and READY Preview dpl_J863CyJYXQNQhmpRVRTJoSb8T7pK; independent final-head review and passing CI required before merge. Then verify QA deployment and run fresh/restored browser journeys including comparison, rank, history, exact links, sharing, sibling isolation and recovery.
+- Isolated QA has 23 official publications and zero original-primary snapshots; snapshot migration already installed (provider ledger 20261205192535), RLS enabled and public read/service mutation denied except intended insert/read. Production has no snapshot table or secondary publications. Do not reinstall or mutate production. Hosted browser acceptance not executed in this session.
+- Private receipt recovery candidate fixes pre-insert guard/retry ordering and ambiguous commit readback; no caller, migration or activation. After review/CI integrate, define an explicitly authorized sealing boundary with database-fenced later editorial edits and live/replay authoritative reads. Preserve existing unsealed schedules and correction behavior. Historical provenance, exact scoring and replay admission remain open. See #589 and #657 current issue checkpoints. Full Daily parity first, private Custom next; unified UX remains approved direction, not an independent release.
+
 ## December 5 ET — current handoff: original-primary staging and named history
 
 - #720 merged main `654bd368c773d6610b7b11c1e152720926a4b22f`, push CI 47555775666 SUCCESS and exact production source READY `dpl_5q3YUnpox8V5fVzcHNMsZ6ERDobM`. #721 merged protected QA `e7dae947384beeae0016a654505b298ba6e06872`, exact READY `dpl_BDRXgXyEfsUGs3FvyhKYznT6QgcJ`. Fresh read-only DB confirms active-results function present in isolated QA, absent in production; original-primary snapshot table absent in both. Do not reinstall #720.

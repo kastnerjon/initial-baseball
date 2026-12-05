@@ -36,6 +36,11 @@ function verified(row: OriginalPrimarySnapshot, expected: Cohort) {
   return { puzzleId, puzzleDate, puzzleNumber, rulesetVersion, clueSnapshot };
 }
 
+/** Validate private persisted content without regenerating clues or granting serving authority. */
+export function verifyOriginalPrimarySnapshot(row: OriginalPrimarySnapshot, expected: Cohort): OriginalPrimarySnapshot {
+  try { return verified(row, expected); } catch { throw invalid(); }
+}
+
 /** Capture the actual server puzzle before play. Never rebuild historical clues here. */
 export function captureOriginalPrimary(puzzle: DailyPuzzle, rulesetVersion: string): OriginalPrimarySnapshot {
   try {
