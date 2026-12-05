@@ -26,6 +26,26 @@ export async function submitDailyNineLeaderboardName(
 ): Promise<DailyNineLeaderboardView> {
   return post({ action: 'submit', submissionId, displayName });
 }
+function officialLeaderboardPath(puzzle: Pick<DailyPublicPuzzle, 'id' | 'puzzleDate'>): string {
+  return '/api/daily/editions/' + encodeURIComponent(puzzle.id) + '/leaderboard';
+}
+export async function readOfficialDailyNineLeaderboard(
+  puzzle: Pick<DailyPublicPuzzle, 'id' | 'puzzleDate'>, signal?: AbortSignal,
+): Promise<DailyNineLeaderboardView> {
+  const search = new URLSearchParams({ date: puzzle.puzzleDate, ruleset: 'points-v4' });
+  return readResponse(await fetch(officialLeaderboardPath(puzzle) + '?' + search, {
+    cache: 'no-store', credentials: 'same-origin', ...(signal === undefined ? {} : { signal }),
+  }));
+}
+export async function submitOfficialDailyNineLeaderboardName(
+  puzzle: Pick<DailyPublicPuzzle, 'id' | 'puzzleDate'>, displayName: string,
+): Promise<DailyNineLeaderboardView> {
+  return readResponse(await fetch(officialLeaderboardPath(puzzle), {
+    method: 'POST', cache: 'no-store', credentials: 'same-origin',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ date: puzzle.puzzleDate, ruleset: 'points-v4', displayName }),
+  }));
+}
 async function post(payload: unknown, signal?: AbortSignal): Promise<DailyNineLeaderboardView> {
   return readResponse(await fetch(PATH, {
     method: 'POST',

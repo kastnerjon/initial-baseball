@@ -21,3 +21,8 @@ Last updated: 2026-10-08
 The storage migration adds a locked-down RLS-enabled table keyed by an existing completed-result submission ID. A service-role-only read function computes ranking directly from existing engine-derived JSON summary points; names alone are new state. The server API validates the public request, checks that an existing completion belongs to current Universal points-v4 (not archive), and enforces immutable first-write-wins naming. The end-of-game UI PR #346 reads and optionally submits after actual completion, gated by the active first-contribution attempt identity and existing completed-result submission marker. The public GET exposes named Top 10 without submission IDs; private rank/submit POST bodies carry the opaque ID, never URL query parameters. No direct client database access.
 
 The leaderboard read is intentionally **opt-in only** and should not be mistaken for the existing anonymous total score comparison population.
+
+
+## Multiple Dailies parity (December 2026 source staging)
+
+The owner requires full parity for each additional competitive official Daily. The separate edition-scoped signed-cookie route reads the exact released puzzle's Top 10 while playing, and permits optional immutable naming plus personal rank only for the browser's committed first completion. The server derives the completion ID, never accepts client score/ID, and reuses the existing ranking RPC and shared display for both fresh and restored scorecards. No secondary request is admitted through the original primary leaderboard API. Practice remains unranked; private Custom follows separately. No activation until reviewed hosted parity and remaining release gates pass.

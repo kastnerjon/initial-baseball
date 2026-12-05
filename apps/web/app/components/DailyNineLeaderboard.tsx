@@ -3,17 +3,20 @@ import type { JSX } from 'react';
 import { useEffect, useState } from 'react';
 import type { DailyCompletedAtBat, DailyPublicPuzzle } from '@initial-baseball/shared';
 import { submitCompletedDailyResultIfNeeded } from '../dailyCompletedResultClient';
-import { readDailyNineLeaderboard, readOwnDailyNineLeaderboardRank, submitDailyNineLeaderboardName, type DailyNineLeaderboardView } from '../dailyNineLeaderboardClient';
+import { readDailyNineLeaderboard, readOwnDailyNineLeaderboardRank, submitDailyNineLeaderboardName, readOfficialDailyNineLeaderboard, submitOfficialDailyNineLeaderboardName, type DailyNineLeaderboardView } from '../dailyNineLeaderboardClient';
 
-type Props = {
+export type DailyNineLeaderboardProps = {
   showHeading?: boolean;
   puzzle: Pick<DailyPublicPuzzle, 'id' | 'puzzleDate' | 'puzzleNumber'>;
 } & (
-  | { viewOnly: true; completedAtBats?: never; attemptId?: never }
-  | { viewOnly?: false; completedAtBats: DailyCompletedAtBat[]; attemptId: string | null }
+  | { officialEdition: true; viewOnly?: boolean; completedAtBats?: never; attemptId?: never }
+  | { officialEdition?: false; viewOnly: true; completedAtBats?: never; attemptId?: never }
+  | { officialEdition?: false; viewOnly?: false; completedAtBats: DailyCompletedAtBat[]; attemptId: string | null }
 );
-export function DailyNineLeaderboard({ puzzle, showHeading = true, ...submission }: Props): JSX.Element {
-  const attemptId = submission.viewOnly ? null : submission.attemptId;
+export function DailyNineLeaderboard({ puzzle, showHeading = true, ...submission }: DailyNineLeaderboardProps): JSX.Element {
+  const officialEdition = submission.officialEdition === true;
+  const attemptId = submission.officialEdition || submission.viewOnly ? null : submission.attemptId;
+  const canName = !submission.viewOnly && (officialEdition || attemptId !== null);
   const [view, setView] = useState<DailyNineLeaderboardView | null>(null);
   const [loading, setLoading] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
@@ -27,8 +30,10 @@ export function DailyNineLeaderboard({ puzzle, showHeading = true, ...submission
     setUnavailable(false);
     void (async () => {
       try {
-        let result = await readDailyNineLeaderboard(puzzle, controller.signal);
-        if (attemptId !== null) {
+        let result = officialEdition
+          ? await readOfficialDailyNineLeaderboard(puzzle, controller.signal)
+          : await readDailyNineLeaderboard(puzzle, controller.signal);
+        if (!officialEdition && attemptId !== null) {
           try {
             result = await readOwnDailyNineLeaderboardRank(attemptId, controller.signal);
           } catch {
@@ -41,7 +46,7 @@ export function DailyNineLeaderboard({ puzzle, showHeading = true, ...submission
       }
     })();
     return () => controller.abort();
-  }, [puzzle.id, puzzle.puzzleDate, puzzle.puzzleNumber, attemptId]);
+  }, [puzzle.id, puzzle.puzzleDate, puzzle.puzzleNumber, attemptId, officialEdition]);
 
   const own = view?.ownEntry ?? null;
   return (
@@ -68,7 +73,7 @@ export function DailyNineLeaderboard({ puzzle, showHeading = true, ...submission
         ) : <p className="daily-nine-leaderboard-status">No named scores yet. You could be first.</p>}
       {submission.viewOnly ? <p className="daily-nine-leaderboard-note">Only eligible first attempts can be submitted after completion.</p> : own !== null ? <p className="daily-nine-leaderboard-own" role="status">
         Your rank: #{own.rank} of {view?.totalEntries} · {own.points} points
-      </p> : attemptId !== null ? (
+      </p> : canName ? (
         <form className="daily-nine-leaderboard-form" onSubmit={(event) => {
           event.preventDefault();
           void submitName();
@@ -95,10 +100,19 @@ export function DailyNineLeaderboard({ puzzle, showHeading = true, ...submission
   );
 
   async function submitName(): Promise<void> {
-    if (submission.viewOnly || submission.attemptId === null || submitting || name.trim().length === 0) return;
+    if (!canName || submission.viewOnly || submitting || name.trim().length === 0) return;
     setSubmitting(true);
     setMessage(null);
     try {
+      if (submission.officialEdition) {
+        // The server already committed the signed completion. Never send a
+        // primary result, score, attempt ID or client-selected rank authority.
+        const updated = await submitOfficialDailyNineLeaderboardName(puzzle, name.trim());
+        setView(updated);
+        setName('');
+        return;
+      }
+      if (submission.attemptId === null) return;
       const state = await submitCompletedDailyResultIfNeeded({
         puzzle, rulesetVersion: 'points-v4', completedAtBats: submission.completedAtBats,
       }, { allowCreate: false });
@@ -110,6 +124,17 @@ export function DailyNineLeaderboard({ puzzle, showHeading = true, ...submission
       setView(updated);
       setName('');
     } catch {
+      // A lost response may already have committed the immutable name.
+      if (submission.officialEdition) {
+        try {
+          const restored = await readOfficialDailyNineLeaderboard(puzzle);
+          if (restored.ownEntry !== null) {
+            setView(restored);
+            setName('');
+            return;
+          }
+        } catch { /* Keep the normal retry message. */ }
+      }
       setMessage('Could not submit your name. Please try again.');
     } finally {
       setSubmitting(false);

@@ -88,5 +88,6 @@ function CompletedCompetitiveDailyGame({ card, path }: {
   return <GameCompleteView scorecardAnswers={scorecardAnswers} shareResult={share}
     shareText={formatDailyShareText(share)} comparison={comparison.state}
     atBatComparisons={scorecard.comparisons}
+    leaderboard={{ puzzle, officialEdition: true }}
     atBatPoints={createDailyScorecardPoints(gameState.completedAtBats, rulesetVersion)} />;
 }

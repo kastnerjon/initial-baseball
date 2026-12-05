@@ -23,6 +23,15 @@ describe('Daily Nine leaderboard', () => {
     expect(duringPlay).not.toContain('Replays do not qualify');
     expect(duringPlay).not.toContain('Your rank:');
   });
+  it('uses the same playing and completed leaderboard UI without a browser submission ID for official editions', () => {
+    const edition = { ...puzzle, id: 'daily-ed-v1-907f33db-c38f-43c3-8e6b-a3aaf19bbd08' };
+    const playing = renderToStaticMarkup(<DailyNineLeaderboard puzzle={edition} officialEdition viewOnly />);
+    expect(playing).toContain('Top 10');
+    expect(playing).not.toContain('Submit score');
+    const completed = renderToStaticMarkup(<DailyNineLeaderboard puzzle={edition} officialEdition />);
+    expect(completed).toContain('Submit score');
+    expect(completed).toContain('Only your first attempt counts');
+  });
   it('decodes ties while rejecting invalid leaderboard results', () => {
     expect(() => decodeDailyNineLeaderboard({ totalEntries:2, leaders:[
       { displayName:'Alice', points:4, rank:1 }, { displayName:'Bob', points:4, rank:1 },

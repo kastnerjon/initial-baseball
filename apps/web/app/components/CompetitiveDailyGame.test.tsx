@@ -120,6 +120,7 @@ describe('competitive Daily authoritative response-loss recovery', () => {
       puzzle, enabled: true, excludedResultId: null, completedPitchNumbers: [1, 2, 3, 4, 5, 6, 7, 8, 9],
     }));
     expect(mocks.complete.mock.lastCall?.[0]).not.toHaveProperty('practiceOnly', true);
+    expect(mocks.complete.mock.lastCall?.[0]).toHaveProperty('leaderboard', { puzzle, officialEdition: true });
     expect(mocks.bootstrap).not.toHaveBeenCalled();
   });
 

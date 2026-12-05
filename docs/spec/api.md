@@ -905,3 +905,8 @@ completed rows), never from request parameters. Responses omit the private exclu
 private, no-store caching. Practice, primary and Archive beta behavior is unchanged. The completed
 scorecard and live game share the same aggregate hooks. This source change does not enable production
 competition or leaderboard writes; hosted parity and release approval remain required.
+
+
+### Exact-edition official competitive leaderboard (source staged)
+
+`GET /api/daily/editions/{puzzleId}/leaderboard?date=YYYY-MM-DD&ruleset=points-v4` and same-origin HTTPS `POST` to that path with exactly `{date,ruleset,displayName}` require the existing competitive visibility gate, released exact edition/date and valid edition-scoped signed browser credential (including retained signing keys). The service reads the existing reservation only, derives the immutable official completion ID server-side and matches its stored exact ID/date/number/ruleset before naming or personal rank. Active attempts may read Top 10 but cannot submit a name. No new attempt, primary score submission, caller-selected ID, score or answer is accepted. All responses are private/no-store; errors are sanitized; a same-name retry is idempotent and conflicting replacement is 409. Existing primary endpoints continue to reject reserved edition IDs. Shared playing, fresh finish and restored finish use the same optional name/rank display. Practice and Custom are unchanged. No schema or production flag change; hosted isolation and release acceptance remain mandatory.
