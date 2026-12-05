@@ -82,7 +82,7 @@ export default async function OfficialDailyPracticePage({
             <>{' · '}<a href="/daily/editions">More official Daily puzzles</a></>
           ) : null}
         </nav>
-        {bootstrap === null ? <CompetitiveDailyGame key={puzzleId + date} puzzleId={puzzleId} date={date} />
+        {bootstrap === null ? <CompetitiveDailyGame title={title} key={puzzleId + date} puzzleId={puzzleId} date={date} />
           : <DailyInningGame key={bootstrap.puzzle.id}
           puzzle={bootstrap.puzzle} rulesetVersion={bootstrap.rulesetVersion}
           initialProgressionToken={bootstrap.progressionToken}
