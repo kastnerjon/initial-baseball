@@ -15,12 +15,12 @@ grant update (id,puzzle_date,puzzle_number,version,revision,status,lineup_contra
   created_at,created_by,updated_at,updated_by,scheduled_at,scheduled_by,published_at,published_by,
   archived_at,archived_by) on public.daily_editorial_puzzles to service_role;
 
-do $ begin
+do $$ begin
   if has_column_privilege('service_role','public.daily_editorial_puzzles','sealed_snapshot_date','update')
      or has_table_privilege('service_role','public.daily_editorial_puzzles','truncate')
      or has_table_privilege('service_role','public.daily_editorial_puzzles','trigger')
   then raise exception 'Unexpected inherited editorial privileges'; end if;
-end $;
+end $$;
 
 create function public.guard_sealed_original_primary_editorial() returns trigger
 language plpgsql security invoker set search_path = '' as $$

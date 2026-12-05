@@ -136,7 +136,7 @@ try {
   const stale = "do $$ begin "+edit(6).replace(' returning revision;',';')+
     " raise exception 'Unexpected stale write'; exception when serialization_failure then null; end $$;";
   await a.run(stale);
-  await a.run("do $ begin truncate public.daily_editorial_puzzles; raise exception 'Unexpected truncate'; exception when insufficient_privilege then null; end $;");
+  await a.run("do $$ begin truncate public.daily_editorial_puzzles; raise exception 'Unexpected truncate'; exception when insufficient_privilege then null; end $$;");
   await a.run('rollback;');
   assert.equal(inspect(6),'1:'+date(6));
 
