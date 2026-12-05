@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { DailyCompletedAtBat } from '@initial-baseball/shared';
+import type { DailyAtBatResult, DailyCompletedAtBat } from '@initial-baseball/shared';
 import { createDailyProgressionTokenCodec } from './dailyProgressionToken';
 import { createOfficialDailyCompetitiveProofCodec } from './officialDailyCompetitiveProof';
 import type { OfficialDailyProgressionSnapshot } from './supabaseOfficialDailyProgressionStore';
@@ -27,7 +27,7 @@ function memory() {
     return winner;
   });
   const advance = vi.fn(async (input: {
-    expectedToken: string; nextToken: string; terminalAtBats: DailyCompletedAtBat[]; completed: boolean;
+    expectedToken: string; nextToken: string; terminalAtBats: DailyCompletedAtBat[]; completed: boolean; atBats: DailyAtBatResult[];
   }) => {
     if (!winner) throw new Error('not initialized');
     if (winner.token === input.nextToken && sameFacts(winner.terminalAtBats, input.terminalAtBats)) {
@@ -112,6 +112,7 @@ describe('source-only durable official Daily competitive CAS runtime', () => {
     const signed = proofs.verify(wrong.progressionToken);
     expect(tokens.verify(signed.progressionToken)).toMatchObject({ pitchNumber: 1, revealCount: 2, strikeCount: 1 });
     expect(database.state()).toMatchObject({ token: wrong.progressionToken, revision: 1 });
+    expect(database.advance.mock.lastCall?.[0].atBats).toEqual([]);
     await expect(game.resolveAtBat({
       progressionToken: bootstrap.hintBundle.checkpoints[0]!.progressionToken,
       giveUp: true,
@@ -247,6 +248,15 @@ describe('source-only durable official Daily competitive CAS runtime', () => {
     expect(again).toEqual(first);
     expect(database.state()?.revision).toBe(1);
     expect(database.advance).toHaveBeenCalledTimes(2);
+    const firstRows = database.advance.mock.calls[0]![0].atBats;
+    expect(firstRows).toHaveLength(1);
+    expect(firstRows[0]).toMatchObject({ attemptId: ATTEMPT, puzzleId: A, puzzleDate: DATE,
+      rulesetVersion: 'points-v4', atBat: { pitchNumber: 1, resolution: 'give_up' }, awardedPoints: 0 });
+    expect(database.advance.mock.calls[1]![0].atBats).toEqual(firstRows);
+    const next = await game.resolveAtBat({ progressionToken: first.progressionToken, giveUp: true });
+    expect(database.advance.mock.lastCall?.[0].atBats).toHaveLength(2);
+    expect(database.advance.mock.lastCall?.[0].atBats[0]).toEqual(firstRows[0]);
+    expect(database.state()?.token).toBe(next.progressionToken);
   });
 
   it('serializes conflicting signed guesses and give-ups, without leaking losing response', async () => {
