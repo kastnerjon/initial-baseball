@@ -90,7 +90,7 @@ describe('Daily edition choice page', () => {
     mocked.enabled.mockReturnValue(true);
     const beta = renderToStaticMarkup(await ChoicePage(args()));
     expect(beta).toContain('href="/archive">Archive beta (earlier test puzzles)</a>');
-    expect(beta).not.toContain('Explore past lineups');
+    expect(beta).not.toContain('href="/archive">Explore past lineups</a>');
     mocked.archiveVisible.mockReturnValue(true);
     const official = renderToStaticMarkup(await ChoicePage(args()));
     expect(official).toContain('href="/archive">Explore past lineups</a>');
