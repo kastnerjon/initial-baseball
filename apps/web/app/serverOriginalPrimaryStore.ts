@@ -4,12 +4,16 @@ import { validateIssuedDailyCalendarDate } from '@initial-baseball/daily';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { DailyPuzzle } from '@initial-baseball/shared';
 import { getPacificDailyDateString } from './getPacificDailyDateString';
+import { requiredPrimaryStart } from './forwardPrimaryPolicy';
 import {
   captureOriginalPrimary, verifyOriginalPrimarySnapshot, type OriginalPrimarySnapshot,
 } from './serverOriginalPrimarySnapshot';
 
 const table = 'original_primary_snapshots';
 const columns = 'puzzle_id,puzzle_date,puzzle_number,ruleset_version,editorial_revision,clue_snapshot,issued_at';
+// Before rollout the old schema has no issuance_mode column. Active release
+// requires the migrated schema; never infer the mode from a timestamp.
+const receiptColumns = () => requiredPrimaryStart() === null ? columns : columns + ',issuance_mode';
 const unavailable = () => new Error('Unable to verify original Daily issuance.');
 type StoredOriginalPrimary = OriginalPrimarySnapshot & Readonly<{ editorialRevision: number; issuedAt: string }>;
 const validRevision = (value: unknown): value is number =>
@@ -45,7 +49,7 @@ export function decodeOriginalPrimaryReceipt(value: unknown, date: string): Stor
 export async function readOriginalPrimary(client: SupabaseClient, date: string): Promise<StoredOriginalPrimary | null> {
   try {
     validateIssuedDailyCalendarDate(date);
-    const { data, error } = await client.from(table).select(columns).eq('puzzle_date', date).maybeSingle();
+    const { data, error } = await client.from(table).select(receiptColumns()).eq('puzzle_date', date).maybeSingle();
     if (error) throw unavailable();
     return data === null ? null : decodeOriginalPrimaryReceipt(data, date);
   } catch { throw unavailable(); }
@@ -73,7 +77,7 @@ export async function storeOriginalPrimary(client: SupabaseClient, puzzle: Daily
       editorial_revision: editorialRevision, clue_snapshot: snapshot.clueSnapshot,
     };
     try {
-      const inserted = await client.from(table).insert(row).select(columns).single();
+      const inserted = await client.from(table).insert(row).select(receiptColumns()).single();
       if (!inserted.error && matches(decodeOriginalPrimaryReceipt(inserted.data, snapshot.puzzleDate))) return 'created' as const;
     } catch { /* An ambiguous response may have committed. Reconcile once, never blindly retry insertion. */ }
     const recovered = await readOriginalPrimary(client, snapshot.puzzleDate);
