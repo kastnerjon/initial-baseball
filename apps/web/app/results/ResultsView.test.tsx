@@ -1,7 +1,7 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { ResultsList } from './ResultsView';
+import { ResultCard, ResultsList } from './ResultsView';
 import type { BrowserCompletedGame } from '../browserCompletedGameHistory';
 
 const game: BrowserCompletedGame = {
@@ -15,7 +15,8 @@ describe('My Results presentation', () => {
   it('renders score and accessible earned at-bat details without attempt credentials or navigation by date', () => {
     const html = renderToStaticMarkup(<ResultsList history={{ status: 'ready', games: [game], unreadableRecords: 0 }} />);
     expect(html).toContain('<details');
-    expect(html).toContain('<summary>');
+    expect(html).toContain('<summary class="scorebook-row scorebook-results-grid">');
+    expect(html).toContain('scorebook-header scorebook-results-grid');
     expect(html).toContain('3.5 / 36');
     expect(html).toContain('<caption>Daily #1');
     expect(html).toContain('scope="col">Initials');
@@ -79,4 +80,23 @@ it('names the edition and reopens its exact dated scorecard', () => {
     games: [{ ...game, puzzleId, editionTitle: 'Night game' }] }} />);
   expect(html).toContain('Night game');
   expect(html).toContain('href="/daily/editions/' + puzzleId + '?date=2026-10-01"');
+});
+
+it('renders an ordinal percentile next to the score without leaking the exclusion identity', () => {
+  const html = renderToStaticMarkup(<ResultCard game={{ ...game, comparisonResultId: 'private-anonymous-id' }} percentile="75th" />);
+  expect(html).toContain('3.5 / 36');
+  expect(html).toContain('75th');
+  expect(html).toContain('Percentile');
+  expect(html).toContain('Oct 1, 2026');
+  expect(html).not.toContain('private-anonymous-id');
+  expect(renderToStaticMarkup(<ResultCard game={game} percentile={null} />)).toContain('Percentile unavailable');
+});
+
+it('bounds the first rendered page and exposes pagination', () => {
+  const history = { status: 'ready' as const, unreadableRecords: 0, games: Array.from({ length: 25 }, (_, i) =>
+    ({ ...game, key: 'row-' + i, puzzleNumber: i + 1 })) };
+  const html = renderToStaticMarkup(<ResultsList history={history} />);
+  expect((html.match(/<summary class="scorebook-row scorebook-results-grid">/g) ?? []).length).toBe(15);
+  expect(html).toContain('25 completed lineups');
+  expect(html).toContain('1–15 of 25');
 });

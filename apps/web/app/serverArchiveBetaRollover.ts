@@ -1,4 +1,6 @@
 import 'server-only';
+import { requiredPrimaryStart } from './forwardPrimaryPolicy';
+import { verifyForwardPrimaryCutoff } from './serverForwardPrimaryPolicy';
 import {
   publishDailyPuzzle,
   resolveArchiveBetaDailyIdentityForDate,
@@ -12,11 +14,14 @@ import { ArchiveBetaActivationError, issueArchiveBetaDailyAndVerify } from './se
 import { createServerSupabaseClient } from './serverSupabaseClient';
 import { createSupabaseDailyPuzzleRepository } from './supabaseDailyPuzzleRepository';
 import { listIssuedArchiveBetaIdentities } from './serverArchiveBetaIssuedIdentities';
+import { ensureReleasedOriginalPrimary } from './serverAuthoritativeOriginalPrimary';
 
 export type ArchiveBetaRolloverDependencies = {
   repository: DailyPuzzleRepository;
   listIssuedIdentities(cutoffDate: string): Promise<readonly ArchiveBetaDailyIdentity[]>;
   issueAndVerify: typeof issueArchiveBetaDailyAndVerify;
+  releaseOriginalPrimary?(date: string, cutoff: string): Promise<void>;
+  verifyCutoff?(expected: string | null): Promise<string | null>;
 };
 
 function createDependencies(): ArchiveBetaRolloverDependencies {
@@ -25,6 +30,8 @@ function createDependencies(): ArchiveBetaRolloverDependencies {
     repository: createSupabaseDailyPuzzleRepository(client),
     listIssuedIdentities: cutoff => listIssuedArchiveBetaIdentities(client, cutoff),
     issueAndVerify: issueArchiveBetaDailyAndVerify,
+    verifyCutoff: expected => verifyForwardPrimaryCutoff(client, expected),
+    releaseOriginalPrimary: async (date, cutoff) => { await ensureReleasedOriginalPrimary(client, date, cutoff); },
   };
 }
 
@@ -33,14 +40,24 @@ export async function runArchiveBetaRollover(
   now = new Date(),
   dependencies?: ArchiveBetaRolloverDependencies,
 ) {
+  const requiredFrom = requiredPrimaryStart();
   const today = getPacificDailyDateString(now);
   const current = resolveArchiveBetaDailyIdentityForDate(today, ARCHIVE_BETA_EPOCH);
   const result = {
     cutoffDate: today, created: 0, preserved: 0, remaining: 0,
     failures: [] as Array<{ puzzleDate: string; kind: 'missing-source' | 'immutable-conflict' | 'unavailable' }>,
   };
+  const releaseToday = requiredFrom !== null && today >= requiredFrom;
+  if (!releaseToday && (current === null || current.dailyNumber === 1)) return result;
+  const { repository, listIssuedIdentities, issueAndVerify, releaseOriginalPrimary, verifyCutoff } = dependencies ?? createDependencies();
+  if (verifyCutoff) await verifyCutoff(requiredFrom);
+  if (releaseToday) {
+    try {
+      if (!releaseOriginalPrimary) throw new Error();
+      await releaseOriginalPrimary(today, requiredFrom);
+    } catch { result.failures.push({ puzzleDate: today, kind: 'unavailable' }); }
+  }
   if (current === null || current.dailyNumber === 1) return result;
-  const { repository, listIssuedIdentities, issueAndVerify } = dependencies ?? createDependencies();
   const issuedIdentities = await listIssuedIdentities(today);
   const issuedDates = new Set<string>();
   for (const identity of issuedIdentities) {
@@ -55,6 +72,7 @@ export async function runArchiveBetaRollover(
   let attempted = 0;
   for (let number = 1; number < current.dailyNumber; number++) {
     const identity = resolveArchiveBetaDailyIdentityForNumber(number, ARCHIVE_BETA_EPOCH);
+    if (requiredFrom !== null && identity.puzzleDate >= requiredFrom) break;
     try {
       if (issuedDates.has(identity.puzzleDate)) {
         result.preserved++;

@@ -25,11 +25,10 @@ describe('one date-grouped historical official Archive presentation', () => {
   it('keeps secondary metadata unlinked when practice is disabled', () => {
     const html = renderToStaticMarkup(<UnifiedOfficialDailyArchiveSection
       practiceAvailable={false} competitiveAvailable={false} page={{ dates: records, nextCursor: null }} />);
-    expect((html.match(/Practice replay unavailable/g) ?? []).length).toBe(3);
     expect(html).not.toContain('href="/daily/editions/');
-    expect(html).not.toContain('Practice only; scores are not submitted');
-    expect(html).toContain('Secondary practice is not yet available');
-    expect((html.match(/Historical replay unavailable/g) ?? []).length).toBe(2);
+    expect(html).not.toContain('Practice · no competitive score');
+    expect(html).toContain('No playable lineups on this page.');
+    expect(html).not.toContain('<details class="game-disclosure" open');
   });
 
 
@@ -37,15 +36,17 @@ describe('one date-grouped historical official Archive presentation', () => {
     const html = renderToStaticMarkup(<UnifiedOfficialDailyArchiveSection practiceAvailable competitiveAvailable={false} page={{
       dates: records, nextCursor: { puzzleDate: '2026-11-04', editionNumber: 2 },
     }} />);
-    expect(html).toContain('Official Daily editions');
-    expect(html).toContain('2026-11-05 – Puzzle 1');
-    expect(html).toContain('2026-11-05 – Modern');
-    expect(html).toContain('2026-11-05 – 70s/80s/90s');
-    expect(html).toContain('2026-11-04 – Puzzle 1');
-    expect(html).toContain('2026-11-04 – Puzzle 2');
-    expect((html.match(/<h3>/g) ?? []).length).toBe(2);
-    expect((html.match(/Historical replay unavailable/g) ?? []).length).toBe(2);
-    expect((html.match(/Practice only; scores are not submitted/g) ?? []).length).toBe(3);
+    expect(html).toContain('Official lineups');
+    expect(html).not.toContain('Daily #193');
+    expect(html).toContain('Modern');
+    expect(html).toContain('70s/80s/90s');
+    expect(html).not.toContain('Daily #192');
+    expect(html).toContain('Puzzle 2');
+    expect((html.match(/class="scorebook-row scorebook-archive-grid"/g) ?? []).length).toBe(3);
+    expect(html).toContain('scorebook-header scorebook-archive-grid');
+    expect(html.indexOf('Modern')).toBeLessThan(html.indexOf('Some earlier lineups'));
+    expect(html).toContain('Nov 5, 2026');
+    expect((html.match(/Practice · no competitive score/g) ?? []).length).toBe(3);
     expect(html.split('href="/daily/editions/').length - 1).toBe(3);
     expect(html).toContain('/archive?afterDate=2026-11-04&amp;afterEdition=2');
   });
@@ -53,10 +54,8 @@ describe('one date-grouped historical official Archive presentation', () => {
   it('labels scored entries accurately without exposing legacy primary replay', () => {
     const html = renderToStaticMarkup(<UnifiedOfficialDailyArchiveSection
       practiceAvailable competitiveAvailable page={{ dates: records, nextCursor: null }} />);
-    expect((html.match(/Scored play; results count for this edition/g) ?? []).length).toBe(3);
-    expect(html).toContain('support scored play;');
-    expect(html).not.toContain('Practice only; scores are not submitted');
-    expect((html.match(/Historical replay unavailable/g) ?? []).length).toBe(2);
+    expect((html.match(/Scored play/g) ?? []).length).toBe(3);
+    expect(html).not.toContain('Practice · no competitive score');
     expect(html.split('href="/daily/editions/').length - 1).toBe(3);
   });
 
@@ -68,7 +67,7 @@ describe('one date-grouped historical official Archive presentation', () => {
     expect(html).not.toContain('href="/daily/2026-11-05"');
     expect(html).not.toContain('daily/editions/null');
     expect(html).not.toContain('/daily/editions/daily-2026');
-    expect((html.match(/<a /g) ?? []).length).toBe(3);
+    expect((html.match(/href="\/daily\/editions\//g) ?? []).length).toBe(3);
     expect(html).toContain('href="/daily/editions/daily-ed-v1-907f33db-c38f-43c3-8e6b-a3aaf19bbd08?date=2026-11-05"');
     expect(html).toContain('href="/daily/editions/daily-ed-v1-6077ee21-9370-4cf3-aa21-74c50b485591?date=2026-11-05"');
     expect(html).toContain('href="/daily/editions/daily-ed-v1-269b64cf-1242-4775-a2e3-04b999ae088e?date=2026-11-04"');
@@ -84,8 +83,8 @@ describe('one date-grouped historical official Archive presentation', () => {
       ] }, records[1]!], nextCursor: null,
     }} />);
     expect(html).toContain('/archive/original/2026-11-05/' + id);
-    expect(html).toContain('Scored play; original Daily results');
-    expect(html).toContain('Historical replay unavailable');
+    expect(html).toContain('Main lineup');
+    expect(html).toContain('Some earlier lineups');
     expect(html).not.toContain('archive-beta-v1');
   });
 
@@ -101,8 +100,8 @@ describe('one date-grouped historical official Archive presentation', () => {
     const empty = renderToStaticMarkup(<UnifiedOfficialDailyArchiveSection practiceAvailable competitiveAvailable={false} page={{
       dates: [], nextCursor: null,
     }} />);
-    expect(empty).toContain('No earlier official editions have been issued yet.');
-    expect(empty).not.toContain('Older official editions');
+    expect(empty).toContain('No playable lineups on this page.');
+    expect(empty).not.toContain('Older lineups');
   });
 
   it('escapes editor-provided titles and does not emit hidden answers or scored comparisons', () => {
@@ -122,4 +121,21 @@ describe('one date-grouped historical official Archive presentation', () => {
     expect(html).not.toContain('Leaderboard');
     expect(html).not.toContain('AVG');
   });
+});
+
+it('lists the current primary, current exact named edition and older original in a single ordered scorebook', () => {
+  const today = '2026-11-06';
+  const id = 'daily-ed-v1-907f33db-c38f-43c3-8e6b-a3aaf19bbd08';
+  const html = renderToStaticMarkup(<UnifiedOfficialDailyArchiveSection today={today}
+    current={{ puzzleDate: today, editions: [{ puzzleDate: today, puzzleNumber: 194,
+      editionNumber: 2, editionKey: 'current', puzzleId: id, title: 'Current special' }], nextCursor: 2 }}
+    practiceAvailable competitiveAvailable page={{ dates: [{ puzzleDate: '2026-11-05', editions: [{
+      kind: 'sealed-primary', puzzleDate: '2026-11-05', puzzleNumber: 193, editionNumber: 1,
+      title: 'Puzzle 1', puzzleId: 'daily-2026-11-05-editorial-12345678',
+    }] }], nextCursor: null }} />);
+  expect((html.match(/class="scorebook-list"/g) ?? []).length).toBe(1);
+  expect(html.indexOf('Current special')).toBeLessThan(html.indexOf('Nov 5, 2026'));
+  expect(html).toContain('href="/daily/editions/' + id + '?date=' + today + '"');
+  expect(html).toContain('/daily/editions?afterEdition=2&amp;cursorDate=' + today);
+  expect(html).not.toContain('Archive beta');
 });

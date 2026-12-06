@@ -10,7 +10,8 @@ import { POINTS_V4_DAILY_RULESET_VERSION, type DailyPuzzle } from '@initial-base
 import { getPacificDailyDateString } from './getPacificDailyDateString';
 import { isOriginalPrimaryPuzzleId } from './originalPrimaryReplayIdentity';
 import { createPublicDailyPuzzleSource } from './publicDailyPuzzleSource';
-import { restoreOriginalPrimary } from './serverOriginalPrimarySnapshot';
+import { captureOriginalPrimary, restoreOriginalPrimary } from './serverOriginalPrimarySnapshot';
+import { requiredPrimaryStart } from './forwardPrimaryPolicy';
 import { decodeOriginalPrimaryReceipt } from './serverOriginalPrimaryStore';
 import { decodeDailyPuzzleRow } from './supabaseDailyPuzzleRowCodec';
 
@@ -37,7 +38,10 @@ async function readCoherent(client: Client, date: string, today: () => string) {
   if (record && record.puzzleDate !== date) throw unavailable();
   const marked = raw !== null && raw.sealed_snapshot_date !== null;
   if (!marked && response.receipt !== null) throw unavailable();
-  return { raw, record, receipt: response.receipt, marked, observedDate };
+  const cutoff = response.required_from ?? null;
+  if (cutoff !== null && typeof cutoff !== 'string') throw unavailable();
+  if (cutoff !== null) validateIssuedDailyCalendarDate(cutoff);
+  return { raw, record, receipt: response.receipt, marked, observedDate, observed, cutoff };
 }
 
 function restoreMarked(date: string, state: Awaited<ReturnType<typeof readCoherent>>): DailyRuntimePuzzle {
@@ -50,6 +54,7 @@ function restoreMarked(date: string, state: Awaited<ReturnType<typeof readCohere
   const selection = resolvePublicDailyPuzzleSelection(date, record);
   if (selection.kind !== 'editorial') throw unavailable();
   const receipt = decodeOriginalPrimaryReceipt(state.receipt, date);
+  if (Date.parse(receipt.issuedAt) > Date.parse(state.observed)) throw unavailable();
   const minimumBumps = record.status === 'scheduled' ? 1 : 2;
   if (record.revision < receipt.editorialRevision + minimumBumps
     || !isDeepStrictEqual(selection.canonicalPlayerIds, receipt.clueSnapshot.pitches.map(p => p.canonicalPlayerId)))
@@ -61,16 +66,57 @@ function restoreMarked(date: string, state: Awaited<ReturnType<typeof readCohere
   return { ...restored, status: record.status, originalPrimarySealed: true };
 }
 
+function requireMatchingCutoff(state: Awaited<ReturnType<typeof readCoherent>>, requiredFrom: string | null) {
+  if (state.cutoff !== requiredFrom) throw unavailable();
+}
+
+/** One server-only release path for rollover and first-play recovery. No historical synthesis. */
+export async function ensureReleasedOriginalPrimary(client: Client, date: string, requiredFrom: string,
+  today: () => string = getPacificDailyDateString,
+  state?: Awaited<ReturnType<typeof readCoherent>>): Promise<DailyRuntimePuzzle> {
+  const before = state ?? await readCoherent(client, date, today);
+  requireMatchingCutoff(before, requiredFrom);
+  if (date < requiredFrom) throw unavailable();
+  if (before.marked) return restoreMarked(date, before);
+  const record = before.record;
+  if (date !== today() || date !== before.observedDate || !record || record.status !== 'scheduled'
+    || record.id !== 'daily-' + date + '-v1' || record.version !== 1) throw unavailable();
+  const materialize = createPublicDailyPuzzleSource({
+    repository: { getByDate: async () => record },
+    selectDeterministicPlayers: () => { throw unavailable(); },
+  });
+  const candidate = captureOriginalPrimary(await materialize(date), POINTS_V4_DAILY_RULESET_VERSION);
+  if (date !== today()) throw unavailable();
+  // A response may be lost after commit, or a competing request may win.
+  // Only the coherent marked receipt establishes success, never the candidate.
+  try {
+    await client.rpc('release_original_primary', {
+      p_date: date, p_number: candidate.puzzleNumber, p_id: candidate.puzzleId,
+      p_revision: record.revision, p_clues: candidate.clueSnapshot, p_required_from: requiredFrom,
+    });
+  } catch { /* reconcile exactly once below */ }
+  const after = await readCoherent(client, date, today);
+  requireMatchingCutoff(after, requiredFrom);
+  if (!after.marked) throw unavailable();
+  const verified = restoreMarked(date, after);
+  if (verified.id !== candidate.puzzleId) throw unavailable();
+  return verified;
+}
+
 /** Never silently fall back to legacy selection on a configured RPC failure. */
 export function createAuthoritativeOriginalPrimarySource(
   client: Client,
   selectDeterministicPlayers: ProductionCanonicalDailySelector,
   today: () => string = getPacificDailyDateString,
+  requiredFrom: string | null = null,
 ): (date: string) => Promise<DailyRuntimePuzzle> {
   return async date => {
     try {
       const state = await readCoherent(client, date, today);
+      requireMatchingCutoff(state, requiredFrom);
       if (state.marked) return restoreMarked(date, state);
+      if (requiredFrom !== null && date >= requiredFrom)
+        return await ensureReleasedOriginalPrimary(client, date, requiredFrom, today, state);
       return await createPublicDailyPuzzleSource({
         repository: { getByDate: async () => state.record }, selectDeterministicPlayers,
       })(date);
@@ -82,11 +128,13 @@ export function createAuthoritativeOriginalPrimarySource(
 export async function readMarkedOriginalPrimary(
   client: Client, date: string, puzzleId: string,
   today: () => string = getPacificDailyDateString,
+  requiredFrom: string | null = requiredPrimaryStart(),
 ): Promise<DailyPuzzle | null> {
   try {
     validateIssuedDailyCalendarDate(date);
     if (date > today() || !isOriginalPrimaryPuzzleId(date, puzzleId)) return null;
     const state = await readCoherent(client, date, today);
+    requireMatchingCutoff(state, requiredFrom);
     if (date > state.observedDate || date > today() || !state.marked) return null;
     // Archived editorial rows retain the existing unavailable policy.
     if (state.record?.status === 'archived') return null;

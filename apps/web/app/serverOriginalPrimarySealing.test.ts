@@ -34,8 +34,18 @@ function fixture() {
   const read = vi.fn(async (table: string) => ({
     data: structuredClone(table === 'daily_editorial_puzzles' ? row : receipt), error: null,
   }));
+  const selections: Array<{ table: string; columns: string }> = [];
   const from = vi.fn((table: string) => ({
-    select: () => ({ eq: () => ({ maybeSingle: () => read(table) }) }),
+    select: (columns: string) => {
+      selections.push({ table, columns });
+      return { eq: () => ({ maybeSingle: async () => {
+        const result = await read(table);
+        if (table === 'original_primary_snapshots' && result.data && !columns.split(',').includes('issuance_mode')) {
+          delete (result.data as Record<string, unknown>).issuance_mode;
+        }
+        return result;
+      } }) };
+    },
   }));
   const commit = (args: Record<string, unknown>) => {
     receipt = { puzzle_id: args.p_id, puzzle_date: args.p_date, puzzle_number: args.p_number,
@@ -50,7 +60,7 @@ function fixture() {
   });
   const client = { from, rpc } as unknown as SupabaseClient;
   const preview = () => previewOriginalPrimarySeal(client, date, future);
-  return { row, read, rpc, client, preview, commit, receipt: () => receipt,
+  return { row, read, rpc, client, preview, commit, selections, receipt: () => receipt,
     setReceipt: (value: Record<string, unknown> | null) => { receipt = value; } };
 }
 
@@ -71,6 +81,25 @@ describe('explicit original primary seal', () => {
     await expect(sealApprovedOriginalPrimary(f.client, approved, 'editor', () => date))
       .resolves.toEqual({ status: 'existing', puzzleId: approved.puzzleId });
     expect(f.rpc).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the explicit release mode on a marked same-day receipt retry without issuing again', async () => {
+    const f = fixture();
+    const approved = await f.preview();
+    await sealApprovedOriginalPrimary(f.client, approved, 'editor', future);
+    f.setReceipt({ ...f.receipt()!, issuance_mode: 'release', issued_at: date + 'T12:00:00Z' });
+    vi.stubEnv('ORIGINAL_PRIMARY_AUTHORITATIVE_READ_ENABLED', 'true');
+    vi.stubEnv('ORIGINAL_PRIMARY_REQUIRED_FROM', date);
+    try {
+      await expect(sealApprovedOriginalPrimary(f.client, approved, 'editor', () => date))
+        .resolves.toEqual({ status: 'existing', puzzleId: approved.puzzleId });
+      expect(f.selections.at(-1)?.columns.split(',')).toContain('issuance_mode');
+      expect(f.rpc).toHaveBeenCalledTimes(1);
+      f.setReceipt({ ...f.receipt()!, issuance_mode: 'advance' });
+      await expect(sealApprovedOriginalPrimary(f.client, approved, 'editor', () => date))
+        .rejects.toMatchObject({ kind: 'unavailable' });
+      expect(f.rpc).toHaveBeenCalledTimes(1);
+    } finally { vi.unstubAllEnvs(); }
   });
 
   it('rejects stale revisions, wrong digest and rollover before any mutation', async () => {

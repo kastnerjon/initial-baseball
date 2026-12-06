@@ -1,5 +1,19 @@
 # Initial Baseball — Start Here
 
+## December 6 — automatic permanent release candidate (draft)
+
+#741 main `bced7a41b96e717779cfdf408b8bec95fd29d99a`: push CI 47687467531 SUCCESS; matching live READY deployment dpl_C11atma6F7TFqTiqR3CUBuqGqyvJ. #743 remains draft: removed manual confirmation and staged additive default-inactive database release/commit fence, same-day receipt admission, shared scheduler and first-play recovery with focused native/TypeScript tests. Local execution unavailable; use exact-head CI including disposable native PostgreSQL, independent final review, protected QA and real rollover before rollout. No production writes, cutoff or locks. Do not pre-lock Dec 7–12. See [decision #589](https://github.com/kastnerjon/initial-baseball/issues/589#issuecomment-7462939005).
+
+## December 6 — approved release sequence and product decision record
+
+The owner finalized the sequential roadmap: **complete Official Dailies and shared gameplay → manual private Custom → canonical dataset enrichment → criteria generation and blind challenges → private leagues**. See the [approved product decisions](product/daily-inning-blueprint.md#december-6-2026--owner-approved-product-decisions-and-sequential-release-roadmap) and [owner decision record #478](https://github.com/kastnerjon/initial-baseball/issues/478#issuecomment-7462557441). Earlier roadmap and UI descriptions below are historical where inconsistent. Do not reopen settled product decisions or implement later phases concurrently.
+
+**Latest recorded engineering state:** #740 merged at main `2edcdbd1af100ae7faa647ed53fc8ba52f37601c`, exact reviewed tree `b57b1c7595ae8ee84b6579a8a2dfbcc50d2cc796`, prior exact-head CI 47681698051 SUCCESS, Codex no findings, matching Preview dpl_Adg8PnQVN5SZUxLPasLzQbPaX54g READY. Main push CI 47686396003 and production deployment dpl_GpdagnUabrQkcbaynerjJVoVGcx8 were in progress at checkpoint; verify live alias and smoke before claiming release. No production flag/schema changes. Prior #739 live polish/percentile/history shipped. Date heading, same-day dropdown and footer cleanup remain. First genuine additional edition and real gameplay acceptance pending.
+
+**Latest owner decision (December 6):** Begin Discover with today's main and build forward. Retrospective replay of pre-December 6 original Dailies is indefinitely deferred, not a Phase 1 release gate. Keep past scores, exact identities and old direct links intact; no historical deletion, relabeling or fabricated receipts. Today's main is available today; the first guaranteed permanent original replay is the first correctly sealed future primary because the existing seal boundary is future-only. [Decision #589](https://github.com/kastnerjon/initial-baseball/issues/589#issuecomment-7462637294).
+
+**Next executable action:** verify #740 production deployment and Discover/nav smoke, then complete automatic original-primary release and genuine approved named publication, with isolated integrity/rollover QA and cohort device/gameplay acceptance. Scheduling remains editable until release; no manual lock UI. Never bypass authorization. Complete date heading/dropdown/footer polish and exact-lineup save, score and sharing acceptance. Do not activate Custom until Official is accepted.
+
 ## December 5 ET — protected QA enabled build blocked (#589, #657)
 
 #733 independently approved and merged into protected QA at 58c879de, identical tree to main 8631e02. Flags-off deployment READY. Verified isolated database URL, protected Preview scope and service-only reader/seal grants. Dedicated editor credentials and three switches configured only for that QA branch. Enabled redeploy dpl_AVsVdrXrXpQWYEBpzx4Mnr5FVXAq failed because the static hidden-answer check expected a prerendered home.

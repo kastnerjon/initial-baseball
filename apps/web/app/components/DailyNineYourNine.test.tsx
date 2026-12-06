@@ -61,14 +61,14 @@ describe('Daily Nine Your Nine presentation', () => {
     expect(html).toContain('06–09');
   });
 
-  it('provides a default-expanded, keyboard-operable Your Nine header while keeping the score in its toggle', () => {
+  it('provides a default-collapsed during play, keyboard-operable Your Nine header while keeping the score in its toggle', () => {
     const html = renderToStaticMarkup(<DailyNineYourNine {...props} />);
-    const panelId = html.match(/class="your-nine-header" aria-expanded="true" aria-controls="([^"]+)"/)?.[1];
+    const panelId = html.match(/class="your-nine-header" aria-expanded="false" aria-controls="([^"]+)"/)?.[1];
     expect(panelId).toBeTruthy();
     expect(html).toContain(`id="${panelId}" class="your-nine-body"`);
     expect(html).toContain('<h2 class="your-nine-header-heading"><button');
     expect(html).toContain('<span class="your-nine-heading">Your Nine</span>');
-    expect(html).toContain('class="your-nine-disclosure-icon" aria-hidden="true">−</span>');
+    expect(html).toContain('class="your-nine-disclosure-icon" aria-hidden="true">+</span>');
     expect(html).toContain('6.5');
     expect(html).toContain('4 of 9 completed');
     expect(html).toContain('Reveal players');
@@ -102,7 +102,7 @@ describe('Daily Nine Your Nine presentation', () => {
   it('makes completed rows keyboard-accessible expanders without showing charts by default', () => {
     const html = renderToStaticMarkup(<DailyNineYourNine {...props} />);
     expect((html.match(/class="your-nine-row-toggle"/g) ?? []).length).toBe(4);
-    expect((html.match(/aria-expanded="false"/g) ?? []).length).toBe(4);
+    expect((html.match(/aria-expanded="false"/g) ?? []).length).toBe(5);
     expect(html).toContain('Show score distribution');
     expect(html).toContain('average 1.3 points, 100th percentile');
     expect(html).toContain('average unavailable, percentile unavailable');

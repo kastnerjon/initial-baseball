@@ -19,12 +19,13 @@ export default async function ArchivePuzzlePage({ params }: { params: Promise<{ 
   return (
     <main className="page-shell">
       <section className="daily-card">
-        <header className="daily-masthead">
-          <div><p className="eyebrow">Initial Baseball · Archive beta</p><h1>Daily Nine</h1><p>{identity.puzzleDate} · Archive beta #{identity.dailyNumber}</p></div>
+        <header className="daily-masthead daily-masthead-compact">
+          <div className="compact-puzzle-identity">
+            <h1>Archive beta #{identity.dailyNumber}</h1>
+            <p className="compact-puzzle-meta">{identity.puzzleDate} · Separate scores</p>
+          </div>
           <DailyHowToDialog key={`${bootstrap.puzzle.id}:${bootstrap.rulesetVersion}`} content={getDailyHowToContent(bootstrap.rulesetVersion)} />
         </header>
-        <nav aria-label="Archive navigation"><a href="/archive">All archive puzzles</a> · <a href="/">Today’s Daily</a></nav>
-        <p>Progress is saved separately on this device. Comparisons use other submitted results for this puzzle and ruleset.</p>
         <DailyInningGame key={bootstrap.puzzle.id} puzzle={bootstrap.puzzle} rulesetVersion={bootstrap.rulesetVersion}
           initialProgressionToken={bootstrap.progressionToken} initialHintBundle={bootstrap.hintBundle} archivePath={`/archive/${identity.dailyNumber}`} />
       </section>

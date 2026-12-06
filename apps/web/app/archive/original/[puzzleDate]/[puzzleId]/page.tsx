@@ -22,18 +22,14 @@ export default async function OriginalPrimaryReplayPage({ params }: {
   return (
     <main className="page-shell">
       <section className="daily-card">
-        <header className="daily-masthead">
-          <div>
-            <p className="eyebrow">Initial Baseball · Official Daily Nine</p>
-            <h1>Daily Nine</h1>
-            <p className="daily-deck">{puzzleDate} · Puzzle 1</p>
+        <header className="daily-masthead daily-masthead-compact">
+          <div className="compact-puzzle-identity">
+            <h1>Daily #{bootstrap.puzzle.puzzleNumber}</h1>
+            <p className="compact-puzzle-meta">{puzzleDate}</p>
           </div>
           <DailyHowToDialog key={puzzleId + ':' + bootstrap.rulesetVersion}
             content={getDailyHowToContent(bootstrap.rulesetVersion)} />
         </header>
-        <nav aria-label="Daily navigation">
-          <a href="/">Today’s Daily</a> · <a href="/archive">Official Archive</a> · <a href="/results">My Results</a>
-        </nav>
         <OriginalPrimaryReplayHistoryMarker puzzleDate={puzzleDate} puzzleId={puzzleId} />
         <DailyInningGame key={puzzleId} puzzle={bootstrap.puzzle} rulesetVersion={bootstrap.rulesetVersion}
           initialProgressionToken={bootstrap.progressionToken} initialHintBundle={bootstrap.hintBundle}

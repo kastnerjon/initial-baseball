@@ -1,3 +1,4 @@
+import { requiredPrimaryStart } from '../../forwardPrimaryPolicy';
 import PrimaryPlayerEditor from './PrimaryPlayerEditor';
 import { ArchiveBetaIssuanceForm } from './ArchiveBetaIssuanceForm';
 import type { DailyEditorialHorizonPuzzle, DailyEditorialHorizonSlot } from '@initial-baseball/daily';
@@ -42,6 +43,7 @@ export function DailyAdministrationView({
   historyLineups,
   historyWindow,
 }: DailyAdministrationViewProps): JSX.Element {
+  const cutoff = requiredPrimaryStart();
   const selectedPuzzle = selection === null
     ? undefined
     : puzzles.find(puzzle => puzzle.puzzleDate === selection.puzzleDate);
@@ -98,7 +100,7 @@ export function DailyAdministrationView({
       ) : (
         <section aria-label="Upcoming Daily editorial puzzles" style={{ display: 'grid', gap: 24, marginTop: 28 }}>
           <h2 style={{ margin: 0 }}>Upcoming Daily lineups · next 30 days</h2>
-          {puzzles.map(puzzle => <PuzzleCard key={puzzle.puzzleDate} puzzle={puzzle} selection={selection} archiveBetaEligible={puzzle.puzzleDate >= archiveBetaStartDate} />)}
+          {puzzles.map(puzzle => <PuzzleCard key={puzzle.puzzleDate} puzzle={puzzle} selection={selection} archiveBetaEligible={puzzle.puzzleDate >= archiveBetaStartDate && (cutoff === null || puzzle.puzzleDate < cutoff)} governed={cutoff !== null && puzzle.puzzleDate >= cutoff} />)}
         </section>
       )}
 
@@ -161,10 +163,12 @@ function PuzzleCard({
   puzzle,
   selection,
   archiveBetaEligible,
+  governed,
 }: {
   puzzle: DailyEditorialHorizonPuzzle;
   selection: DailyAdminEditorSelection | null;
   archiveBetaEligible: boolean;
+  governed: boolean;
 }): JSX.Element {
   return (
     <article style={cardStyle}>
@@ -178,7 +182,9 @@ function PuzzleCard({
             <strong>{puzzle.status.toUpperCase()}</strong>
             <div style={{ fontSize: 14, opacity: 0.7 }}>Revision {puzzle.revision} · {puzzle.validation.valid ? 'Valid' : 'Needs review'}</div>
           </div>
-          <DailyLifecycleActionForm puzzleDate={puzzle.puzzleDate} status={puzzle.status} archiveBetaEligible={archiveBetaEligible} />
+          {governed && puzzle.status === 'scheduled'
+            ? <span>Automatically released on its Pacific date</span>
+            : <DailyLifecycleActionForm puzzleDate={puzzle.puzzleDate} status={puzzle.status} archiveBetaEligible={archiveBetaEligible} />}
         </div>
       </header>
 
