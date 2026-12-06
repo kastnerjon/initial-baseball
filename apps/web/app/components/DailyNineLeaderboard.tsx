@@ -141,3 +141,13 @@ export function DailyNineLeaderboard({ puzzle, showHeading = true, ...submission
     }
   }
 }
+
+/** Keep the active game's optional leaderboard mounted without occupying the play surface. */
+export function ActiveDailyNineLeaderboard({ puzzle, officialEdition }: {
+  puzzle: DailyNineLeaderboardProps['puzzle']; officialEdition: boolean;
+}): JSX.Element {
+  return <details className="game-disclosure">
+    <summary>Leaderboard</summary>
+    <DailyNineLeaderboard puzzle={puzzle} officialEdition={officialEdition} viewOnly />
+  </details>;
+}

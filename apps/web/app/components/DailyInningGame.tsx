@@ -41,7 +41,7 @@ import { AtBatCard } from './AtBatCard';
 import { AtBatProgressTracker } from './AtBatProgressTracker';
 import { DailyScorebug } from './DailyScorebug';
 import { GameCompleteView } from './GameCompleteView';
-import { DailyNineLeaderboard } from './DailyNineLeaderboard';
+import { ActiveDailyNineLeaderboard } from './DailyNineLeaderboard';
 import { DailyGameplayOwnershipMessage } from './DailyGameplayOwnershipMessage';
 import { InningScoreboard } from './InningScoreboard';
 import { PitchResultList } from './PitchResultList';
@@ -321,10 +321,7 @@ export function DailyInningGame({
           compact
         />
       ) : null}
-      {(competitive || primaryLeaderboard) && <details className="game-disclosure">
-        <summary>Leaderboard</summary>
-        <DailyNineLeaderboard key={puzzle.id} puzzle={puzzle} officialEdition={competitive} viewOnly />
-      </details>}
+      {(competitive || primaryLeaderboard) && <ActiveDailyNineLeaderboard key={puzzle.id} puzzle={puzzle} officialEdition={competitive} />}
       {!competitive && <button type="button" className="reset-local-result-button" onClick={handleResetToday}>
         Reset today's local result
       </button>}
