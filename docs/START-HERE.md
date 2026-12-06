@@ -1,5 +1,11 @@
 # Initial Baseball — Start Here
 
+## December 5 ET — protected QA enabled build blocked (#589, #657)
+
+#733 independently approved and merged into protected QA at 58c879de, identical tree to main 8631e02. Flags-off deployment READY. Verified isolated database URL, protected Preview scope and service-only reader/seal grants. Dedicated editor credentials and three switches configured only for that QA branch. Enabled redeploy dpl_AVsVdrXrXpQWYEBpzx4Mnr5FVXAq failed because the static hidden-answer check expected a prerendered home.
+
+Review and integrate the build check for request-rendered HTML and RSC, sync reviewed main to QA and verify the enabled build. Keep static and chunk checks. Then exercise authenticated editor preview, stale rejection, explicit seal, retry, natural Pacific rollover and full gameplay parity. No fixture sealed yet. Keep production unchanged and private Custom queued. See #589 for current evidence.
+
 ## December 5 ET — explicit seal integrated; exact original-primary replay candidate
 
 - #730 merged main `28691ff0ffd079b8a8d75db284583a9419c57f48`, exact tree `1997056838cff8a49effa9c5a4fd0c1e3a017aaa`. Codex and CodeRabbit exact-head no findings, CI 47589569105 SUCCESS, Preview dpl_Avm1cqYbA3qo1ukQNDxPs866fZUY READY. Main push CI 47591036641 and source deployment verify separately. #731 protected QA exact-tree sync candidate at 690d5fe0efcd84c6d0b502f4b2d41596fca61bed; verify independent review, full CI and Preview before merge. Both seal and reader migrations already installed in isolated QA, do not reinstall or mutate production.
