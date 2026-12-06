@@ -45,7 +45,8 @@ describe('one date-grouped historical official Archive presentation', () => {
     expect(html).toContain('70s/80s/90s');
     expect(html).toContain('Daily #192');
     expect(html).toContain('Puzzle 2');
-    expect((html.match(/<h3>/g) ?? []).length).toBe(2);
+    expect((html.match(/class="scorebook-row scorebook-archive-grid"/g) ?? []).length).toBe(5);
+    expect(html).toContain('scorebook-header scorebook-archive-grid');
     expect(html.indexOf('Modern')).toBeLessThan(html.indexOf('Earlier lineups not available to replay'));
     expect(html).toContain('Nov 5, 2026');
     expect((html.match(/Historical replay unavailable/g) ?? []).length).toBe(2);

@@ -53,7 +53,10 @@ function ReadyResults({ history, archivePuzzleId, originalPrimaryReplayEnabled }
       : 'No completed result is saved here for this archive puzzle.'}</p> : <>
       <div className="my-results-count"><strong>{games.length} completed {games.length === 1 ? 'lineup' : 'lineups'}</strong><span>Newest first</span></div>
       <p className="my-results-legend">Percentile compares your score with other completed games for the same lineup. A dash means unavailable.</p>
-      <ul className="my-results-list" aria-label="Your completed games">
+      <div className="scorebook-header scorebook-results-grid" aria-hidden="true">
+        <span>Lineup</span><span>Score</span><span>Percentile</span><span />
+      </div>
+      <ul className="my-results-list scorebook-list" aria-label="Your completed games">
         {visible.map(game => <ResultCard key={game.key} game={game} percentile={ranks?.get(game.key)}
           originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />)}
       </ul>
@@ -76,9 +79,9 @@ export function ResultCard({ game, percentile, originalPrimaryReplayEnabled = fa
   return (
     <li>
       <details className="my-result">
-        <summary>
+        <summary className="scorebook-row scorebook-results-grid">
           <span className="my-result-title">
-            <strong>{game.editionTitle ?? game.mode + ' #' + game.puzzleNumber}</strong>
+            <strong title={game.editionTitle ?? game.mode + ' #' + game.puzzleNumber}>{game.editionTitle ?? game.mode + ' #' + game.puzzleNumber}</strong>
             <time dateTime={game.puzzleDate}>{resultDateFormat.format(new Date(game.puzzleDate + 'T00:00:00Z'))}{game.editionTitle && ' · Daily #' + game.puzzleNumber}</time>
           </span>
           <span className="my-result-metric">
@@ -93,6 +96,7 @@ export function ResultCard({ game, percentile, originalPrimaryReplayEnabled = fa
           <span className="my-result-open" aria-hidden="true">⌄</span>
         </summary>
         <div className="my-result-detail">
+          {game.editionTitle && <p className="my-result-full-title">{game.editionTitle}</p>}
           <p className="my-result-status">{game.submissionStatus === 'submitted'
             ? 'Saved result' : 'Saved locally · not confirmed as submitted'}</p>
           {game.editionTitle && <p><a href={`/daily/editions/${game.puzzleId}?date=${game.puzzleDate}`}>Open scorecard</a></p>}

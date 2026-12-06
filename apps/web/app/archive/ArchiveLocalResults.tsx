@@ -34,7 +34,9 @@ export function ArchiveLocalResultsList({ puzzles, history, savedProgress }: {
   savedProgress?: ReadonlySet<string>;
 }): JSX.Element {
   const dateFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
-  return <ul className="lineup-list" aria-label="Issued archive puzzles">
+  return <>
+    <div className="scorebook-header scorebook-archive-grid" aria-hidden="true"><span>Date</span><span>Lineup</span><span>Status</span><span /></div>
+    <ul className="scorebook-list" aria-label="Issued archive puzzles">
     {puzzles.map(puzzle => {
       const puzzleId = 'archive-beta-v1-daily-' + puzzle.dailyNumber;
       const completions = history?.status === 'ready'
@@ -43,16 +45,21 @@ export function ArchiveLocalResultsList({ puzzles, history, savedProgress }: {
           && game.puzzleDate === puzzle.puzzleDate
           && game.puzzleNumber === puzzle.dailyNumber)
         : [];
+      const cells = <>
+        <time className="scorebook-date" dateTime={puzzle.puzzleDate}>{dateFormat.format(new Date(puzzle.puzzleDate + 'T00:00:00Z'))}</time>
+        <span className="scorebook-name"><strong>Archive beta #{puzzle.dailyNumber}</strong>
+          {completions.length === 0 && savedProgress?.has(puzzleId) && <small className="sr-only">Saved local progress · Resume</small>}
+        </span>
+        <span className="scorebook-status">{completions.length ? 'Results' : savedProgress?.has(puzzleId) ? 'Resume' : 'Play / resume'}</span>
+        <span aria-hidden="true">{completions.length ? '⌄' : '›'}</span>
+      </>;
       return <li key={puzzle.dailyNumber}>
-        <a className="lineup-card" href={'/archive/' + puzzle.dailyNumber}>
-          <span><strong>Archive beta #{puzzle.dailyNumber}</strong>
-            <span className="lineup-description"><time dateTime={puzzle.puzzleDate}>{dateFormat.format(new Date(puzzle.puzzleDate + 'T00:00:00Z'))}</time>
-              {completions.length === 0 && savedProgress?.has(puzzleId) ? ' · Saved local progress · Resume' : null}</span>
-          </span>
-          <span className="lineup-action">{completions.length ? 'Play again' : savedProgress?.has(puzzleId) ? 'Resume' : 'Play / resume'} <span aria-hidden="true">→</span></span>
-        </a>
-        {completions.length === 0 ? null : (
-          <ul className="library-note" aria-label={'Your saved results for archive beta ' + puzzle.dailyNumber}>
+        {completions.length === 0 ? <a className="scorebook-row scorebook-archive-grid" href={'/archive/' + puzzle.dailyNumber}>{cells}</a> : (
+          <details>
+            <summary className="scorebook-row scorebook-archive-grid">{cells}</summary>
+            <div className="scorebook-disclosure-content">
+              <p><a href={'/archive/' + puzzle.dailyNumber}>Open puzzle</a></p>
+              <ul className="library-note" aria-label={'Your saved results for archive beta ' + puzzle.dailyNumber}>
             {completions.map(game => <li key={game.key}>
               {game.submissionStatus === 'submitted' ? 'Saved here' : 'Saved locally (submission not confirmed)'}
               {' · '}{game.maximum === null ? game.score + ' runs' : game.score + ' / ' + game.maximum}
@@ -61,9 +68,12 @@ export function ArchiveLocalResultsList({ puzzles, history, savedProgress }: {
                 View at-bat details
               </a>
             </li>)}
-          </ul>
+              </ul>
+            </div>
+          </details>
         )}
       </li>;
     })}
-  </ul>;
+    </ul>
+  </>;
 }

@@ -1,21 +1,18 @@
 .my-results-count { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin: 18px 0 4px; font-size: 13px; }
 .my-results-count span, .my-results-legend { color: var(--ink-soft); font-size: 12px; }
 .my-results-legend { margin: 0 0 12px; }
-.my-results-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
-.my-result { background: var(--paper-light); border: 1px solid var(--line-soft); border-radius: 10px; overflow: hidden; }
-.my-result summary { list-style: none; display: grid; grid-template-columns: minmax(0, 1fr) max-content minmax(66px, max-content) 14px; align-items: center; gap: 14px; cursor: pointer; min-height: 76px; padding: 12px 14px; }
-.my-result summary::-webkit-details-marker { display: none; }
-.my-result summary:focus-visible { outline: 2px solid var(--clubhouse); outline-offset: -4px; }
+.my-results-list { margin: 0; }
+.my-result { margin: 0; }
 .my-result-title { min-width: 0; overflow-wrap: anywhere; }
-.my-result-title strong { display: block; color: var(--clubhouse-deep); font: 700 18px/1.2 var(--display-font); }
-.my-result-title time { display: block; font-size: 12px; color: var(--ink-soft); margin-top: 4px; }
+.my-result-title strong { display: block; color: var(--clubhouse-deep); font-size: 15px; font-weight: 700; line-height: 1.2; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.my-result-title time { display: block; font-size: 11px; line-height: 1.2; color: var(--ink-soft); margin-top: 3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .my-result-metric { display: grid; gap: 3px; text-align: right; font-variant-numeric: tabular-nums; }
-.my-result-label { color: var(--ink-soft); font-size: 10px; line-height: 1.1; letter-spacing: .04em; text-transform: uppercase; }
+.my-result-label { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .my-result-metric strong { color: var(--clubhouse-deep); font-size: 16px; line-height: 1.2; white-space: nowrap; }
-.my-result-percentile { padding-left: 12px; border-left: 1px solid var(--line-soft); }
+.my-result-percentile { padding-left: 0; }
 .my-result-open { color: var(--ink-soft); font-size: 20px; line-height: 1; text-align: center; }
 .my-result[open] .my-result-open { transform: rotate(180deg); }
-.my-result[open] summary { background: #edf1e9; }
+.my-result-full-title { overflow-wrap: anywhere; font-weight: 700; }
 .my-result-detail { padding: 0 14px 14px; border-top: 1px solid var(--line-soft); }
 .my-result-status { font-size: 12px; color: var(--ink-soft); }
 .my-result-table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 12px; font-variant-numeric: tabular-nums; }
@@ -25,10 +22,5 @@
 .my-result-table td:last-child, .my-result-table th:last-child { text-align: right; }
 .my-results-pagination { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 16px 0; font-size: 12px; color: var(--ink-soft); }
 @media (max-width: 480px) {
-  .my-result summary { gap: 8px; padding: 10px; grid-template-columns: minmax(0, 1fr) max-content minmax(56px, max-content) 10px; }
-  .my-result-title strong { font-size: 16px; }
-  .my-result-title time { font-size: 11px; }
-  .my-result-metric strong { font-size: 14px; }
-  .my-result-percentile { padding-left: 8px; }
-  .my-result-label { font-size: 9px; letter-spacing: 0; }
+  .my-result-title strong, .my-result-metric strong { font-size: 13px; }
 }

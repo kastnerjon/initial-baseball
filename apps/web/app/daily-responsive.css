@@ -290,3 +290,34 @@ a:focus-visible { outline: 2px solid var(--clubhouse); outline-offset: 3px; }
   .lineup-card > span:first-child { flex: 1 1 150px; }
   .at-bat-actions-right { flex: 1 1 100%; }
 }
+
+/* Shared baseball scorebook: identical collapsed row heights, no card gaps.
+   Long names are clipped visually, not removed from the accessible name. */
+.scorebook-list { --scorebook-row-height: 4rem; list-style: none; padding: 0; margin: 0 0 12px; border-bottom: 1px solid var(--line); }
+.scorebook-header, .scorebook-row { display: grid; align-items: center; gap: 8px; padding-inline: 10px; min-width: 0; }
+.scorebook-archive-grid { grid-template-columns: 4.6rem minmax(0, 1fr) 5.3rem 12px; }
+.scorebook-results-grid { grid-template-columns: minmax(0, 1fr) 4.7rem 5rem 12px; }
+.scorebook-header { background: var(--clubhouse-deep); color: var(--paper-light); min-height: 32px; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .035em; }
+.scorebook-header > :nth-last-child(2), .scorebook-results-grid > :nth-child(2) { text-align: right; }
+.scorebook-row { height: var(--scorebook-row-height, 4rem); border-bottom: 1px solid var(--line-soft); color: var(--clubhouse-deep); text-decoration: none; font-size: 13px; line-height: 1.2; list-style: none; }
+.scorebook-row::-webkit-details-marker { display: none; }
+a.scorebook-row, summary.scorebook-row { cursor: pointer; }
+.scorebook-list > li:nth-child(odd) > .scorebook-row, .scorebook-list > li:nth-child(odd) > details > .scorebook-row { background: #e9ede3; }
+.scorebook-list > li:nth-child(even) > .scorebook-row, .scorebook-list > li:nth-child(even) > details > .scorebook-row { background: var(--paper); }
+.scorebook-row:focus-visible { outline: 2px solid var(--clubhouse); outline-offset: -3px; }
+.scorebook-row > * { min-width: 0; }
+.scorebook-date { font-size: 12px; color: var(--ink-soft); font-variant-numeric: tabular-nums; }
+.scorebook-name { display: grid; gap: 3px; }
+.scorebook-name strong, .scorebook-name small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scorebook-name strong { font-weight: 700; font-size: 14px; }
+.scorebook-name small { color: var(--ink-soft); font-size: 11px; }
+.scorebook-status { font-weight: 600; text-align: right; font-size: 12px; }
+.scorebook-muted { color: var(--ink-soft); font-weight: 400; }
+.scorebook-disclosure-content { padding: 8px 10px; overflow-wrap: anywhere; }
+@media (max-width: 360px) {
+  .scorebook-header, .scorebook-row { gap: 5px; padding-inline: 6px; }
+  .scorebook-archive-grid { grid-template-columns: 4rem minmax(0, 1fr) 4.5rem 10px; }
+  .scorebook-results-grid { grid-template-columns: minmax(0, 1fr) 4.2rem 4.5rem 10px; }
+  .scorebook-header { font-size: 10px; letter-spacing: 0; }
+  .scorebook-status { font-size: 11px; }
+}

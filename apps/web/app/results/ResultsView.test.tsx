@@ -15,7 +15,8 @@ describe('My Results presentation', () => {
   it('renders score and accessible earned at-bat details without attempt credentials or navigation by date', () => {
     const html = renderToStaticMarkup(<ResultsList history={{ status: 'ready', games: [game], unreadableRecords: 0 }} />);
     expect(html).toContain('<details');
-    expect(html).toContain('<summary>');
+    expect(html).toContain('<summary class="scorebook-row scorebook-results-grid">');
+    expect(html).toContain('scorebook-header scorebook-results-grid');
     expect(html).toContain('3.5 / 36');
     expect(html).toContain('<caption>Daily #1');
     expect(html).toContain('scope="col">Initials');
@@ -95,7 +96,7 @@ it('bounds the first rendered page and exposes pagination', () => {
   const history = { status: 'ready' as const, unreadableRecords: 0, games: Array.from({ length: 25 }, (_, i) =>
     ({ ...game, key: 'row-' + i, puzzleNumber: i + 1 })) };
   const html = renderToStaticMarkup(<ResultsList history={history} />);
-  expect((html.match(/<details class="my-result">/g) ?? []).length).toBe(15);
+  expect((html.match(/<summary class="scorebook-row scorebook-results-grid">/g) ?? []).length).toBe(15);
   expect(html).toContain('25 completed lineups');
   expect(html).toContain('1–15 of 25');
 });
