@@ -1,8 +1,8 @@
 # Initial Baseball — Start Here
 
-## December 6 — forward permanent release candidate
+## December 6 — automatic permanent release candidate (draft)
 
-#741 merged bced7a41 with the reviewed tree. Production home and Discover rendered on #740. December 6–12 had no marker at inspection. Preserve existing scores. No reconstruction. The candidate adds authenticated approval in the editor and optional receipt enforcement. See [rollout and rollback](spec/public-daily-editorial-runtime.md#forward-permanent-release). No activation implied. Verify exact review, CI, Preview, protected QA and production authorization before rollout. Track #589 for current evidence.
+#741 main `bced7a41b96e717779cfdf408b8bec95fd29d99a`: push CI 47687467531 SUCCESS; live alias resolves to matching READY deployment dpl_C11atma6F7TFqTiqR3CUBuqGqyvJ. Previous #743 HEAD 29d3c165 passed CI 47687967851 but is superseded: owner explicitly rejected advance locking. Do not lock Dec 7–12. This draft removes the added manual confirmation UI and the direct page-level database lookup flagged by Codex. The remaining cutoff is inactive and incomplete until automatic release is implemented. Next: reviewed database midnight fence and atomic release RPC, shared scheduler/first-play recovery, coherent readback, isolated QA including held writer and retry. No production writes or flags. See [decision #589](https://github.com/kastnerjon/initial-baseball/issues/589#issuecomment-7462939005).
 
 ## December 6 — approved release sequence and product decision record
 
@@ -12,7 +12,7 @@ The owner finalized the sequential roadmap: **complete Official Dailies and shar
 
 **Latest owner decision (December 6):** Begin Discover with today's main and build forward. Retrospective replay of pre-December 6 original Dailies is indefinitely deferred, not a Phase 1 release gate. Keep past scores, exact identities and old direct links intact; no historical deletion, relabeling or fabricated receipts. Today's main is available today; the first guaranteed permanent original replay is the first correctly sealed future primary because the existing seal boundary is future-only. [Decision #589](https://github.com/kastnerjon/initial-baseball/issues/589#issuecomment-7462637294).
 
-**Next executable action:** verify #740 production deployment and Discover/nav smoke, then finish authenticated editor future-primary preview/explicit seal and genuine approved named publication, with isolated integrity/rollover QA and cohort device/gameplay acceptance. If editor access or missing seal UI blocks the flow, implement the smallest reviewed integration; never bypass authorization. Complete date heading/dropdown/footer polish and exact-lineup save, score and sharing acceptance. Do not activate Custom until Official is accepted.
+**Next executable action:** verify #740 production deployment and Discover/nav smoke, then complete automatic original-primary release and genuine approved named publication, with isolated integrity/rollover QA and cohort device/gameplay acceptance. Scheduling remains editable until release; no manual lock UI. Never bypass authorization. Complete date heading/dropdown/footer polish and exact-lineup save, score and sharing acceptance. Do not activate Custom until Official is accepted.
 
 ## December 5 ET — protected QA enabled build blocked (#589, #657)
 

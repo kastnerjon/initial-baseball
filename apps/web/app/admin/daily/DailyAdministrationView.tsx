@@ -18,8 +18,6 @@ export type DailyAdminEditorSelection = {
 };
 
 type DailyAdministrationViewProps = {
-  locked?: ReadonlySet<string>;
-  publication?: Record<string, JSX.Element>;
   puzzles: readonly DailyEditorialHorizonPuzzle[];
   selection: DailyAdminEditorSelection | null;
   replacementComplete: boolean;
@@ -33,8 +31,6 @@ type DailyAdministrationViewProps = {
 };
 
 export function DailyAdministrationView({
-  locked = new Set<string>(),
-  publication = {},
   puzzles,
   selection,
   replacementComplete,
@@ -102,7 +98,7 @@ export function DailyAdministrationView({
       ) : (
         <section aria-label="Upcoming Daily editorial puzzles" style={{ display: 'grid', gap: 24, marginTop: 28 }}>
           <h2 style={{ margin: 0 }}>Upcoming Daily lineups · next 30 days</h2>
-          {puzzles.map(puzzle => <PuzzleCard locked={locked.has(puzzle.puzzleDate)} publication={publication[puzzle.puzzleDate]} key={puzzle.puzzleDate} puzzle={puzzle} selection={selection} archiveBetaEligible={puzzle.puzzleDate >= archiveBetaStartDate} />)}
+          {puzzles.map(puzzle => <PuzzleCard key={puzzle.puzzleDate} puzzle={puzzle} selection={selection} archiveBetaEligible={puzzle.puzzleDate >= archiveBetaStartDate} />)}
         </section>
       )}
 
@@ -162,14 +158,10 @@ function EditorPanel({ puzzle, slot }: {
 }
 
 function PuzzleCard({
-  locked,
-  publication,
   puzzle,
   selection,
   archiveBetaEligible,
 }: {
-  locked: boolean;
-  publication: JSX.Element | undefined;
   puzzle: DailyEditorialHorizonPuzzle;
   selection: DailyAdminEditorSelection | null;
   archiveBetaEligible: boolean;
@@ -186,8 +178,7 @@ function PuzzleCard({
             <strong>{puzzle.status.toUpperCase()}</strong>
             <div style={{ fontSize: 14, opacity: 0.7 }}>Revision {puzzle.revision} · {puzzle.validation.valid ? 'Valid' : 'Needs review'}</div>
           </div>
-          {publication ? <div id={'review-' + puzzle.puzzleDate}>{publication}</div> :
-            <DailyLifecycleActionForm puzzleDate={puzzle.puzzleDate} status={puzzle.status} archiveBetaEligible={archiveBetaEligible} />}
+          <DailyLifecycleActionForm puzzleDate={puzzle.puzzleDate} status={puzzle.status} archiveBetaEligible={archiveBetaEligible} />
         </div>
       </header>
 
@@ -197,7 +188,7 @@ function PuzzleCard({
             <tr>{['Slot', 'Player', 'Career', 'Type', 'Position', 'Teams', 'Last Daily use', 'Source', 'Warnings', 'Replacement'].map(label => <th key={label} style={headCellStyle}>{label}</th>)}</tr>
           </thead>
           <tbody>
-            {puzzle.selections.map(slot => <SlotRow locked={locked} key={slot.slot} puzzle={puzzle} slot={slot} selected={selection?.puzzleDate === puzzle.puzzleDate && selection.slot === slot.slot} />)}
+            {puzzle.selections.map(slot => <SlotRow key={slot.slot} puzzle={puzzle} slot={slot} selected={selection?.puzzleDate === puzzle.puzzleDate && selection.slot === slot.slot} />)}
           </tbody>
         </table>
       </div>
@@ -205,7 +196,7 @@ function PuzzleCard({
   );
 }
 
-function SlotRow({ locked, puzzle, slot, selected }: { locked: boolean; puzzle: DailyEditorialHorizonPuzzle; slot: DailyEditorialHorizonSlot; selected: boolean }): JSX.Element {
+function SlotRow({ puzzle, slot, selected }: { puzzle: DailyEditorialHorizonPuzzle; slot: DailyEditorialHorizonSlot; selected: boolean }): JSX.Element {
   const validation = puzzle.validation.slots.find(candidate => candidate.slot === slot.slot);
   const review = slot.player;
   const player = review?.player;
@@ -222,7 +213,7 @@ function SlotRow({ locked, puzzle, slot, selected }: { locked: boolean; puzzle: 
       <td style={bodyCellStyle}>{validation?.lastDailyUsage ?? 'None in 90 days'}</td>
       <td style={bodyCellStyle}>{slot.source}</td>
       <td style={bodyCellStyle}>{validation?.warnings.join(', ') || 'None'}</td>
-      <td style={bodyCellStyle}>{editable && !locked ? <a href={buildEditorHref(puzzle.puzzleDate, slot.slot)} style={textLinkStyle}>Search / replace</a> : 'Locked'}</td>
+      <td style={bodyCellStyle}>{editable ? <a href={buildEditorHref(puzzle.puzzleDate, slot.slot)} style={textLinkStyle}>Search / replace</a> : 'Locked'}</td>
     </tr>
   );
 }

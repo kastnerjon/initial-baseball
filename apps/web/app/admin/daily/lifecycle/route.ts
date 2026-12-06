@@ -1,4 +1,3 @@
-import { requiredPrimaryStart } from '../../../forwardPrimaryPolicy';
 import { NextResponse } from 'next/server';
 import {
   DAILY_ADMIN_AUTH_CHALLENGE,
@@ -26,11 +25,6 @@ export async function POST(request: Request): Promise<NextResponse> {
       return response('A valid puzzle date and lifecycle action are required.', 400);
     }
 
-    const start = requiredPrimaryStart();
-    if (action !== 'schedule' && start !== null && puzzleDate >= start) {
-      return response('Use permanent release for this date. Verified scheduled lineups open automatically.', 409);
-    }
-
     await transitionDailyLifecycleWithArchiveBeta(repository, {
       puzzleDate,
       action,
@@ -41,10 +35,6 @@ export async function POST(request: Request): Promise<NextResponse> {
     const destination = new URL('/admin/daily', request.url);
     destination.searchParams.set('lifecycle', action);
     destination.searchParams.set('puzzleDate', puzzleDate);
-    if (action === 'schedule' && process.env.ORIGINAL_PRIMARY_EDITOR_SEAL_ENABLED === 'true') {
-      destination.searchParams.set('review', puzzleDate);
-      destination.hash = 'review-' + puzzleDate;
-    }
     const redirect = NextResponse.redirect(destination, 303);
     redirect.headers.set('cache-control', 'private, no-store');
     return redirect;
