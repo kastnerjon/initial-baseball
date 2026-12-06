@@ -3,6 +3,7 @@ import {
   getDailyPuzzleNumber, isOfficialDailyOccurrenceId, validateIssuedDailyCalendarDate,
 } from '@initial-baseball/daily';
 import type { LegacyPrimaryPublicationPage } from './serverLegacyPrimaryDailyArchiveCatalog';
+import { isOriginalPrimaryPuzzleId } from './originalPrimaryReplayIdentity';
 import { getPacificDailyDateString } from './getPacificDailyDateString';
 
 const DEFAULT_PAGE_SIZE = 30;
@@ -19,6 +20,8 @@ type SecondaryPage = Readonly<{
 export type UnifiedArchiveEntry =
   | Readonly<{ kind: 'legacy-primary'; puzzleDate: string; puzzleNumber: number;
       editionNumber: 1; title: 'Puzzle 1'; puzzleId: null }>
+  | Readonly<{ kind: 'sealed-primary'; puzzleDate: string; puzzleNumber: number;
+      editionNumber: 1; title: 'Puzzle 1'; puzzleId: string }>
   | Readonly<{ kind: 'official-secondary'; puzzleDate: string; puzzleNumber: number;
       editionNumber: number; title: string; puzzleId: string }>;
 export type UnifiedArchivePage = Readonly<{
@@ -69,6 +72,7 @@ function validateEntry(entry: UnifiedArchiveEntry, today: string): void {
   catch { throw new UnifiedDailyArchiveError('unavailable'); }
   if (entry.puzzleDate >= today || !Number.isSafeInteger(entry.editionNumber)
     || entry.editionNumber < 1 || entry.puzzleNumber !== getDailyPuzzleNumber(entry.puzzleDate)
+    || (entry.kind === 'sealed-primary' && !isOriginalPrimaryPuzzleId(entry.puzzleDate, entry.puzzleId))
     || (entry.kind === 'official-secondary'
       && (entry.editionNumber < 2 || typeof entry.title !== 'string'
         || entry.title.length === 0 || !entry.puzzleId.startsWith(SECONDARY_PREFIX)
@@ -105,8 +109,11 @@ export async function mergePrivateOfficialDailyArchive(
     if (!Array.isArray(primary.publications) || !Array.isArray(secondary.dates)
       || primary.publications.length > limit) throw new UnifiedDailyArchiveError('unavailable');
     const entries: UnifiedArchiveEntry[] = primary.publications.map(record => ({
-      kind: 'legacy-primary', puzzleDate: record.puzzleDate,
-      puzzleNumber: record.puzzleNumber, editionNumber: 1, title: 'Puzzle 1', puzzleId: null,
+      puzzleDate: record.puzzleDate, puzzleNumber: record.puzzleNumber,
+      editionNumber: 1, title: 'Puzzle 1',
+      ...(record.sealedPrimaryPuzzleId === undefined
+        ? { kind: 'legacy-primary' as const, puzzleId: null }
+        : { kind: 'sealed-primary' as const, puzzleId: record.sealedPrimaryPuzzleId }),
     }));
     let secondaryCount = 0;
     for (const group of secondary.dates) {

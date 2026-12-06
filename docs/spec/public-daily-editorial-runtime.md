@@ -61,3 +61,20 @@ metadata only, never clues. Existing marked receipts support exact retry without
 rematerialization. No new browser gameplay call, latency-path change, hint policy,
 scoring, or historical admission is introduced. The Archive replay path and
 natural Pacific rollover acceptance remain separate gates. See [API](api.md#explicit-original-primary-sealing-private-default-off).
+
+## Exact original-primary Archive replay (default OFF)
+
+The independent `ORIGINAL_PRIMARY_ARCHIVE_REPLAY_ENABLED=true` flag requires
+all existing Archive flags and the authoritative original-primary reader. The
+past-date catalog selects only metadata through the explicit editorial marker
+FK, never clues or selections. Marked scheduled primaries enter the historical
+catalog after Pacific release rollover; published unmarked primaries remain
+metadata-only. Archived editorial rows retain the existing unavailable policy.
+The exact `/archive/original/{date}/{puzzleId}` route validates both Pacific
+clocks, the coherent marked receipt, original identity, roster, revision and
+points-v4 ruleset before creating the shared gameplay bootstrap. It does not
+use the staged receipt or deterministic fallback. Existing primary storage,
+progression, result and comparison cohorts remain unchanged, and replay shares
+its permanent exact path. Beta and secondary editions keep their identities.
+Historical backfill, Today's permanent share link and physical/hosted replay
+acceptance are not implied by this source slice. No production activation.

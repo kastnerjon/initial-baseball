@@ -1,4 +1,5 @@
 import React, { type JSX } from 'react';
+import { originalPrimaryReplayPath } from '../originalPrimaryReplayIdentity';
 import type { UnifiedArchivePage } from '../unifiedOfficialDailyArchiveMerge';
 
 /**
@@ -13,14 +14,17 @@ export function UnifiedOfficialDailyArchiveSection({ page, practiceAvailable, co
   practiceAvailable: boolean;
   competitiveAvailable: boolean;
 }): JSX.Element {
+  const hasSealed = page.dates.some(group => group.editions.some(edition => edition.kind === 'sealed-primary'));
   return (
     <section aria-label="Official Daily archive">
       <h2>Official Daily editions</h2>
       <p>Past official lineups. {practiceAvailable
         ? competitiveAvailable
-          ? 'Published secondary editions support scored play; historical primary replay remains unavailable.'
-          : 'Published secondary editions are available for practice; historical primary replay remains unavailable.'
-        : 'Secondary practice is not yet available; historical primary replay remains unavailable.'}</p>
+          ? 'Published secondary editions support scored play; '
+          : 'Published secondary editions are available for practice; '
+        : 'Secondary practice is not yet available; '}{hasSealed
+          ? 'verified original primary puzzles can be replayed.'
+          : 'historical primary replay remains unavailable.'}</p>
       {page.dates.length === 0 ? (
         <p>No earlier official editions have been issued yet.</p>
       ) : (
@@ -35,6 +39,13 @@ export function UnifiedOfficialDailyArchiveSection({ page, practiceAvailable, co
                       <>
                         <span>{`${edition.puzzleDate} – ${edition.title}`}</span>
                         {' · Historical replay unavailable'}
+                      </>
+                    ) : edition.kind === 'sealed-primary' ? (
+                      <>
+                        <a href={originalPrimaryReplayPath(edition.puzzleDate, edition.puzzleId)}>
+                          {`${edition.puzzleDate} – ${edition.title}`}
+                        </a>
+                        {' · Scored play; original Daily results'}
                       </>
                     ) : practiceAvailable ? (
                       <>

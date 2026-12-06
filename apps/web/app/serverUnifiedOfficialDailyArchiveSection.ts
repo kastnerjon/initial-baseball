@@ -2,7 +2,7 @@ import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getPacificDailyDateString } from './getPacificDailyDateString';
 import {
-  isOfficialDailyArchiveVisible, parseOfficialDailyArchiveCursor,
+  isOfficialDailyArchiveVisible, isOriginalPrimaryArchiveReplayVisible, parseOfficialDailyArchiveCursor,
 } from './serverOfficialDailyArchiveSection';
 import { listPrivateLegacyPrimaryDailyPublications } from './serverLegacyPrimaryDailyArchiveCatalog';
 import { listPrivateOfficialDailyArchivePage } from './serverOfficialDailyEditionCatalog';
@@ -37,7 +37,9 @@ export async function readPrivateUnifiedOfficialDailyArchive(
   }
   const client = (options.createClient ?? createServerSupabaseClient)();
   return mergePrivateOfficialDailyArchive({
-    primary: (q, clock) => listPrivateLegacyPrimaryDailyPublications(client, q, clock),
+    primary: (q, clock) => isOriginalPrimaryArchiveReplayVisible(options.environment)
+      ? listPrivateLegacyPrimaryDailyPublications(client, q, clock, true)
+      : listPrivateLegacyPrimaryDailyPublications(client, q, clock),
     secondary: (q, clock) => listPrivateOfficialDailyArchivePage(client, q, clock),
   }, { ...cursor, pageSize: 30 }, now);
 }
