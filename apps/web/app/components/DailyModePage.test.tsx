@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocked = vi.hoisted(() => ({
-  bootstrap: vi.fn(), enabled: vi.fn(), authoritative: vi.fn(), connection: vi.fn(),
+  bootstrap: vi.fn(), enabled: vi.fn(), authoritative: vi.fn(), replay: vi.fn(), connection: vi.fn(),
 }));
 vi.mock('next/server', () => ({ connection: mocked.connection }));
 vi.mock('../originalPrimaryReadAvailability', () => ({
@@ -12,6 +12,7 @@ vi.mock('../originalPrimaryReadAvailability', () => ({
 vi.mock('../serverOfficialDailyEditionChoice', () => ({
   isOfficialDailyEditionChooserVisible: mocked.enabled,
 }));
+vi.mock('../serverOfficialDailyArchiveSection', () => ({ isOriginalPrimaryArchiveReplayVisible: mocked.replay }));
 vi.mock('../serverCanonicalRuntime', () => ({
   dailyRuntime: { getBootstrap: mocked.bootstrap },
 }));
@@ -22,7 +23,7 @@ vi.mock('../serverCustomLineupV2GameplayHttp', () => ({
   isCustomLineupV2GameplayTransportEnabled: () => false,
 }));
 vi.mock('./DailyInningGame', () => ({
-  DailyInningGame: () => React.createElement('div', { id: 'primary-game' }),
+  DailyInningGame: ({ archivePath }: { archivePath?: string }) => React.createElement('div', { id: 'primary-game', 'data-share-path': archivePath }),
 }));
 vi.mock('./DailyHowToDialog', () => ({
   DailyHowToDialog: () => React.createElement('div'),
@@ -39,6 +40,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocked.enabled.mockReturnValue(false);
   mocked.authoritative.mockReturnValue(false);
+  mocked.replay.mockReturnValue(false);
   mocked.connection.mockResolvedValue(undefined);
   mocked.bootstrap.mockImplementation(async (date, rulesetVersion) => ({
     puzzle: { id: 'legacy-primary', puzzleDate: date, puzzleNumber: 194 },
@@ -64,6 +66,21 @@ describe('Daily mode edition navigation', () => {
     expect(classic).toContain('primary-game');
     expect(classic).not.toContain('Choose another official Daily puzzle');
     expect(mocked.connection).not.toHaveBeenCalled();
+  });
+  it('uses the permanent share only for a verified primary under the release gates', async () => {
+    mocked.authoritative.mockReturnValue(true);
+    mocked.replay.mockReturnValue(true);
+    let marked = true;
+    mocked.bootstrap.mockImplementation(async (date, rulesetVersion) => ({
+      puzzle: { id: 'daily-' + date + '-editorial-12345678', puzzleDate: date, puzzleNumber: 194 },
+      rulesetVersion, originalPrimarySealed: marked ? true : undefined, progressionToken: 'signed', hintBundle: null,
+    }));
+    expect(renderToStaticMarkup(await DailyModePage({ rulesetVersion: 'points-v4' }))).toContain('data-share-path="/archive/original/');
+    expect(renderToStaticMarkup(await DailyModePage({ rulesetVersion: 'classic-inning-v1' }))).not.toContain('data-share-path=');
+    mocked.replay.mockReturnValue(false);
+    expect(renderToStaticMarkup(await DailyModePage({ rulesetVersion: 'points-v4' }))).not.toContain('data-share-path=');
+    mocked.replay.mockReturnValue(true); marked = false;
+    expect(renderToStaticMarkup(await DailyModePage({ rulesetVersion: 'points-v4' }))).not.toContain('data-share-path=');
   });
   it.each(['points-v4', 'classic-inning-v1'] as const)(
     'enters request-time rendering before each authoritative %s bootstrap', async rulesetVersion => {

@@ -6,7 +6,7 @@ import {
 import {
   createDailyCompletedResultClient, getDailyCompletedResultStorageKey,
 } from './dailyCompletedResultClient';
-import { rememberCompletedEdition, readBrowserCompletedGameHistory } from './browserCompletedGameHistory';
+import { rememberCompletedEdition, rememberOriginalPrimaryReplay, readBrowserCompletedGameHistory } from './browserCompletedGameHistory';
 import { clearSavedDailyGame, getDailyStorageKey } from './dailyLocalStorage';
 import { DEMO_DAILY_PUZZLE } from './mockDailyPuzzle';
 
@@ -138,6 +138,23 @@ describe('read-only completed game history', () => {
     expect(storage.setItem).not.toHaveBeenCalled();
     expect(storage.removeItem).not.toHaveBeenCalled();
     expect([...storage.data]).toEqual(before);
+  });
+
+  it('remembers exact original-primary navigation without creating or changing results', () => {
+    const storage = memoryStorage();
+    const value = record();
+    value.submission.puzzleDate = '2026-10-01';
+    value.submission.puzzleId = 'daily-2026-10-01-editorial-12345678';
+    rememberOriginalPrimaryReplay(storage, value.submission.puzzleDate, value.submission.puzzleId);
+    expect(games(storage).games).toEqual([]);
+    put(storage, value);
+    const classic = record(CLASSIC_DAILY_RULESET_VERSION, facts.slice(0, 3).map(f => ({ ...f, outcome: 'K', wrongGuesses: 3, resolution: 'strikeout' })));
+    classic.submission.puzzleDate = value.submission.puzzleDate; classic.submission.puzzleId = value.submission.puzzleId;
+    put(storage, classic);
+    const sibling = record(); sibling.submission.puzzleDate = value.submission.puzzleDate; sibling.submission.puzzleId = 'daily-2026-10-01-editorial-ffffffff';
+    put(storage, sibling);
+    expect(games(storage).games.filter(g => g.originalPrimaryReplay)).toEqual([expect.objectContaining({ puzzleId: value.submission.puzzleId, rulesetVersion: 'points-v4', score: 36 })]);
+    expect(games(storage).unreadableRecords).toBe(0);
   });
 
   it('distinguishes missing and unavailable browser history', () => {

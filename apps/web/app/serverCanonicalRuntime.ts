@@ -1,5 +1,5 @@
 import 'server-only';
-import type { DailyPuzzle } from '@initial-baseball/shared';
+import type { DailyRuntimePuzzle } from './dailyRuntimeContracts';
 import { DAILY_PUZZLE_OVERRIDES } from './dailyPuzzleOverrides';
 import { createDailyProgressionTokenCodec } from './dailyProgressionToken';
 import { getDailyProgressionSecret } from './dailyProgressionSecret';
@@ -16,7 +16,7 @@ import {
   resolveCanonicalPlayerId,
 } from './serverCanonicalData';
 
-type MaterializedPublicDailyPuzzleSource = (date: string) => Promise<DailyPuzzle>;
+type MaterializedPublicDailyPuzzleSource = (date: string) => Promise<DailyRuntimePuzzle>;
 
 let materializedPublicDailyPuzzleSourcePromise: Promise<MaterializedPublicDailyPuzzleSource> | null = null;
 
@@ -53,7 +53,7 @@ export function getAuthoritativeDailyResultPuzzle(puzzleId: string, puzzleDate: 
   return runtime.getPublicPuzzle(puzzleDate);
 }
 
-async function materializePublicDailyPuzzle(date: string): Promise<DailyPuzzle> {
+async function materializePublicDailyPuzzle(date: string): Promise<DailyRuntimePuzzle> {
   const source = await getMaterializedPublicDailyPuzzleSource();
   return source(date);
 }
