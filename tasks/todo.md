@@ -1,10 +1,14 @@
 # Initial Baseball — Current Work
 
+## December 6 — immediate release work
+
+Implement automatic Pacific release with a database-enforced cutoff, scheduler and first-play recovery, then verify exact receipt, held-writer rollover, retries and cohort parity in isolated QA. Do not pre-lock scheduled lineups. An unsealed elapsed day remains unavailable for replay. Finish shared date navigation, library search/order, footer and genuine named-edition acceptance before Custom. See #589.
+
 ## December 6 — current ordered release queue (owner-approved)
 
 Follow [Start Here](../docs/START-HERE.md) and the [December 6 product decisions](../docs/product/daily-inning-blueprint.md#december-6-2026--owner-approved-product-decisions-and-sequential-release-roadmap). This sequence supersedes older queues below.
 
-1. **Active — Official gameplay:** verify merged #740 live deployment and smoke; start official library from December 6, with historical recovery deferred; resolve forward original-primary seal/editor access and first real named edition; finish date-based heading/dropdown, remove legacy footer clutter, and verify shared gameplay, exact-ID results/leaderboards, history and links on hosted/mobile. Prospective permanent original replay is required; retrospective reconstruction is not a release gate. Preserve old scores and disclose gaps. See #589/#657/#478.
+1. **Active — Official gameplay:** verify merged #740 live deployment and smoke; start official library from December 6, with historical recovery deferred; complete automatic forward original-primary release and first real named edition; finish date-based heading/dropdown, remove legacy footer clutter, and verify shared gameplay, exact-ID results/leaderboards, history and links on hosted/mobile. Prospective permanent original replay is required; retrospective reconstruction is not a release gate. Preserve old scores and disclose gaps. See #589/#657/#478.
 2. **Next — manual private Custom:** reuse staged account/issuer and shared gameplay; change length to 3–9; uniform selectable hints with reviewed score contract; creator exclusion, guest link play, immutable issuance, raw/% score, creator username. Isolated QA, mobile and separate production authorization. Public Custom/Shared with me later and separately gated.
 3. **Deferred — enrichment:** extend existing Lahman/Chadwick canonical pipeline with AllstarFull/AwardsPlayers/AwardsSharePlayers; investigate approved WAR source; season-first coverage and immutable published clue safety. Replace legacy difficulty classification, not live selection until validated.
 4. **Deferred — generation:** programmatic criteria and generate-and-edit/blind paths; safe blind creator participation, objective filters and eventual empirical calibration. Optional natural language, popularity formula TBD.

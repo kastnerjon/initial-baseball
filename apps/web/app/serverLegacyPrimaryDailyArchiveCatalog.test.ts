@@ -79,6 +79,24 @@ describe('private legacy primary publication metadata, not gameplay identity', (
     }
   });
 
+  it('lists same-day release and legacy advance receipts together without private content', async () => {
+    vi.stubEnv('ORIGINAL_PRIMARY_AUTHORITATIVE_READ_ENABLED', 'true');
+    vi.stubEnv('ORIGINAL_PRIMARY_REQUIRED_FROM', '2026-11-05');
+    try {
+      const marked = (source: typeof nov5, mode: string, issuedAt: string) => ({ ...source,
+        status: 'scheduled', published_at: null, revision: 2, sealed_snapshot_date: source.puzzle_date,
+        receipt: { puzzle_date: source.puzzle_date, puzzle_id: 'daily-'+source.puzzle_date+'-editorial-12345678',
+          puzzle_number: source.puzzle_number, ruleset_version: 'points-v4', editorial_revision: 1,
+          issued_at: issuedAt, issuance_mode: mode } });
+      const db = database([marked(nov5, 'release', '2026-11-05T12:00:00Z'), marked(nov4, 'advance', '2026-11-03T12:00:00Z')]);
+      const page = await listPrivateLegacyPrimaryDailyPublications(db.client, {}, NOW, true);
+      expect(page.publications.map(p=>p.sealedPrimaryPuzzleId)).toEqual(['daily-2026-11-05-editorial-12345678','daily-2026-11-04-editorial-12345678']);
+      const projection = db.query.select.mock.calls[0]![0] as string;
+      expect(projection).toContain('issuance_mode');
+      expect(projection).not.toContain('clue_snapshot');
+    } finally { vi.unstubAllEnvs(); }
+  });
+
   it('continues strictly after the last returned date', async () => {
     const first = database([nov5, nov4, nov3]);
     const page = await listPrivateLegacyPrimaryDailyPublications(first.client, { pageSize: 2 }, NOW);

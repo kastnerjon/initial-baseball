@@ -4,16 +4,27 @@ import { validateIssuedDailyCalendarDate } from '@initial-baseball/daily';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { DailyPuzzle } from '@initial-baseball/shared';
 import { getPacificDailyDateString } from './getPacificDailyDateString';
+import { requiredPrimaryStart } from './forwardPrimaryPolicy';
 import {
   captureOriginalPrimary, verifyOriginalPrimarySnapshot, type OriginalPrimarySnapshot,
 } from './serverOriginalPrimarySnapshot';
 
 const table = 'original_primary_snapshots';
 const columns = 'puzzle_id,puzzle_date,puzzle_number,ruleset_version,editorial_revision,clue_snapshot,issued_at';
+// Before rollout the old schema has no issuance_mode column. Active release
+// requires the migrated schema; never infer the mode from a timestamp.
+const receiptColumns = () => requiredPrimaryStart() === null ? columns : columns + ',issuance_mode';
 const unavailable = () => new Error('Unable to verify original Daily issuance.');
 type StoredOriginalPrimary = OriginalPrimarySnapshot & Readonly<{ editorialRevision: number; issuedAt: string }>;
 const validRevision = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= 2147483647;
+
+// Absent mode is the legacy pre-migration advance receipt. Only the new
+// restricted release RPC may write the release mode; same-day is never inferred.
+export function validIssuanceDate(mode: unknown, issued: string, date: string): boolean {
+  if (mode === 'release') return issued === date;
+  return (mode === undefined || mode === 'advance') && issued < date;
+}
 
 export function decodeOriginalPrimaryReceipt(value: unknown, date: string): StoredOriginalPrimary {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw unavailable();
@@ -23,7 +34,7 @@ export function decodeOriginalPrimaryReceipt(value: unknown, date: string): Stor
       typeof row.ruleset_version !== 'string' || !validRevision(row.editorial_revision) ||
       typeof row.issued_at !== 'string' || !/T.*(?:Z|[+-]\d{2}:\d{2})$/.test(row.issued_at) ||
       !Number.isFinite(Date.parse(row.issued_at)) ||
-      getPacificDailyDateString(new Date(row.issued_at)) >= date) throw unavailable();
+      !validIssuanceDate(row.issuance_mode, getPacificDailyDateString(new Date(row.issued_at)), date)) throw unavailable();
   const cohort = { puzzleId: row.puzzle_id, puzzleDate: date,
     puzzleNumber: row.puzzle_number, rulesetVersion: row.ruleset_version };
   return {
@@ -38,7 +49,7 @@ export function decodeOriginalPrimaryReceipt(value: unknown, date: string): Stor
 export async function readOriginalPrimary(client: SupabaseClient, date: string): Promise<StoredOriginalPrimary | null> {
   try {
     validateIssuedDailyCalendarDate(date);
-    const { data, error } = await client.from(table).select(columns).eq('puzzle_date', date).maybeSingle();
+    const { data, error } = await client.from(table).select(receiptColumns()).eq('puzzle_date', date).maybeSingle();
     if (error) throw unavailable();
     return data === null ? null : decodeOriginalPrimaryReceipt(data, date);
   } catch { throw unavailable(); }
@@ -66,7 +77,7 @@ export async function storeOriginalPrimary(client: SupabaseClient, puzzle: Daily
       editorial_revision: editorialRevision, clue_snapshot: snapshot.clueSnapshot,
     };
     try {
-      const inserted = await client.from(table).insert(row).select(columns).single();
+      const inserted = await client.from(table).insert(row).select(receiptColumns()).single();
       if (!inserted.error && matches(decodeOriginalPrimaryReceipt(inserted.data, snapshot.puzzleDate))) return 'created' as const;
     } catch { /* An ambiguous response may have committed. Reconcile once, never blindly retry insertion. */ }
     const recovered = await readOriginalPrimary(client, snapshot.puzzleDate);

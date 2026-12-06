@@ -3,6 +3,8 @@ import { getDailyPuzzleNumber, validateIssuedDailyCalendarDate } from '@initial-
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isOriginalPrimaryPuzzleId } from './originalPrimaryReplayIdentity';
 import { getPacificDailyDateString } from './getPacificDailyDateString';
+import { validIssuanceDate } from './serverOriginalPrimaryStore';
+import { requiredPrimaryStart } from './forwardPrimaryPolicy';
 
 // Server metadata only. Never select player selections, clues or actor information.
 const FIELDS = 'id,puzzle_date,puzzle_number,version,lineup_contract_version,status,published_at';
@@ -100,7 +102,8 @@ function parseRow(value: unknown, today: string, now: Date, includeSealed: boole
     || typeof row.revision !== 'number' || !Number.isSafeInteger(row.revision)
     || row.revision > 2147483647 || row.revision < proof.editorial_revision + (scheduled ? 1 : 2)
     || typeof issuedAt !== 'string' || !/T.*(?:Z|[+-]\d{2}:\d{2})$/.test(issuedAt)
-    || !Number.isFinite(Date.parse(issuedAt)) || getPacificDailyDateString(new Date(issuedAt)) >= date) {
+    || !Number.isFinite(Date.parse(issuedAt)) || Date.parse(issuedAt) > now.getTime()
+    || !validIssuanceDate(proof.issuance_mode, getPacificDailyDateString(new Date(issuedAt)), date)) {
     throw new LegacyPrimaryArchiveError('unavailable');
   }
   // Metadata provides a link candidate only. Replay revalidates the full marked receipt.
@@ -131,7 +134,11 @@ export async function listPrivateLegacyPrimaryDailyPublications(
   const today = getPacificDailyDateString(now);
   const query = parseInput(input, today);
   try {
-    const source = client.from('daily_editorial_puzzles').select(includeSealed ? SEALED_FIELDS : FIELDS);
+    // Old schema remains supported while the cutoff is absent. Active rollout
+    // requires the new metadata column; never infer release mode from a timestamp.
+    const fields = includeSealed && requiredPrimaryStart() !== null
+      ? SEALED_FIELDS.replace('issued_at)', 'issued_at,issuance_mode)') : includeSealed ? SEALED_FIELDS : FIELDS;
+    const source = client.from('daily_editorial_puzzles').select(fields);
     let builder = (includeSealed
       ? source.or('and(status.eq.published,published_at.lte.' + now.toISOString()
         + '),and(status.eq.scheduled,sealed_snapshot_date.not.is.null)')
