@@ -18,7 +18,8 @@ describe('Shared player navigation', () => {
     expect(off).toContain('href="/archive">Archive');
     expect(off).not.toContain('href="/create"');
     const on = render(true, true, true);
-    expect(on).toContain('href="/daily/editions" aria-current="location">Today');
+    expect(on).not.toContain('>Today</a>');
+    expect(on).toContain('href="/" aria-label="Initial Baseball home">IB</a>');
     expect(on).toContain('href="/archive">Discover');
     expect(on).toContain('href="/create">Create');
   });
