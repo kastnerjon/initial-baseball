@@ -13,7 +13,6 @@ import { DailyHowToDialog } from './DailyHowToDialog';
 import { DailyInningGame } from './DailyInningGame';
 import { DailyModeNavigation } from './DailyModeNavigation';
 import { DailyFooter } from './DailyFooter';
-import { isOfficialDailyEditionChooserVisible } from '../serverOfficialDailyEditionChoice';
 import { isOriginalPrimaryArchiveReplayVisible } from '../serverOfficialDailyArchiveSection';
 import { isOriginalPrimaryPuzzleId, originalPrimaryReplayPath } from '../originalPrimaryReplayIdentity';
 import { OriginalPrimaryReplayHistoryMarker } from './OriginalPrimaryReplayHistoryMarker';
@@ -25,7 +24,6 @@ type DailyModePageProps = {
 type DailyModeConfig = {
   modeName: 'Daily Nine' | 'Classic Inning';
   path: '/' | '/classic';
-  deck: string;
 };
 
 export async function DailyModePage({ rulesetVersion }: DailyModePageProps): Promise<JSX.Element> {
@@ -46,36 +44,18 @@ export async function DailyModePage({ rulesetVersion }: DailyModePageProps): Pro
   return (
     <main className="page-shell">
       <section className="daily-card">
-        <header className="daily-masthead">
-          <div className="daily-brand-lockup">
-            <span className="daily-brand-mark" aria-hidden="true">IB</span>
-            <div>
-              <p className="eyebrow">Initial Baseball</p>
-              <h1>{mode.modeName}</h1>
-              <p className="daily-deck">{mode.deck}</p>
-            </div>
-          </div>
-          <div className="daily-header-tools">
-            <span className="daily-edition" aria-label={`${mode.modeName} number ${bootstrap.puzzle.puzzleNumber}`}>
-              {`Daily #${bootstrap.puzzle.puzzleNumber}`}
-            </span>
-            <DailyHowToDialog
-              key={`${bootstrap.puzzle.id}:${bootstrap.rulesetVersion}`}
-              content={howTo}
-            />
-          </div>
+        <header className="daily-masthead daily-masthead-compact">
+          <h1>{mode.path === '/' ? 'Daily' : 'Classic Inning'} #{bootstrap.puzzle.puzzleNumber}</h1>
+          <DailyHowToDialog
+            key={`${bootstrap.puzzle.id}:${bootstrap.rulesetVersion}`}
+            content={howTo}
+          />
         </header>
 
         <DailyModeNavigation
           currentPath={mode.path}
           classicInningEnabled={isClassicInningEnabled()}
         />
-        {mode.path === '/' && isOfficialDailyEditionChooserVisible() ? (
-          <nav className="lineup-switch" aria-label="More official Daily lineups">
-            <a href="/daily/editions">All today’s lineups <span aria-hidden="true">→</span></a>
-          </nav>
-        ) : null}
-
         {exactPath && <OriginalPrimaryReplayHistoryMarker puzzleDate={puzzleDate} puzzleId={id} />}
         <DailyInningGame
           {...(exactPath === undefined ? {} : { archivePath: exactPath })}
@@ -99,13 +79,11 @@ function getModeConfig(rulesetVersion: DailyBootstrapRulesetVersion): DailyModeC
     return {
       modeName: 'Classic Inning',
       path: '/classic',
-      deck: 'Guess today’s lineup before three outs.',
     };
   }
 
   return {
     modeName: 'Daily Nine',
     path: '/',
-    deck: 'Guess today’s lineup from initials.',
   };
 }

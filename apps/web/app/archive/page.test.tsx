@@ -57,9 +57,9 @@ describe('shared Archive route', () => {
     }], nextCursor: null });
     const html = renderToStaticMarkup(await ArchivePage({ searchParams: Promise.resolve({}) }));
     expect(html).toContain('Past Daily lineups');
-    expect(html).toContain('2026-11-05 – Puzzle 1');
+    expect(html).toContain('Daily #193');
     expect(html).toContain('Historical replay unavailable');
-    expect(html).toContain('2026-11-05 – Modern');
+    expect(html).toContain('Modern');
     expect(html).toContain('Practice · no competitive score');
     expect(html).toContain('href="/daily/editions/daily-ed-v1-907f33db-c38f-43c3-8e6b-a3aaf19bbd08?date=2026-11-05"');
     expect(html).not.toContain('href="/daily/editions/null');
@@ -124,7 +124,7 @@ describe('shared Archive route', () => {
       const html = renderToStaticMarkup(await ArchivePage({ searchParams: Promise.resolve({}) }));
       expect(mocked.archive).toHaveBeenCalledWith({});
       expect(html).toContain('Official Daily editions');
-      expect(html).toContain('2026-11-05 – Modern');
+      expect(html).toContain('Modern');
       expect(html).toContain('Practice · no competitive score');
       expect(html).toContain('href="/daily/editions/daily-ed-v1-907f33db-c38f-43c3-8e6b-a3aaf19bbd08?date=2026-11-05"');
       expect(html).toContain('The Archive beta is temporarily unavailable.');

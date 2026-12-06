@@ -14,9 +14,9 @@ export default function MyResultsPage(): JSX.Element {
     <header className="library-heading">
       <p className="eyebrow">My Baseball</p>
       <h1>My Results</h1>
-      <p>Your completed lineups on this device.</p>
+      <p>Your scorecards, all in one place.</p>
     </header>
-    <p className="library-note">Results on other devices do not appear here. Clearing site data removes this history.</p>
+    <p className="library-note">Saved on this device · clearing site data removes history.</p>
     <ResultsView originalPrimaryReplayEnabled={isOriginalPrimaryArchiveReplayVisible()} />
   </section></main>;
 }

@@ -28,7 +28,9 @@ describe('one date-grouped historical official Archive presentation', () => {
     expect((html.match(/Practice replay unavailable/g) ?? []).length).toBe(3);
     expect(html).not.toContain('href="/daily/editions/');
     expect(html).not.toContain('Practice · no competitive score');
-    expect(html).toContain('Some older originals are not available to replay.');
+    expect(html).toContain('Earlier lineups not available to replay (5 on this page)');
+    expect(html).toContain('No replayable official lineups on this page yet.');
+    expect(html).not.toContain('<details class="game-disclosure" open');
     expect((html.match(/Historical replay unavailable/g) ?? []).length).toBe(2);
   });
 
@@ -38,12 +40,15 @@ describe('one date-grouped historical official Archive presentation', () => {
       dates: records, nextCursor: { puzzleDate: '2026-11-04', editionNumber: 2 },
     }} />);
     expect(html).toContain('Official Daily editions');
-    expect(html).toContain('2026-11-05 – Puzzle 1');
-    expect(html).toContain('2026-11-05 – Modern');
-    expect(html).toContain('2026-11-05 – 70s/80s/90s');
-    expect(html).toContain('2026-11-04 – Puzzle 1');
-    expect(html).toContain('2026-11-04 – Puzzle 2');
-    expect((html.match(/<h3>/g) ?? []).length).toBe(2);
+    expect(html).toContain('Daily #193');
+    expect(html).toContain('Modern');
+    expect(html).toContain('70s/80s/90s');
+    expect(html).toContain('Daily #192');
+    expect(html).toContain('Puzzle 2');
+    expect((html.match(/class="scorebook-row scorebook-archive-grid"/g) ?? []).length).toBe(5);
+    expect(html).toContain('scorebook-header scorebook-archive-grid');
+    expect(html.indexOf('Modern')).toBeLessThan(html.indexOf('Earlier lineups not available to replay'));
+    expect(html).toContain('Nov 5, 2026');
     expect((html.match(/Historical replay unavailable/g) ?? []).length).toBe(2);
     expect((html.match(/Practice · no competitive score/g) ?? []).length).toBe(3);
     expect(html.split('href="/daily/editions/').length - 1).toBe(3);
@@ -54,7 +59,7 @@ describe('one date-grouped historical official Archive presentation', () => {
     const html = renderToStaticMarkup(<UnifiedOfficialDailyArchiveSection
       practiceAvailable competitiveAvailable page={{ dates: records, nextCursor: null }} />);
     expect((html.match(/Scored play/g) ?? []).length).toBe(3);
-    expect(html).toContain('Choose a past lineup.');
+    expect(html).toContain('Pick a past lineup and play again.');
     expect(html).not.toContain('Practice · no competitive score');
     expect((html.match(/Historical replay unavailable/g) ?? []).length).toBe(2);
     expect(html.split('href="/daily/editions/').length - 1).toBe(3);

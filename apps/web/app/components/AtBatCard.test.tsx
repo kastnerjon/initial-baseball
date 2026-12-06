@@ -70,6 +70,7 @@ describe('AtBatCard pending resolution feedback', () => {
     expect(actions.indexOf('Give up')).toBeLessThan(actions.indexOf('Reveal Next Hint'));
     expect(actions.indexOf('Reveal Next Hint')).toBeLessThan(actions.indexOf('Submit Guess'));
     expect(html).toContain('aria-label="0 of 3 strikes"');
+    expect(html).not.toContain('Know it already?');
   });
 
   it('preserves hint limits, v3 cost label and pending disabled states', () => {

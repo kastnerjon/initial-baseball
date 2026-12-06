@@ -182,8 +182,8 @@ describe('default-OFF exact-ID official Daily practice page', () => {
     expect(html).toContain('Practice — scores are not submitted');
     expect(html).toContain('October Classics');
     expect(html).toContain('shared-daily-game');
-    expect(html).toContain('href="/archive">Archive beta</a>');
-    expect(html).toContain('href="/"');
+    expect(html).toContain('daily-masthead daily-masthead-compact');
+    expect(html).not.toContain('href="/archive"');
     expect(html).not.toContain('href="/daily/editions"');
     expect(html).not.toContain('PRIVATE_FUTURE_HINT');
     expect(mocked.createRuntime).toHaveBeenCalledWith(ID);
@@ -193,24 +193,14 @@ describe('default-OFF exact-ID official Daily practice page', () => {
       puzzle: expect.objectContaining({ id: ID }),
     }));
   });
-  it('uses the official Archive label only when the real Archive gate is enabled', async () => {
-    enable();
-    vi.stubEnv('OFFICIAL_DAILY_EDITION_ARCHIVE_ENABLED', 'true');
-    const official = renderToStaticMarkup(await OfficialDailyPracticePage(input()));
-    expect(official).toContain('href="/archive">Official Archive</a>');
-    vi.stubEnv('OFFICIAL_DAILY_EDITION_ARCHIVE_ENABLED', 'false');
-    const beta = renderToStaticMarkup(await OfficialDailyPracticePage(input()));
-    expect(beta).toContain('href="/archive">Archive beta</a>');
-    expect(beta).not.toContain('Official Archive</a>');
-  });
-
-  it('offers the edition chooser only when its independent release flags permit it', async () => {
+  it('uses the shared navigation rather than duplicating destination links above play', async () => {
     enable();
     vi.mocked(isOfficialDailyEditionChooserVisible).mockReturnValue(true);
     const html = renderToStaticMarkup(await OfficialDailyPracticePage(input()));
-    expect(html).toContain('href="/daily/editions"');
-    expect(html).toContain('More official Daily puzzles');
-    expect(html).toContain('href="/archive"');
+    expect(html).toContain('<h1>October Classics</h1>');
+    expect(html).toContain('data-testid="how-to"');
+    expect(html).not.toContain('href="/daily/editions"');
+    expect(html).not.toContain('href="/archive"');
     expect(html).not.toContain('PRIVATE_FUTURE_HINT');
     expect(mocked.createRuntime).toHaveBeenCalledOnce();
   });

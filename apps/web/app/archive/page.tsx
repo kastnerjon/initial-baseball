@@ -53,6 +53,7 @@ export default async function ArchivePage({ searchParams }: ArchivePageProps): P
         <header className="library-heading">
           <p className="eyebrow">{officialArchiveEnabled ? 'Discover' : 'Archive beta'}</p>
           <h1>{officialArchiveEnabled ? 'Past Daily lineups' : 'Play an earlier lineup'}</h1>
+          {officialArchiveEnabled && <p>Find another nine to play.</p>}
         </header>
         {official !== null ? <UnifiedOfficialDailyArchiveSection page={official} practiceAvailable={practiceAvailable} competitiveAvailable={competitiveAvailable} /> : null}
         {officialUnavailable ? (
@@ -62,14 +63,14 @@ export default async function ArchivePage({ searchParams }: ArchivePageProps): P
           </section>
         ) : null}
         {officialArchiveEnabled ? <h2>Archive beta</h2> : null}
-        <p className="library-note">Earlier test lineups · separate scores and saved progress on this device. These are not the original Daily puzzles.</p>
-        <a href="/">Back to today’s Daily</a> · <a href="/results">My Results</a>
+        <p className="library-note">Extra lineups to play anytime. Separate scores from the original Daily puzzles.</p>
         {puzzles === null ? <p>The Archive beta is temporarily unavailable.</p> : puzzles.length === 0 ? <p>No archive puzzles have been issued yet.</p> : (
           <ArchiveLocalResults puzzles={puzzles.map(puzzle => ({
             dailyNumber: puzzle.dailyNumber, puzzleDate: puzzle.puzzleDate,
           }))} />
         )}
-        {puzzles !== null ? <p>Showing up to 60 most recent issued puzzles.</p> : null}
+        {puzzles !== null && puzzles.length >= 60 ? <p className="library-note">Showing up to 60 most recent issued puzzles.</p> : null}
+        <p><a href="/">Back to today’s Daily</a> · <a href="/results">My Results</a></p>
       </section>
     </main>
   );

@@ -1,72 +1,83 @@
 import React, { type JSX } from 'react';
 import { originalPrimaryReplayPath } from '../originalPrimaryReplayIdentity';
-import type { UnifiedArchivePage } from '../unifiedOfficialDailyArchiveMerge';
+import type { UnifiedArchiveEntry, UnifiedArchivePage } from '../unifiedOfficialDailyArchiveMerge';
 
-/**
- * Read-only A4 presentation for one historical official Daily archive.
- *
- * An editorial primary publication is not an issued gameplay identity.
- * Secondary IDs link to the same default-OFF shared Daily route, scored only when independently enabled.
- * Marked original-primary links retain the original gameplay identity.
- * Unmarked legacy editorial primaries remain deliberately nonplayable placeholders.
- */
+const dateFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+function dateLabel(date: string) { return dateFormat.format(new Date(date + 'T00:00:00Z')); }
+function title(entry: UnifiedArchiveEntry) {
+  return entry.kind === 'official-secondary' ? entry.title : 'Daily #' + entry.puzzleNumber;
+}
+function ArchiveColumns() {
+  return <div className="scorebook-header scorebook-archive-grid" aria-hidden="true">
+    <span>Date</span><span>Lineup</span><span>Status</span><span />
+  </div>;
+}
+
+/** Keep the catalog and cursor intact; only reorganize its already-admitted display rows. */
 export function UnifiedOfficialDailyArchiveSection({ page, practiceAvailable, competitiveAvailable }: {
   page: UnifiedArchivePage;
   practiceAvailable: boolean;
   competitiveAvailable: boolean;
 }): JSX.Element {
+  const isPlayable = (entry: UnifiedArchiveEntry) => entry.kind === 'sealed-primary'
+    || (entry.kind === 'official-secondary' && practiceAvailable);
+  const entries = page.dates.flatMap(group => group.editions);
+  const playable = entries.filter(isPlayable);
+  const unavailable = entries.filter(entry => !isPlayable(entry));
   return (
     <section className="official-library" aria-label="Official Daily archive">
       <h2>Official Daily editions</h2>
-      <p className="library-note">Choose a past lineup. Some older originals are not available to replay.</p>
-      {page.dates.length === 0 ? (
-        <p>No earlier official editions have been issued yet.</p>
+      {entries.length === 0 ? (
+        <p className="library-empty">No earlier official editions have been issued yet.</p>
+      ) : playable.length === 0 ? (
+        <p className="library-empty">No replayable official lineups on this page yet. Try the Archive beta below.</p>
       ) : (
-        <div>
-          {page.dates.map(group => (
-            <section className="library-date-group" key={group.puzzleDate} aria-label={`Official puzzles for ${group.puzzleDate}`}>
-              <h3>{group.puzzleDate}</h3>
-              <ul className="lineup-list">
-                {group.editions.map(edition => (
-                  <li className="archive-lineup" key={`${edition.puzzleDate}:${edition.editionNumber}`}>
-                    {edition.kind === 'legacy-primary' ? (
-                      <>
-                        <span>{`${edition.puzzleDate} – ${edition.title}`}</span>
-                        {' · Historical replay unavailable'}
-                      </>
-                    ) : edition.kind === 'sealed-primary' ? (
-                      <>
-                        <a href={originalPrimaryReplayPath(edition.puzzleDate, edition.puzzleId)}>
-                          {`${edition.puzzleDate} – ${edition.title}`}
-                        </a>
-                        {' · Original scores'}
-                      </>
-                    ) : practiceAvailable ? (
-                      <>
-                        <a href={`/daily/editions/${encodeURIComponent(edition.puzzleId)}?date=${encodeURIComponent(edition.puzzleDate)}`}>
-                          {`${edition.puzzleDate} – ${edition.title}`}
-                        </a>
-                        {' · '}{competitiveAvailable
-                          ? 'Scored play'
-                          : 'Practice · no competitive score'}
-                      </>
-                    ) : (
-                      <>
-                        <span>{`${edition.puzzleDate} – ${edition.title}`}</span>
-                        {' · Practice replay unavailable'}
-                      </>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
-        </div>
+        <>
+          <p className="library-note">Pick a past lineup and play again.</p>
+          <ArchiveColumns />
+          <ul className="scorebook-list" aria-label="Playable official lineups">
+            {playable.map(edition => {
+              const href = edition.kind === 'sealed-primary'
+                ? originalPrimaryReplayPath(edition.puzzleDate, edition.puzzleId)
+                : edition.kind === 'official-secondary'
+                  ? `/daily/editions/${encodeURIComponent(edition.puzzleId)}?date=${encodeURIComponent(edition.puzzleDate)}` : null;
+              if (href === null) return null;
+              return <li key={`${edition.puzzleDate}:${edition.editionNumber}`}>
+                <a className="scorebook-row scorebook-archive-grid" href={href}>
+                  <time className="scorebook-date" dateTime={edition.puzzleDate}>{dateLabel(edition.puzzleDate)}</time>
+                  <span className="scorebook-name"><strong title={title(edition)}>{title(edition)}</strong>
+                    <small>{edition.kind === 'sealed-primary' ? 'Original scores' : competitiveAvailable
+                      ? 'Scored play' : 'Practice · no competitive score'}</small></span>
+                  <span className="scorebook-status">Play / resume</span><span aria-hidden="true">›</span>
+                </a>
+              </li>;
+            })}
+          </ul>
+        </>
       )}
+      {unavailable.length > 0 && <details className="game-disclosure">
+        <summary>Earlier lineups not available to replay ({unavailable.length} on this page)</summary>
+        <div className="scorebook-disclosure-content">
+          <p className="library-note">Original historical scores are preserved. These lineups cannot currently be replayed.</p>
+          <ArchiveColumns />
+          <ul className="scorebook-list" aria-label="Unavailable official lineups">
+            {unavailable.map(edition => <li key={`${edition.puzzleDate}:${edition.editionNumber}`}>
+              <div className="scorebook-row scorebook-archive-grid">
+                <time className="scorebook-date" dateTime={edition.puzzleDate}>{dateLabel(edition.puzzleDate)}</time>
+                <span className="scorebook-name"><strong title={title(edition)}>{title(edition)}</strong></span>
+                <span className="scorebook-status scorebook-muted">
+                  <span className="sr-only">{edition.kind === 'legacy-primary' ? 'Historical replay unavailable' : 'Practice replay unavailable'}</span>
+                  <span aria-hidden="true">Unavailable</span>
+                </span><span />
+              </div>
+            </li>)}
+          </ul>
+        </div>
+      </details>}
       {page.nextCursor === null ? null : (
-        <a href={`/archive?afterDate=${encodeURIComponent(page.nextCursor.puzzleDate)}&afterEdition=${page.nextCursor.editionNumber}`}>
-          Older official editions
-        </a>
+        <p><a href={`/archive?afterDate=${encodeURIComponent(page.nextCursor.puzzleDate)}&afterEdition=${page.nextCursor.editionNumber}`}>
+          Older official editions →
+        </a></p>
       )}
     </section>
   );

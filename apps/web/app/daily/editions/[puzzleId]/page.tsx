@@ -2,13 +2,12 @@ import React, { type JSX } from 'react';
 import { readReleasedOfficialDailyTitle } from '../../../serverOfficialDailyEditionCatalog';
 import { createServerSupabaseClient } from '../../../serverSupabaseClient';
 import { notFound } from 'next/navigation';
-import { isOfficialDailyArchiveVisible } from '../../../serverOfficialDailyArchiveSection';
 import { isOfficialDailyOccurrenceId, validateIssuedDailyCalendarDate } from '@initial-baseball/daily/official-edition-identity';
 import { DailyRuntimeRequestError } from '../../../dailyRuntimeService';
 import { validateOfficialDailyEditionBootstrap } from '../../../officialDailyEditionHttpTransport';
 import { createServerOfficialDailyEditionRuntime } from '../../../serverOfficialDailyEditionRuntime';
 import {
-  isOfficialDailyEditionChooserVisible, isOfficialDailyEditionCompetitiveVisible,
+  isOfficialDailyEditionCompetitiveVisible,
   isOfficialDailyEditionPracticeVisible,
 } from '../../../serverOfficialDailyEditionChoice';
 import { CompetitiveDailyGame } from '../../../components/CompetitiveDailyGame';
@@ -64,24 +63,16 @@ export default async function OfficialDailyPracticePage({
   return (
     <main className="page-shell">
       <section className="daily-card">
-        <header className="daily-masthead">
-          <div>
-            <p className="eyebrow">Initial Baseball · Official Daily Nine</p>
-            <h1 style={{ overflowWrap: 'anywhere' }}>{title}</h1>
-            <p className="daily-deck">{date} · {competitive ? 'Competitive Daily' : 'Practice — scores are not submitted'}</p>
+        <header className="daily-masthead daily-masthead-compact">
+          <div className="compact-puzzle-identity">
+            <h1>{title}</h1>
+            <p className="compact-puzzle-meta">{date}{competitive ? '' : ' · Practice — scores are not submitted'}</p>
           </div>
           <DailyHowToDialog
             key={`${puzzleId}:${ruleset}`}
             content={getDailyHowToContent(ruleset)}
           />
         </header>
-        <nav aria-label="Daily navigation">
-          <a href="/">Today’s Daily</a>
-          {' · '}<a href="/archive">{isOfficialDailyArchiveVisible() ? 'Official Archive' : 'Archive beta'}</a>
-          {isOfficialDailyEditionChooserVisible() ? (
-            <>{' · '}<a href="/daily/editions">More official Daily puzzles</a></>
-          ) : null}
-        </nav>
         {bootstrap === null ? <CompetitiveDailyGame title={title} key={puzzleId + date} puzzleId={puzzleId} date={date} />
           : <DailyInningGame key={bootstrap.puzzle.id}
           puzzle={bootstrap.puzzle} rulesetVersion={bootstrap.rulesetVersion}

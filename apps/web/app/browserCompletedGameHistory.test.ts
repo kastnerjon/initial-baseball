@@ -211,3 +211,17 @@ it('uses the publication title contract for supplementary Unicode and rejects ma
   rememberCompletedEdition(storage, unicodeTitle, input);
   expect(games(storage)).toMatchObject({ games: [{ editionTitle: unicodeTitle }], unreadableRecords: 0 });
 });
+
+it('retains only the submitted anonymous comparison exclusion; never invents one for editions', () => {
+  const storage = memoryStorage();
+  put(storage);
+  expect(games(storage).games[0]?.comparisonResultId).toBe('first-completion');
+  const pending = { ...record(), status: 'pending' };
+  put(storage, pending);
+  expect(games(storage).games[0]?.comparisonResultId).toBeUndefined();
+  rememberCompletedEdition(storage, 'Extra', {
+    puzzle: { ...puzzle, id: 'daily-ed-v1-54c90023-0284-48ab-97a3-0e04f6891d01' },
+    rulesetVersion: POINTS_V4_DAILY_RULESET_VERSION, completedAtBats: facts,
+  });
+  expect(games(storage).games.find(g => g.editionTitle)?.comparisonResultId).toBeUndefined();
+});

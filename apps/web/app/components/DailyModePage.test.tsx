@@ -3,14 +3,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocked = vi.hoisted(() => ({
-  bootstrap: vi.fn(), enabled: vi.fn(), authoritative: vi.fn(), replay: vi.fn(), connection: vi.fn(),
+  bootstrap: vi.fn(), authoritative: vi.fn(), replay: vi.fn(), connection: vi.fn(),
 }));
 vi.mock('next/server', () => ({ connection: mocked.connection }));
 vi.mock('../originalPrimaryReadAvailability', () => ({
   isAuthoritativeOriginalPrimaryReadEnabled: mocked.authoritative,
-}));
-vi.mock('../serverOfficialDailyEditionChoice', () => ({
-  isOfficialDailyEditionChooserVisible: mocked.enabled,
 }));
 vi.mock('../serverOfficialDailyArchiveSection', () => ({ isOriginalPrimaryArchiveReplayVisible: mocked.replay }));
 vi.mock('../serverCanonicalRuntime', () => ({
@@ -38,7 +35,6 @@ import { DailyModePage } from './DailyModePage';
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mocked.enabled.mockReturnValue(false);
   mocked.authoritative.mockReturnValue(false);
   mocked.replay.mockReturnValue(false);
   mocked.connection.mockResolvedValue(undefined);
@@ -52,19 +48,20 @@ describe('Daily mode edition navigation', () => {
   it('keeps the primary gameplay and hides unlaunched chooser navigation', async () => {
     const html = renderToStaticMarkup(await DailyModePage({ rulesetVersion: 'points-v4' }));
     expect(html).toContain('primary-game');
-    expect(html).toContain('Daily Nine');
+    expect(html).toContain('<h1>Daily #194</h1>');
+    expect(html).not.toContain('daily-brand-lockup');
     expect(html).not.toContain('All today’s lineups');
     expect(mocked.connection).not.toHaveBeenCalled();
   });
-  it('shows the chooser link only in Daily Nine under the explicit gate', async () => {
-    mocked.enabled.mockReturnValue(true);
+  it('uses one non-clickable puzzle heading and no redundant lineup link', async () => {
     const html = renderToStaticMarkup(await DailyModePage({ rulesetVersion: 'points-v4' }));
-    expect(html).toContain('primary-game');
-    expect(html).toContain('href="/daily/editions"');
-    expect(html).toContain('All today’s lineups');
+    expect(html).toContain('daily-masthead daily-masthead-compact');
+    expect(html).toContain('<h1>Daily #194</h1>');
+    expect(html).not.toContain('href="/daily/editions"');
+    expect(html).not.toContain('All today’s lineups');
     const classic = renderToStaticMarkup(await DailyModePage({ rulesetVersion: 'classic-inning-v1' }));
+    expect(classic).toContain('<h1>Classic Inning #194</h1>');
     expect(classic).toContain('primary-game');
-    expect(classic).not.toContain('All today’s lineups');
     expect(mocked.connection).not.toHaveBeenCalled();
   });
   it('uses the permanent share only for a verified primary under the release gates', async () => {
