@@ -104,11 +104,16 @@ try {
       await page.getByRole('heading', { name: 'Daily Nine', exact: true }).waitFor();
       await page.getByRole('button', { name: 'Got it', exact: true }).click();
       await page.locator('.game-shell').waitFor();
+      const nav = page.getByRole('navigation', { name: 'Main navigation', exact: true });
       assert.equal(await page.getByRole('link', { name: 'Create a Lineup' }).count(), 0,
         'Unreleased Custom creation must not be advertised');
-      await page.getByRole('link', { name: 'My Results' }).click();
+      assert.equal(await nav.getByRole('link', { name: 'Create', exact: true }).count(), 0,
+        'Shared navigation must also hide unreleased creation');
+      assert.equal(await nav.getByRole('link', { name: 'Today', exact: true }).getAttribute('href'), '/',
+        'Default-OFF Today must retain the primary game');
+      await nav.getByRole('link', { name: 'My Baseball', exact: true }).click();
       await page.getByRole('heading', { name: 'My Results', exact: true }).waitFor();
-      await page.getByRole('link', { name: /Back to today.*Daily/ }).click();
+      await nav.getByRole('link', { name: 'Today', exact: true }).click();
       await page.getByRole('heading', { name: 'Daily Nine', exact: true }).waitFor();
       await page.getByRole('button', { name: 'Got it', exact: true }).click();
 
