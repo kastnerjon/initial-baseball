@@ -44,6 +44,11 @@ if (dynamic) {
     } finally {
       await app.close();
     }
+  } catch {
+    // Next installs an uncaughtException listener that can turn a rejected
+    // top-level await into exit 0. Never let a failed probe pass postbuild.
+    console.error('Rendered Daily hidden-answer verification failed.');
+    process.exit(1);
   } finally {
     clearTimeout(deadline);
   }
