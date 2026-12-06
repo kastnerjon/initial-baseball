@@ -12,14 +12,13 @@ function editionPath(id: string, date: string) {
 
 /** One library of playable exact official occurrences, never beta copies. */
 export function UnifiedOfficialDailyArchiveSection({ page, practiceAvailable, competitiveAvailable,
-  today = null, current = null, firstPage = false, officialUnavailable = false, currentUnavailable = false,
+  today = null, current = null, officialUnavailable = false, currentUnavailable = false,
 }: {
   page: UnifiedArchivePage;
   practiceAvailable: boolean;
   competitiveAvailable: boolean;
   today?: string | null;
   current?: OfficialDailyEditionChoicePage | null;
-  firstPage?: boolean;
   officialUnavailable?: boolean;
   currentUnavailable?: boolean;
 }): JSX.Element {
@@ -64,7 +63,7 @@ export function UnifiedOfficialDailyArchiveSection({ page, practiceAvailable, co
     {today !== null && current?.puzzleDate === today && current.nextCursor !== null &&
       <p><a href={`/daily/editions?afterEdition=${current.nextCursor}&cursorDate=${today}`}>More of today’s lineups →</a></p>}
     {officialUnavailable && <p role="status" className="library-note">The older official lineup list is temporarily unavailable.</p>}
-    {(unavailable || firstPage) && !officialUnavailable &&
+    {unavailable && !officialUnavailable &&
       <p className="library-note">Some earlier lineups are not yet available to replay. Your saved scores remain in <a href="/results">My Baseball</a>.</p>}
     {page.nextCursor !== null && <p><a href={`/archive?afterDate=${encodeURIComponent(page.nextCursor.puzzleDate)}&afterEdition=${page.nextCursor.editionNumber}`}>Older lineups →</a></p>}
   </section>;

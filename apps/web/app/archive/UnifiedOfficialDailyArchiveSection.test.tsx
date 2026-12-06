@@ -126,7 +126,7 @@ describe('one date-grouped historical official Archive presentation', () => {
 it('lists the current primary, current exact named edition and older original in a single ordered scorebook', () => {
   const today = '2026-11-06';
   const id = 'daily-ed-v1-907f33db-c38f-43c3-8e6b-a3aaf19bbd08';
-  const html = renderToStaticMarkup(<UnifiedOfficialDailyArchiveSection today={today} firstPage
+  const html = renderToStaticMarkup(<UnifiedOfficialDailyArchiveSection today={today}
     current={{ puzzleDate: today, editions: [{ puzzleDate: today, puzzleNumber: 194,
       editionNumber: 2, editionKey: 'current', puzzleId: id, title: 'Current special' }], nextCursor: 2 }}
     practiceAvailable competitiveAvailable page={{ dates: [{ puzzleDate: '2026-11-05', editions: [{

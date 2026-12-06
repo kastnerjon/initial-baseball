@@ -21,7 +21,7 @@ type ArchivePageProps = {
 /** Discover is one official library. Retain the old beta list only for the
  * existing gated-off rollback path; direct beta links/results are untouched. */
 export default async function ArchivePage({ searchParams }: ArchivePageProps): Promise<JSX.Element> {
-  if (!isOfficialDailyArchiveVisible()) return <LegacyBetaLibrary />;
+  if (!isOfficialDailyArchiveVisible()) return LegacyBetaLibrary();
   const now = new Date();
   const query = await searchParams;
   const firstPage = query.afterDate === undefined && query.afterEdition === undefined;
@@ -65,7 +65,6 @@ export default async function ArchivePage({ searchParams }: ArchivePageProps): P
           competitiveAvailable={isOfficialDailyEditionCompetitiveVisible()}
           today={today}
           current={current}
-          firstPage={firstPage}
           officialUnavailable={officialUnavailable}
           currentUnavailable={currentUnavailable}
         />
