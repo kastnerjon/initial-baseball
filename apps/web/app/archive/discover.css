@@ -1,0 +1,28 @@
+/* Compact, mobile-first Discover; no global input or scorebook changes. */
+.official-discover .library-heading { margin-bottom: 14px; }
+.discover-controls { display: grid; gap: 10px; margin-bottom: 16px; min-width: 0; }
+.discover-controls-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.discover-controls-heading h2 { margin: 0; font: 700 17px/1.2 var(--body-font, system-ui); color: var(--clubhouse-deep); }
+.discover-sort { display: flex; align-items: center; flex: none; }
+.discover-sort select { min-height: 44px; padding: 4px 6px; border: 0; border-radius: 6px;
+  background: transparent; color: var(--clubhouse-deep); font: 600 14px/1.3 system-ui; cursor: pointer; }
+.discover-search { display: flex; align-items: center; gap: 9px; min-width: 0; min-height: 46px;
+  background: var(--paper-light); border: 1px solid var(--line); border-radius: 8px; padding: 0 10px; }
+.discover-search svg { width: 19px; height: 19px; color: var(--ink-soft); flex: 0 0 auto; }
+.discover-search input { appearance: none; -webkit-appearance: none; flex: 1 1 0; min-width: 0; width: 100%;
+  border: 0; background: transparent; padding: 11px 0; color: var(--ink); font: 400 16px/1.3 system-ui; outline: none; }
+.discover-search input::-webkit-search-cancel-button, .discover-search input::-webkit-search-decoration { -webkit-appearance: none; }
+.discover-search input::placeholder { color: var(--ink-soft); opacity: 1; }
+.discover-search:focus-within { outline: 2px solid var(--clubhouse); outline-offset: 1px; }
+.discover-clear { background: none; border: 0; color: var(--clubhouse-deep); font: 500 23px/1 system-ui;
+  flex: 0 0 44px; height: 44px; padding: 0; cursor: pointer; }
+.discover-active-date button { border: 1px solid var(--line); border-radius: 5px; background: var(--paper-light);
+  color: var(--clubhouse-deep); min-height: 36px; padding: 4px 8px; font: 500 12px system-ui; }
+.official-discover .scorebook-list { --scorebook-row-height: 3rem; }
+.official-discover .scorebook-archive-grid { grid-template-columns: 2.6rem minmax(0,1fr) 4.25rem 10px; gap: 7px; padding-inline: 10px; }
+.official-discover .scorebook-row .scorebook-date { font-size: 13px; }
+.official-discover .scorebook-row .scorebook-status { font-size: 12px; }
+@media (max-width: 360px) {
+  .official-discover .scorebook-archive-grid { grid-template-columns: 2.35rem minmax(0,1fr) 3.6rem 8px; gap: 5px; padding-inline: 6px; }
+  .official-discover .scorebook-row .scorebook-status { font-size: 11px; }
+}

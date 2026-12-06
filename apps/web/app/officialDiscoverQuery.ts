@@ -12,15 +12,29 @@ export class DiscoverQueryError extends Error {
   constructor() { super('Invalid official lineup search.'); this.name = 'DiscoverQueryError'; }
 }
 
-export function parseDiscoverFilter(query: Record<string, string | string[] | undefined>): DiscoverFilter {
+/** A single visible search accepts literal title text or an exact calendar date. Existing q/date links retain their meaning. */
+export function parseDiscoverFilter(query: Record<string, string | string[] | undefined>, referenceDate?: string): DiscoverFilter {
   const order = query.sort ?? 'newest';
   if (order !== 'newest' && order !== 'oldest') throw new DiscoverQueryError();
-  const rawTitle = query.q ?? '';
+  if (query.search !== undefined && query.q !== undefined) throw new DiscoverQueryError();
+  const rawTitle = query.search ?? query.q ?? '';
   if (typeof rawTitle !== 'string' || rawTitle.length > 80 || /[\u0000-\u001f\u007f]/.test(rawTitle)) {
     throw new DiscoverQueryError();
   }
-  const title = rawTitle.trim();
-  const date = query.date ?? '';
+  let title = rawTitle.trim();
+  let date = query.date ?? '';
+  if (query.search !== undefined && date === '' && title) {
+    const short = /^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/.exec(title);
+    if (short) {
+      const year = short[3] ?? referenceDate?.slice(0, 4);
+      if (year === undefined) throw new DiscoverQueryError();
+      date = year + '-' + short[1]!.padStart(2, '0') + '-' + short[2]!.padStart(2, '0');
+      title = '';
+    } else if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(title)) {
+      date = title;
+      title = '';
+    }
+  }
   if (typeof date !== 'string') throw new DiscoverQueryError();
   if (date !== '') {
     try { validateIssuedDailyCalendarDate(date); }
