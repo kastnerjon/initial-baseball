@@ -1,5 +1,10 @@
 # Initial Baseball — Start Here
 
+## December 5 ET — #728 installed in isolated QA; authoritative reader candidate
+
+- #728 merged main `77199cc663f8f47681b639f4f43df7d32fc4bdbb`, exact tree `147f83642c46d7f034f9cfa7f721313664cdd8e9`, CI 47578944088 SUCCESS, matching deployment dpl_ECgVLCXNjcQQqWXzAEcK7FFXjbZd READY. Independent review 6206612659. Repo migration 20261205210921 mapped to isolated QA provider ledger 20261205225811, effective privileges and rollback passed; 3 existing editorial rows/0 receipts/0 marked, no residual fixtures. [Checkpoint](https://github.com/kastnerjon/initial-baseball/issues/589#issuecomment-7447216526). Do not reinstall or apply production DDL.
+- Current candidate: service-only date-fenced coherent reader and opt-in live primary source; native SQL and PostgREST tests cover held insert, edit and schedule, stale intent, same-day correction, receipt join, denial and date key moves; default-OFF source preserves existing game and local current-batter hints. No authorized seal caller, Archive replay, production flag or production schema changes. Exact-head review/CI/Preview and isolated QA install required before enabling this reader on protected QA. Natural Pacific rollover, latency and protected browser checks still required. Complete #589/#657 before private Custom.
+
 ## December 5 ET — reviewed Daily integration; original-primary seal proof
 
 - #725 merged protected QA `4874a1346262544a8ccebec88d26acd965b165c7`, exact reviewed tree 260260080eb79c583795215e338f3144d1428266, matching deployment dpl_GyVhmoN2qvwFGKQbbZsm2sSd1Zec READY. Exact CI 47561770490 SUCCESS and [independent review](https://github.com/kastnerjon/initial-baseball/pull/725#pullrequestreview-6205574380). #726 merged main `04c5dac553257e163e000f223386d9b855d0bba7`, main push CI 47562496538 SUCCESS, exact production source deployment dpl_3zXbfMWHpZHnGwvaYGjKbjaLGz5R READY, no activation. Exact candidate CI 47561773959 SUCCESS, [independent review](https://github.com/kastnerjon/initial-baseball/pull/726#pullrequestreview-6205574484) private staging only.

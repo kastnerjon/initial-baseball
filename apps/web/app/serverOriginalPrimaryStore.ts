@@ -15,7 +15,7 @@ type StoredOriginalPrimary = OriginalPrimarySnapshot & Readonly<{ editorialRevis
 const validRevision = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= 2147483647;
 
-function decode(value: unknown, date: string): StoredOriginalPrimary {
+export function decodeOriginalPrimaryReceipt(value: unknown, date: string): StoredOriginalPrimary {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw unavailable();
   const row = value as Record<string, unknown>;
   if (typeof row.puzzle_id !== 'string' || row.puzzle_date !== date ||
@@ -40,7 +40,7 @@ export async function readOriginalPrimary(client: SupabaseClient, date: string):
     validateIssuedDailyCalendarDate(date);
     const { data, error } = await client.from(table).select(columns).eq('puzzle_date', date).maybeSingle();
     if (error) throw unavailable();
-    return data === null ? null : decode(data, date);
+    return data === null ? null : decodeOriginalPrimaryReceipt(data, date);
   } catch { throw unavailable(); }
 }
 
@@ -67,7 +67,7 @@ export async function storeOriginalPrimary(client: SupabaseClient, puzzle: Daily
     };
     try {
       const inserted = await client.from(table).insert(row).select(columns).single();
-      if (!inserted.error && matches(decode(inserted.data, snapshot.puzzleDate))) return 'created' as const;
+      if (!inserted.error && matches(decodeOriginalPrimaryReceipt(inserted.data, snapshot.puzzleDate))) return 'created' as const;
     } catch { /* An ambiguous response may have committed. Reconcile once, never blindly retry insertion. */ }
     const recovered = await readOriginalPrimary(client, snapshot.puzzleDate);
     if (!recovered) throw unavailable();
