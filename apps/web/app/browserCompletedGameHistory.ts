@@ -18,6 +18,8 @@ import { isOriginalPrimaryPuzzleId } from './originalPrimaryReplayIdentity';
 type ReadOnlyStorage = Pick<Storage, 'length' | 'key' | 'getItem'>;
 export type BrowserCompletedGame = {
   editionTitle?: string;
+  /** Anonymous completed-result exclusion for comparison reads only; never render it. */
+  comparisonResultId?: string;
   originalPrimaryReplay?: true;
   key: string;
   puzzleId: string;
@@ -75,6 +77,7 @@ export function readBrowserCompletedGameHistory(storage: ReadOnlyStorage | null)
         && hasOriginalPrimaryReplayMarker(storage, submission.puzzleDate, submission.puzzleId);
       games.push({
         ...(originalPrimaryReplay ? { originalPrimaryReplay: true as const } : {}),
+        ...(status === 'submitted' ? { comparisonResultId: submission.submissionId } : {}),
         key, puzzleId: submission.puzzleId, puzzleDate: submission.puzzleDate,
         puzzleNumber: submission.puzzleNumber, rulesetVersion: submission.rulesetVersion,
         mode: classic ? 'Classic' : isArchiveDailyPuzzleId(submission.puzzleId) ? 'Archive' : 'Daily',

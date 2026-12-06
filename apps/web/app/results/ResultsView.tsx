@@ -1,10 +1,11 @@
 'use client';
 
-import React, { useEffect, useState, type JSX } from 'react';
+import React, { useEffect, useMemo, useState, type JSX } from 'react';
 import {
-  readBrowserCompletedGameHistory, type BrowserCompletedGameHistory,
+  readBrowserCompletedGameHistory, type BrowserCompletedGameHistory, type BrowserCompletedGame,
 } from '../browserCompletedGameHistory';
 import { isOriginalPrimaryPuzzleId, originalPrimaryReplayPath } from '../originalPrimaryReplayIdentity';
+import { RESULTS_PAGE_SIZE, resultComparisonKey, useResultPercentiles } from './resultPercentiles';
 
 export function ResultsView({ originalPrimaryReplayEnabled = false }: { originalPrimaryReplayEnabled?: boolean } = {}): JSX.Element {
   const [history, setHistory] = useState<BrowserCompletedGameHistory | null>(null);
@@ -27,45 +28,88 @@ export function ResultsList({ history, archivePuzzleId = null, originalPrimaryRe
 }): JSX.Element {
   if (history === null) return <p role="status">Loading your saved results…</p>;
   if (history.status === 'unavailable') return <p role="status">Saved results aren’t available in this browser right now.</p>;
-  const games = archivePuzzleId === null ? history.games
-    : history.games.filter(game => game.mode === 'Archive' && game.puzzleId === archivePuzzleId);
+  return <ReadyResults key={archivePuzzleId ?? 'all'} history={history} archivePuzzleId={archivePuzzleId}
+    originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />;
+}
+
+function ReadyResults({ history, archivePuzzleId, originalPrimaryReplayEnabled }: {
+  history: Extract<BrowserCompletedGameHistory, { status: 'ready' }>;
+  archivePuzzleId: string | null;
+  originalPrimaryReplayEnabled: boolean;
+}): JSX.Element {
+  const [page, setPage] = useState(0);
+  const games = useMemo(() => archivePuzzleId === null ? history.games
+    : history.games.filter(game => game.mode === 'Archive' && game.puzzleId === archivePuzzleId), [history, archivePuzzleId]);
+  const pageCount = Math.ceil(games.length / RESULTS_PAGE_SIZE);
+  const currentPage = Math.min(page, Math.max(0, pageCount - 1));
+  const first = currentPage * RESULTS_PAGE_SIZE;
+  const visible = useMemo(() => games.slice(first, first + RESULTS_PAGE_SIZE), [games, first]);
+  const ranks = useResultPercentiles(visible);
   return <>
     {archivePuzzleId !== null ? <p><a href="/results">Show all saved results</a></p> : null}
     {history.unreadableRecords > 0 ? <p>Some saved results couldn’t be read.</p> : null}
     {games.length === 0 ? <p>{archivePuzzleId === null
       ? 'No completed games are saved here yet.'
-      : 'No completed result is saved here for this archive puzzle.'}</p> : (
+      : 'No completed result is saved here for this archive puzzle.'}</p> : <>
+      <div className="my-results-count"><strong>{games.length} completed {games.length === 1 ? 'lineup' : 'lineups'}</strong><span>Newest first</span></div>
+      <p className="my-results-legend">Percentile compares your score with other completed games for the same lineup. A dash means unavailable.</p>
       <ul className="my-results-list" aria-label="Your completed games">
-        {games.map(game => (
-          <li key={game.key}>
-            <details className="my-result">
-              <summary>
-                <span className="my-result-title">{game.mode} #{game.puzzleNumber}{game.editionTitle && ` · ${game.editionTitle}`}
-                  <time dateTime={game.puzzleDate}>{game.puzzleDate}</time>
-                </span>
-                <strong className="my-result-score">{game.maximum === null
-                  ? game.score + ' runs' : game.score + ' / ' + game.maximum}</strong>
-                <span className="my-result-open">View results</span>
-              </summary>
-              <p className="my-result-status">{game.submissionStatus === 'submitted'
-                ? 'Saved result' : 'Saved locally · not confirmed as submitted'}</p>
-              {game.editionTitle && <p><a href={`/daily/editions/${game.puzzleId}?date=${game.puzzleDate}`}>Open scorecard</a></p>}
-              {originalPrimaryReplayEnabled && game.originalPrimaryReplay === true && game.mode === 'Daily'
-                && game.rulesetVersion === 'points-v4' && isOriginalPrimaryPuzzleId(game.puzzleDate, game.puzzleId)
-                && <p><a href={originalPrimaryReplayPath(game.puzzleDate, game.puzzleId)}>Open scorecard</a></p>}
-              <table className="my-result-table">
-                <caption>{game.mode} #{game.puzzleNumber} · At-bat results</caption>
-                <thead><tr><th scope="col">AB</th><th scope="col">Initials</th>
-                  <th scope="col">Outcome</th><th scope="col">{game.maximum === null ? 'Runs' : 'Points'}</th></tr></thead>
-                <tbody>{game.atBats.map(atBat => <tr key={atBat.pitchNumber}>
-                  <th scope="row">{atBat.pitchNumber}</th><td>{atBat.initials}</td>
-                  <td>{atBat.outcome}</td><td>{atBat.score}</td>
-                </tr>)}</tbody>
-              </table>
-            </details>
-          </li>
-        ))}
+        {visible.map(game => <ResultCard key={game.key} game={game} percentile={ranks?.get(game.key)}
+          originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />)}
       </ul>
-    )}
+      {pageCount > 1 && <nav className="my-results-pagination" aria-label="Results pages">
+        <button type="button" className="button-secondary" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Previous</button>
+        <span aria-live="polite">{first + 1}–{Math.min(first + RESULTS_PAGE_SIZE, games.length)} of {games.length}</span>
+        <button type="button" className="button-secondary" disabled={currentPage + 1 >= pageCount} onClick={() => setPage(currentPage + 1)}>Next</button>
+      </nav>}
+    </>}
   </>;
+}
+
+const resultDateFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+
+export function ResultCard({ game, percentile, originalPrimaryReplayEnabled = false }: {
+  game: BrowserCompletedGame; percentile?: string | null | undefined; originalPrimaryReplayEnabled?: boolean;
+}): JSX.Element {
+  const pending = percentile === undefined && resultComparisonKey(game) !== null;
+  const rank = percentile ?? (pending ? '…' : '—');
+  return (
+    <li>
+      <details className="my-result">
+        <summary>
+          <span className="my-result-title">
+            <strong>{game.editionTitle ?? game.mode + ' #' + game.puzzleNumber}</strong>
+            <time dateTime={game.puzzleDate}>{resultDateFormat.format(new Date(game.puzzleDate + 'T00:00:00Z'))}{game.editionTitle && ' · Daily #' + game.puzzleNumber}</time>
+          </span>
+          <span className="my-result-metric">
+            <span className="my-result-label">Score</span>
+            <strong className="my-result-score">{game.maximum === null
+              ? game.score + ' runs' : game.score + ' / ' + game.maximum}</strong>
+          </span>
+          <span className="my-result-metric my-result-percentile">
+            <span className="my-result-label">Percentile</span>
+            <strong aria-label={pending ? 'Loading percentile' : percentile == null ? 'Percentile unavailable' : percentile + ' percentile'}>{rank}</strong>
+          </span>
+          <span className="my-result-open" aria-hidden="true">⌄</span>
+        </summary>
+        <div className="my-result-detail">
+          <p className="my-result-status">{game.submissionStatus === 'submitted'
+            ? 'Saved result' : 'Saved locally · not confirmed as submitted'}</p>
+          {game.editionTitle && <p><a href={`/daily/editions/${game.puzzleId}?date=${game.puzzleDate}`}>Open scorecard</a></p>}
+          {originalPrimaryReplayEnabled && game.originalPrimaryReplay === true && game.mode === 'Daily'
+            && game.rulesetVersion === 'points-v4' && isOriginalPrimaryPuzzleId(game.puzzleDate, game.puzzleId)
+            && <p><a href={originalPrimaryReplayPath(game.puzzleDate, game.puzzleId)}>Open scorecard</a></p>}
+          <table className="my-result-table">
+            <caption>{game.mode} #{game.puzzleNumber} · At-bat results</caption>
+            <thead><tr><th scope="col">AB</th><th scope="col">Initials</th>
+              <th scope="col">Outcome</th><th scope="col">{game.maximum === null ? 'Runs' : 'Points'}</th></tr></thead>
+            <tbody>{game.atBats.map(atBat => <tr key={atBat.pitchNumber}>
+              <th scope="row">{atBat.pitchNumber}</th><td>{atBat.initials}</td>
+              <td>{atBat.outcome}</td><td>{atBat.score}</td>
+            </tr>)}</tbody>
+          </table>
+        </div>
+      </details>
+    </li>
+  );
 }
