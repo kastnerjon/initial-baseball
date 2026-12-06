@@ -75,6 +75,20 @@ describe('one date-grouped historical official Archive presentation', () => {
     expect(html).not.toContain('/daily/editions/null');
   });
 
+  it('links a verified original cohort separately from beta and secondary editions', () => {
+    const id = 'daily-2026-11-05-editorial-12345678';
+    const html = renderToStaticMarkup(<UnifiedOfficialDailyArchiveSection practiceAvailable competitiveAvailable page={{
+      dates: [{ puzzleDate: '2026-11-05', editions: [
+        { kind: 'sealed-primary', puzzleDate: '2026-11-05', puzzleNumber: 193,
+          editionNumber: 1, title: 'Puzzle 1', puzzleId: id }, records[0]!.editions[1]!,
+      ] }, records[1]!], nextCursor: null,
+    }} />);
+    expect(html).toContain('/archive/original/2026-11-05/' + id);
+    expect(html).toContain('Scored play; original Daily results');
+    expect(html).toContain('Historical replay unavailable');
+    expect(html).not.toContain('archive-beta-v1');
+  });
+
   it('supports a partial date page, an empty page, and the end-of-list cursor', () => {
     const partial = renderToStaticMarkup(<UnifiedOfficialDailyArchiveSection practiceAvailable competitiveAvailable={false} page={{
       dates: [{ puzzleDate: records[0]!.puzzleDate,
