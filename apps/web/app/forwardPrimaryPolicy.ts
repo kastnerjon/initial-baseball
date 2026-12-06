@@ -6,6 +6,7 @@ export function requiredPrimaryStart(env: Record<string, string | undefined> = p
   const start = env.ORIGINAL_PRIMARY_REQUIRED_FROM;
   if (start === undefined) return null;
   validateIssuedDailyCalendarDate(start);
+  if (start < '0001-01-01') throw new Error('Invalid permanent Daily cutoff.');
   if (!isAuthoritativeOriginalPrimaryReadEnabled(env)) throw new Error('Permanent Daily reader required.');
   return start;
 }

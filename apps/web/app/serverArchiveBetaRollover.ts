@@ -1,5 +1,6 @@
 import 'server-only';
 import { requiredPrimaryStart } from './forwardPrimaryPolicy';
+import { verifyForwardPrimaryCutoff } from './serverForwardPrimaryPolicy';
 import {
   publishDailyPuzzle,
   resolveArchiveBetaDailyIdentityForDate,
@@ -20,6 +21,7 @@ export type ArchiveBetaRolloverDependencies = {
   listIssuedIdentities(cutoffDate: string): Promise<readonly ArchiveBetaDailyIdentity[]>;
   issueAndVerify: typeof issueArchiveBetaDailyAndVerify;
   releaseOriginalPrimary?(date: string, cutoff: string): Promise<void>;
+  verifyCutoff?(expected: string | null): Promise<string | null>;
 };
 
 function createDependencies(): ArchiveBetaRolloverDependencies {
@@ -28,6 +30,7 @@ function createDependencies(): ArchiveBetaRolloverDependencies {
     repository: createSupabaseDailyPuzzleRepository(client),
     listIssuedIdentities: cutoff => listIssuedArchiveBetaIdentities(client, cutoff),
     issueAndVerify: issueArchiveBetaDailyAndVerify,
+    verifyCutoff: expected => verifyForwardPrimaryCutoff(client, expected),
     releaseOriginalPrimary: async (date, cutoff) => { await ensureReleasedOriginalPrimary(client, date, cutoff); },
   };
 }
@@ -46,7 +49,8 @@ export async function runArchiveBetaRollover(
   };
   const releaseToday = requiredFrom !== null && today >= requiredFrom;
   if (!releaseToday && (current === null || current.dailyNumber === 1)) return result;
-  const { repository, listIssuedIdentities, issueAndVerify, releaseOriginalPrimary } = dependencies ?? createDependencies();
+  const { repository, listIssuedIdentities, issueAndVerify, releaseOriginalPrimary, verifyCutoff } = dependencies ?? createDependencies();
+  if (verifyCutoff) await verifyCutoff(requiredFrom);
   if (releaseToday) {
     try {
       if (!releaseOriginalPrimary) throw new Error();

@@ -17,7 +17,7 @@ const validRevision = (value: unknown): value is number =>
 
 // Absent mode is the legacy pre-migration advance receipt. Only the new
 // restricted release RPC may write the release mode; same-day is never inferred.
-function validIssuanceDate(mode: unknown, issued: string, date: string): boolean {
+export function validIssuanceDate(mode: unknown, issued: string, date: string): boolean {
   if (mode === 'release') return issued === date;
   return (mode === undefined || mode === 'advance') && issued < date;
 }

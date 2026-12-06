@@ -1,4 +1,5 @@
 import 'server-only';
+import { requiredPrimaryStart } from './forwardPrimaryPolicy';
 import { resolveArchiveBetaDailyIdentityForDate, type DailyPuzzleRepository } from '@initial-baseball/daily';
 import { ARCHIVE_BETA_EPOCH } from './archiveBetaActivation';
 import { createDailyAdminWorkflow, type DailyAdminWorkflow } from './dailyAdminWorkflow';
@@ -26,6 +27,12 @@ export async function transitionDailyLifecycleWithArchiveBeta(
     issueAndVerify: issueArchiveBetaDailyAndVerify,
   },
 ): Promise<void> {
+  const cutoff = requiredPrimaryStart();
+  // Governed publication/archive is audit-only; DB denies unmarked publication.
+  if (cutoff !== null && input.puzzleDate >= cutoff) {
+    await dependencies.transition(input);
+    return;
+  }
   const identity = input.action !== 'schedule'
     ? resolveArchiveBetaDailyIdentityForDate(input.puzzleDate, ARCHIVE_BETA_EPOCH)
     : null;

@@ -191,6 +191,11 @@ begin
 end $$;
 
 -- Repeat the content fence at deferred constraint evaluation, ordinarily COMMIT.
+-- Linearization is the final deferred validation while holding the date lock,
+-- NOT WAL commit visibility. A writer passing just before midnight may become
+-- visible just after midnight; release waits for its commit or rollback and
+-- seals the resulting coherent revision. A writer still awaiting its final
+-- check at midnight is rejected. Never claim a strict WAL visibility cutoff.
 -- Trusted SQL clients must not force deferred constraints early; the PostgREST
 -- application transaction does not expose SET CONSTRAINTS or prepared transactions.
 -- The release RPC and coherent reader serialize behind the existing advisory lock.
@@ -210,12 +215,16 @@ begin
     end if;
     if old.sealed_snapshot_date = old.puzzle_date
       and new.sealed_snapshot_date = old.puzzle_date
-      and old.status = 'scheduled' and new.status = 'published'
-      and (to_jsonb(new)-array['status','revision','updated_at','updated_by','published_at','published_by'])
+      and ((old.status = 'scheduled' and new.status = 'published')
+        or (old.status = 'published' and new.status = 'archived'))
+      and (to_jsonb(new)-array['status','revision','updated_at','updated_by','published_at','published_by','archived_at','archived_by'])
         is not distinct from
-          (to_jsonb(old)-array['status','revision','updated_at','updated_by','published_at','published_by'])
+          (to_jsonb(old)-array['status','revision','updated_at','updated_by','published_at','published_by','archived_at','archived_by'])
     then return null; end if;
   end if;
+  if tg_op <> 'DELETE' and new.puzzle_date >= start_date
+    and new.sealed_snapshot_date is null and new.status not in ('draft','scheduled')
+  then raise exception 'Governed primary must remain scheduled until release' using errcode='22023'; end if;
   for d in select distinct v from unnest(array[
     case when tg_op <> 'INSERT' then old.puzzle_date end,
     case when tg_op <> 'DELETE' then new.puzzle_date end]) v
@@ -248,7 +257,9 @@ begin
     or current_setting('transaction_isolation') <> 'read committed'
   then raise exception 'Invalid automatic primary release' using errcode='22023'; end if;
   perform pg_advisory_xact_lock(736589,p_date-date '2000-01-01');
-  start_date := public.original_primary_release_cutoff();
+  -- A policy change cannot cross the receipt transaction.
+  select required_from into start_date from private.original_primary_release_policy
+    where singleton for share;
   today := (clock_timestamp() at time zone 'America/Los_Angeles')::date;
   if start_date is null or start_date is distinct from p_required_from
     or p_date < start_date or p_date > today then return 'conflict'; end if;
@@ -289,3 +300,21 @@ do $$ begin
     or has_table_privilege('service_role','public.original_primary_snapshots','UPDATE,DELETE,TRUNCATE,TRIGGER')
   then raise exception 'Unexpected automatic release privilege'; end if;
 end $$;
+
+-- Every legacy beta writer, including older application deployments, crosses this
+-- storage boundary. Lock policy through the INSERT transaction; existing copies
+-- remain readable and no other series is affected.
+create function public.guard_forward_primary_beta_insert() returns trigger
+language plpgsql security definer set search_path = '' as $$
+declare start_date date;
+begin
+  if new.series_version = 'archive-beta-v1' then
+    select required_from into start_date from private.original_primary_release_policy where singleton for share;
+    if start_date is not null and new.puzzle_date >= start_date
+    then raise exception 'Covered primary cannot issue an archive beta copy' using errcode='22023'; end if;
+  end if;
+  return new;
+end $$;
+revoke all on function public.guard_forward_primary_beta_insert() from public,anon,authenticated,service_role;
+create trigger check_forward_primary_beta_insert before insert on public.permanent_daily_issued_puzzles
+for each row execute function public.guard_forward_primary_beta_insert();

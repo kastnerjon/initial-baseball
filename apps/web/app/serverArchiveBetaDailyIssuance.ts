@@ -1,4 +1,6 @@
 import 'server-only';
+import { requiredPrimaryStart } from './forwardPrimaryPolicy';
+import { verifyForwardPrimaryCutoff } from './serverForwardPrimaryPolicy';
 import {
   createArchiveBetaDailyClueFrozenIssuanceService,
   type ArchiveBetaDailyClueFrozenIssuedPuzzleStoreResult,
@@ -84,6 +86,12 @@ export function createServerArchiveBetaDailyIssuanceService({
 
   return {
     async issue(input) {
+      const expected = requiredPrimaryStart(environment);
+      // The injected repository seam is test-only. Real callers all validate
+      // policy before materialization; the DB insertion guard closes the race.
+      const cutoff = dependencies === DEFAULT_DEPENDENCIES
+        ? await verifyForwardPrimaryCutoff(client, expected) : expected;
+      if (cutoff !== null && input.identity.puzzleDate >= cutoff) throw new Error('Covered primary cannot issue an archive beta copy.');
       const editorialPuzzle = await editorialRepository.getByDate(input.identity.puzzleDate);
       if (editorialPuzzle === null) {
         throw new ServerArchiveBetaDailyIssuanceError(

@@ -80,6 +80,7 @@ describe('authoritative original primary source', () => {
     const released = await source(date);
     expect(released.originalPrimarySealed).toBe(true);
     expect(released.id).toBe(live.id);
+    expect(Object.values(released.pitches[0]!.hints)).toContain('frozen-not-regenerated');
     expect(rpc).toHaveBeenNthCalledWith(2, 'release_original_primary', expect.objectContaining({
       p_date: date, p_number: live.puzzleNumber, p_id: live.id, p_revision: 1, p_required_from: date,
     }));

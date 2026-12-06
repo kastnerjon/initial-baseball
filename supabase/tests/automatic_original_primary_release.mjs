@@ -29,6 +29,12 @@ export async function testAutomaticPrimaryRelease({q, session, waitBlocked}) {
   assert.equal(read(today).editorial.revision,row.revision);
   assert.equal(read(today).required_from,today);
   deny(edit,'Permanent primary release boundary');
+  const tomorrow = day(1);
+  const roster = JSON.stringify(row.selections);
+  service("insert into public.daily_editorial_puzzles(id,puzzle_date,puzzle_number,status,selections,created_at,created_by,updated_at,updated_by,scheduled_at,scheduled_by) values ('daily-"+tomorrow+"-v1','"+tomorrow+"',"+(row.puzzle_number+1)+",'scheduled','"+roster+"',now(),'qa',now(),'qa',now(),'qa')");
+  deny("update public.daily_editorial_puzzles set status='published',revision=revision+1,published_at=now(),published_by='qa' where puzzle_date='"+tomorrow+"'",'Governed primary must remain scheduled until release');
+  // BEFORE INSERT guard rejects even before the rest of the beta row constraints.
+  deny("insert into public.permanent_daily_issued_puzzles(series_version,puzzle_date) values ('archive-beta-v1','"+today+"')",'Covered primary cannot issue an archive beta copy');
   assert.equal(service(release(day(1))),'conflict');
   assert.equal(service(release(today,row.revision,day(1))),'conflict');
   assert.equal(service(release(today,row.revision+1)),'conflict');
@@ -51,6 +57,10 @@ export async function testAutomaticPrimaryRelease({q, session, waitBlocked}) {
   assert.equal(service(release(today,row.revision,today,clues.replace('reader-fixture-2','bad'))),'conflict');
   deny("delete from public.daily_editorial_puzzles where puzzle_date='"+today+"';",'Released primary date cannot be removed');
   assert.equal(q("select count(*) from public.original_primary_snapshots where puzzle_date='"+today+"'"),'1');
+  // Audit transitions leave the receipt and all content immutable.
+  service("update public.daily_editorial_puzzles set status='published',revision=revision+1,published_at=now(),published_by='qa' where puzzle_date='"+today+"'");
+  service("update public.daily_editorial_puzzles set status='archived',revision=revision+1,archived_at=now(),archived_by='qa' where puzzle_date='"+today+"'");
+  assert.deepEqual(read(today).receipt,sealed.receipt);
   a.close(); b.close();
   console.log('Automatic primary release native proof PASS: disabled/mismatch, roles, deferred activation race, stale/future denial, rollback, concurrent retry and receipt.');
 }
