@@ -45,7 +45,7 @@ describe('Daily edition choice page', () => {
     const html = renderToStaticMarkup(await ChoicePage(args({
       afterEdition: '1', cursorDate: '2026-11-06', utm_campaign: 'x',
     })));
-    expect(html).toContain('Play today’s primary Daily Nine');
+    expect(html).toContain('class="lineup-card lineup-card-primary" href="/"');
     expect(html).toContain('Practice · no competitive score');
     expect(html).toContain('Modern');
     expect(html).toContain('70s/80s/90s');
@@ -105,7 +105,7 @@ describe('Daily edition choice page', () => {
     const failed = renderToStaticMarkup(await ChoicePage(args()));
     expect(failed).toContain('More lineups are temporarily unavailable.');
     expect(failed).toContain('Try again');
-    expect(failed).toContain('Play today’s primary Daily Nine');
+    expect(failed).toContain('class="lineup-card lineup-card-primary" href="/"');
     expect(failed).not.toContain('SERVICE_ROLE_PRIVATE_VALUE');
   });
 });

@@ -12,7 +12,7 @@ export function PlayerNavigation({ chooserAvailable, archiveAvailable, createAva
       || path === '/archive' || path.startsWith('/archive/')
       || path === '/daily/editions' || path.startsWith('/daily/editions/')
       || (createAvailable && path === '/create'))) return null;
-  const today = path === '/' || path === '/classic' || path.startsWith('/daily/editions');
+  const today = path === '/' || path === '/classic' || path === '/daily/editions';
   const archive = path === '/archive' || path.startsWith('/archive/');
   return (
     <nav className="player-navigation" aria-label="Main navigation">

@@ -72,7 +72,7 @@ export async function DailyModePage({ rulesetVersion }: DailyModePageProps): Pro
         />
         {mode.path === '/' && isOfficialDailyEditionChooserVisible() ? (
           <nav className="lineup-switch" aria-label="More official Daily lineups">
-            <a href="/daily/editions" aria-label="Choose another official Daily puzzle">All today's lineups <span aria-hidden="true">→</span></a>
+            <a href="/daily/editions">All today’s lineups <span aria-hidden="true">→</span></a>
           </nav>
         ) : null}
 

@@ -40,7 +40,7 @@ export default async function OfficialDailyEditionChoicePage({ searchParams }: P
           <h1>Today’s lineups</h1>
           {page ? <p><time dateTime={page.puzzleDate}>{page.puzzleDate}</time> · New lineups at midnight Pacific</p> : null}
         </header>
-        <a className="lineup-card lineup-card-primary" href="/" aria-label="Play today’s primary Daily Nine">
+        <a className="lineup-card lineup-card-primary" href="/">
           <span><span className="lineup-tag">Puzzle 1 · Daily</span><strong>Daily Nine</strong><span className="lineup-description">Nine players. Guess the lineup.</span></span>
           <span className="lineup-action">Play / resume <span aria-hidden="true">→</span></span>
         </a>
@@ -49,7 +49,7 @@ export default async function OfficialDailyEditionChoicePage({ searchParams }: P
         ) : (
           <section aria-label={`Official Daily editions for ${page.puzzleDate}`}>
             <h2>More lineups</h2>
-            {page.editions.length === 0 ? <p className="library-empty">No additional lineups today. Find more in Discover.</p> : (
+            {page.editions.length === 0 ? <p className="library-empty">No additional lineups today. Explore past lineups below.</p> : (
               <ul className="lineup-list">
                 {page.editions.map(edition => (
                   <li key={edition.puzzleId}>
