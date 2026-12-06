@@ -1,5 +1,10 @@
 # Initial Baseball — Start Here
 
+## December 5 ET — explicit seal integrated; exact original-primary replay candidate
+
+- #730 merged main `28691ff0ffd079b8a8d75db284583a9419c57f48`, exact tree `1997056838cff8a49effa9c5a4fd0c1e3a017aaa`. Codex and CodeRabbit exact-head no findings, CI 47589569105 SUCCESS, Preview dpl_Avm1cqYbA3qo1ukQNDxPs866fZUY READY. Main push CI 47591036641 and source deployment verify separately. #731 protected QA exact-tree sync candidate at 690d5fe0efcd84c6d0b502f4b2d41596fca61bed; verify independent review, full CI and Preview before merge. Both seal and reader migrations already installed in isolated QA, do not reinstall or mutate production.
+- Replay candidate: exact past marked scheduled/published original primary from metadata-only FK catalog; coherent receipt validation, shared signed Daily Nine points-v4 and original result/save/share identity. Independent default-OFF flag, no historical backfill, no archived policy change. Require independent final-head review, CI/Preview, protected QA editor authorization, actual synthetic future seal, rollover, full player acceptance and historical provenance resolution. Dedicated QA editor credentials and authenticated protected access remain outstanding. [Checkpoint](https://github.com/kastnerjon/initial-baseball/issues/589#issuecomment-7448902748). Live production release is the goal; separate explicit production approval after acceptance. Private Custom follows.
+
 ## December 5 ET — #729 integrated; explicit seal candidate
 
 - #729 final independent review 6207097857, exact CI 47586486148 SUCCESS and matching Preview dpl_9f6VG8Y21wJj7A2U389fG79UVvdA READY. Merged main 79f6f6a30479a565498f80e8e17f72005855a692, exact reviewed tree 47d0bc7ad5f66ddf39af2f3fee2f42158d7ca1be, main CI 47587212815 SUCCESS, dpl_92q7fF8nSAoS4RyhgtAkVkr1bxYp READY.
