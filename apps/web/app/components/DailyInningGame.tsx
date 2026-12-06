@@ -321,7 +321,10 @@ export function DailyInningGame({
           compact
         />
       ) : null}
-      {(competitive || primaryLeaderboard) && <DailyNineLeaderboard key={puzzle.id} puzzle={puzzle} officialEdition={competitive} viewOnly />}
+      {(competitive || primaryLeaderboard) && <details className="game-disclosure">
+        <summary>Leaderboard</summary>
+        <DailyNineLeaderboard key={puzzle.id} puzzle={puzzle} officialEdition={competitive} viewOnly />
+      </details>}
       {!competitive && <button type="button" className="reset-local-result-button" onClick={handleResetToday}>
         Reset today's local result
       </button>}

@@ -46,10 +46,10 @@ describe('Daily edition choice page', () => {
       afterEdition: '1', cursorDate: '2026-11-06', utm_campaign: 'x',
     })));
     expect(html).toContain('Play today’s primary Daily Nine');
-    expect(html).toContain('Additional published editions can be played for practice');
+    expect(html).toContain('Practice · no competitive score');
     expect(html).toContain('Modern');
     expect(html).toContain('70s/80s/90s');
-    expect((html.match(/Practice only; scores are not submitted/g) ?? []).length).toBe(2);
+    expect((html.match(/Practice · no competitive score/g) ?? []).length).toBe(2);
     expect(html).toContain('href="/daily/editions/daily-ed-v1-907f33db-c38f-43c3-8e6b-a3aaf19bbd08?date=2026-11-06"');
     expect(html).toContain('href="/daily/editions/daily-ed-v1-2a65c93c-3f36-4f4b-853f-92e85bb81648?date=2026-11-06"');
     expect(html).not.toContain('href="/daily/editions/null');
@@ -74,11 +74,11 @@ describe('Daily edition choice page', () => {
         editionKey: 'same-b', puzzleNumber: 194 },
     ], nextCursor: null });
     const html = renderToStaticMarkup(await ChoicePage(args()));
-    expect(html).toContain('Additional published editions support scored play');
-    expect((html.match(/Scored play; results count for this edition/g) ?? []).length).toBe(2);
+    expect(html).toContain('Scored play');
+    expect((html.match(/Scored play/g) ?? []).length).toBe(2);
     expect(html).toContain('href="/daily/editions/daily-ed-v1-907f33db-c38f-43c3-8e6b-a3aaf19bbd08?date=2026-11-06"');
     expect(html).toContain('href="/daily/editions/daily-ed-v1-2a65c93c-3f36-4f4b-853f-92e85bb81648?date=2026-11-06"');
-    expect(html).not.toContain('Practice only; scores are not submitted');
+    expect(html).not.toContain('Practice · no competitive score');
     expect(html).not.toContain('competitive scores are not submitted');
     expect(html).not.toContain('correctPlayerIds');
     expect(html).not.toContain('clue_snapshot');
@@ -90,21 +90,21 @@ describe('Daily edition choice page', () => {
     mocked.enabled.mockReturnValue(true);
     const beta = renderToStaticMarkup(await ChoicePage(args()));
     expect(beta).toContain('href="/archive">Archive beta (earlier test puzzles)</a>');
-    expect(beta).not.toContain('Earlier official Daily puzzles');
+    expect(beta).not.toContain('Explore past lineups');
     mocked.archiveVisible.mockReturnValue(true);
     const official = renderToStaticMarkup(await ChoicePage(args()));
-    expect(official).toContain('href="/archive">Earlier official Daily puzzles</a>');
+    expect(official).toContain('href="/archive">Explore past lineups</a>');
     expect(official).not.toContain('Archive beta (earlier test puzzles)');
   });
 
   it('handles empty editions and sanitizes reader failures without hiding primary Daily', async () => {
     mocked.enabled.mockReturnValue(true);
     const html = renderToStaticMarkup(await ChoicePage(args()));
-    expect(html).toContain('No additional editions are available today.');
+    expect(html).toContain('No additional lineups today.');
     mocked.read.mockRejectedValue(new Error('SERVICE_ROLE_PRIVATE_VALUE'));
     const failed = renderToStaticMarkup(await ChoicePage(args()));
-    expect(failed).toContain('Additional Daily puzzles are temporarily unavailable.');
-    expect(failed).toContain('Start from today’s first page');
+    expect(failed).toContain('More lineups are temporarily unavailable.');
+    expect(failed).toContain('Try again');
     expect(failed).toContain('Play today’s primary Daily Nine');
     expect(failed).not.toContain('SERVICE_ROLE_PRIVATE_VALUE');
   });

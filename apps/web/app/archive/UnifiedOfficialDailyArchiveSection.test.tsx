@@ -27,8 +27,8 @@ describe('one date-grouped historical official Archive presentation', () => {
       practiceAvailable={false} competitiveAvailable={false} page={{ dates: records, nextCursor: null }} />);
     expect((html.match(/Practice replay unavailable/g) ?? []).length).toBe(3);
     expect(html).not.toContain('href="/daily/editions/');
-    expect(html).not.toContain('Practice only; scores are not submitted');
-    expect(html).toContain('Secondary practice is not yet available');
+    expect(html).not.toContain('Practice · no competitive score');
+    expect(html).toContain('Some older originals are not available to replay.');
     expect((html.match(/Historical replay unavailable/g) ?? []).length).toBe(2);
   });
 
@@ -45,7 +45,7 @@ describe('one date-grouped historical official Archive presentation', () => {
     expect(html).toContain('2026-11-04 – Puzzle 2');
     expect((html.match(/<h3>/g) ?? []).length).toBe(2);
     expect((html.match(/Historical replay unavailable/g) ?? []).length).toBe(2);
-    expect((html.match(/Practice only; scores are not submitted/g) ?? []).length).toBe(3);
+    expect((html.match(/Practice · no competitive score/g) ?? []).length).toBe(3);
     expect(html.split('href="/daily/editions/').length - 1).toBe(3);
     expect(html).toContain('/archive?afterDate=2026-11-04&amp;afterEdition=2');
   });
@@ -53,9 +53,9 @@ describe('one date-grouped historical official Archive presentation', () => {
   it('labels scored entries accurately without exposing legacy primary replay', () => {
     const html = renderToStaticMarkup(<UnifiedOfficialDailyArchiveSection
       practiceAvailable competitiveAvailable page={{ dates: records, nextCursor: null }} />);
-    expect((html.match(/Scored play; results count for this edition/g) ?? []).length).toBe(3);
-    expect(html).toContain('support scored play;');
-    expect(html).not.toContain('Practice only; scores are not submitted');
+    expect((html.match(/Scored play/g) ?? []).length).toBe(3);
+    expect(html).toContain('Choose a past lineup.');
+    expect(html).not.toContain('Practice · no competitive score');
     expect((html.match(/Historical replay unavailable/g) ?? []).length).toBe(2);
     expect(html.split('href="/daily/editions/').length - 1).toBe(3);
   });
@@ -84,7 +84,7 @@ describe('one date-grouped historical official Archive presentation', () => {
       ] }, records[1]!], nextCursor: null,
     }} />);
     expect(html).toContain('/archive/original/2026-11-05/' + id);
-    expect(html).toContain('Scored play; original Daily results');
+    expect(html).toContain('Original scores');
     expect(html).toContain('Historical replay unavailable');
     expect(html).not.toContain('archive-beta-v1');
   });

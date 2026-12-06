@@ -1,5 +1,11 @@
 # Initial Baseball — Current Work
 
+## December 6 — owner-directed shared player UI polish
+
+Multiple Dailies is **enabled in production** at reviewed main 51cfc83e; live chooser/Archive/My Results passed HTTP and security smoke checks. All four migrations applied; see [live checkpoint](https://github.com/kastnerjon/initial-baseball/issues/657#issuecomment-7452873785). First approved additional edition and real game acceptance remain pending. No historical backfill or Custom activation.
+
+Owner directed UI polish before first additional lineup publication. One web presentation slice: shared public navigation (Today, Discover, My Baseball; Create only when already enabled), lineup cards and short player-facing copy, compact shared guessing/reveal view, optional career highs/seasons and active scorecard/leaderboard details. Keep current routes, release predicates, result authority, immediate hints, saved game keys and score populations. No new schema, secrets or feature switches. Exact-head CI, independent review, Preview, mobile checks and live production smoke verification before calling UI released. Use production for final device/usability acceptance on small cohort; isolated QA for integrity. Follow with first real additional edition, then private Custom. No new implementation stream.
+
 ## December 5 ET — exact permanent original-primary links
 
 - Enabled protected QA on #735 passed rendered HTML/RSC and 100 client chunks; see #589 for deployment and acceptance checkpoint. Authenticated editor, rollover and gameplay acceptance remain outstanding.

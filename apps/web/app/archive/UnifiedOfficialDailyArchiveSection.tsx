@@ -15,27 +15,20 @@ export function UnifiedOfficialDailyArchiveSection({ page, practiceAvailable, co
   practiceAvailable: boolean;
   competitiveAvailable: boolean;
 }): JSX.Element {
-  const hasSealed = page.dates.some(group => group.editions.some(edition => edition.kind === 'sealed-primary'));
   return (
-    <section aria-label="Official Daily archive">
+    <section className="official-library" aria-label="Official Daily archive">
       <h2>Official Daily editions</h2>
-      <p>Past official lineups. {practiceAvailable
-        ? competitiveAvailable
-          ? 'Published secondary editions support scored play; '
-          : 'Published secondary editions are available for practice; '
-        : 'Secondary practice is not yet available; '}{hasSealed
-          ? 'verified original primary puzzles can be replayed.'
-          : 'historical primary replay remains unavailable.'}</p>
+      <p className="library-note">Choose a past lineup. Some older originals are not available to replay.</p>
       {page.dates.length === 0 ? (
         <p>No earlier official editions have been issued yet.</p>
       ) : (
         <div>
           {page.dates.map(group => (
-            <section key={group.puzzleDate} aria-label={`Official puzzles for ${group.puzzleDate}`}>
+            <section className="library-date-group" key={group.puzzleDate} aria-label={`Official puzzles for ${group.puzzleDate}`}>
               <h3>{group.puzzleDate}</h3>
-              <ul>
+              <ul className="lineup-list">
                 {group.editions.map(edition => (
-                  <li key={`${edition.puzzleDate}:${edition.editionNumber}`}>
+                  <li className="archive-lineup" key={`${edition.puzzleDate}:${edition.editionNumber}`}>
                     {edition.kind === 'legacy-primary' ? (
                       <>
                         <span>{`${edition.puzzleDate} – ${edition.title}`}</span>
@@ -46,7 +39,7 @@ export function UnifiedOfficialDailyArchiveSection({ page, practiceAvailable, co
                         <a href={originalPrimaryReplayPath(edition.puzzleDate, edition.puzzleId)}>
                           {`${edition.puzzleDate} – ${edition.title}`}
                         </a>
-                        {' · Scored play; original Daily results'}
+                        {' · Original scores'}
                       </>
                     ) : practiceAvailable ? (
                       <>
@@ -54,8 +47,8 @@ export function UnifiedOfficialDailyArchiveSection({ page, practiceAvailable, co
                           {`${edition.puzzleDate} – ${edition.title}`}
                         </a>
                         {' · '}{competitiveAvailable
-                          ? 'Scored play; results count for this edition'
-                          : 'Practice only; scores are not submitted'}
+                          ? 'Scored play'
+                          : 'Practice · no competitive score'}
                       </>
                     ) : (
                       <>

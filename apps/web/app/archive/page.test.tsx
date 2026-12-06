@@ -60,7 +60,7 @@ describe('shared Archive route', () => {
     expect(html).toContain('2026-11-05 – Puzzle 1');
     expect(html).toContain('Historical replay unavailable');
     expect(html).toContain('2026-11-05 – Modern');
-    expect(html).toContain('Practice only; scores are not submitted');
+    expect(html).toContain('Practice · no competitive score');
     expect(html).toContain('href="/daily/editions/daily-ed-v1-907f33db-c38f-43c3-8e6b-a3aaf19bbd08?date=2026-11-05"');
     expect(html).not.toContain('href="/daily/editions/null');
     expect(html).not.toContain('daily-2026-11-05-v1');
@@ -79,8 +79,8 @@ describe('shared Archive route', () => {
       }],
     }], nextCursor: null });
     const html = renderToStaticMarkup(await ArchivePage({ searchParams: Promise.resolve({}) }));
-    expect(html).toContain('Scored play; results count for this edition');
-    expect(html).not.toContain('Practice only; scores are not submitted');
+    expect(html).toContain('Scored play');
+    expect(html).not.toContain('Practice · no competitive score');
   });
 
   it('ignores unrelated tracking parameters without discarding incomplete cursor validation', async () => {
@@ -125,7 +125,7 @@ describe('shared Archive route', () => {
       expect(mocked.archive).toHaveBeenCalledWith({});
       expect(html).toContain('Official Daily editions');
       expect(html).toContain('2026-11-05 – Modern');
-      expect(html).toContain('Practice only; scores are not submitted');
+      expect(html).toContain('Practice · no competitive score');
       expect(html).toContain('href="/daily/editions/daily-ed-v1-907f33db-c38f-43c3-8e6b-a3aaf19bbd08?date=2026-11-05"');
       expect(html).toContain('The Archive beta is temporarily unavailable.');
       expect(html).not.toContain('No archive puzzles have been issued yet.');
