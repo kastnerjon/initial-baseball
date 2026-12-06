@@ -101,7 +101,7 @@ try {
       });
       const home = await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
       assert.equal(home?.status(), 200, 'Default Daily home must return HTTP 200');
-      await page.getByRole('heading', { name: 'Daily Nine', exact: true }).waitFor();
+      await page.getByRole('heading', { name: /^Daily #\d+$/ }).waitFor();
       await page.getByRole('button', { name: 'Got it', exact: true }).click();
       await page.locator('.game-shell').waitFor();
       const nav = page.getByRole('navigation', { name: 'Main navigation', exact: true });
@@ -114,7 +114,7 @@ try {
       await nav.getByRole('link', { name: 'My Baseball', exact: true }).click();
       await page.getByRole('heading', { name: 'My Results', exact: true }).waitFor();
       await nav.getByRole('link', { name: 'Today', exact: true }).click();
-      await page.getByRole('heading', { name: 'Daily Nine', exact: true }).waitFor();
+      await page.getByRole('heading', { name: /^Daily #\d+$/ }).waitFor();
       await page.getByRole('button', { name: 'Got it', exact: true }).click();
 
       // Real signed Daily hint consumption and browser persistence, no hosted DB.
