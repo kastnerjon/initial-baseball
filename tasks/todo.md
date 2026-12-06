@@ -1,5 +1,10 @@
 # Initial Baseball — Current Work
 
+## December 5 ET — exact permanent original-primary links
+
+- Enabled protected QA on #735 passed rendered HTML/RSC and 100 client chunks; see #589 for deployment and acceptance checkpoint. Authenticated editor, rollover and gameplay acceptance remain outstanding.
+- Candidate: Today and replay use one permanent URL for server-verified marked points-v4 primary only, admitted today or past after coherent receipt validation. Archive catalog remains past-only. My Results remembers display-only exact-link availability from admitted pages; never use it for score authority or historical backfill. No new gameplay/DB request, flags or production activation. Require independent final-head review, CI/Preview and protected acceptance before production approval.
+
 ## December 5 ET — protected QA enabled build blocked (#589, #657)
 
 #733 independently approved and merged into protected QA at 58c879de, identical tree to main 8631e02. Flags-off deployment READY. Verified isolated database URL, protected Preview scope and service-only reader/seal grants. Dedicated editor credentials and three switches configured only for that QA branch. Enabled redeploy dpl_AVsVdrXrXpQWYEBpzx4Mnr5FVXAq failed because the static hidden-answer check expected a prerendered home.

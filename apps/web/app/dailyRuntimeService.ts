@@ -23,13 +23,14 @@ import type {
   DailyHintBundle,
   DailyResolutionRequest,
   DailyRuntimeService,
+  DailyRuntimePuzzle,
 } from './dailyRuntimeContracts';
 
 type CreateDailyRuntimeServiceInput = {
   canonicalRuntime?: CanonicalRuntimeAccessor;
   resolveLegacyPlayerId?: (playerId: string) => string;
   getCanonicalReveal?: (canonicalPlayerId: string) => CanonicalPlayerReveal;
-  createPuzzle: (date: string) => Promise<DailyPuzzle> | DailyPuzzle;
+  createPuzzle: (date: string) => Promise<DailyRuntimePuzzle> | DailyRuntimePuzzle;
   progressionTokens: DailyProgressionTokenCodec;
   /** Trusted server-owned setting; Daily remains at three by default. */
   maxStrikes?: 1 | 2 | 3;
@@ -100,7 +101,7 @@ function buildDailyRuntimeService(
   const getCanonicalReveal = input.getCanonicalReveal
     ?? (playerId => requireConfiguredRuntime(canonicalRuntime).getReveal(playerId));
 
-  async function createCanonicalPuzzle(date: string): Promise<DailyPuzzle> {
+  async function createCanonicalPuzzle(date: string): Promise<DailyRuntimePuzzle> {
     const puzzle = await createPuzzle(date);
     if (puzzle.puzzleDate !== date) {
       throw new DailyRuntimeRequestError(`Daily puzzle ${puzzle.id} does not match requested date ${date}.`);
@@ -227,6 +228,8 @@ function buildDailyRuntimeService(
       };
       return {
         rulesetVersion,
+        ...(rulesetVersion === POINTS_V4_DAILY_RULESET_VERSION && puzzle.originalPrimarySealed === true
+          ? { originalPrimarySealed: true as const } : {}),
         puzzle: toPublicPuzzle(puzzle),
         progressionToken: progressionTokens.sign(claims),
         hintBundle: projectHintBundle(createHintBundle({ claims, puzzle, pitch: firstPitch })),

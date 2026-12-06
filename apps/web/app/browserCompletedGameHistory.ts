@@ -13,10 +13,12 @@ import {
 import { isOfficialDailyOccurrenceId } from '@initial-baseball/daily/official-edition-identity';
 import type { DailyGameState } from '@initial-baseball/shared';
 import { isArchiveDailyPuzzleId } from './dailyModeStorage';
+import { isOriginalPrimaryPuzzleId } from './originalPrimaryReplayIdentity';
 
 type ReadOnlyStorage = Pick<Storage, 'length' | 'key' | 'getItem'>;
 export type BrowserCompletedGame = {
   editionTitle?: string;
+  originalPrimaryReplay?: true;
   key: string;
   puzzleId: string;
   puzzleDate: string;
@@ -69,7 +71,10 @@ export function readBrowserCompletedGameHistory(storage: ReadOnlyStorage | null)
       const replay = replayCompletedAtBats(submission.completedAtBats, submission.rulesetVersion);
       if (replay === null) { unreadableRecords++; continue; }
       const classic = submission.rulesetVersion === CLASSIC_DAILY_RULESET_VERSION;
+      const originalPrimaryReplay = submission.rulesetVersion === 'points-v4'
+        && hasOriginalPrimaryReplayMarker(storage, submission.puzzleDate, submission.puzzleId);
       games.push({
+        ...(originalPrimaryReplay ? { originalPrimaryReplay: true as const } : {}),
         key, puzzleId: submission.puzzleId, puzzleDate: submission.puzzleDate,
         puzzleNumber: submission.puzzleNumber, rulesetVersion: submission.rulesetVersion,
         mode: classic ? 'Classic' : isArchiveDailyPuzzleId(submission.puzzleId) ? 'Archive' : 'Daily',
@@ -112,6 +117,18 @@ function isCalendarDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(value + 'T00:00:00Z');
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+// Local display-only navigation metadata; never grants replay or scoring authority.
+const ORIGINAL_PRIMARY_LINK = 'initial-baseball:original-primary-link:v1:';
+function originalPrimaryMarkerKey(date: string, id: string) { return ORIGINAL_PRIMARY_LINK + date + ':' + id; }
+export function rememberOriginalPrimaryReplay(storage: Pick<Storage, 'setItem'>, date: string, id: string): void {
+  if (isCalendarDate(date) && isOriginalPrimaryPuzzleId(date, id)) storage.setItem(originalPrimaryMarkerKey(date, id), '1');
+}
+function hasOriginalPrimaryReplayMarker(storage: Pick<Storage, 'getItem'>, date: string, id: string): boolean {
+  if (!isCalendarDate(date) || !isOriginalPrimaryPuzzleId(date, id)) return false;
+  try { return storage.getItem(originalPrimaryMarkerKey(date, id)) === '1'; }
+  catch { return false; }
 }
 
 // Display only. Never feed these local records into submission, eligibility or progression.

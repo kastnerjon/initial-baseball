@@ -4,8 +4,9 @@ import React, { useEffect, useState, type JSX } from 'react';
 import {
   readBrowserCompletedGameHistory, type BrowserCompletedGameHistory,
 } from '../browserCompletedGameHistory';
+import { isOriginalPrimaryPuzzleId, originalPrimaryReplayPath } from '../originalPrimaryReplayIdentity';
 
-export function ResultsView(): JSX.Element {
+export function ResultsView({ originalPrimaryReplayEnabled = false }: { originalPrimaryReplayEnabled?: boolean } = {}): JSX.Element {
   const [history, setHistory] = useState<BrowserCompletedGameHistory | null>(null);
   const [archivePuzzleId, setArchivePuzzleId] = useState<string | null>(null);
   useEffect(() => {
@@ -16,12 +17,13 @@ export function ResultsView(): JSX.Element {
       setArchivePuzzleId(requested);
     }
   }, []);
-  return <ResultsList history={history} archivePuzzleId={archivePuzzleId} />;
+  return <ResultsList history={history} archivePuzzleId={archivePuzzleId} originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />;
 }
 
-export function ResultsList({ history, archivePuzzleId = null }: {
+export function ResultsList({ history, archivePuzzleId = null, originalPrimaryReplayEnabled = false }: {
   history: BrowserCompletedGameHistory | null;
   archivePuzzleId?: string | null;
+  originalPrimaryReplayEnabled?: boolean;
 }): JSX.Element {
   if (history === null) return <p role="status">Loading your saved results…</p>;
   if (history.status === 'unavailable') return <p role="status">Saved results aren’t available in this browser right now.</p>;
@@ -48,6 +50,9 @@ export function ResultsList({ history, archivePuzzleId = null }: {
               <p className="my-result-status">{game.submissionStatus === 'submitted'
                 ? 'Saved result' : 'Saved locally · not confirmed as submitted'}</p>
               {game.editionTitle && <p><a href={`/daily/editions/${game.puzzleId}?date=${game.puzzleDate}`}>Open scorecard</a></p>}
+              {originalPrimaryReplayEnabled && game.originalPrimaryReplay === true && game.mode === 'Daily'
+                && game.rulesetVersion === 'points-v4' && isOriginalPrimaryPuzzleId(game.puzzleDate, game.puzzleId)
+                && <p><a href={originalPrimaryReplayPath(game.puzzleDate, game.puzzleId)}>Open scorecard</a></p>}
               <table className="my-result-table">
                 <caption>{game.mode} #{game.puzzleNumber} · At-bat results</caption>
                 <thead><tr><th scope="col">AB</th><th scope="col">Initials</th>
