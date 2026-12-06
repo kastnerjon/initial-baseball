@@ -7,7 +7,8 @@ import type { UnifiedArchivePage } from '../unifiedOfficialDailyArchiveMerge';
  *
  * An editorial primary publication is not an issued gameplay identity.
  * Secondary IDs link to the same default-OFF shared Daily route, scored only when independently enabled.
- * Legacy editorial primaries remain deliberately nonplayable placeholders.
+ * Marked original-primary links retain the original gameplay identity.
+ * Unmarked legacy editorial primaries remain deliberately nonplayable placeholders.
  */
 export function UnifiedOfficialDailyArchiveSection({ page, practiceAvailable, competitiveAvailable }: {
   page: UnifiedArchivePage;

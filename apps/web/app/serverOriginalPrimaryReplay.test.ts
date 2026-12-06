@@ -1,5 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { DailyPuzzle } from '@initial-baseball/shared';
+import type { DailyPuzzle, DailyPublicPuzzle } from '@initial-baseball/shared';
 import { describe, expect, it, vi } from 'vitest';
 import type { DailyBootstrap } from './dailyRuntimeContracts';
 
@@ -18,7 +18,9 @@ const env = {
 };
 function fixture() {
   const puzzle = { id, puzzleDate: date } as DailyPuzzle;
-  const result = { puzzle, rulesetVersion: 'points-v4' } as DailyBootstrap;
+  const result: DailyBootstrap = { puzzle: { id, puzzleDate: date } as DailyPublicPuzzle,
+    rulesetVersion: 'points-v4', progressionToken: 'fixture-token',
+    hintBundle: { pitchNumber: 1, revealedCount: 0, hints: [], checkpoints: [] } };
   return { environment: env, today: () => '2026-11-06',
     createClient: vi.fn(() => ({} as SupabaseClient)),
     read: vi.fn(async () => puzzle as DailyPuzzle | null),

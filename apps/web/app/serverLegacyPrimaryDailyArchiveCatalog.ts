@@ -15,11 +15,18 @@ export type LegacyPrimaryPublication = Readonly<{
   editorialRecordId: string;
   puzzleDate: string;
   puzzleNumber: number;
-  publishedAt: string | null;
-  sealedPrimaryPuzzleId?: string;
+  publishedAt: string;
 }>;
 export type LegacyPrimaryPublicationPage = Readonly<{
   publications: readonly LegacyPrimaryPublication[];
+  nextCursor: string | null;
+}>;
+export type PrimaryArchivePublication = Readonly<Omit<LegacyPrimaryPublication, 'publishedAt'> & {
+  publishedAt: string | null;
+  sealedPrimaryPuzzleId?: string;
+}>;
+export type PrimaryArchivePublicationPage = Readonly<{
+  publications: readonly PrimaryArchivePublication[];
   nextCursor: string | null;
 }>;
 export class LegacyPrimaryArchiveError extends Error {
@@ -47,7 +54,7 @@ function parseInput(input: Query, today: string): { afterDate?: string; pageSize
   return { pageSize, ...(input.afterDate === undefined ? {} : { afterDate: input.afterDate }) };
 }
 
-function parseRow(value: unknown, today: string, now: Date, includeSealed: boolean): LegacyPrimaryPublication {
+function parseRow(value: unknown, today: string, now: Date, includeSealed: boolean): PrimaryArchivePublication {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
     throw new LegacyPrimaryArchiveError('unavailable');
   }
@@ -105,14 +112,21 @@ function parseRow(value: unknown, today: string, now: Date, includeSealed: boole
  *
  * The editorial row's ID is NOT the historical gameplay/result puzzle ID, which
  * can be roster-fingerprint or deterministic-fallback based. This reader does
- * not mint permanent identity, expose a link or authorize competitive scoring.
+ * not mint permanent identity or authorize competitive scoring. The opt-in
+ * marker projection supplies only a candidate link, revalidated on replay.
  */
+export function listPrivateLegacyPrimaryDailyPublications(
+  client: SupabaseClient, input?: Query, now?: Date, includeSealed?: false,
+): Promise<LegacyPrimaryPublicationPage>;
+export function listPrivateLegacyPrimaryDailyPublications(
+  client: SupabaseClient, input: Query, now: Date, includeSealed: true,
+): Promise<PrimaryArchivePublicationPage>;
 export async function listPrivateLegacyPrimaryDailyPublications(
   client: SupabaseClient,
   input: Query = {},
   now: Date = new Date(),
   includeSealed = false,
-): Promise<LegacyPrimaryPublicationPage> {
+): Promise<PrimaryArchivePublicationPage> {
   if (!Number.isFinite(now.getTime())) throw new LegacyPrimaryArchiveError('invalid');
   const today = getPacificDailyDateString(now);
   const query = parseInput(input, today);

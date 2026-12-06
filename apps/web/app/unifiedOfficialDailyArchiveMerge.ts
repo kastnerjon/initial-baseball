@@ -2,7 +2,7 @@ import 'server-only';
 import {
   getDailyPuzzleNumber, isOfficialDailyOccurrenceId, validateIssuedDailyCalendarDate,
 } from '@initial-baseball/daily';
-import type { LegacyPrimaryPublicationPage } from './serverLegacyPrimaryDailyArchiveCatalog';
+import type { PrimaryArchivePublicationPage } from './serverLegacyPrimaryDailyArchiveCatalog';
 import { isOriginalPrimaryPuzzleId } from './originalPrimaryReplayIdentity';
 import { getPacificDailyDateString } from './getPacificDailyDateString';
 
@@ -30,7 +30,7 @@ export type UnifiedArchivePage = Readonly<{
 }>;
 export type UnifiedArchiveSources = Readonly<{
   primary: (query: { afterDate?: string; pageSize: number }, now: Date) =>
-    Promise<LegacyPrimaryPublicationPage>;
+    Promise<PrimaryArchivePublicationPage>;
   secondary: (query: { after?: UnifiedArchiveCursor; pageSize: number }, now: Date) =>
     Promise<SecondaryPage>;
 }>;
@@ -84,7 +84,8 @@ function validateEntry(entry: UnifiedArchiveEntry, today: string): void {
 /**
  * Merges independently verified private metadata pages using one date/edition cursor.
  * Primary editorial IDs are NOT game IDs; legacy primary entries have puzzleId=null,
- * never a synthetic route or score admission. This is a source-only read model.
+ * never a synthetic route or score admission. Marked receipt metadata supplies
+ * only a link candidate; the gameplay route independently verifies full provenance.
  *
  * Each upstream source must return its first pageSize+1 entries after the cursor.
  * Taking the first pageSize of their ordered union is gap-free even when one
