@@ -5,9 +5,9 @@ import { join } from 'node:path';
 import { describe, it, expect } from 'vitest';
 import { checkRenderedHome, checkPayload } from './qa-hidden-answer-render.mjs';
 
-const run = (change = {}) => checkRenderedHome((req, res) => {
+const run = (change = {}, targetFlight = true) => checkRenderedHome((req, res) => {
   const flight = req.headers.rsc === '1';
-  const override = flight ? change : {};
+  const override = flight === targetFlight ? change : {};
   res.writeHead(override.status ?? 200, {
     'Content-Type': override.type ?? (flight ? 'text/x-component' : 'text/html'),
   });
@@ -17,9 +17,12 @@ const run = (change = {}) => checkRenderedHome((req, res) => {
 describe('request-rendered hidden answer check', () => {
   it('requires both representations', async () => {
     await run();
-    for (const failure of [{ status: 500 }, { type: 'text/html' }, { body: 'error' },
-      { body: 'initialProgressionToken initialHintBundle correctPlayerId' }]) {
-      await expect(run(failure)).rejects.toThrow();
+    for (const flight of [false, true]) {
+      const wrongType = flight ? 'text/html' : 'text/x-component';
+      for (const failure of [{ status: 500 }, { type: wrongType }, { body: 'error' },
+        { body: 'initialProgressionToken initialHintBundle correctPlayerId' }]) {
+        await expect(run(failure, flight)).rejects.toThrow();
+      }
     }
   });
   it('rejects every private marker without printing the payload', () => {
