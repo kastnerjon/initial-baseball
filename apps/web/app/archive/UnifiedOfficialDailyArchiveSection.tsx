@@ -2,6 +2,7 @@ import React, { type JSX } from 'react';
 import { originalPrimaryReplayPath } from '../originalPrimaryReplayIdentity';
 import type { UnifiedArchivePage } from '../unifiedOfficialDailyArchiveMerge';
 import type { OfficialDailyEditionChoicePage } from '../serverOfficialDailyEditionChoice';
+import { discoverPath, type DiscoverFilter } from '../officialDiscoverQuery';
 
 type Row = { date: string; title: string; href: string; status: string };
 const dateFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
@@ -12,7 +13,7 @@ function editionPath(id: string, date: string) {
 
 /** One library of playable exact official occurrences, never beta copies. */
 export function UnifiedOfficialDailyArchiveSection({ page, practiceAvailable, competitiveAvailable,
-  today = null, current = null, officialUnavailable = false, currentUnavailable = false,
+  today = null, current = null, officialUnavailable = false, currentUnavailable = false, discoverFilter,
 }: {
   page: UnifiedArchivePage;
   practiceAvailable: boolean;
@@ -21,6 +22,7 @@ export function UnifiedOfficialDailyArchiveSection({ page, practiceAvailable, co
   current?: OfficialDailyEditionChoicePage | null;
   officialUnavailable?: boolean;
   currentUnavailable?: boolean;
+  discoverFilter?: DiscoverFilter;
 }): JSX.Element {
   const rows: Row[] = [];
   const editionStatus = competitiveAvailable ? 'Scored play' : 'Practice · no competitive score';
@@ -35,7 +37,9 @@ export function UnifiedOfficialDailyArchiveSection({ page, practiceAvailable, co
   let unavailable = false;
   for (const group of page.dates) {
     for (const entry of group.editions) {
-      if (entry.kind === 'sealed-primary') {
+      if (entry.kind === 'current-primary') {
+        rows.push({ date: entry.puzzleDate, title: entry.title, href: '/', status: 'Play / resume' });
+      } else if (entry.kind === 'sealed-primary') {
         rows.push({ date: entry.puzzleDate, title: 'Main lineup',
           href: originalPrimaryReplayPath(entry.puzzleDate, entry.puzzleId), status: 'Play / resume' });
       } else if (entry.kind === 'official-secondary' && practiceAvailable) {
@@ -58,13 +62,15 @@ export function UnifiedOfficialDailyArchiveSection({ page, practiceAvailable, co
           </a>
         </li>)}
       </ul>
-    </> : !officialUnavailable && <p className="library-note">No playable lineups on this page.</p>}
+    </> : !officialUnavailable && <p className="library-note">{discoverFilter ? 'No matching playable lineups.' : 'No playable lineups on this page.'}</p>}
     {currentUnavailable && <p role="status" className="library-note">More of today’s lineups are temporarily unavailable.</p>}
     {today !== null && current?.puzzleDate === today && current.nextCursor !== null &&
       <p><a href={`/daily/editions?afterEdition=${current.nextCursor}&cursorDate=${today}`}>More of today’s lineups →</a></p>}
     {officialUnavailable && <p role="status" className="library-note">The older official lineup list is temporarily unavailable.</p>}
     {unavailable && !officialUnavailable &&
       <p className="library-note">Some earlier lineups are not yet available to replay. Your saved scores remain in <a href="/results">My Baseball</a>.</p>}
-    {page.nextCursor !== null && <p><a href={`/archive?afterDate=${encodeURIComponent(page.nextCursor.puzzleDate)}&afterEdition=${page.nextCursor.editionNumber}`}>Older lineups →</a></p>}
+    {page.nextCursor !== null && <p><a href={discoverFilter ? discoverPath(discoverFilter, page.nextCursor)
+      : `/archive?afterDate=${encodeURIComponent(page.nextCursor.puzzleDate)}&afterEdition=${page.nextCursor.editionNumber}`}>
+      {discoverFilter ? 'More lineups →' : 'Older lineups →'}</a></p>}
   </section>;
 }

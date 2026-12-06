@@ -12,7 +12,7 @@ vi.mock('./serverOfficialDailyEditionCatalog', async importOriginal => ({
   listPrivateOfficialDailyArchivePage: mocked.secondary,
 }));
 
-import { readPrivateUnifiedOfficialDailyArchive } from './serverUnifiedOfficialDailyArchiveSection';
+import { readPrivateUnifiedOfficialDailyArchive, readPrivateOfficialDiscover } from './serverUnifiedOfficialDailyArchiveSection';
 
 const NOW = new Date('2026-11-07T12:00:00.000Z');
 const ON = {
@@ -129,4 +129,21 @@ describe('private unified official Daily Archive source composition', () => {
     )).rejects.toMatchObject({ kind: 'unavailable' });
     expect(mocked.client).toHaveBeenCalledTimes(2);
   });
+});
+
+it('passes global filters to storage and excludes nonmatching virtual mains before paging', async () => {
+  const now = new Date('2026-12-07T12:00:00Z');
+  const env = { ...ON, OFFICIAL_DAILY_EDITION_CHOICE_ENABLED: 'true',
+    ORIGINAL_PRIMARY_AUTHORITATIVE_READ_ENABLED: 'true', ORIGINAL_PRIMARY_ARCHIVE_REPLAY_ENABLED: 'true' };
+  mocked.secondary.mockResolvedValue({ dates: [{ puzzleDate: '2026-12-06', editions: [{
+    puzzleId: ID, puzzleDate: '2026-12-06', puzzleNumber: 224, editionNumber: 2, title: 'Mets' }] }], nextCursor: null });
+  const page = await readPrivateOfficialDiscover({ q: 'Mets', sort: 'oldest', date: '2026-12-06' }, { environment: env, now });
+  expect(page?.dates[0]?.editions.map(e => e.kind)).toEqual(['official-secondary']);
+  expect(mocked.primary).not.toHaveBeenCalled();
+  expect(mocked.secondary).toHaveBeenCalledWith(expect.anything(), { pageSize: 31 }, now,
+    { title: 'Mets', order: 'oldest', date: '2026-12-06', includeToday: true });
+  mocked.secondary.mockClear();
+  expect(await readPrivateOfficialDiscover({ date: '2026-12-08' }, { environment: env, now }))
+    .toEqual({ dates: [], nextCursor: null });
+  expect(mocked.secondary).not.toHaveBeenCalled();
 });
