@@ -3,6 +3,12 @@
 Status: Living product source of truth  
 Last updated: 2026-12-05
 
+## December 6 — one official Discover library
+
+Owner decision: the root/IB opens today's main lineup immediately. Discover → Official includes current and past official lineups; a date passing never creates a new game type. The original exact content and leaderboard follow each issued occurrence for life. Retire the separate Archive beta browsing experience in enabled Discover; preserve existing beta identities, direct URLs and saved history as compatibility, and keep the gated-off rollback path. Never relabel beta copies or admit a legacy primary without proof of original clues and identity. Unverified older lineups are not playable; retain original scores. Future primary issuance must use the immutable sealing workflow before release. Historical recovery must establish contemporaneous provenance; later snapshots alone are insufficient (see #589). Keep exact edition/ruleset populations and admission gates unchanged.
+
+The approved future Discover filters are Official, Public Custom, Shared with me; search names and date, sort Official newest/oldest and public Custom by popularity. Do not expose private games or unavailable Custom creation/public publishing. Date-based display names and same-day selector are the next presentation refinements. Custom defaults private with explicit public publication. Leagues are a future competition overlay on immutable lineup results, not a distinct gameplay engine. No change to the release order or production safeguards.
+
 ## December 5 — approved unified lineup experience
 
 The owner approved a game-first, single-screen design direction after reviewing the live Daily Nine UI ([decision and conceptual layouts](https://github.com/kastnerjon/initial-baseball/issues/478#issuecomment-7443648191)). This supersedes earlier exploratory presentation and separate community-gallery navigation proposals where they conflict. **One game, many lineups:** a lineup is a content unit. Primary and additional official editions, prior official editions and private or published Custom Lineups share one gameplay and result experience wherever their rules match. Different origins, immutable identities, length, strike rules, visibility, eligibility and cohort boundaries remain explicit. Classic/H2H rules are not changed.
