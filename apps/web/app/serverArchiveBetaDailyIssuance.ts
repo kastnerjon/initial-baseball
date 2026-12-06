@@ -48,6 +48,7 @@ interface ServerArchiveBetaDailyIssuanceDependencies {
     environment: Record<string, string | undefined>,
   ) => SupabaseClient;
   createEditorialRepository: (client: SupabaseClient) => DailyPuzzleRepository;
+  verifyCutoff: typeof verifyForwardPrimaryCutoff;
   createIssuedPuzzleRepository: (
     client: SupabaseClient,
   ) => ArchiveBetaDailyIssuedPuzzleRepository;
@@ -63,6 +64,7 @@ type CreateServerArchiveBetaDailyIssuanceServiceOptions = {
 const DEFAULT_DEPENDENCIES: ServerArchiveBetaDailyIssuanceDependencies = {
   createSupabaseClient: createServerSupabaseClient,
   createEditorialRepository: createSupabaseDailyPuzzleRepository,
+  verifyCutoff: verifyForwardPrimaryCutoff,
   createIssuedPuzzleRepository: createSupabaseArchiveBetaDailyIssuedPuzzleRepository,
   resolveCanonicalPlayer: getCanonicalDailyPlayer,
   createDailyPitch: createDailyPuzzlePitch,
@@ -87,10 +89,7 @@ export function createServerArchiveBetaDailyIssuanceService({
   return {
     async issue(input) {
       const expected = requiredPrimaryStart(environment);
-      // The injected repository seam is test-only. Real callers all validate
-      // policy before materialization; the DB insertion guard closes the race.
-      const cutoff = dependencies === DEFAULT_DEPENDENCIES
-        ? await verifyForwardPrimaryCutoff(client, expected) : expected;
+      const cutoff = await dependencies.verifyCutoff(client, expected);
       if (cutoff !== null && input.identity.puzzleDate >= cutoff) throw new Error('Covered primary cannot issue an archive beta copy.');
       const editorialPuzzle = await editorialRepository.getByDate(input.identity.puzzleDate);
       if (editorialPuzzle === null) {

@@ -45,8 +45,13 @@ export async function testAutomaticPrimaryRelease({q, session, waitBlocked}) {
   assert.equal(await a.run('begin; set local role service_role; '+release()),'created');
   const pending=b.run('set role service_role; '+release());
   await waitBlocked('automatic-primary-release-b');
+  const owner=session('automatic-primary-policy-owner');
+  const policyWrite=owner.run("update private.original_primary_release_policy set required_from='"+today+"';");
+  await waitBlocked('automatic-primary-policy-owner');
   await a.run('commit;');
+  await policyWrite;
   assert.equal(await pending,'existing');
+  owner.close();
   const sealed=read(today);
   assert.equal(sealed.editorial.sealed_snapshot_date,today);
   assert.equal(sealed.editorial.revision,row.revision+1);

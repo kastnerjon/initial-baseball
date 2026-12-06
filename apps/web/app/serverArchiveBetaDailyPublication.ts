@@ -1,5 +1,7 @@
 import 'server-only';
 import { requiredPrimaryStart } from './forwardPrimaryPolicy';
+import { verifyForwardPrimaryCutoff } from './serverForwardPrimaryPolicy';
+import { createServerSupabaseClient } from './serverSupabaseClient';
 import { resolveArchiveBetaDailyIdentityForDate, type DailyPuzzleRepository } from '@initial-baseball/daily';
 import { ARCHIVE_BETA_EPOCH } from './archiveBetaActivation';
 import { createDailyAdminWorkflow, type DailyAdminWorkflow } from './dailyAdminWorkflow';
@@ -9,6 +11,7 @@ type TransitionInput = Parameters<DailyAdminWorkflow['transitionLifecycle']>[0];
 type Dependencies = {
   transition(input: TransitionInput): Promise<unknown>;
   issueAndVerify: typeof issueArchiveBetaDailyAndVerify;
+  verifyCutoff(expected: string | null): Promise<string | null>;
 };
 
 export class ArchiveBetaPublicationError extends Error {
@@ -25,17 +28,18 @@ export async function transitionDailyLifecycleWithArchiveBeta(
   dependencies: Dependencies = {
     transition: input => createDailyAdminWorkflow(repository).transitionLifecycle(input),
     issueAndVerify: issueArchiveBetaDailyAndVerify,
+    verifyCutoff: expected => verifyForwardPrimaryCutoff(createServerSupabaseClient(), expected),
   },
 ): Promise<void> {
-  const cutoff = requiredPrimaryStart();
+  const identity = input.action !== 'schedule'
+    ? resolveArchiveBetaDailyIdentityForDate(input.puzzleDate, ARCHIVE_BETA_EPOCH)
+    : null;
+  const cutoff = await dependencies.verifyCutoff(requiredPrimaryStart());
   // Governed publication/archive is audit-only; DB denies unmarked publication.
   if (cutoff !== null && input.puzzleDate >= cutoff) {
     await dependencies.transition(input);
     return;
   }
-  const identity = input.action !== 'schedule'
-    ? resolveArchiveBetaDailyIdentityForDate(input.puzzleDate, ARCHIVE_BETA_EPOCH)
-    : null;
   if (identity === null) {
     await dependencies.transition(input);
     return;

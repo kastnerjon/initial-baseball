@@ -23,10 +23,18 @@ function setup(status: 'draft' | 'scheduled' | 'published' = 'scheduled') {
     expect(record.status).toBe('published');
     return { status: 'created' as const, puzzleDate: input.puzzleDate, dailyNumber: 5, issuedAt: input.occurredAt };
   });
-  return { repository, transition, issueAndVerify, events, getRecord: () => record, dependencies: { transition, issueAndVerify } };
+  const verifyCutoff = vi.fn(async (expected: string | null) => expected);
+  return { repository, transition, issueAndVerify, verifyCutoff, events, getRecord: () => record, dependencies: { transition, issueAndVerify, verifyCutoff } };
 }
 
 describe('archive-beta publication completion', () => {
+  it('rejects a mismatched policy before changing publication status', async () => {
+    const s = setup();
+    s.verifyCutoff.mockRejectedValueOnce(new Error('Permanent Daily policy mismatch.'));
+    await expect(transitionDailyLifecycleWithArchiveBeta(s.repository, input, s.dependencies)).rejects.toThrow('policy mismatch');
+    expect(s.transition).not.toHaveBeenCalled();
+    expect(s.issueAndVerify).not.toHaveBeenCalled();
+  });
   it('locks publication before issuing, including a future date', async () => {
     const s = setup();
     await transitionDailyLifecycleWithArchiveBeta(s.repository, input, s.dependencies);
