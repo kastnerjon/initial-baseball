@@ -13,11 +13,13 @@ import { ArchiveBetaActivationError, issueArchiveBetaDailyAndVerify } from './se
 import { createServerSupabaseClient } from './serverSupabaseClient';
 import { createSupabaseDailyPuzzleRepository } from './supabaseDailyPuzzleRepository';
 import { listIssuedArchiveBetaIdentities } from './serverArchiveBetaIssuedIdentities';
+import { ensureReleasedOriginalPrimary } from './serverAuthoritativeOriginalPrimary';
 
 export type ArchiveBetaRolloverDependencies = {
   repository: DailyPuzzleRepository;
   listIssuedIdentities(cutoffDate: string): Promise<readonly ArchiveBetaDailyIdentity[]>;
   issueAndVerify: typeof issueArchiveBetaDailyAndVerify;
+  releaseOriginalPrimary?(date: string, cutoff: string): Promise<void>;
 };
 
 function createDependencies(): ArchiveBetaRolloverDependencies {
@@ -26,6 +28,7 @@ function createDependencies(): ArchiveBetaRolloverDependencies {
     repository: createSupabaseDailyPuzzleRepository(client),
     listIssuedIdentities: cutoff => listIssuedArchiveBetaIdentities(client, cutoff),
     issueAndVerify: issueArchiveBetaDailyAndVerify,
+    releaseOriginalPrimary: async (date, cutoff) => { await ensureReleasedOriginalPrimary(client, date, cutoff); },
   };
 }
 
@@ -41,8 +44,16 @@ export async function runArchiveBetaRollover(
     cutoffDate: today, created: 0, preserved: 0, remaining: 0,
     failures: [] as Array<{ puzzleDate: string; kind: 'missing-source' | 'immutable-conflict' | 'unavailable' }>,
   };
+  const releaseToday = requiredFrom !== null && today >= requiredFrom;
+  if (!releaseToday && (current === null || current.dailyNumber === 1)) return result;
+  const { repository, listIssuedIdentities, issueAndVerify, releaseOriginalPrimary } = dependencies ?? createDependencies();
+  if (releaseToday) {
+    try {
+      if (!releaseOriginalPrimary) throw new Error();
+      await releaseOriginalPrimary(today, requiredFrom);
+    } catch { result.failures.push({ puzzleDate: today, kind: 'unavailable' }); }
+  }
   if (current === null || current.dailyNumber === 1) return result;
-  const { repository, listIssuedIdentities, issueAndVerify } = dependencies ?? createDependencies();
   const issuedIdentities = await listIssuedIdentities(today);
   const issuedDates = new Set<string>();
   for (const identity of issuedIdentities) {

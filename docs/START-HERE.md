@@ -2,7 +2,7 @@
 
 ## December 6 — automatic permanent release candidate (draft)
 
-#741 main `bced7a41b96e717779cfdf408b8bec95fd29d99a`: push CI 47687467531 SUCCESS; live alias resolves to matching READY deployment dpl_C11atma6F7TFqTiqR3CUBuqGqyvJ. Previous #743 HEAD 29d3c165 passed CI 47687967851 but is superseded: owner explicitly rejected advance locking. Do not lock Dec 7–12. This draft removes the added manual confirmation UI and the direct page-level database lookup flagged by Codex. The remaining cutoff is inactive and incomplete until automatic release is implemented. Next: reviewed database midnight fence and atomic release RPC, shared scheduler/first-play recovery, coherent readback, isolated QA including held writer and retry. No production writes or flags. See [decision #589](https://github.com/kastnerjon/initial-baseball/issues/589#issuecomment-7462939005).
+#741 main `bced7a41b96e717779cfdf408b8bec95fd29d99a`: push CI 47687467531 SUCCESS; matching live READY deployment dpl_C11atma6F7TFqTiqR3CUBuqGqyvJ. #743 remains draft: removed manual confirmation and staged additive default-inactive database release/commit fence, same-day receipt admission, shared scheduler and first-play recovery with focused native/TypeScript tests. Local execution unavailable; use exact-head CI including disposable native PostgreSQL, independent final review, protected QA and real rollover before rollout. No production writes, cutoff or locks. Do not pre-lock Dec 7–12. See [decision #589](https://github.com/kastnerjon/initial-baseball/issues/589#issuecomment-7462939005).
 
 ## December 6 — approved release sequence and product decision record
 

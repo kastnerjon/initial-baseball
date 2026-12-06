@@ -15,6 +15,13 @@ type StoredOriginalPrimary = OriginalPrimarySnapshot & Readonly<{ editorialRevis
 const validRevision = (value: unknown): value is number =>
   typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 && value <= 2147483647;
 
+// Absent mode is the legacy pre-migration advance receipt. Only the new
+// restricted release RPC may write the release mode; same-day is never inferred.
+function validIssuanceDate(mode: unknown, issued: string, date: string): boolean {
+  if (mode === 'release') return issued === date;
+  return (mode === undefined || mode === 'advance') && issued < date;
+}
+
 export function decodeOriginalPrimaryReceipt(value: unknown, date: string): StoredOriginalPrimary {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw unavailable();
   const row = value as Record<string, unknown>;
@@ -23,7 +30,7 @@ export function decodeOriginalPrimaryReceipt(value: unknown, date: string): Stor
       typeof row.ruleset_version !== 'string' || !validRevision(row.editorial_revision) ||
       typeof row.issued_at !== 'string' || !/T.*(?:Z|[+-]\d{2}:\d{2})$/.test(row.issued_at) ||
       !Number.isFinite(Date.parse(row.issued_at)) ||
-      getPacificDailyDateString(new Date(row.issued_at)) >= date) throw unavailable();
+      !validIssuanceDate(row.issuance_mode, getPacificDailyDateString(new Date(row.issued_at)), date)) throw unavailable();
   const cohort = { puzzleId: row.puzzle_id, puzzleDate: date,
     puzzleNumber: row.puzzle_number, rulesetVersion: row.ruleset_version };
   return {

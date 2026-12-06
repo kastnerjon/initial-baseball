@@ -34,7 +34,8 @@ const row = () => ({
 });
 const response = () => ({ editorial: row(), receipt: null as unknown, observed_at: observed });
 function fixture(data: unknown, start: string | null = null) {
-  const rpc = vi.fn().mockResolvedValue({ data, error: null });
+  const withCutoff = (data && typeof data === 'object') ? { ...data, required_from: start } : data;
+  const rpc = vi.fn().mockResolvedValue({ data: withCutoff, error: null });
   const select = vi.fn(() => dailyEligiblePlayers.map(player => ({
     player, canonicalPlayerId: 'canonical:' + player.id,
   }))) as unknown as ProductionCanonicalDailySelector;
@@ -68,6 +69,36 @@ describe('authoritative original primary source', () => {
     expect((await fixture(response(), '2026-12-06').source(date)).originalPrimarySealed).toBeUndefined();
     const { data } = await sealedResponse();
     expect((await fixture(data, date).source(date)).originalPrimarySealed).toBe(true);
+  });
+  it('reconciles a lost automatic release response using the same-day marked receipt', async () => {
+    const { data, live } = await sealedResponse();
+    const { rpc, source, select } = fixture(response(), date);
+    rpc.mockResolvedValueOnce({ data: { ...response(), required_from: date }, error: null });
+    rpc.mockRejectedValueOnce(new Error('response lost'));
+    rpc.mockResolvedValueOnce({ data: { ...data, required_from: date,
+      receipt: { ...(data.receipt as object), issued_at: observed, issuance_mode: 'release' } }, error: null });
+    const released = await source(date);
+    expect(released.originalPrimarySealed).toBe(true);
+    expect(released.id).toBe(live.id);
+    expect(rpc).toHaveBeenNthCalledWith(2, 'release_original_primary', expect.objectContaining({
+      p_date: date, p_number: live.puzzleNumber, p_id: live.id, p_revision: 1, p_required_from: date,
+    }));
+    expect(rpc).toHaveBeenCalledTimes(3);
+    expect(select).not.toHaveBeenCalled();
+  });
+  it('fails closed on cutoff mismatch, historical unmarked dates and missing readback', async () => {
+    const { rpc, source, select } = fixture(response(), date);
+    rpc.mockResolvedValueOnce({ data: { ...response(), required_from: null }, error: null });
+    await expect(source(date)).rejects.toThrow();
+    expect(rpc).toHaveBeenCalledTimes(1);
+    const historic = createAuthoritativeOriginalPrimarySource({ rpc } as unknown as Pick<SupabaseClient, 'rpc'>,
+      select, () => '2026-12-06', date);
+    rpc.mockResolvedValueOnce({ data: { ...response(), required_from: date, observed_at: '2026-12-06T12:00:00Z' }, error: null });
+    await expect(historic(date)).rejects.toThrow();
+    expect(rpc).toHaveBeenCalledTimes(2);
+    await expect(source(date)).rejects.toThrow();
+    expect(rpc).toHaveBeenCalledTimes(5);
+    expect(select).not.toHaveBeenCalled();
   });
   it('reuses unsealed editorial selection and deterministic fallback without admitting a stage', async () => {
     const { source, rpc, select } = fixture(response());
