@@ -1,5 +1,11 @@
 # Initial Baseball — Start Here
 
+## December 5 ET — #729 integrated; explicit seal candidate
+
+- #729 final independent review 6207097857, exact CI 47586486148 SUCCESS and matching Preview dpl_9f6VG8Y21wJj7A2U389fG79UVvdA READY. Merged main 79f6f6a30479a565498f80e8e17f72005855a692, exact reviewed tree 47d0bc7ad5f66ddf39af2f3fee2f42158d7ca1be, main CI 47587212815 SUCCESS, dpl_92q7fF8nSAoS4RyhgtAkVkr1bxYp READY.
+- Reader migration 20261205230213 installed in isolated QA iklbnlicgsxxhaoiscor only, provider ledger 20261206002711, effective ACL + rollback verified; 3 records unchanged, zero marks/receipts. [Checkpoint](https://github.com/kastnerjon/initial-baseball/issues/589#issuecomment-7448402162).
+- Explicit editor seal candidate uses existing canonical materializer and atomic seal RPC with digest-bound preview/confirm, exact revision, authenticated actor, and marker/receipt readback. Default OFF; no public or production activation. Independent final review, exact CI/Preview, integration and protected QA activation needed. Complete exact original-primary Archive replay, real rollover and protected full gameplay parity before private Custom.
+
 ## December 5 ET — #728 installed in isolated QA; authoritative reader candidate
 
 - #728 merged main `77199cc663f8f47681b639f4f43df7d32fc4bdbb`, exact tree `147f83642c46d7f034f9cfa7f721313664cdd8e9`, CI 47578944088 SUCCESS, matching deployment dpl_ECgVLCXNjcQQqWXzAEcK7FFXjbZd READY. Independent review 6206612659. Repo migration 20261205210921 mapped to isolated QA provider ledger 20261205225811, effective privileges and rollback passed; 3 existing editorial rows/0 receipts/0 marked, no residual fixtures. [Checkpoint](https://github.com/kastnerjon/initial-baseball/issues/589#issuecomment-7447216526). Do not reinstall or apply production DDL.
