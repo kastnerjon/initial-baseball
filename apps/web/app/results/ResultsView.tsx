@@ -88,7 +88,7 @@ export function ResultCard({ game, percentile, originalPrimaryReplayEnabled = fa
           </span>
           <span className="my-result-metric my-result-percentile">
             <span className="my-result-label">Percentile</span>
-            <strong aria-label={pending ? 'Loading percentile' : percentile == null ? 'Percentile unavailable' : percentile + ' percentile'}>{rank}</strong>
+            <strong>{percentile == null ? <><span className="sr-only">{pending ? 'Loading percentile' : 'Percentile unavailable'}</span><span aria-hidden="true">{rank}</span></> : percentile}</strong>
           </span>
           <span className="my-result-open" aria-hidden="true">⌄</span>
         </summary>

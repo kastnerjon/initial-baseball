@@ -33,7 +33,8 @@ export function ArchiveLocalResultsList({ puzzles, history, savedProgress }: {
   history: BrowserCompletedGameHistory | null;
   savedProgress?: ReadonlySet<string>;
 }): JSX.Element {
-  return <ul aria-label="Issued archive puzzles">
+  const dateFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+  return <ul className="lineup-list" aria-label="Issued archive puzzles">
     {puzzles.map(puzzle => {
       const puzzleId = 'archive-beta-v1-daily-' + puzzle.dailyNumber;
       const completions = history?.status === 'ready'
@@ -42,13 +43,16 @@ export function ArchiveLocalResultsList({ puzzles, history, savedProgress }: {
           && game.puzzleDate === puzzle.puzzleDate
           && game.puzzleNumber === puzzle.dailyNumber)
         : [];
-      return <li key={puzzle.dailyNumber} style={{ padding: '12px 0' }}>
-        <a href={'/archive/' + puzzle.dailyNumber}>
-          Archive beta #{puzzle.dailyNumber} · {puzzle.puzzleDate}
+      return <li key={puzzle.dailyNumber}>
+        <a className="lineup-card" href={'/archive/' + puzzle.dailyNumber}>
+          <span><strong>Archive beta #{puzzle.dailyNumber}</strong>
+            <span className="lineup-description"><time dateTime={puzzle.puzzleDate}>{dateFormat.format(new Date(puzzle.puzzleDate + 'T00:00:00Z'))}</time>
+              {completions.length === 0 && savedProgress?.has(puzzleId) ? ' · Saved local progress · Resume' : null}</span>
+          </span>
+          <span className="lineup-action">{completions.length ? 'Play again' : savedProgress?.has(puzzleId) ? 'Resume' : 'Play / resume'} <span aria-hidden="true">→</span></span>
         </a>
-        {completions.length === 0 ? <span>{savedProgress?.has(puzzleId)
-          ? ' · Saved local progress · Resume' : ' · Play / resume'}</span> : (
-          <ul aria-label={'Your saved results for archive beta ' + puzzle.dailyNumber}>
+        {completions.length === 0 ? null : (
+          <ul className="library-note" aria-label={'Your saved results for archive beta ' + puzzle.dailyNumber}>
             {completions.map(game => <li key={game.key}>
               {game.submissionStatus === 'submitted' ? 'Saved here' : 'Saved locally (submission not confirmed)'}
               {' · '}{game.maximum === null ? game.score + ' runs' : game.score + ' / ' + game.maximum}
