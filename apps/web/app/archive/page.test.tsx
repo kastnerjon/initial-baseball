@@ -34,6 +34,8 @@ describe('Discover official library', () => {
   it('lists today and past exact playable official lineups with global filter controls', async () => {
     const html = await render();
     expect(html).toContain('<h1>Discover</h1>');
+    expect(html).toContain('Main lineup');
+    expect(html).toContain('Retro');
     expect(html.indexOf('Main lineup')).toBeLessThan(html.indexOf('Retro'));
     expect(html).toContain('href="/daily/editions/' + ID + '?date=2026-12-06"');
     expect(html).toContain('name="q"'); expect(html).toContain('name="date"');

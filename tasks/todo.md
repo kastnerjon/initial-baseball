@@ -1,5 +1,10 @@
 # Initial Baseball — Current Work
 
+## December 6 — next executable integration gates
+
+- #743 automatic publication source integrated and matching main CI/deployment verified; isolated QA migration installed inactive. Complete authenticated editor fixture, matching cutoff, natural Pacific midnight/held-writer and replay/scoring acceptance; compatible rollback and explicit production authorization remain gates. See #589 checkpoint 7465826931.
+- #745 is the sole Discover search/sort PR; resolve review, verify exact final CI/Preview and merge safely, then finish existing date-selector/footer branch without duplicating work. No Custom before Official is live and accepted. See [integration checkpoint](https://github.com/kastnerjon/initial-baseball/issues/589#issuecomment-7466390721).
+
 ## December 6 — immediate release work
 
 Implement automatic Pacific release with a database-enforced cutoff, scheduler and first-play recovery, then verify exact receipt, held-writer rollover, retries and cohort parity in isolated QA. Do not pre-lock scheduled lineups. An unsealed elapsed day remains unavailable for replay. Finish shared date navigation, library search/order, footer and genuine named-edition acceptance before Custom. See #589.
