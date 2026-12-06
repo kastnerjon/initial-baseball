@@ -3,6 +3,7 @@ import { notFound } from 'next/navigation';
 import { loadOriginalPrimaryReplayBootstrap } from '../../../../serverOriginalPrimaryReplay';
 import { originalPrimaryReplayPath } from '../../../../originalPrimaryReplayIdentity';
 import { DailyInningGame } from '../../../../components/DailyInningGame';
+import { OriginalPrimaryReplayHistoryMarker } from '../../../../components/OriginalPrimaryReplayHistoryMarker';
 import { DailyHowToDialog } from '../../../../components/DailyHowToDialog';
 import { getDailyHowToContent } from '../../../../dailyHowTo';
 
@@ -33,6 +34,7 @@ export default async function OriginalPrimaryReplayPage({ params }: {
         <nav aria-label="Daily navigation">
           <a href="/">Today’s Daily</a> · <a href="/archive">Official Archive</a> · <a href="/results">My Results</a>
         </nav>
+        <OriginalPrimaryReplayHistoryMarker puzzleDate={puzzleDate} puzzleId={puzzleId} />
         <DailyInningGame key={puzzleId} puzzle={bootstrap.puzzle} rulesetVersion={bootstrap.rulesetVersion}
           initialProgressionToken={bootstrap.progressionToken} initialHintBundle={bootstrap.hintBundle}
           archivePath={originalPrimaryReplayPath(puzzleDate, puzzleId)} />

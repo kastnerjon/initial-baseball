@@ -28,13 +28,12 @@ function fixture() {
 }
 
 describe('original primary replay bootstrap admission', () => {
-  it('denies every absent flag and malformed/current/future identity before database access', async () => {
+  it('denies every absent flag and malformed/future identity before database access', async () => {
     const f = fixture();
     for (const flag of Object.keys(env)) {
       expect(await loadOriginalPrimaryReplayBootstrap(date, id, { ...f, environment: { ...env, [flag]: 'false' } })).toBeNull();
     }
-    for (const [d, i] of [['2026-11-06', 'daily-2026-11-06-editorial-12345678'],
-      ['2026-11-07', 'daily-2026-11-07-editorial-12345678'],
+    for (const [d, i] of [['2026-11-07', 'daily-2026-11-07-editorial-12345678'],
       ['2026-02-30', 'daily-2026-02-30-editorial-12345678'], [date, 'archive-beta-v1-daily-193'],
       [date, 'daily-2026-11-04-editorial-12345678'], [date, 'daily-' + date]]) {
       expect(await loadOriginalPrimaryReplayBootstrap(d!, i!, f)).toBeNull();
@@ -42,6 +41,14 @@ describe('original primary replay bootstrap admission', () => {
     expect(f.createClient).not.toHaveBeenCalled();
     expect(f.read).not.toHaveBeenCalled();
     expect(f.bootstrap).not.toHaveBeenCalled();
+  });
+
+  it('accepts the same released exact ID today and after rollover, but never an absent receipt', async () => {
+    const f = fixture();
+    expect(await loadOriginalPrimaryReplayBootstrap(date, id, { ...f, today: () => date })).toBe(f.result);
+    expect(await loadOriginalPrimaryReplayBootstrap(date, id, f)).toBe(f.result);
+    f.read.mockResolvedValueOnce(null);
+    expect(await loadOriginalPrimaryReplayBootstrap(date, id, { ...f, today: () => date })).toBeNull();
   });
 
   it('uses the original puzzle and rejects absent and mismatched receipt or bootstrap', async () => {

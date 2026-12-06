@@ -1,5 +1,6 @@
 import 'server-only';
 import { isDeepStrictEqual } from 'node:util';
+import type { DailyRuntimePuzzle } from './dailyRuntimeContracts';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   createEditorialDailyPuzzleId, resolvePublicDailyPuzzleSelection,
@@ -39,7 +40,7 @@ async function readCoherent(client: Client, date: string, today: () => string) {
   return { raw, record, receipt: response.receipt, marked, observedDate };
 }
 
-function restoreMarked(date: string, state: Awaited<ReturnType<typeof readCoherent>>): DailyPuzzle {
+function restoreMarked(date: string, state: Awaited<ReturnType<typeof readCoherent>>): DailyRuntimePuzzle {
   const { raw, record } = state;
   // Only the tuple marker authorizes the immutable receipt. Never regenerate
   // marked clues, even if the receipt is missing or corrupt.
@@ -57,7 +58,7 @@ function restoreMarked(date: string, state: Awaited<ReturnType<typeof readCohere
     puzzleId: createEditorialDailyPuzzleId(date, selection.canonicalPlayerIds),
     puzzleDate: date, puzzleNumber: record.puzzleNumber, rulesetVersion: POINTS_V4_DAILY_RULESET_VERSION,
   });
-  return { ...restored, status: record.status };
+  return { ...restored, status: record.status, originalPrimarySealed: true };
 }
 
 /** Never silently fall back to legacy selection on a configured RPC failure. */
@@ -65,7 +66,7 @@ export function createAuthoritativeOriginalPrimarySource(
   client: Client,
   selectDeterministicPlayers: ProductionCanonicalDailySelector,
   today: () => string = getPacificDailyDateString,
-): (date: string) => Promise<DailyPuzzle> {
+): (date: string) => Promise<DailyRuntimePuzzle> {
   return async date => {
     try {
       const state = await readCoherent(client, date, today);
@@ -77,16 +78,16 @@ export function createAuthoritativeOriginalPrimarySource(
   };
 }
 
-/** Past-only exact-ID admission. Neither unmarked selection nor staged receipts can replay. */
+/** Released exact-ID admission, including today. The Archive catalog remains past-only. */
 export async function readMarkedOriginalPrimary(
   client: Client, date: string, puzzleId: string,
   today: () => string = getPacificDailyDateString,
 ): Promise<DailyPuzzle | null> {
   try {
     validateIssuedDailyCalendarDate(date);
-    if (date >= today() || !isOriginalPrimaryPuzzleId(date, puzzleId)) return null;
+    if (date > today() || !isOriginalPrimaryPuzzleId(date, puzzleId)) return null;
     const state = await readCoherent(client, date, today);
-    if (date >= state.observedDate || date >= today() || !state.marked) return null;
+    if (date > state.observedDate || date > today() || !state.marked) return null;
     // Archived editorial rows retain the existing unavailable policy.
     if (state.record?.status === 'archived') return null;
     const puzzle = restoreMarked(date, state);

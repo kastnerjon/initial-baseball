@@ -3,6 +3,7 @@ import {
   CURRENT_DAILY_RULESET_VERSION,
   type DailyGuessResult,
   type DailyPublicPuzzle,
+  type DailyPuzzle,
   type DailyRevealCount,
   type HintType,
 } from '@initial-baseball/shared';
@@ -31,7 +32,11 @@ export type DailyHintBundle = {
   checkpoints: DailyHintCheckpoint[];
 };
 
+/** Trusted server materialization metadata, not a caller-supplied puzzle ID. */
+export type DailyRuntimePuzzle = DailyPuzzle & { originalPrimarySealed?: true };
+
 export type DailyBootstrap = {
+  originalPrimarySealed?: true;
   rulesetVersion: DailyBootstrapRulesetVersion;
   puzzle: DailyPublicPuzzle;
   progressionToken: string;

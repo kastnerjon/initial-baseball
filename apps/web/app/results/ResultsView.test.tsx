@@ -25,6 +25,15 @@ describe('My Results presentation', () => {
     expect(html).not.toContain('opaque-puzzle');
     expect(html).not.toContain('href=');
   });
+  it('reopens only exact original-primary links under the gate and marker', () => {
+    const puzzleId = 'daily-2026-10-01-editorial-12345678';
+    const marked = { ...game, puzzleId, originalPrimaryReplay: true as const };
+    const history = { status: 'ready' as const, games: [marked], unreadableRecords: 0 };
+    expect(renderToStaticMarkup(<ResultsList history={history} />)).not.toContain('Open scorecard');
+    expect(renderToStaticMarkup(<ResultsList history={history} originalPrimaryReplayEnabled />)).toContain('href="/archive/original/2026-10-01/' + puzzleId + '"');
+    expect(renderToStaticMarkup(<ResultsList history={{ ...history, games: [{ ...marked, puzzleId: 'unverified' }] }} originalPrimaryReplayEnabled />)).not.toContain('Open scorecard');
+    expect(renderToStaticMarkup(<ResultsList history={{ ...history, games: [{ ...game, puzzleId }] }} originalPrimaryReplayEnabled />)).not.toContain('Open scorecard');
+  });
   it('shows Classic runs rather than an invented point maximum', () => {
     const html = renderToStaticMarkup(<ResultsList history={{ status: 'ready', games: [{ ...game, mode: 'Classic', maximum: null, score: 2 }], unreadableRecords: 0 }} />);
     expect(html).toContain('2 runs');
