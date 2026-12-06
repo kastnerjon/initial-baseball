@@ -49,3 +49,15 @@ After the original-primary sealing migration (#728), the additive synchronizatio
 The server-only exact-true `ORIGINAL_PRIMARY_AUTHORITATIVE_READ_ENABLED` flag is OFF by default and requires both reviewed migrations. When enabled, the primary runtime bypasses date-only materialization caching and the shared Today page enters request-time rendering before bootstrap, opting `/` and `/classic` out of the Full Route Cache. Flag-off ISR remains unchanged; each existing server-side gameplay operation reads the coherent state once, with no new browser call or hint interaction. An unmarked row still uses the existing selection policy. A marked released scheduled/published row requires canonical receipt identity, exact ordered roster, ruleset/number, issuance date and revision relation; malformed/missing marked content or a provider failure fails closed rather than regenerating or falling back. Archived rows remain unavailable on this legacy path pending separately reviewed exact-ID replay. Today's bootstrap checks the date again after the read and retries once if it crossed Pacific midnight. Historical signed requests keep their original date.
 
 No new seal caller or historical admission is introduced. Natural hosted rollover, measured server response latency, protected browser acceptance and separately approved production activation remain release gates.
+
+## Explicit editor seal
+
+After the two reviewed database migrations, the separate default-OFF editor
+seal command requires the authoritative-reader flag and explicit digest-bound
+approval of a future scheduled primary. It reuses the same canonical builder
+as the current primary and atomically marks its immutable receipt; ordinary
+scheduling remains unsealed unless explicitly approved. The command returns
+metadata only, never clues. Existing marked receipts support exact retry without
+rematerialization. No new browser gameplay call, latency-path change, hint policy,
+scoring, or historical admission is introduced. The Archive replay path and
+natural Pacific rollover acceptance remain separate gates. See [API](api.md#explicit-original-primary-sealing-private-default-off).

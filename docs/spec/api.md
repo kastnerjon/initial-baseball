@@ -915,9 +915,40 @@ competition or leaderboard writes; hosted parity and release approval remain req
 
 The server captures the composed editorial points-v4 puzzle before play. It checks the original roster-derived ID, date, number, layout and rules, then freezes nine ordered identities, initials and four clue strings per slot. Restoration reuses the frozen gameplay adapter and verifies the expected cohort. Display and reveal metadata still use the existing canonical resolver. A matching reconstruction alone does not authorize historical replay.
 
-The private original_primary_snapshots table accepts one future scheduled primary per date. Only trusted server code validates the full payload and computes the fingerprint. PostgreSQL locks the schedule, checks revision, ordered selections and Pacific date, and assigns issuance time. Application roles cannot update or delete snapshots. The private writer reads the immutable receipt before attempting insertion (the BEFORE INSERT guard precedes uniqueness) and reconciles a failed or ambiguous insert with one exact readback, never a blind second insert. The private reader validates the requested date, cohort, ordered clues, revision and database-issued timestamp strictly before the Pacific release date. Only identical original content and reviewed revision count as existing; changed content or revision conflicts. Absent or malformed receipts fail closed after a failed insert. A private receipt does not grant live or replay authority. The table cannot admit historical cohorts. A staged receipt alone does not lock subsequent editorial edits. The additive sealing migration adds an opt-in same-date editorial marker and a service-only seal RPC. The RPC atomically binds the immutable receipt to the locked scheduled revision, increments the editorial revision, and rejects changed content, noncanonical identity or a non-future date. A sealed row cannot change content or be deleted; ordinary revisioned publish/archive transitions remain possible. Service-role marker updates, TRUNCATE and TRIGGER privileges are denied. Existing schedules and staged receipts are not backfilled. The installation asserts table ownership, RLS and effective permissions; it requires a single migration transaction. No application caller or public admission is added. Before connecting scheduling, prove date-scoped rollover and authoritative reader synchronization, then use the frozen record for live play and replay. Keep older cohorts, fallback IDs, beta and secondary populations separate.
+The private original_primary_snapshots table accepts one future scheduled primary per date. Only trusted server code validates the full payload and computes the fingerprint. PostgreSQL locks the schedule, checks revision, ordered selections and Pacific date, and assigns issuance time. Application roles cannot update or delete snapshots. The private writer reads the immutable receipt before attempting insertion (the BEFORE INSERT guard precedes uniqueness) and reconciles a failed or ambiguous insert with one exact readback, never a blind second insert. The private reader validates the requested date, cohort, ordered clues, revision and database-issued timestamp strictly before the Pacific release date. Only identical original content and reviewed revision count as existing; changed content or revision conflicts. Absent or malformed receipts fail closed after a failed insert. A private receipt does not grant live or replay authority. The table cannot admit historical cohorts. A staged receipt alone does not lock subsequent editorial edits. The additive sealing migration adds an opt-in same-date editorial marker and a service-only seal RPC. The RPC atomically binds the immutable receipt to the locked scheduled revision, increments the editorial revision, and rejects changed content, noncanonical identity or a non-future date. A sealed row cannot change content or be deleted; ordinary revisioned publish/archive transitions remain possible. Service-role marker updates, TRUNCATE and TRIGGER privileges are denied. Existing schedules and staged receipts are not backfilled. The installation asserts table ownership, RLS and effective permissions; it requires a single migration transaction. The database migration alone grants no application caller or public admission. The explicit editor command below is separate from scheduling; use the marked frozen record for live play and replay only after corresponding reader/replay gates. Keep older cohorts, fallback IDs, beta and secondary populations separate.
 
 
 ### Coherent original-primary read (default OFF, no public RPC access)
 
 The service-only RPC read_authoritative_original_primary(p_date date) returns one private JSON object with editorial (row or null), receipt (joined only via the immutable editorial marker, or null) and observed_at (database wall-clock after the date lock). It requires READ COMMITTED, bounds lock acquisition to five seconds, and denies unreleased dates. The server validates the full result and fails closed on transport, permission, date, identity, revision, roster or receipt mismatch; the JSON object must never be exposed through a public route. The exact-true ORIGINAL_PRIMARY_AUTHORITATIVE_READ_ENABLED flag replaces the legacy date-only cache with this authoritative source and opts the Today pages out of the Full Route Cache before bootstrap; flag-off ISR remains unchanged. See [runtime contract](public-daily-editorial-runtime.md) for write fencing, explicit same-day correction, current bootstrap retry and rollout limitations.
+
+### Explicit original-primary sealing (private, default OFF)
+
+POST /admin/daily/original-primary/seal requires both exact-true server flags
+ORIGINAL_PRIMARY_AUTHORITATIVE_READ_ENABLED and ORIGINAL_PRIMARY_EDITOR_SEAL_ENABLED,
+existing Daily editor Basic credentials, same-origin JSON requests (non-browser
+clients may omit Origin), and a maximum 2048-byte body. Cross-site and same-site
+cross-origin Fetch Metadata, query parameters and extra fields are rejected.
+
+- Review: {"action":"preview","puzzleDate":"YYYY-MM-DD"} returns
+  {puzzleDate,puzzleId,expectedRevision,digest} for an unsealed, future,
+  scheduled version-one nine-player primary only. The digest binds the exact
+  canonical clue snapshot, original ID, ruleset, date, number and editorial
+  revision; this is not an answer payload or an authorization credential.
+- Confirm: {"action":"seal", "puzzleDate":"...", "puzzleId":"...", "expectedRevision":1, "digest":"..."}
+  is the explicit editor approval. Obtain the roster/revision through the existing
+  authenticated editorial workflow. The caller must re-preview after any changed
+  candidate; nothing is automatically sealed. The service rematerializes with the
+  existing primary builder, compares the complete approval and calls the atomic
+  seal RPC with the authenticated actor. The RPC rechecks date/revision/roster.
+- 201 created or 200 existing returns only status and puzzleId; a previously
+  marked receipt can reconcile the identical approval even after rollover without
+  regenerating clues. An ambiguous response gets one immutable marker/receipt
+  readback, never a blind mutation. A staged receipt alone cannot establish success.
+  Invalid input returns 400; stale/changed approval or ineligible candidate returns
+  409; provider or inconsistent persisted data fails closed with 503.
+  All responses are private/no-store and contain no clue payload or database errors.
+
+No automatic scheduling, new public gameplay calls, historical backfill, Archive
+admission or production activation is authorized by this command. Both migrations
+must be installed and independently verified before protected QA enablement.
