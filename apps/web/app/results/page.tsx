@@ -10,12 +10,13 @@ export const metadata: Metadata = {
 };
 
 export default function MyResultsPage(): JSX.Element {
-  return <main className="page-shell"><section className="daily-card">
-    <p className="eyebrow">Initial Baseball</p>
-    <h1>My Results</h1>
-    <p>Daily, Archive, and Classic results saved in this browser. Some older games may not be available.</p>
-    <p>Clearing site data removes these results. Games played on other devices won’t appear here.</p>
-    <p><a href="/">Back to today’s Daily</a> · <a href="/archive">Play the archive</a></p>
+  return <main className="page-shell"><section className="daily-card player-library">
+    <header className="library-heading">
+      <p className="eyebrow">My Baseball</p>
+      <h1>My Results</h1>
+      <p>Your completed lineups on this device.</p>
+    </header>
+    <p className="library-note">Results on other devices do not appear here. Clearing site data removes this history.</p>
     <ResultsView originalPrimaryReplayEnabled={isOriginalPrimaryArchiveReplayVisible()} />
   </section></main>;
 }

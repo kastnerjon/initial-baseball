@@ -34,30 +34,29 @@ export default async function OfficialDailyEditionChoicePage({ searchParams }: P
   }
   return (
     <main className="page-shell">
-      <section className="daily-card">
-        <p className="eyebrow">Initial Baseball · Daily Nine</p>
-        <h1>Today’s Daily puzzles</h1>
-        <p>The original Daily Nine remains playable without an account. {competitiveAvailable
-          ? 'Additional published editions support scored play; results count for each exact edition.'
-          : 'Additional published editions can be played for practice without an account; competitive scores are not submitted.'}</p>
-        <p><a href="/">Play today’s primary Daily Nine</a></p>
+      <section className="daily-card player-library">
+        <header className="library-heading">
+          <p className="eyebrow">Daily Nine</p>
+          <h1>Today’s lineups</h1>
+          {page ? <p><time dateTime={page.puzzleDate}>{page.puzzleDate}</time> · New lineups at midnight Pacific</p> : null}
+        </header>
+        <a className="lineup-card lineup-card-primary" href="/">
+          <span><span className="lineup-tag">Puzzle 1 · Daily</span><strong>Daily Nine</strong><span className="lineup-description">Nine players. Guess the lineup.</span></span>
+          <span className="lineup-action">Play / resume <span aria-hidden="true">→</span></span>
+        </a>
         {unavailable || page === null ? (
-          <p role="status">Additional Daily puzzles are temporarily unavailable.
-            <a href="/daily/editions">Start from today’s first page</a>
-          </p>
+          <p className="library-empty" role="status">More lineups are temporarily unavailable. <a href="/daily/editions">Try again</a></p>
         ) : (
           <section aria-label={`Official Daily editions for ${page.puzzleDate}`}>
-            <h2>{page.puzzleDate} · More puzzles</h2>
-            {page.editions.length === 0 ? <p>No additional editions are available today.</p> : (
-              <ul>
+            <h2>More lineups</h2>
+            {page.editions.length === 0 ? <p className="library-empty">No additional lineups today. Explore past lineups below.</p> : (
+              <ul className="lineup-list">
                 {page.editions.map(edition => (
                   <li key={edition.puzzleId}>
-                    <a href={`/daily/editions/${encodeURIComponent(edition.puzzleId)}?date=${encodeURIComponent(page.puzzleDate)}`}>
-                      <strong>{edition.title}</strong>
+                    <a className="lineup-card" href={`/daily/editions/${encodeURIComponent(edition.puzzleId)}?date=${encodeURIComponent(page.puzzleDate)}`}>
+                      <span><strong>{edition.title}</strong><span className="lineup-description">{competitiveAvailable ? 'Scored play' : 'Practice · no competitive score'}</span></span>
+                      <span className="lineup-action">Play / resume <span aria-hidden="true">→</span></span>
                     </a>
-                    {' · '}{competitiveAvailable
-                      ? 'Scored play; results count for this edition'
-                      : 'Practice only; scores are not submitted'}
                   </li>
                 ))}
               </ul>
@@ -68,7 +67,7 @@ export default async function OfficialDailyEditionChoicePage({ searchParams }: P
           </section>
         )}
         <p><a href="/archive">{isOfficialDailyArchiveVisible()
-          ? 'Earlier official Daily puzzles' : 'Archive beta (earlier test puzzles)'}</a></p>
+          ? 'Explore past lineups' : 'Archive beta (earlier test puzzles)'}</a></p>
       </section>
     </main>
   );

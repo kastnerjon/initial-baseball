@@ -1,5 +1,9 @@
 import type { JSX } from 'react';
 import type { Metadata } from 'next';
+import { PlayerNavigation } from './components/PlayerNavigation';
+import { isOfficialDailyEditionChooserVisible } from './serverOfficialDailyEditionChoice';
+import { isOfficialDailyArchiveVisible } from './serverOfficialDailyArchiveSection';
+import { isCustomLineupV2GameplayTransportEnabled } from './serverCustomLineupV2GameplayHttp';
 import './styles.css';
 import './daily-shell.css';
 import './daily-game.css';
@@ -23,7 +27,14 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }): JSX.Element {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <PlayerNavigation
+          chooserAvailable={isOfficialDailyEditionChooserVisible()}
+          archiveAvailable={isOfficialDailyArchiveVisible()}
+          createAvailable={process.env.CUSTOM_LINEUP_PUBLIC_CREATION_ENABLED === 'true' && isCustomLineupV2GameplayTransportEnabled()}
+        />
+        {children}
+      </body>
     </html>
   );
 }

@@ -53,7 +53,7 @@ describe('Daily mode edition navigation', () => {
     const html = renderToStaticMarkup(await DailyModePage({ rulesetVersion: 'points-v4' }));
     expect(html).toContain('primary-game');
     expect(html).toContain('Daily Nine');
-    expect(html).not.toContain('Choose another official Daily puzzle');
+    expect(html).not.toContain('All today’s lineups');
     expect(mocked.connection).not.toHaveBeenCalled();
   });
   it('shows the chooser link only in Daily Nine under the explicit gate', async () => {
@@ -61,10 +61,10 @@ describe('Daily mode edition navigation', () => {
     const html = renderToStaticMarkup(await DailyModePage({ rulesetVersion: 'points-v4' }));
     expect(html).toContain('primary-game');
     expect(html).toContain('href="/daily/editions"');
-    expect(html).toContain('Choose another official Daily puzzle');
+    expect(html).toContain('All today’s lineups');
     const classic = renderToStaticMarkup(await DailyModePage({ rulesetVersion: 'classic-inning-v1' }));
     expect(classic).toContain('primary-game');
-    expect(classic).not.toContain('Choose another official Daily puzzle');
+    expect(classic).not.toContain('All today’s lineups');
     expect(mocked.connection).not.toHaveBeenCalled();
   });
   it('uses the permanent share only for a verified primary under the release gates', async () => {

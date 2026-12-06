@@ -30,7 +30,7 @@ export type DailyNineYourNineProps = {
 
 export function DailyNineYourNine(props: DailyNineYourNineProps): JSX.Element {
   const [revealPlayers, setRevealPlayers] = useState(false);
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(props.currentAtBatNumber === undefined);
   const bodyId = useId();
   const gameAverage = props.practiceOnly || props.completedComparison === undefined || props.completedComparison.status === 'idle'
     ? null : createDailyNineCompletedComparisonPresentation(props.completedComparison).average;

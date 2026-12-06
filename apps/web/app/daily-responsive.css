@@ -212,3 +212,81 @@
     margin-top: 6px;
   }
 }
+
+/* Shared player presentation: compact routine play, optional detail, no viewport clipping. */
+a { color: var(--clubhouse); text-underline-offset: 3px; }
+a:focus-visible { outline: 2px solid var(--clubhouse); outline-offset: 3px; }
+.player-navigation { background: var(--clubhouse-deep); color: var(--paper-light); }
+.player-navigation-inner { width: min(100%, 960px); margin: auto; display: flex; align-items: center; gap: 4px; padding: 0 14px; }
+.player-navigation a { color: inherit; font-weight: 600; font-size: 13px; display: inline-flex; min-height: 44px; align-items: center; justify-content: center; padding: 0 10px; text-decoration: none; border-bottom: 3px solid transparent; }
+.player-navigation a[aria-current] { border-bottom-color: var(--score-gold); color: var(--score-gold); }
+.player-navigation a:focus-visible { outline-color: var(--paper-light); outline-offset: -3px; }
+.player-navigation .player-navigation-brand { margin-right: auto; font: 700 18px/1 var(--display-font); padding-inline: 6px; }
+.player-library { max-width: 660px; }
+.library-heading { margin: 0 0 20px; }
+.library-heading h1 { margin: 4px 0; color: var(--clubhouse-deep); font: 700 clamp(30px, 7vw, 42px)/1.12 var(--display-font); letter-spacing: -.03em; }
+.library-heading > p:not(.eyebrow), .library-note, .library-empty { color: var(--ink-soft); font-size: 14px; margin: 8px 0 16px; }
+.player-library h2 { margin: 22px 0 10px; color: var(--clubhouse-deep); font: 700 22px/1.2 var(--display-font); }
+.lineup-list { list-style: none; padding: 0; margin: 0; display: grid; gap: 8px; }
+.lineup-card { min-height: 72px; padding: 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; background: var(--paper-light); border: 1px solid var(--line-soft); border-radius: 10px; color: var(--clubhouse-deep); text-decoration: none; }
+.lineup-card > span:first-child { display: grid; min-width: 0; gap: 3px; }
+.lineup-card strong { font: 700 22px/1.15 var(--display-font); overflow-wrap: anywhere; }
+.lineup-card-primary { min-height: 112px; background: var(--clubhouse-deep); border-color: var(--clubhouse-deep); color: var(--paper-light); }
+.lineup-card-primary:focus-visible { outline-offset: 3px; }
+.lineup-tag { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--score-gold); font-weight: 700; }
+.lineup-description { font-size: 12px; color: var(--ink-soft); }
+.lineup-card-primary .lineup-description { color: #dce6de; }
+.lineup-action { flex: 0 0 auto; font-size: 12px; font-weight: 700; text-align: right; }
+.lineup-card:hover { border-color: var(--clubhouse); }
+.lineup-card-primary:hover { background: var(--clubhouse); }
+.library-empty { padding: 16px; border: 1px dashed var(--line-soft); border-radius: 8px; }
+.library-date-group { margin: 18px 0; }
+.library-date-group h3 { color: var(--ink-soft); font-size: 13px; margin: 0 0 8px; font-variant-numeric: tabular-nums; }
+.archive-lineup { padding: 10px 12px; border: 1px solid var(--line-soft); background: var(--paper-light); border-radius: 8px; font-size: 13px; color: var(--ink-soft); overflow-wrap: anywhere; }
+.archive-lineup a { font-weight: 700; display: inline-flex; align-items: center; min-height: 44px; }
+.lineup-switch { margin: -8px 0 6px; text-align: right; }
+.lineup-switch a { min-height: 44px; display: inline-flex; gap: 6px; align-items: center; font-size: 13px; font-weight: 600; text-decoration: none; }
+.game-disclosure { border: 1px solid var(--line-soft); border-radius: 8px; background: var(--paper-light); }
+.game-disclosure > summary { cursor: pointer; min-height: 44px; padding: 10px 14px; font-weight: 700; color: var(--clubhouse-deep); }
+.game-disclosure > .daily-nine-leaderboard { margin: 0; border: 0; border-radius: 0 0 8px 8px; }
+.player-season-stats > summary, .at-bat-distribution-disclosure > summary { min-height: 44px; cursor: pointer; padding-block: 10px; }
+.at-bat-card-resolved .player-reveal-card { padding-top: 0; gap: 8px; }
+.at-bat-card-resolved-tiles .at-bat-comparison-tiles { gap: 4px; }
+.at-bat-card-resolved-tiles .at-bat-summary-metrics .completed-comparison-tile { min-height: 58px; gap: 3px; padding: 7px 5px; }
+.at-bat-card-resolved-tiles .at-bat-summary-metrics .completed-comparison-score,
+.at-bat-card-resolved-tiles .at-bat-summary-metrics .completed-comparison-value { font-size: clamp(21px, 5vw, 29px); }
+@media (max-width: 640px) {
+  .player-navigation-inner { padding-inline: 8px; gap: 0; }
+  .player-navigation a { padding-inline: 9px; font-size: 12px; }
+  .page-shell { padding-block: 12px 20px; border-top-width: 0; }
+  .daily-masthead { padding-bottom: 7px; margin-bottom: 8px; }
+  .daily-masthead h1 { font-size: 25px; }
+  .daily-deck { margin-top: 2px; }
+  .daily-how-to-trigger { min-height: 44px; }
+  .lineup-switch { margin: -5px 0 2px; }
+  .game-shell { gap: 8px; }
+  .at-bat-progress { padding: 2px 0 4px; gap: 4px; }
+  .at-bat-progress-circle { width: clamp(25px, 7vw, 32px); height: clamp(25px, 7vw, 32px); font-size: 13px; }
+  .at-bat-card { gap: 9px; padding: 12px; }
+  .initials-block { min-height: 58px; padding: 0; }
+  .initials-value { font-size: clamp(42px, 12vw, 56px); }
+  .hint-block { padding: 0; gap: 4px; }
+  .hint-list { gap: 4px; }
+  .hint-block-daily-nine .hint-value { padding: 3px 6px; }
+  .at-bat-actions { gap: 6px; }
+  .at-bat-actions-right { flex: 1 1 auto; gap: 6px; }
+  .at-bat-actions-right > button { padding-inline: 7px; }
+  .button-give-up { padding-right: 4px; }
+  .player-reveal-name { font-size: 25px; }
+  .player-reveal-stat-strip th, .player-reveal-stat-strip td { padding: 4px 6px; }
+  .player-season-stats { margin-top: 0; }
+  .lineup-card { padding: 12px; }
+  .lineup-card strong { font-size: 20px; }
+  .lineup-action { font-size: 11px; }
+}
+@media (max-width: 360px) {
+  .player-navigation a { padding-inline: 6px; }
+  .lineup-card { flex-wrap: wrap; }
+  .lineup-card > span:first-child { flex: 1 1 150px; }
+  .at-bat-actions-right { flex: 1 1 100%; }
+}

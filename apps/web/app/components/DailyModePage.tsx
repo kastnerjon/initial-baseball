@@ -71,8 +71,8 @@ export async function DailyModePage({ rulesetVersion }: DailyModePageProps): Pro
           classicInningEnabled={isClassicInningEnabled()}
         />
         {mode.path === '/' && isOfficialDailyEditionChooserVisible() ? (
-          <nav aria-label="More official Daily lineups">
-            <a href="/daily/editions">Choose another official Daily puzzle</a>
+          <nav className="lineup-switch" aria-label="More official Daily lineups">
+            <a href="/daily/editions">All today’s lineups <span aria-hidden="true">→</span></a>
           </nav>
         ) : null}
 
