@@ -13,7 +13,7 @@ import {
 } from './supabaseDailyPuzzleRowCodec';
 
 const DAILY_PUZZLES_TABLE = 'daily_editorial_puzzles';
-const DAILY_PUZZLE_COLUMNS = [
+export const DAILY_PUZZLE_COLUMNS = [
   'id',
   'puzzle_date',
   'puzzle_number',
@@ -88,7 +88,7 @@ async function insertDailyPuzzle(
     .single();
 
   if (error !== null) {
-    if (error.code === '23505') throwConflict(record.puzzleDate, null);
+    if ((error.code === '23505' || error.code === '40001')) throwConflict(record.puzzleDate, null);
     throwQueryError('create Daily puzzle', error);
   }
   return decodeDailyPuzzleRow(data);
@@ -108,7 +108,10 @@ async function updateDailyPuzzle(
     .select(DAILY_PUZZLE_COLUMNS)
     .maybeSingle();
 
-  if (error !== null) throwQueryError('update Daily puzzle', error);
+  if (error !== null) {
+    if (error.code === '40001') throwConflict(record.puzzleDate, expectedRevision);
+    throwQueryError('update Daily puzzle', error);
+  }
   if (data === null) throwConflict(record.puzzleDate, expectedRevision);
   return decodeDailyPuzzleRow(data);
 }

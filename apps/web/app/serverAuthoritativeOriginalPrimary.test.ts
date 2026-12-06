@@ -1,0 +1,134 @@
+import { describe, expect, it, vi } from 'vitest';
+import { baseballPlayers, dailyEligiblePlayers } from '@initial-baseball/baseball-data';
+import { createEditorialDailyPuzzleId, getDailyPuzzleNumber, type ProductionCanonicalDailySelector } from '@initial-baseball/daily';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { captureOriginalPrimary } from './serverOriginalPrimarySnapshot';
+import { createAuthoritativeOriginalPrimarySource } from './serverAuthoritativeOriginalPrimary';
+import { isAuthoritativeOriginalPrimaryReadEnabled } from './originalPrimaryReadAvailability';
+import { loadCurrentDailyBootstrap } from './currentDailyBootstrap';
+import type { DailyBootstrap } from './dailyRuntimeContracts';
+
+vi.mock('server-only', () => ({}));
+vi.mock('./serverCanonicalData', () => ({
+  resolveCanonicalPlayerId: (id: string) => 'canonical:' + id,
+}));
+vi.mock('@initial-baseball/baseball-data', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@initial-baseball/baseball-data')>();
+  const template = actual.dailyEligiblePlayers.find(player => player.careerStats !== null)!;
+  const players = Array.from({ length: 9 }, (_, i) => ({
+    ...template, id: 'reader-' + i, fullName: 'Reader Player ' + i, displayName: 'Reader Player ' + i,
+  }));
+  return { ...actual, dailyEligiblePlayers: players, baseballPlayers: players };
+});
+const date = '2026-12-05';
+const before = '2026-12-04T12:00:00Z';
+const observed = '2026-12-05T12:00:00Z';
+const ids = Array.from({ length: 9 }, (_, i) => 'canonical:reader-' + i);
+const row = () => ({
+  id: 'daily-' + date + '-v1', puzzle_date: date, puzzle_number: getDailyPuzzleNumber(date),
+  version: 1, revision: 1, status: 'scheduled', lineup_contract_version: 1,
+  selections: ids.map((canonicalPlayerId, i) => ({ slot: i + 1, canonicalPlayerId, source: 'manual' })),
+  created_at: before, created_by: 'editor', updated_at: before, updated_by: 'editor',
+  scheduled_at: before, scheduled_by: 'editor', published_at: null, published_by: null,
+  archived_at: null, archived_by: null, sealed_snapshot_date: null as string | null,
+});
+const response = () => ({ editorial: row(), receipt: null as unknown, observed_at: observed });
+function fixture(data: unknown) {
+  const rpc = vi.fn().mockResolvedValue({ data, error: null });
+  const select = vi.fn(() => dailyEligiblePlayers.map(player => ({
+    player, canonicalPlayerId: 'canonical:' + player.id,
+  }))) as unknown as ProductionCanonicalDailySelector;
+  const source = createAuthoritativeOriginalPrimarySource(
+    { rpc } as unknown as Pick<SupabaseClient, 'rpc'>, select, () => date,
+  );
+  return { rpc, select, source };
+}
+async function sealedResponse() {
+  const data = response();
+  const live = await fixture(data).source(date);
+  const receipt = captureOriginalPrimary(live, 'points-v4');
+  const clues = structuredClone(receipt.clueSnapshot);
+  Object.assign(clues.pitches[0]!, { hintValues: ['frozen-not-regenerated', ...clues.pitches[0]!.hintValues.slice(1)] });
+  data.editorial.sealed_snapshot_date = date;
+  data.editorial.revision = 2;
+  data.receipt = {
+    puzzle_id: receipt.puzzleId, puzzle_date: date, puzzle_number: receipt.puzzleNumber,
+    ruleset_version: receipt.rulesetVersion, editorial_revision: 1, clue_snapshot: clues, issued_at: before,
+  };
+  return { data, live, clues };
+}
+
+describe('authoritative original primary source', () => {
+  it('reuses unsealed editorial selection and deterministic fallback without admitting a stage', async () => {
+    const { source, rpc, select } = fixture(response());
+    const live = await source(date);
+    expect(live.id).toBe(createEditorialDailyPuzzleId(date, ids));
+    expect(live.pitches.map(p => p.player.playerId)).toEqual(ids);
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledWith('read_authoritative_original_primary', { p_date: date });
+    expect(select).not.toHaveBeenCalled();
+    rpc.mockResolvedValue({ data: { editorial: null, receipt: null, observed_at: observed }, error: null });
+    await source(date);
+    expect(select).toHaveBeenCalledWith(date);
+    expect(baseballPlayers).toHaveLength(9);
+  });
+
+  it('restores the marked snapshot with frozen clues, original identity and existing status', async () => {
+    const { data, live, clues } = await sealedResponse();
+    const { source, rpc, select } = fixture(data);
+    const restored = await source(date);
+    expect(restored.id).toBe(live.id);
+    expect(restored.status).toBe('scheduled');
+    const layout = clues.hintLayout[0]!;
+    expect(restored.pitches[0]!.hints[layout.hintType]).toBe('frozen-not-regenerated');
+    expect(restored.pitches[0]!.hints[layout.hintType]).not.toBe(live.pitches[0]!.hints[layout.hintType]);
+    await source(date);
+    expect(rpc).toHaveBeenCalledTimes(2);
+    expect(select).not.toHaveBeenCalled();
+  });
+
+  it('rejects bad provider data and never falls back for a configured failure', async () => {
+    const { data } = await sealedResponse();
+    const invalid = [
+      { ...data, receipt: null },
+      { ...data, editorial: { ...data.editorial, sealed_snapshot_date: null } },
+      { ...data, editorial: { ...data.editorial, sealed_snapshot_date: undefined } },
+      { ...data, editorial: { ...data.editorial, revision: 1 } },
+      { ...data, editorial: { ...data.editorial, id: 'wrong' } },
+      { ...data, editorial: { ...data.editorial, selections: [...data.editorial.selections].reverse().map((s, i) => ({...s,slot:i+1})) } },
+      { ...data, receipt: { ...(data.receipt as object), puzzle_id: 'wrong' } },
+      { ...data, receipt: { ...(data.receipt as object), issued_at: observed } },
+      { ...data, observed_at: before },
+      { ...data, observed_at: 'invalid' },
+      { ...data, editorial: null },
+    ];
+    const { source, rpc, select } = fixture(data);
+    for (const value of invalid) {
+      rpc.mockResolvedValueOnce({ data: value, error: null });
+      await expect(source(date)).rejects.toThrow(/^Unable to read authoritative Daily puzzle\.$/);
+    }
+    rpc.mockResolvedValueOnce({ data: null, error: { message: 'private answer' } });
+    await expect(source(date)).rejects.toThrow(/^Unable to read authoritative Daily puzzle\.$/);
+    await expect(source('2026-12-06')).rejects.toThrow(/^Unable to read authoritative Daily puzzle\.$/);
+    expect(select).not.toHaveBeenCalled();
+  });
+
+  it('requires explicit exact-true flag', () => {
+    for (const value of [undefined, '', 'TRUE', ' true ', '1']) {
+      expect(isAuthoritativeOriginalPrimaryReadEnabled({ ORIGINAL_PRIMARY_AUTHORITATIVE_READ_ENABLED: value })).toBe(false);
+    }
+    expect(isAuthoritativeOriginalPrimaryReadEnabled({ ORIGINAL_PRIMARY_AUTHORITATIVE_READ_ENABLED: 'true' })).toBe(true);
+  });
+
+  it('retries today bootstrap across midnight, but never returns a mismatched puzzle', async () => {
+    const next = '2026-12-06';
+    let current = date;
+    const getBootstrap = vi.fn(async (d: string) => {
+      current = next;
+      return { puzzle: { puzzleDate: d } } as DailyBootstrap;
+    });
+    expect((await loadCurrentDailyBootstrap({ getBootstrap }, 'points-v4', () => current)).puzzle.puzzleDate).toBe(next);
+    expect(getBootstrap.mock.calls).toEqual([[date, 'points-v4'], [next, 'points-v4']]);
+    await expect(loadCurrentDailyBootstrap({ getBootstrap: async () => ({ puzzle: { puzzleDate: date } } as DailyBootstrap) }, 'points-v4', () => next)).rejects.toThrow('Daily date mismatch');
+  });
+});

@@ -45,6 +45,17 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Test actual original-primary sealing migration in a fresh native PostgreSQL cluster
+        timeout-minutes: 3
+        env:
+          IB_DISPOSABLE_SEAL_PROOF: '1'
+        run: |
+          command -v pg_virtualenv
+          mkdir -p "$RUNNER_TEMP/seal-postgrest"
+          curl -fsSL https://github.com/PostgREST/postgrest/releases/download/v14.18/postgrest-v14.18-linux-static-x86-64.tar.xz -o "$RUNNER_TEMP/seal-postgrest/archive.tar.xz"
+          echo "98de1c0be7787aea5f5e11a25f303ea0077634d6fc1000b687bfa825fd27d299  $RUNNER_TEMP/seal-postgrest/archive.tar.xz" | sha256sum -c -
+          tar -xJf "$RUNNER_TEMP/seal-postgrest/archive.tar.xz" -C "$RUNNER_TEMP/seal-postgrest"
+          IB_SEAL_POSTGREST_BIN="$RUNNER_TEMP/seal-postgrest/postgrest" pg_virtualenv node supabase/tests/original_primary_seal.mjs
       - run: pnpm typecheck
       - run: pnpm test
       - name: Verify isolated Custom QA startup and loopback-origin guards
