@@ -23,6 +23,7 @@ function database(rows: unknown[], error: unknown = null) {
   const query = {
     select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), or: vi.fn().mockReturnThis(),
     lt: vi.fn().mockReturnThis(), lte: vi.fn().mockReturnThis(),
+    gt: vi.fn().mockReturnThis(), gte: vi.fn().mockReturnThis(), not: vi.fn().mockReturnThis(),
     order: vi.fn().mockReturnThis(),
     limit: vi.fn(async () => ({ data: rows, error })),
   };
@@ -177,4 +178,24 @@ describe('private legacy primary publication metadata, not gameplay identity', (
       expect(String(error)).not.toContain('HIDDEN_PLAYERS_OR_PROVIDER_SECRET');
     }
   });
+});
+
+it('Discover filters old or unmarked primaries before pagination and verifies returned receipts', async () => {
+  const date = '2026-12-06';
+  const marked = { ...row(date, 224), status: 'scheduled', published_at: null, revision: 2,
+    sealed_snapshot_date: date, receipt: { puzzle_date: date,
+      puzzle_id: 'daily-2026-12-06-editorial-12345678', puzzle_number: 224,
+      ruleset_version: 'points-v4', editorial_revision: 1, issued_at: '2026-12-05T12:00:00Z' } };
+  const db = database([marked]);
+  const now = new Date('2026-12-07T12:00:00Z');
+  const filter = { order: 'oldest' as const, date };
+  const page = await listPrivateLegacyPrimaryDailyPublications(db.client, {}, now, true, filter);
+  expect(page.publications[0]?.sealedPrimaryPuzzleId).toBe(marked.receipt.puzzle_id);
+  expect(db.query.gte).toHaveBeenCalledWith('puzzle_date', date);
+  expect(db.query.not).toHaveBeenCalledWith('sealed_snapshot_date', 'is', null);
+  expect(db.query.eq).toHaveBeenCalledWith('puzzle_date', date);
+  expect(db.query.order).toHaveBeenCalledWith('puzzle_date', { ascending: true });
+  await expect(listPrivateLegacyPrimaryDailyPublications(
+    database([{ ...row(date, 224), published_at: '2026-12-06T12:00:00Z', sealed_snapshot_date: null, receipt: null }]).client,
+    {}, now, true, filter)).rejects.toMatchObject({ kind: 'unavailable' });
 });
