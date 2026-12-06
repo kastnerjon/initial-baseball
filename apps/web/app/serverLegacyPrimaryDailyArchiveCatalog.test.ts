@@ -21,7 +21,7 @@ const nov4 = row('2026-11-04', 192);
 const nov3 = row('2026-11-03', 191);
 function database(rows: unknown[], error: unknown = null) {
   const query = {
-    select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(),
+    select: vi.fn().mockReturnThis(), eq: vi.fn().mockReturnThis(), or: vi.fn().mockReturnThis(),
     lt: vi.fn().mockReturnThis(), lte: vi.fn().mockReturnThis(),
     order: vi.fn().mockReturnThis(),
     limit: vi.fn(async () => ({ data: rows, error })),
@@ -54,6 +54,29 @@ describe('private legacy primary publication metadata, not gameplay identity', (
     expect(db.query.lte).toHaveBeenCalledWith('published_at', NOW.toISOString());
     expect(db.query.limit).toHaveBeenCalledWith(31);
     expect(page.publications[0]).not.toHaveProperty('puzzleId');
+  });
+
+  it('links only past marked metadata, including a scheduled primary that has rolled over', async () => {
+    const marked = { ...nov5, status: 'scheduled', published_at: null, revision: 2,
+      sealed_snapshot_date: nov5.puzzle_date,
+      receipt: { puzzle_date: nov5.puzzle_date, puzzle_id: 'daily-2026-11-05-editorial-12345678',
+        puzzle_number: 193, ruleset_version: 'points-v4', editorial_revision: 1,
+        issued_at: '2026-11-04T12:00:00Z' } };
+    const unmarked = { ...nov4, sealed_snapshot_date: null, receipt: null };
+    const db = database([marked, unmarked]);
+    const page = await listPrivateLegacyPrimaryDailyPublications(db.client, {}, NOW, true);
+    expect(page.publications[0]).toMatchObject({ sealedPrimaryPuzzleId: marked.receipt.puzzle_id, publishedAt: null });
+    expect(page.publications[1]).not.toHaveProperty('sealedPrimaryPuzzleId');
+    const columns = db.query.select.mock.calls[0]![0] as string;
+    expect(columns).toContain('daily_editorial_puzzles_sealed_snapshot_date_fkey');
+    for (const secret of ['selections', 'clue', 'hint', 'created_by', 'published_by']) expect(columns).not.toContain(secret);
+    expect(db.query.or).toHaveBeenCalledTimes(1);
+    for (const bad of [{ ...marked, receipt: null }, { ...marked, sealed_snapshot_date: null },
+      { ...marked, revision: 1 }, { ...marked, receipt: { ...marked.receipt, issued_at: '2026-11-05T12:00:00Z' } },
+      { ...marked, receipt: { ...marked.receipt, puzzle_id: 'daily-ed-v1-wrong' } }]) {
+      await expect(listPrivateLegacyPrimaryDailyPublications(database([bad]).client, {}, NOW, true))
+        .rejects.toMatchObject({ kind: 'unavailable' });
+    }
   });
 
   it('continues strictly after the last returned date', async () => {

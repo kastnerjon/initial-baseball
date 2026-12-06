@@ -71,6 +71,23 @@ describe('private unified official Daily Archive source composition', () => {
     expect(JSON.stringify(page)).not.toContain('clue_snapshot');
   });
 
+  it('only selects sealed metadata with the extra exact-true replay and authoritative reader flags', async () => {
+    const env = { ...ON, ORIGINAL_PRIMARY_AUTHORITATIVE_READ_ENABLED: 'true',
+      ORIGINAL_PRIMARY_ARCHIVE_REPLAY_ENABLED: 'true' };
+    const id = 'daily-2026-11-05-editorial-12345678';
+    mocked.primary.mockResolvedValue({ publications: [{
+      editorialRecordId: 'daily-2026-11-05-v1', puzzleDate: '2026-11-05', puzzleNumber: 193,
+      publishedAt: null, sealedPrimaryPuzzleId: id,
+    }], nextCursor: null });
+    const page = await readPrivateUnifiedOfficialDailyArchive({}, { environment: env, now: NOW });
+    expect(mocked.primary).toHaveBeenCalledWith(expect.anything(), { pageSize: 31 }, NOW, true);
+    expect(page?.dates[0]?.editions[0]).toMatchObject({ kind: 'sealed-primary', puzzleId: id });
+    for (const flag of ['ORIGINAL_PRIMARY_AUTHORITATIVE_READ_ENABLED', 'ORIGINAL_PRIMARY_ARCHIVE_REPLAY_ENABLED']) {
+      await readPrivateUnifiedOfficialDailyArchive({}, { environment: { ...env, [flag]: 'TRUE' }, now: NOW });
+      expect(mocked.primary).toHaveBeenLastCalledWith(expect.anything(), { pageSize: 31 }, NOW);
+    }
+  });
+
   it('binds date/edition cursor to both sources, continuing within the same date', async () => {
     mocked.primary.mockResolvedValue({ publications: [], nextCursor: null });
     const page = await readPrivateUnifiedOfficialDailyArchive({

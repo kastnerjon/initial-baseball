@@ -1,5 +1,6 @@
 import 'server-only';
 import { validateIssuedDailyCalendarDate } from '@initial-baseball/daily';
+import { isAuthoritativeOriginalPrimaryReadEnabled } from './originalPrimaryReadAvailability';
 import { OfficialDailyCatalogError } from './serverOfficialDailyEditionCatalog';
 
 type ArchiveQuery = Record<string, string | string[] | undefined>;
@@ -14,6 +15,12 @@ const REQUIRED_FLAGS = [
 /** Unified Archive and historical beta remain separated unless all flags are exact true. */
 export function isOfficialDailyArchiveVisible(env: Environment = process.env): boolean {
   return REQUIRED_FLAGS.every(flag => env[flag] === 'true');
+}
+
+/** Original-primary replay is independently default OFF and requires coherent live reads. */
+export function isOriginalPrimaryArchiveReplayVisible(env: Environment = process.env): boolean {
+  return isOfficialDailyArchiveVisible(env) && isAuthoritativeOriginalPrimaryReadEnabled(env)
+    && env.ORIGINAL_PRIMARY_ARCHIVE_REPLAY_ENABLED === 'true';
 }
 
 /** Strict public cursor validation before constructing the service-only database client. */

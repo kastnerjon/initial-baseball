@@ -1,5 +1,11 @@
 # Initial Baseball — Current Work
 
+## December 5 — current live-production path
+
+1. #730 integrated, verify main push CI/deployment; #731 exact-main-tree QA sync independent review and CI/Preview. Keep QA-only credentials/flags and protection; actual explicit seal, natural Pacific rollover and player acceptance.
+2. Exact original-primary replay candidate: independently verify source, full CI/Preview, integrate and sync protected QA. No staged/legacy fallback or new result cohort. Resolve historical provenance, Today's permanent share and My Results reopen acceptance; full Daily parity before release.
+3. Prepare production migration/feature activation plan with rollback and explicit owner approval after hosted/physical acceptance. Then private Custom.
+
 ## December 5 — finish Multiple Dailies
 
 1. #725 integrated, matching protected QA READY; #726 integrated and main CI SUCCESS. Execute fresh/restored hosted play, comparisons, ranks, history, sharing, recovery and rollover in #657 with existing authenticated access.
