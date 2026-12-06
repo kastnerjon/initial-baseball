@@ -1,5 +1,11 @@
 # Initial Baseball — Current Work
 
+## December 5 ET — protected QA enabled build blocked (#589, #657)
+
+#733 independently approved and merged into protected QA at 58c879de, identical tree to main 8631e02. Flags-off deployment READY. Verified isolated database URL, protected Preview scope and service-only reader/seal grants. Dedicated editor credentials and three switches configured only for that QA branch. Enabled redeploy dpl_AVsVdrXrXpQWYEBpzx4Mnr5FVXAq failed because the static hidden-answer check expected a prerendered home.
+
+Review and integrate the build check for request-rendered HTML and RSC, sync reviewed main to QA and verify the enabled build. Keep static and chunk checks. Then exercise authenticated editor preview, stale rejection, explicit seal, retry, natural Pacific rollover and full gameplay parity. No fixture sealed yet. Keep production unchanged and private Custom queued. See #589 for current evidence.
+
 ## December 5 — current live-production path
 
 1. #730 integrated, verify main push CI/deployment; #731 exact-main-tree QA sync independent review and CI/Preview. Keep QA-only credentials/flags and protection; actual explicit seal, natural Pacific rollover and player acceptance.
