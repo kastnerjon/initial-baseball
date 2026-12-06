@@ -31,10 +31,46 @@ function setup(dates = ['2026-10-04', '2026-10-05', '2026-10-06']) {
     return { status: 'created' as const, puzzleDate: identity.puzzleDate, dailyNumber: identity.dailyNumber, issuedAt };
   });
   const listIssuedIdentities = vi.fn(async () => [...issued.values()].map(value => value.identity));
-  return { records, issued, repository, listIssuedIdentities, issueAndVerify, dependencies: { repository, listIssuedIdentities, issueAndVerify } };
+  const releaseOriginalPrimary = vi.fn(async (_date: string, _cutoff: string) => {});
+  return { records, issued, repository, listIssuedIdentities, issueAndVerify, releaseOriginalPrimary,
+    dependencies: { repository, listIssuedIdentities, issueAndVerify, releaseOriginalPrimary } };
 }
 
 describe('automatic completed-day archive rollover', () => {
+  it('never publishes a second beta population from the permanent boundary onward', async () => {
+    vi.stubEnv('ORIGINAL_PRIMARY_AUTHORITATIVE_READ_ENABLED', 'true');
+    vi.stubEnv('ORIGINAL_PRIMARY_REQUIRED_FROM', '2026-10-05');
+    try {
+      const s = setup();
+      const result = await runArchiveBetaRollover(new Date('2026-10-07T12:00:00Z'), s.dependencies);
+      expect(result.created).toBe(1);
+      expect(s.releaseOriginalPrimary).toHaveBeenCalledTimes(1);
+      expect(s.releaseOriginalPrimary).toHaveBeenCalledWith('2026-10-07', '2026-10-05');
+      expect([...s.issued.keys()]).toEqual(['2026-10-04']);
+      expect(s.repository.save).toHaveBeenCalledTimes(1);
+    } finally { vi.unstubAllEnvs(); }
+  });
+  it('reports automatic release failure without issuing any covered beta or future receipt', async () => {
+    vi.stubEnv('ORIGINAL_PRIMARY_AUTHORITATIVE_READ_ENABLED', 'true');
+    vi.stubEnv('ORIGINAL_PRIMARY_REQUIRED_FROM', '2026-10-05');
+    try {
+      const s = setup();
+      s.releaseOriginalPrimary.mockRejectedValueOnce(new Error('private provider data'));
+      const result = await runArchiveBetaRollover(new Date('2026-10-07T12:00:00Z'), s.dependencies);
+      expect(result.failures).toEqual([{ puzzleDate: '2026-10-07', kind: 'unavailable' }]);
+      expect([...s.issued.keys()]).toEqual(['2026-10-04']);
+      expect(s.releaseOriginalPrimary).toHaveBeenCalledTimes(1);
+      expect(s.releaseOriginalPrimary).toHaveBeenCalledWith('2026-10-07', '2026-10-05');
+    } finally { vi.unstubAllEnvs(); }
+  });
+  it('rejects a mismatched database policy before any rollover write', async () => {
+    const s = setup();
+    const verifyCutoff = vi.fn(async () => { throw new Error('Permanent Daily policy mismatch.'); });
+    await expect(runArchiveBetaRollover(new Date('2026-10-07T12:00:00Z'), { ...s.dependencies, verifyCutoff })).rejects.toThrow('policy mismatch');
+    expect(s.repository.save).not.toHaveBeenCalled();
+    expect(s.issueAndVerify).not.toHaveBeenCalled();
+    expect(s.releaseOriginalPrimary).not.toHaveBeenCalled();
+  });
   it('does no storage work before the beta epoch or before its first day ends', async () => {
     for (const instant of ['2026-10-03T10:00:00Z', '2026-10-04T10:00:00Z']) {
       expect(await runArchiveBetaRollover(new Date(instant))).toMatchObject({ created: 0, preserved: 0, failures: [] });

@@ -7,6 +7,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
 import { testOriginalPrimaryReader, testOriginalPrimaryReaderHttp } from './original_primary_reader.mjs';
 import { testPostgrest } from './original_primary_seal_postgrest.mjs';
+import { testAutomaticPrimaryRelease } from './automatic_original_primary_release.mjs';
 
 assert.equal(process.env.IB_DISPOSABLE_SEAL_PROOF, '1');
 assert.ok(process.env.PGHOST === 'localhost' || process.env.PGHOST === '127.0.0.1'
@@ -191,5 +192,7 @@ execFileSync('psql',[...args,'--single-transaction','-f',new URL('migrations/'+r
 try {
   await testOriginalPrimaryReader({q,session,waitBlocked});
   await testPostgrest(q,process.env.IB_SEAL_POSTGREST_BIN, ctx => testOriginalPrimaryReaderHttp({q,session,...ctx}));
+  execFileSync('psql',[...args,'--single-transaction','-f',new URL('migrations/20261206203000_automatic_original_primary_release.sql',root).pathname]);
+  await testAutomaticPrimaryRelease({q,session,waitBlocked});
 } finally { for(const child of children)if(child.exitCode===null)child.kill(); }
 console.log('Original primary seal proof PASS: permissions, legacy compatibility, immutability, rollback, two race orders, stale RR and identical retry.');
