@@ -1,5 +1,15 @@
 # Initial Baseball — Current Work
 
+## December 6 — owner-approved release order (active)
+
+See [approved product decisions](../docs/product/daily-inning-blueprint.md#december-6--owner-approved-product-decisions-and-release-order) and [current handoff](../docs/START-HERE.md#december-6--approved-roadmap-and-current-delivery-boundary). Older queues below are historical where inconsistent.
+
+1. Finish shared gameplay and Multiple Dailies in production. Integrate existing #740 safely after addressing official-library availability; date heading/dropdown, footer cleanup, forward immutable seal workflow, first genuine additional official lineup, original historical replay proof, full hosted/device acceptance. Keep result populations and release gates intact.
+2. After Daily acceptance, launch manual private Custom: 3–9 ordered players, uniform selectable hint categories, raw points + percentage, account-owned immutable issuance and guest link play. Complete creation, gameplay, scoring, auth, ownership, privacy and rollback acceptance. No generator dependency; public Custom separate approval.
+3. Enrich existing canonical Lahman/Chadwick data, season-first awards/All-Star/votes and approved WAR source; review source coverage and licensing. No separate dataset or speculative AI infrastructure.
+4. Criteria generator and blind challenges; replace legacy difficulty tiers, keep answers hidden from blind issuers, preserve exact lineage and score eligibility. Validate all filters and sampling behavior before rollout.
+5. Private leagues only after phases 1–4 are working well in production. Settings and deferred choices documented; no league implementation now.
+
 ## December 6 — owner-directed shared player UI polish
 
 Multiple Dailies is **enabled in production** at reviewed main 51cfc83e; live chooser/Archive/My Results passed HTTP and security smoke checks. All four migrations applied; see [live checkpoint](https://github.com/kastnerjon/initial-baseball/issues/657#issuecomment-7452873785). First approved additional edition and real game acceptance remain pending. No historical backfill or Custom activation.

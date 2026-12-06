@@ -1,5 +1,15 @@
 # Initial Baseball — Start Here
 
+## December 6 — approved roadmap and current delivery boundary
+
+**Read the new [owner-approved product decisions](product/daily-inning-blueprint.md#december-6--owner-approved-product-decisions-and-release-order) first.** [Durable owner-decision record](https://github.com/kastnerjon/initial-baseball/issues/478#issuecomment-7462568050). This supersedes conflicting earlier proposals. Release order: existing gameplay and official Dailies → manual private Custom Lineups → canonical dataset enrichment → criteria generator and blind challenges → private leagues. Do not start later streams early.
+
+Verified current source: main `e366ba61c794ba715f70dc53e102470708ebe3cc` (#739), exact push CI [47678549457](https://github.com/kastnerjon/initial-baseball/actions/runs/47678549457) SUCCESS; prior matching production deployment dpl_DTrQwh3X6npSPj9bZqmhn2dbX9sA READY and smoke passed ([checkpoint](https://github.com/kastnerjon/initial-baseball/issues/478#issuecomment-7461574991)). Multiple Dailies flags enabled, but actual first additional edition and original-primary forward sealing/replay acceptance still pending. No Custom activation.
+
+Only implementation PR [#740](https://github.com/kastnerjon/initial-baseball/pull/740), exact head `51ef58611962b087b8bf8fea18f260d2e5aca044`: CI [47681698051](https://github.com/kastnerjon/initial-baseball/actions/runs/47681698051) SUCCESS, Codex completed with no findings at that head; matching Preview dpl_Adg8PnQVN5SZUxLPasLzQbPaX54g previously verified READY. Hold integration until a coherent official library is available: last checkpoint reported zero sealed original primaries and zero named editions. No historical clue backfill without authenticated provenance; preserve original results and beta link compatibility. [Archive evidence and handoff](https://github.com/kastnerjon/initial-baseball/issues/589#issuecomment-7462011223).
+
+Next: finish forward-seal editor workflow and approved future primary sealing, first real named edition via authenticated editorial issuance, safe unified Discover integration and date/dropdown/footer polish; verify actual hosted/device player journeys and score isolation before moving to manual Custom. Recheck current main/PR/production facts when resuming. Do not use production for synthetic integrity QA, bypass editorial authorization or change flags/schema without approval. Historical replay provenance (#589) and #657/#656 safeguards remain mandatory.
+
 ## December 6 — owner-directed shared player UI polish
 
 Multiple Dailies is **enabled in production** at reviewed main 51cfc83e; live chooser/Archive/My Results passed HTTP and security smoke checks. All four migrations applied; see [live checkpoint](https://github.com/kastnerjon/initial-baseball/issues/657#issuecomment-7452873785). First approved additional edition and real game acceptance remain pending. No historical backfill or Custom activation.

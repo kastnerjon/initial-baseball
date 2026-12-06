@@ -1,7 +1,7 @@
 # Daily Inning end-to-end blueprint
 
 Status: Living product source of truth  
-Last updated: 2026-12-05
+Last updated: 2026-12-06
 
 ## December 5 — approved unified lineup experience
 
@@ -18,6 +18,57 @@ The owner approved a game-first, single-screen design direction after reviewing 
 **Acceptance for the eventual coherent presentation slice:** compare normal initial, all-hints, autocomplete, incorrect/strikeout, resolved/advance, complete, refresh/resume and optional expanded-detail states for primary, named, exact archived and variable-length Custom lineups. Target no mandatory vertical scrolling during routine guessing or advancement on representative usable CSS viewports (e.g. 390×700 mobile and 1280×720 desktop); exercise 360×640 and 320px width as compact stress cases, landscape/tablet, real Safari/Chrome with keyboard open, long hints/names, text enlargement and 200% zoom. Never trade reachable controls or accessible text for fitting the screen. Verify focus order, escape/dismiss and return focus, readable stats, spoiler boundaries, per-lineup score isolation, comparison empty states and permanent URLs. No UI-only score/eligibility rules. The exact pixel layout and labels remain design decisions.
 
 **Sequence:** finish Multiple Dailies including verified original-primary Archive, #657 integrity, hosted QA and separate production approval; then private Custom release with gameplay parity. At a safe integration boundary, undertake one shared gameplay/navigation UX slice rather than Daily/Archive/Custom forks. Official Archive can continue as the initial library surface before community publication is approved; unify presentation later without delaying the current release. Do not open a competing implementation stream or infer authorization to activate a feature.
+
+## December 6 — owner-approved product decisions and release order
+
+This section supersedes conflicting earlier proposals (including Today navigation, numbered display labels, separate Archive beta, 1–10-player Custom lengths, fixed hint configurations, post-game recommendations, and the old difficulty tiers). It is product direction, not evidence of implementation or production activation.
+
+### Release order — finish each player-facing capability before expanding
+
+1. Complete the existing shared gameplay and Multiple Dailies experience: date naming, unified Discover, clean gameplay, original-primary replay and independent official editions; first real additional edition, forward immutable sealing, genuine end-to-end acceptance and applicable production release gates. Preserve exact historical identities/results; do not manufacture original clues or combine beta-copy score populations. No separate Archive beta experience in the finished UI; preserve old links/data.
+2. Launch manual Custom Lineups: account-owned issuance, private/unlisted links, guest friend play, 3–9 players, uniform selectable hint categories, immutable content and shared gameplay/scorecards. Public Custom discovery/publishing is future separately gated scope; exact delivery timing remains open. No generator or league dependency for manual creation.
+3. Enrich the existing canonical Lahman/Chadwick dataset (not a second database): source-backed All-Star selections, awards/votes, career and season statistics and WAR if an approved source is found; progressively add supported hint categories.
+4. Build the criteria-based generator, editable generation and blind challenges. Retire/rework the legacy statistical difficulty tiers with a verified replacement; do not change current official selection incidentally.
+5. Only after the above is working well in production, build private leagues and recurring/one-off competitions. No parallel league implementation.
+
+### Shared gameplay and navigation
+
+- Home immediately opens the current Pacific day's main official lineup. IB logo returns home; remove redundant Today nav. Eventual nav: IB, Discover, Create, Leagues, My Baseball. Only show implemented/authorized destinations.
+- Display dates as M/D (e.g. 12/6), not Daily #224. Preserve immutable internal IDs, permanent URLs, original score populations and legacy-link compatibility. Use a date-heading dropdown to switch other published official editions for that same day, showing distinct titles and play state.
+- One gameplay engine and visual experience across official and Custom, with authorized configuration differences (length and hints). Preserve immediate active-batter hints, signed progression, hidden answers, guess/Give Up, refresh/resume, per-at-bat reveal, scorecard, leaderboard and sharing. No duplicate scoring implementation.
+- Keep the green/cream baseball visual identity, large serif initials and compact high-contrast game card; equal action heights, two-step Give Up. Remove the redundant yellow/legacy footer block (Archive/My Results links, branding/schedule copy, prominent reset). Do not remove necessary recovery capability or delete saved results; reset remains a deliberately accessed, safe utility if retained. No extra Archive or brand header above gameplay.
+- Completing a lineup leaves the player on the original scorecard and leaderboard; no forced next game or recommendations for now. One completed result per player per exact lineup; reopening returns to the original scorecard, not a fresh competitive or practice attempt. Existing result integrity and historical rights remain intact.
+
+### Discover and My Baseball
+
+- One Discover library. Official includes current and past original official lineups, not separate Archive beta copies. Date sort newest/oldest, title search, clear play/resume/completed state and compact striped scorebook rows of consistent height. Missing historical provenance is not permission to create replayable copies under original IDs.
+- Eventual tabs: Official, Public Custom, Shared with me (private Custom explicitly shared with the viewer). Public Custom: title, creator username, play counts/status, search and newest/popularity sort. No ratings or reviews initially. Popularity formula TBD: completions and/or at-bat completion percentage (possible at-bats across started games, with the precise denominator TBD); avoid inventing a ranking metric before definition. Shared-with-me link association and privacy semantics require design; unlisted links must not become public discovery entries.
+- My Baseball: History (all results, filterable by source), Stats (Official and Custom separated; Official default, no blended aggregate because difficulty differs), My Lineups (owned creation/management and performance). Exact-lineup percentile only with a backed comparable score cohort.
+- Anonymous ordinary play; account required for cross-device history, issuing/saving/sharing/managing Custom Lineups and league membership. Guest unsaved drafts and guest friend play remain supported. No standalone friends, messaging, friend requests or social feeds; users text/share links outside the game.
+
+### Manual Custom Lineups (phase 2)
+
+- Select and order 3–9 distinct canonical players; edit freely before issuing. Creator chooses hint categories uniformly across the entire lineup from the supported catalog; no per-player hint configuration. Existing hint sequence/defaults remain supported; exact category count/options and mixed hitter/pitcher validation follow the reviewed hint contract, with missing data rejected rather than invented. Administrators may enrich the dataset and expand the hint catalog over time.
+- Display raw points and percent of issued maximum; do not normalize competitive raw points into a different score. All comparisons are within the exact immutable lineup/configuration.
+- Private/unlisted by default, anyone with the share link may play; no individual authorization list. Explicit opt-in public publication later. Display creator username alongside title. Published/issued puzzles immutable (including ordered roster, selected hint configuration and clue contents); duplicate to make a new puzzle and score population. Manual or revealed-answer creator previews must not count competitively. Account and privacy gates remain mandatory.
+
+### Enrichment and generator (phases 3–4)
+
+- Existing architecture: pinned Chadwick identity snapshot, Lahman counting stats/team history/Hall of Fame, canonical season-first enrichment then validated career rollups and server-only runtime. The exact Lahman mirror revision 0377e0b8d3f1b8f6710cc4faee7d842d0e81f344 contains AllstarFull.csv, AwardsPlayers.csv and AwardsSharePlayers.csv with the existing playerID join key. These are not yet imported; validate licensing, coverage, same-year multi-game All-Star counts, award vote definitions/ties and missing vs zero. WAR lacks an approved committed source. No runtime external API dependency or new data provider for existing Lahman facts. Preserve pinned checksums, stable IDs, immutable historical clues, generated-artifact checks and source review.
+- The current core/extended/none statistical eligibility tiers are unacceptable as a difficulty model; scrap or redesign them when replacing selection. Objective facts (teams/franchises/leagues by actual season, eras, positions, games/seasons, milestones, WAR, All-Star appearances, award wins/vote finishes, HOF) support configurable filters and combinations. Retain genuine reveal readiness/editorial data-quality exclusions separately. Do not claim player achievement = recognizability. Empirical solve/hint/give-up/points data may later calibrate difficulty, conditioning on hints and sample coverage.
+- Both manual creation and programmatic criteria generation; users can generate and edit, or choose a blind challenge without seeing the roster/answers. Examples: 1980s Mets, NL 1990s/2000s, stars/obscure mixes. Blind issuer must not receive hidden answers in previews, responses, bundles or logs; generate/persist server-side, immutable exact identity and criteria. A blind creator can compete like any other eligible player because they did not see answers; a manual/revealed-answer creator cannot. Share the same challenge link with friends. Specify insufficient-pool behavior; never silently loosen requested criteria.
+- Programmatic validated filters first; natural-language-to-structured-criteria interface optional later, not an LLM dependency or promised unlimited free service. Rotating suggestions may be generated from saved recipes. Difficulty presets, sampling/variety policy, precise filter semantics and popularity ranking are implementation-time decisions, not settled product facts.
+
+### Leagues (phase 5, deferred)
+
+- Private invite-only permanent groups at launch, with recurring weekly competitions and optional one-off start/end date tournaments. Preserve previous standings. Public leagues may be considered later.
+- All members face the same designated lineup(s). Commissioner settings: today's main official automatically (default), manually scheduled exact official/custom lineups, or rotating responsibility for creating challenges. Use blind generation when creators want to compete.
+- Commissioner chooses cumulative raw game points (default) or placement/rotisserie-style league points per designated lineup. Configure daily deadline vs catch-up through competition close. An existing eligible result completed within the competition window counts even if the player joins later; one authoritative exact-lineup result can feed multiple competitions, never replay/re-submit scores.
+- Remaining implementation-time choices: missed-play and tie treatment, variable-length score fairness/schedule policy, deadline timezone and start/end boundaries, membership/invite/revocation and anti-abuse rules, creator-known-answer exclusion, competition history and standings correction semantics. No league engineering before phases 1–4 are accepted.
+
+### Current delivery boundary
+
+These decisions change priorities and product contracts, not activation authority. Maintain final-head independent review, exact CI/Preview, isolated integrity QA, actual mobile/hosted acceptance, production approval for consequential changes, and rollback. Existing historical results and old links are never discarded to simplify new UI. See START-HERE for current verified state.
 
 ## November 12 — approved one-game parity decision
 
