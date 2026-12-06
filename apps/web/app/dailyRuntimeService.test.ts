@@ -48,11 +48,13 @@ describe('Daily canonical runtime service', () => {
     expect(serialized).not.toContain(revealMarker);
   });
 
-  it('bootstraps only the first active batter bundle and signed reveal checkpoints', async () => {
-    const bootstrap = await service.getBootstrap(date);
+  it.each([false, true])('bootstraps only the active batter bundle and checkpoints (sealed=%s)', async sealed => {
+    const runtime = sealed ? createDailyRuntimeService({ canonicalRuntime: buildRuntime(), progressionTokens: tokens,
+      createPuzzle: d => ({ ...buildPuzzle(d), originalPrimarySealed: true as const }) }) : service;
+    const bootstrap = await runtime.getBootstrap(date);
     const serialized = JSON.stringify(bootstrap);
-
-    expect(bootstrap.originalPrimarySealed).toBeUndefined();
+    expect(bootstrap.originalPrimarySealed).toBe(sealed ? true : undefined);
+    expect(bootstrap.puzzle).not.toHaveProperty('originalPrimarySealed');
     expect(bootstrap.rulesetVersion).toBe(CURRENT_DAILY_RULESET_VERSION);
     expect(bootstrap.rulesetVersion).toBe(POINTS_V4_DAILY_RULESET_VERSION);
     expect(bootstrap.puzzle.pitches).toHaveLength(9);
@@ -75,7 +77,7 @@ describe('Daily canonical runtime service', () => {
         revealCount: checkpoint.revealedCount,
       });
     }
-
+    expect((await runtime.getBootstrap(date, CLASSIC_DAILY_RULESET_VERSION)).originalPrimarySealed).toBeUndefined();
     expect(serialized).toContain(firstHintMarker);
     expect(serialized).not.toContain(secondHintMarker);
     expect(serialized).not.toContain(answerId);
@@ -83,7 +85,6 @@ describe('Daily canonical runtime service', () => {
     expect(serialized).not.toContain(answerName);
     expect(serialized).not.toContain(revealMarker);
   });
-
   it('bootstraps Classic with a signed ruleset identity', async () => {
     const bootstrap = await service.getBootstrap(date, CLASSIC_DAILY_RULESET_VERSION);
     expect(bootstrap.rulesetVersion).toBe(CLASSIC_DAILY_RULESET_VERSION);
