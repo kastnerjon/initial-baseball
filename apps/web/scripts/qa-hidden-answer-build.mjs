@@ -1,3 +1,4 @@
+import { checkPayload, checkRenderedHome } from './qa-hidden-answer-render.mjs';
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
@@ -12,17 +13,14 @@ const canonicalIdPattern = /ibp_[0-9a-f]{20}/;
 const legacyIdPattern = /chadwick:[0-9a-f]{8}/;
 const legacyPerClickHintRoutePattern = /["']\/api\/daily\/hint["']/;
 
-if (initialPayloadPaths.length === 0) {
+const dynamic = process.env.ORIGINAL_PRIMARY_AUTHORITATIVE_READ_ENABLED === 'true';
+if (!clientChunkPaths.length) throw new Error('Missing client chunks');
+if (!dynamic && initialPayloadPaths.length === 0) {
   throw new Error('Could not find the built initial page payload for hidden-answer QA.');
 }
 
 for (const path of initialPayloadPaths) {
-  const content = readFileSync(path, 'utf8');
-  assertAbsent(path, content, canonicalIdPattern, 'canonical player ID');
-  assertAbsent(path, content, legacyIdPattern, 'legacy player ID');
-  for (const privateField of ['correctPlayerId', 'revealShard', 'careerStats', 'dailyEligibilityTier']) {
-    assertAbsent(path, content, new RegExp(privateField), `private field ${privateField}`);
-  }
+  checkPayload(path, readFileSync(path, 'utf8'));
 }
 
 for (const path of clientChunkPaths) {
@@ -32,9 +30,28 @@ for (const path of clientChunkPaths) {
   assertAbsent(path, content, legacyPerClickHintRoutePattern, 'active per-click hint request');
 }
 
+if (dynamic) {
+  const deadline = setTimeout(() => {
+    console.error('Timed out checking rendered Daily home');
+    process.exit(1);
+  }, 90000);
+  try {
+    const { default: next } = await import('next');
+    const app = next({ dev: false, dir: process.cwd(), hostname: '127.0.0.1' });
+    try {
+      await app.prepare();
+      await checkRenderedHome(app.getRequestHandler());
+    } finally {
+      await app.close();
+    }
+  } finally {
+    clearTimeout(deadline);
+  }
+}
+
 const clientBytes = clientChunkPaths.reduce((total, path) => total + statSync(path).size, 0);
 console.log(
-  `Hidden-answer build QA passed for ${initialPayloadPaths.length} initial payloads and ${clientChunkPaths.length} client chunks (${clientBytes} bytes).`,
+  `Hidden-answer build QA passed for ${initialPayloadPaths.length + (dynamic ? 2 : 0)} initial payloads and ${clientChunkPaths.length} client chunks (${clientBytes} bytes).`,
 );
 
 function assertAbsent(path, content, pattern, label) {
