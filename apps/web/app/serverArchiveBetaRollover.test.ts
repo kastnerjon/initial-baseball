@@ -44,7 +44,8 @@ describe('automatic completed-day archive rollover', () => {
       const s = setup();
       const result = await runArchiveBetaRollover(new Date('2026-10-07T12:00:00Z'), s.dependencies);
       expect(result.created).toBe(1);
-      expect(s.releaseOriginalPrimary).toHaveBeenCalledExactlyOnceWith('2026-10-07', '2026-10-05');
+      expect(s.releaseOriginalPrimary).toHaveBeenCalledTimes(1);
+      expect(s.releaseOriginalPrimary).toHaveBeenCalledWith('2026-10-07', '2026-10-05');
       expect([...s.issued.keys()]).toEqual(['2026-10-04']);
       expect(s.repository.save).toHaveBeenCalledTimes(1);
     } finally { vi.unstubAllEnvs(); }
@@ -58,7 +59,8 @@ describe('automatic completed-day archive rollover', () => {
       const result = await runArchiveBetaRollover(new Date('2026-10-07T12:00:00Z'), s.dependencies);
       expect(result.failures).toEqual([{ puzzleDate: '2026-10-07', kind: 'unavailable' }]);
       expect([...s.issued.keys()]).toEqual(['2026-10-04']);
-      expect(s.releaseOriginalPrimary).toHaveBeenCalledExactlyOnceWith('2026-10-07', '2026-10-05');
+      expect(s.releaseOriginalPrimary).toHaveBeenCalledTimes(1);
+      expect(s.releaseOriginalPrimary).toHaveBeenCalledWith('2026-10-07', '2026-10-05');
     } finally { vi.unstubAllEnvs(); }
   });
   it('does no storage work before the beta epoch or before its first day ends', async () => {
