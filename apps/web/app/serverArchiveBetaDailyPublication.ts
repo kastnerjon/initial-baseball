@@ -37,7 +37,8 @@ export async function transitionDailyLifecycleWithArchiveBeta(
   const cutoff = await dependencies.verifyCutoff(requiredPrimaryStart());
   // Governed publication/archive is audit-only; DB denies unmarked publication.
   if (cutoff !== null && input.puzzleDate >= cutoff) {
-    await dependencies.transition(input);
+    const current = input.action === 'publish' ? await repository.getByDate(input.puzzleDate) : null;
+    if (current?.status !== 'published') await dependencies.transition(input);
     return;
   }
   if (identity === null) {

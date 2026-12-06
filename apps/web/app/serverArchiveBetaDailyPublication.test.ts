@@ -71,6 +71,21 @@ describe('archive-beta publication completion', () => {
     expect(s.issueAndVerify).toHaveBeenCalledOnce();
     expect(s.getRecord().revision).toBe(3);
   });
+  it('retries a covered audit publication without a second revision or beta copy', async () => {
+    const s = setup();
+    s.verifyCutoff.mockResolvedValue(input.puzzleDate);
+    const transition = vi.fn(async () => {
+      await s.transition();
+      throw new Error('post-commit horizon read failed');
+    });
+    const dependencies = { ...s.dependencies, transition };
+    await expect(transitionDailyLifecycleWithArchiveBeta(s.repository, input, dependencies)).rejects.toThrow('post-commit');
+    const published = s.getRecord();
+    await expect(transitionDailyLifecycleWithArchiveBeta(s.repository, input, dependencies)).resolves.toBeUndefined();
+    expect(s.getRecord()).toEqual(published);
+    expect(transition).toHaveBeenCalledOnce();
+    expect(s.issueAndVerify).not.toHaveBeenCalled();
+  });
   it('allows verification of an already published lineup', async () => {
     const s = setup('published');
     await transitionDailyLifecycleWithArchiveBeta(s.repository, input, s.dependencies);
