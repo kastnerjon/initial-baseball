@@ -1,4 +1,5 @@
 import React, { type JSX } from 'react';
+import { connection } from 'next/server';
 import { CLASSIC_DAILY_RULESET_VERSION } from '@initial-baseball/shared';
 import type { DailyBootstrapRulesetVersion } from '../dailyRuntimeContracts';
 import { isClassicInningEnabled } from '../gameAvailability';
@@ -25,7 +26,11 @@ type DailyModeConfig = {
 };
 
 export async function DailyModePage({ rulesetVersion }: DailyModePageProps): Promise<JSX.Element> {
-  const bootstrap = isAuthoritativeOriginalPrimaryReadEnabled()
+  const authoritative = isAuthoritativeOriginalPrimaryReadEnabled();
+  // The authoritative path must also bypass Next's Full Route Cache, not
+  // merely the materialized puzzle cache. Retain legacy ISR when disabled.
+  if (authoritative) await connection();
+  const bootstrap = authoritative
     ? await loadCurrentDailyBootstrap(dailyRuntime, rulesetVersion)
     : await dailyRuntime.getBootstrap(getPacificDailyDateString(), rulesetVersion);
   const mode = getModeConfig(bootstrap.rulesetVersion);
