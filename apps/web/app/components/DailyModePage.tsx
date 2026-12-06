@@ -78,7 +78,7 @@ export async function DailyModePage({ rulesetVersion }: DailyModePageProps): Pro
 
         {exactPath && <OriginalPrimaryReplayHistoryMarker puzzleDate={puzzleDate} puzzleId={id} />}
         <DailyInningGame
-          archivePath={exactPath}
+          {...(exactPath === undefined ? {} : { archivePath: exactPath })}
           puzzle={bootstrap.puzzle}
           rulesetVersion={bootstrap.rulesetVersion}
           initialProgressionToken={bootstrap.progressionToken}
