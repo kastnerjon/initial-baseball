@@ -33,13 +33,13 @@ const row = () => ({
   archived_at: null, archived_by: null, sealed_snapshot_date: null as string | null,
 });
 const response = () => ({ editorial: row(), receipt: null as unknown, observed_at: observed });
-function fixture(data: unknown) {
+function fixture(data: unknown, start: string | null = null) {
   const rpc = vi.fn().mockResolvedValue({ data, error: null });
   const select = vi.fn(() => dailyEligiblePlayers.map(player => ({
     player, canonicalPlayerId: 'canonical:' + player.id,
   }))) as unknown as ProductionCanonicalDailySelector;
   const source = createAuthoritativeOriginalPrimarySource(
-    { rpc } as unknown as Pick<SupabaseClient, 'rpc'>, select, () => date,
+    { rpc } as unknown as Pick<SupabaseClient, 'rpc'>, select, () => date, start,
   );
   return { rpc, select, source };
 }
@@ -59,6 +59,16 @@ async function sealedResponse() {
 }
 
 describe('authoritative original primary source', () => {
+  it('requires a verified receipt from the inclusive cutoff, even without an editorial row', async () => {
+    for (const editorial of [row(), null]) {
+      const { source, select } = fixture({ ...response(), editorial }, date);
+      await expect(source(date)).rejects.toThrow();
+      expect(select).not.toHaveBeenCalled();
+    }
+    expect((await fixture(response(), '2026-12-06').source(date)).originalPrimarySealed).toBeUndefined();
+    const { data } = await sealedResponse();
+    expect((await fixture(data, date).source(date)).originalPrimarySealed).toBe(true);
+  });
   it('reuses unsealed editorial selection and deterministic fallback without admitting a stage', async () => {
     const { source, rpc, select } = fixture(response());
     const live = await source(date);

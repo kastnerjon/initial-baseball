@@ -66,11 +66,13 @@ export function createAuthoritativeOriginalPrimarySource(
   client: Client,
   selectDeterministicPlayers: ProductionCanonicalDailySelector,
   today: () => string = getPacificDailyDateString,
+  requiredFrom: string | null = null,
 ): (date: string) => Promise<DailyRuntimePuzzle> {
   return async date => {
     try {
       const state = await readCoherent(client, date, today);
       if (state.marked) return restoreMarked(date, state);
+      if (requiredFrom !== null && date >= requiredFrom) throw unavailable();
       return await createPublicDailyPuzzleSource({
         repository: { getByDate: async () => state.record }, selectDeterministicPlayers,
       })(date);

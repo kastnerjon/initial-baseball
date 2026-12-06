@@ -35,6 +35,17 @@ function setup(dates = ['2026-10-04', '2026-10-05', '2026-10-06']) {
 }
 
 describe('automatic completed-day archive rollover', () => {
+  it('never publishes a second beta population from the permanent boundary onward', async () => {
+    vi.stubEnv('ORIGINAL_PRIMARY_AUTHORITATIVE_READ_ENABLED', 'true');
+    vi.stubEnv('ORIGINAL_PRIMARY_REQUIRED_FROM', '2026-10-05');
+    try {
+      const s = setup();
+      const result = await runArchiveBetaRollover(new Date('2026-10-07T12:00:00Z'), s.dependencies);
+      expect(result.created).toBe(1);
+      expect([...s.issued.keys()]).toEqual(['2026-10-04']);
+      expect(s.repository.save).toHaveBeenCalledTimes(1);
+    } finally { vi.unstubAllEnvs(); }
+  });
   it('does no storage work before the beta epoch or before its first day ends', async () => {
     for (const instant of ['2026-10-03T10:00:00Z', '2026-10-04T10:00:00Z']) {
       expect(await runArchiveBetaRollover(new Date(instant))).toMatchObject({ created: 0, preserved: 0, failures: [] });

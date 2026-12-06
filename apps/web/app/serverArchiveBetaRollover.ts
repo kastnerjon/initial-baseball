@@ -1,4 +1,5 @@
 import 'server-only';
+import { requiredPrimaryStart } from './forwardPrimaryPolicy';
 import {
   publishDailyPuzzle,
   resolveArchiveBetaDailyIdentityForDate,
@@ -33,6 +34,7 @@ export async function runArchiveBetaRollover(
   now = new Date(),
   dependencies?: ArchiveBetaRolloverDependencies,
 ) {
+  const requiredFrom = requiredPrimaryStart();
   const today = getPacificDailyDateString(now);
   const current = resolveArchiveBetaDailyIdentityForDate(today, ARCHIVE_BETA_EPOCH);
   const result = {
@@ -55,6 +57,7 @@ export async function runArchiveBetaRollover(
   let attempted = 0;
   for (let number = 1; number < current.dailyNumber; number++) {
     const identity = resolveArchiveBetaDailyIdentityForNumber(number, ARCHIVE_BETA_EPOCH);
+    if (requiredFrom !== null && identity.puzzleDate >= requiredFrom) break;
     try {
       if (issuedDates.has(identity.puzzleDate)) {
         result.preserved++;

@@ -78,3 +78,13 @@ progression, result and comparison cohorts remain unchanged, and replay shares
 its permanent exact path. Beta and secondary editions keep their identities.
 Historical backfill, Today's permanent share link and physical/hosted replay
 acceptance are not implied by this source slice. No production activation.
+
+## Forward permanent release
+
+December 6 is the library policy boundary. An elapsed date without an authentic receipt stays unverified. Never synthesize one. The deployment setting ORIGINAL_PRIMARY_REQUIRED_FROM is the first provisioned Pacific release date, inclusive. Leave it absent until approved. It requires ORIGINAL_PRIMARY_AUTHORITATIVE_READ_ENABLED=true. Use ORIGINAL_PRIMARY_EDITOR_SEAL_ENABLED=true for authenticated approval.
+
+Scheduling prepares an editable lineup. Review its roster in the editor and confirm permanent release once. The existing endpoint checks the displayed revision, exact identity and snapshot digest against fresh materialization. The atomic RPC locks the receipt and marker. Reload review to verify after interruption. A sealed scheduled row opens automatically on its date. No publish job or copy is needed. Bulk scheduling alone does not authorize locking. Check every scheduled date before rollout and after batch changes.
+
+From the configured date, an absent, invalid or unmarked primary is unavailable, including deterministic fallback. This can take Home offline if an editor misses approval. Never deploy enforcement until the upcoming horizon is verified. Earlier links and results retain their own identities. Automatic beta rollover skips covered dates. Named editions retain their existing independent publication path.
+
+In isolated QA verify authenticated stale rejection, interrupted retry, exact clues, shared scoring and rollover. Before production obtain approval for locks and enforcement separately. For incidents keep authoritative reads and the cutoff in place, disable editor writes and revert to a compatible enforcing build. Never delete receipts, shift the date past a missing lock or serve regenerated content. Before enforcement starts an unused rollout can be withdrawn while retaining authoritative reads for all existing locks.

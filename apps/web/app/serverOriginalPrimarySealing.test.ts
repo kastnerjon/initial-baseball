@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getDailyPuzzleNumber } from '@initial-baseball/daily';
-import { previewOriginalPrimarySeal, sealApprovedOriginalPrimary } from './serverOriginalPrimarySealing';
+import { inspectPrimaryPublication, previewOriginalPrimarySeal, sealApprovedOriginalPrimary } from './serverOriginalPrimarySealing';
 
 vi.mock('server-only', () => ({}));
 vi.mock('./serverCanonicalData', () => ({
@@ -55,6 +55,18 @@ function fixture() {
 }
 
 describe('explicit original primary seal', () => {
+  it('checks the displayed revision and verifies the stored receipt before reporting a lock', async () => {
+    const f = fixture();
+    expect(await inspectPrimaryPublication(f.client, date, 1)).toBeNull();
+    const approved = await f.preview();
+    await sealApprovedOriginalPrimary(f.client, approved, 'editor', future);
+    await expect(inspectPrimaryPublication(f.client, date, 1)).rejects.toMatchObject({ kind: 'conflict' });
+    expect(await inspectPrimaryPublication(f.client, date, 2)).toBe(approved.puzzleId);
+    f.setReceipt(null);
+    await expect(inspectPrimaryPublication(f.client, date, 2)).rejects.toThrow();
+    expect(f.rpc).toHaveBeenCalledTimes(1);
+  });
+
   it('previews metadata only and seals the reviewed exact canonical payload and actor', async () => {
     const f = fixture();
     const approved = await f.preview();

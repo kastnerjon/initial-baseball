@@ -71,7 +71,7 @@ async function candidate(editorial: Editorial, today: () => string) {
 }
 
 /** Only a marked, validated receipt establishes success, including after release or response loss. */
-async function verifyMarked(client: SupabaseClient, editorial: Editorial, approved: Approval) {
+async function verifiedApproval(client: SupabaseClient, editorial: Editorial) {
   const { record, marked } = editorial;
   if (!marked || record.status === 'draft') throw unavailable();
   const receipt = await readOriginalPrimary(client, record.puzzleDate);
@@ -81,7 +81,11 @@ async function verifyMarked(client: SupabaseClient, editorial: Editorial, approv
       || receipt.puzzleId !== createEditorialDailyPuzzleId(record.puzzleDate, ids)
       || record.revision < receipt.editorialRevision + minimumBumps
       || !isDeepStrictEqual(ids, receipt.clueSnapshot.pitches.map(p => p.canonicalPlayerId))) throw unavailable();
-  if (!isDeepStrictEqual(approval(receipt, receipt.editorialRevision), approved)) throw conflict();
+  return approval(receipt, receipt.editorialRevision);
+}
+
+async function verifyMarked(client: SupabaseClient, editorial: Editorial, approved: Approval) {
+  if (!isDeepStrictEqual(await verifiedApproval(client, editorial), approved)) throw conflict();
 }
 
 export async function previewOriginalPrimarySeal(client: SupabaseClient, date: string,
@@ -136,4 +140,13 @@ export async function sealApprovedOriginalPrimary(client: SupabaseClient, approv
     if (error instanceof OriginalPrimarySealError) throw error;
     throw unavailable();
   }
+}
+
+/** Read-only editor inspection. A marker alone is insufficient evidence of publication. */
+export async function inspectPrimaryPublication(client: SupabaseClient, date: string, revision: number) {
+  validateDate(date);
+  const editorial = await readEditorial(client, date);
+  if (editorial.record.revision !== revision) throw conflict();
+  if (!editorial.marked) return null;
+  return (await verifiedApproval(client, editorial)).puzzleId;
 }

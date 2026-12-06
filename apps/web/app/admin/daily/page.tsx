@@ -1,3 +1,7 @@
+import { createServerSupabaseClient } from '../../serverSupabaseClient';
+import { requiredPrimaryStart } from '../../forwardPrimaryPolicy';
+import { isAuthoritativeOriginalPrimaryReadEnabled } from '../../originalPrimaryReadAvailability';
+import { PublicationReview } from './original-primary/PublicationReview';
 import { ARCHIVE_BETA_EPOCH } from '../../archiveBetaActivation';
 import { getPacificDailyDateString } from '../../getPacificDailyDateString';
 import type { JSX } from 'react';
@@ -43,8 +47,31 @@ export default async function DailyAdministrationPage({
     const selection = resolveSelection(params, puzzles);
     const lifecycleAction = readString(params.lifecycle);
 
+    const start = requiredPrimaryStart();
+    const canSeal = isAuthoritativeOriginalPrimaryReadEnabled() && process.env.ORIGINAL_PRIMARY_EDITOR_SEAL_ENABLED === 'true';
+    // Display hints only. The review action independently validates the full receipt.
+    const locked = new Set<string>();
+    if ((canSeal || start !== null) && puzzles.length) {
+      const { data, error } = await createServerSupabaseClient().from('daily_editorial_puzzles')
+        .select('puzzle_date,sealed_snapshot_date').in('puzzle_date', puzzles.map(p => p.puzzleDate));
+      if (error || !data) throw new Error('Lock status unavailable.');
+      for (const row of data) if (row.sealed_snapshot_date === row.puzzle_date) locked.add(row.puzzle_date);
+    }
+    const publication: Record<string, JSX.Element> = {};
+    for (const puzzle of puzzles) {
+      const date = puzzle.puzzleDate;
+      const required = start !== null && date >= start;
+      if (puzzle.status !== 'scheduled' && !(required && puzzle.status === 'published')) continue;
+      if (!required && (!canSeal || date <= currentDate)) continue;
+      publication[date] = !canSeal ? <p>Permanent publication unavailable.</p>
+        : readString(params.review) === date
+          ? <PublicationReview date={date} revision={puzzle.revision} />
+          : <a href={'/admin/daily?review=' + date + '#review-' + date}>{locked.has(date) ? 'Locked · verify receipt' : 'Unverified · review permanent release'}</a>;
+    }
     return (
       <DailyAdministrationView
+        locked={locked}
+        publication={publication}
         betaIssuedDate={/^\d{4}-\d{2}-\d{2}$/.test(readString(params.betaIssued)) ? readString(params.betaIssued) : null}
         archiveBetaStartDate={ARCHIVE_BETA_EPOCH.startDate}
         currentDate={currentDate}
@@ -52,7 +79,7 @@ export default async function DailyAdministrationPage({
         todayLineup={todayLineups[0]!}
         historyLineups={historyLineups}
         historyWindow={historyWindow}
-        selection={selection}
+        selection={selection && locked.has(selection.puzzleDate) ? null : selection}
         replacementComplete={readString(params.updated) === '1'}
         lifecycleActionComplete={isDailyAdminLifecycleAction(lifecycleAction) ? lifecycleAction : null}
       />

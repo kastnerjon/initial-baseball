@@ -1,5 +1,9 @@
 # Initial Baseball — Start Here
 
+## December 6 — forward permanent release candidate
+
+#741 merged bced7a41 with the reviewed tree. Production home and Discover rendered on #740. December 6–12 had no marker at inspection. Preserve existing scores. No reconstruction. The candidate adds authenticated approval in the editor and optional receipt enforcement. See [rollout and rollback](spec/public-daily-editorial-runtime.md#forward-permanent-release). No activation implied. Verify exact review, CI, Preview, protected QA and production authorization before rollout. Track #589 for current evidence.
+
 ## December 6 — approved release sequence and product decision record
 
 The owner finalized the sequential roadmap: **complete Official Dailies and shared gameplay → manual private Custom → canonical dataset enrichment → criteria generation and blind challenges → private leagues**. See the [approved product decisions](product/daily-inning-blueprint.md#december-6-2026--owner-approved-product-decisions-and-sequential-release-roadmap) and [owner decision record #478](https://github.com/kastnerjon/initial-baseball/issues/478#issuecomment-7462557441). Earlier roadmap and UI descriptions below are historical where inconsistent. Do not reopen settled product decisions or implement later phases concurrently.

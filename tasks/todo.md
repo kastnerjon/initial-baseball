@@ -1,5 +1,9 @@
 # Initial Baseball — Current Work
 
+## December 6 — immediate release work
+
+Verify permanent approval and cutoff in isolated QA, provision upcoming dates through the authenticated editor with approval, then verify Pacific rollover on the original cohort. An unsealed elapsed day remains unavailable for replay. Finish shared date navigation, library search/order, footer and genuine named-edition acceptance before Custom. See #589.
+
 ## December 6 — current ordered release queue (owner-approved)
 
 Follow [Start Here](../docs/START-HERE.md) and the [December 6 product decisions](../docs/product/daily-inning-blueprint.md#december-6-2026--owner-approved-product-decisions-and-sequential-release-roadmap). This sequence supersedes older queues below.
