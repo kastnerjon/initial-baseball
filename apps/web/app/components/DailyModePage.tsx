@@ -14,6 +14,9 @@ import { DailyInningGame } from './DailyInningGame';
 import { DailyModeNavigation } from './DailyModeNavigation';
 import { DailyFooter } from './DailyFooter';
 import { isOfficialDailyEditionChooserVisible } from '../serverOfficialDailyEditionChoice';
+import { isOriginalPrimaryArchiveReplayVisible } from '../serverOfficialDailyArchiveSection';
+import { isOriginalPrimaryPuzzleId, originalPrimaryReplayPath } from '../originalPrimaryReplayIdentity';
+import { OriginalPrimaryReplayHistoryMarker } from './OriginalPrimaryReplayHistoryMarker';
 
 type DailyModePageProps = {
   rulesetVersion: DailyBootstrapRulesetVersion;
@@ -35,6 +38,10 @@ export async function DailyModePage({ rulesetVersion }: DailyModePageProps): Pro
     : await dailyRuntime.getBootstrap(getPacificDailyDateString(), rulesetVersion);
   const mode = getModeConfig(bootstrap.rulesetVersion);
   const howTo = getDailyHowToContent(bootstrap.rulesetVersion);
+  const { id, puzzleDate } = bootstrap.puzzle;
+  const exactPath = authoritative && mode.path === '/' && bootstrap.originalPrimarySealed === true
+    && isOriginalPrimaryArchiveReplayVisible() && isOriginalPrimaryPuzzleId(puzzleDate, id)
+    ? originalPrimaryReplayPath(puzzleDate, id) : undefined;
 
   return (
     <main className="page-shell">
@@ -69,7 +76,9 @@ export async function DailyModePage({ rulesetVersion }: DailyModePageProps): Pro
           </nav>
         ) : null}
 
+        {exactPath && <OriginalPrimaryReplayHistoryMarker puzzleDate={puzzleDate} puzzleId={id} />}
         <DailyInningGame
+          archivePath={exactPath}
           puzzle={bootstrap.puzzle}
           rulesetVersion={bootstrap.rulesetVersion}
           initialProgressionToken={bootstrap.progressionToken}

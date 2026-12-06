@@ -52,6 +52,7 @@ describe('Daily canonical runtime service', () => {
     const bootstrap = await service.getBootstrap(date);
     const serialized = JSON.stringify(bootstrap);
 
+    expect(bootstrap.originalPrimarySealed).toBeUndefined();
     expect(bootstrap.rulesetVersion).toBe(CURRENT_DAILY_RULESET_VERSION);
     expect(bootstrap.rulesetVersion).toBe(POINTS_V4_DAILY_RULESET_VERSION);
     expect(bootstrap.puzzle.pitches).toHaveLength(9);
@@ -85,7 +86,6 @@ describe('Daily canonical runtime service', () => {
 
   it('bootstraps Classic with a signed ruleset identity', async () => {
     const bootstrap = await service.getBootstrap(date, CLASSIC_DAILY_RULESET_VERSION);
-
     expect(bootstrap.rulesetVersion).toBe(CLASSIC_DAILY_RULESET_VERSION);
     expect(tokens.verify(bootstrap.progressionToken)).toEqual({
       ...initialClaims(),

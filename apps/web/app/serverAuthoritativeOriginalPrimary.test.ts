@@ -63,6 +63,7 @@ describe('authoritative original primary source', () => {
     const { source, rpc, select } = fixture(response());
     const live = await source(date);
     expect(live.id).toBe(createEditorialDailyPuzzleId(date, ids));
+    expect(live.originalPrimarySealed).toBeUndefined();
     expect(live.pitches.map(p => p.player.playerId)).toEqual(ids);
     expect(rpc).toHaveBeenCalledTimes(1);
     expect(rpc).toHaveBeenCalledWith('read_authoritative_original_primary', { p_date: date });
@@ -79,6 +80,7 @@ describe('authoritative original primary source', () => {
     const restored = await source(date);
     expect(restored.id).toBe(live.id);
     expect(restored.status).toBe('scheduled');
+    expect(restored.originalPrimarySealed).toBe(true);
     const layout = clues.hintLayout[0]!;
     expect(restored.pitches[0]!.hints[layout.hintType]).toBe('frozen-not-regenerated');
     expect(restored.pitches[0]!.hints[layout.hintType]).not.toBe(live.pitches[0]!.hints[layout.hintType]);
@@ -113,7 +115,7 @@ describe('authoritative original primary source', () => {
     expect(select).not.toHaveBeenCalled();
   });
 
-  it('admits only the exact marked past original without deterministic fallback', async () => {
+  it('admits only the exact released marked original without deterministic fallback', async () => {
     const { data, live } = await sealedResponse();
     const { rpc } = fixture(data);
     const client = { rpc } as unknown as Pick<SupabaseClient, 'rpc'>;
@@ -123,11 +125,13 @@ describe('authoritative original primary source', () => {
     const replay = await readMarkedOriginalPrimary(client, date, live.id, tomorrow);
     expect(replay?.id).toBe(live.id);
     expect(replay?.pitches[0]!.hints).not.toEqual(live.pitches[0]!.hints);
-    expect(await readMarkedOriginalPrimary(client, date, live.id, () => date)).toBeNull();
+    rpc.mockResolvedValueOnce({ data, error: null });
+    expect((await readMarkedOriginalPrimary(client, date, live.id, () => date))?.id).toBe(live.id);
+    expect(await readMarkedOriginalPrimary(client, date, live.id, () => '2026-12-04')).toBeNull();
     expect(await readMarkedOriginalPrimary(client, date, 'archive-beta-v1-daily-223', tomorrow)).toBeNull();
     expect(await readMarkedOriginalPrimary(client, date, 'daily-' + date + '-editorial-ffffffff', tomorrow)).toBeNull();
-    rpc.mockResolvedValueOnce({ data: { ...later, observed_at: observed }, error: null });
-    expect(await readMarkedOriginalPrimary(client, date, live.id, tomorrow)).toBeNull();
+    rpc.mockResolvedValueOnce({ data: { ...later, observed_at: before }, error: null });
+    await expect(readMarkedOriginalPrimary(client, date, live.id, tomorrow)).rejects.toThrow('Unable to read authoritative Daily puzzle.');
     rpc.mockResolvedValueOnce({ data: { ...response(), observed_at: later.observed_at }, error: null });
     expect(await readMarkedOriginalPrimary(client, date, live.id, tomorrow)).toBeNull();
     rpc.mockResolvedValueOnce({ data: { ...later, receipt: null }, error: null });

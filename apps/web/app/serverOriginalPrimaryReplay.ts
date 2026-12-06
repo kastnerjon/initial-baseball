@@ -33,10 +33,10 @@ export async function loadOriginalPrimaryReplayBootstrap(date: string, puzzleId:
   if (!isOriginalPrimaryArchiveReplayVisible(options.environment)) return null;
   const today = options.today ?? getPacificDailyDateString;
   try { validateIssuedDailyCalendarDate(date); } catch { return null; }
-  if (date >= today() || !isOriginalPrimaryPuzzleId(date, puzzleId)) return null;
+  if (date > today() || !isOriginalPrimaryPuzzleId(date, puzzleId)) return null;
   const puzzle = await (options.read ?? readMarkedOriginalPrimary)(
     (options.createClient ?? createServerSupabaseClient)(), date, puzzleId, today);
-  if (puzzle === null || puzzle.id !== puzzleId || puzzle.puzzleDate !== date || date >= today()) return null;
+  if (puzzle === null || puzzle.id !== puzzleId || puzzle.puzzleDate !== date || date > today()) return null;
   const result = await (options.bootstrap ?? bootstrap)(puzzle);
   if (result.puzzle.id !== puzzleId || result.puzzle.puzzleDate !== date
     || result.rulesetVersion !== POINTS_V4_DAILY_RULESET_VERSION) throw new Error('Original Daily replay unavailable.');
