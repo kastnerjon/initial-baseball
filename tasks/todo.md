@@ -1,10 +1,14 @@
 # Initial Baseball — Current Work
 
-## December 6 — owner-directed shared player UI polish
+## December 6 — current ordered release queue (owner-approved)
 
-Multiple Dailies is **enabled in production** at reviewed main 51cfc83e; live chooser/Archive/My Results passed HTTP and security smoke checks. All four migrations applied; see [live checkpoint](https://github.com/kastnerjon/initial-baseball/issues/657#issuecomment-7452873785). First approved additional edition and real game acceptance remain pending. No historical backfill or Custom activation.
+Follow [Start Here](../docs/START-HERE.md) and the [December 6 product decisions](../docs/product/daily-inning-blueprint.md#december-6-2026--owner-approved-product-decisions-and-sequential-release-roadmap). This sequence supersedes older queues below.
 
-Owner directed UI polish before first additional lineup publication. One web presentation slice: shared public navigation (Today, Discover, My Baseball; Create only when already enabled), lineup cards and short player-facing copy, compact shared guessing/reveal view, optional career highs/seasons and active scorecard/leaderboard details. Keep current routes, release predicates, result authority, immediate hints, saved game keys and score populations. No new schema, secrets or feature switches. Exact-head CI, independent review, Preview, mobile checks and live production smoke verification before calling UI released. Use production for final device/usability acceptance on small cohort; isolated QA for integrity. Follow with first real additional edition, then private Custom. No new implementation stream.
+1. **Active — Official gameplay:** verify merged #740 live deployment and smoke; start official library from December 6, with historical recovery deferred; resolve forward original-primary seal/editor access and first real named edition; finish date-based heading/dropdown, remove legacy footer clutter, and verify shared gameplay, exact-ID results/leaderboards, history and links on hosted/mobile. Prospective permanent original replay is required; retrospective reconstruction is not a release gate. Preserve old scores and disclose gaps. See #589/#657/#478.
+2. **Next — manual private Custom:** reuse staged account/issuer and shared gameplay; change length to 3–9; uniform selectable hints with reviewed score contract; creator exclusion, guest link play, immutable issuance, raw/% score, creator username. Isolated QA, mobile and separate production authorization. Public Custom/Shared with me later and separately gated.
+3. **Deferred — enrichment:** extend existing Lahman/Chadwick canonical pipeline with AllstarFull/AwardsPlayers/AwardsSharePlayers; investigate approved WAR source; season-first coverage and immutable published clue safety. Replace legacy difficulty classification, not live selection until validated.
+4. **Deferred — generation:** programmatic criteria and generate-and-edit/blind paths; safe blind creator participation, objective filters and eventual empirical calibration. Optional natural language, popularity formula TBD.
+5. **Deferred — leagues:** only after earlier phases accepted; private permanent groups, recurring and one-off competitions with configurable lineup schedule/scoring/deadlines. No independent league workstream.
 
 ## December 5 ET — exact permanent original-primary links
 
