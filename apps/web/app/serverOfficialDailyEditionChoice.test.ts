@@ -156,7 +156,7 @@ describe('default-off official Daily edition chooser', () => {
     await readCurrentOfficialDailyEditionChoice({}, { environment: ON, now: afterMidnight });
     expect(mocked.catalog).toHaveBeenLastCalledWith(expect.anything(), {
       puzzleDate: '2026-11-07', pageSize: 30,
-    }, afterMidnight);
+    }, afterMidnight, undefined);
   });
 
   it('denies a partial, invalid, duplicated or stale date cursor before privileged reads', async () => {
