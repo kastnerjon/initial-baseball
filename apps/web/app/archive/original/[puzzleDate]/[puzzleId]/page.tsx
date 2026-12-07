@@ -5,6 +5,8 @@ import { originalPrimaryReplayPath } from '../../../../originalPrimaryReplayIden
 import { DailyInningGame } from '../../../../components/DailyInningGame';
 import { OriginalPrimaryReplayHistoryMarker } from '../../../../components/OriginalPrimaryReplayHistoryMarker';
 import { DailyHowToDialog } from '../../../../components/DailyHowToDialog';
+import { OfficialDateHeading } from '../../../../components/OfficialDateHeading';
+import { readOfficialDateLineupSelector } from '../../../../serverOfficialDateLineupSelector';
 import { getDailyHowToContent } from '../../../../dailyHowTo';
 
 export const dynamic = 'force-dynamic';
@@ -19,14 +21,13 @@ export default async function OriginalPrimaryReplayPage({ params }: {
   const { puzzleDate, puzzleId } = await params;
   const bootstrap = await loadOriginalPrimaryReplayBootstrap(puzzleDate, puzzleId);
   if (!bootstrap) notFound();
+  const selector = await readOfficialDateLineupSelector(puzzleDate);
   return (
     <main className="page-shell">
       <section className="daily-card">
         <header className="daily-masthead daily-masthead-compact">
-          <div className="compact-puzzle-identity">
-            <h1>Daily #{bootstrap.puzzle.puzzleNumber}</h1>
-            <p className="compact-puzzle-meta">{puzzleDate}</p>
-          </div>
+          <OfficialDateHeading puzzleDate={puzzleDate} current={{ kind: 'main', puzzleId, title: 'Main lineup' }}
+            selector={selector} />
           <DailyHowToDialog key={puzzleId + ':' + bootstrap.rulesetVersion}
             content={getDailyHowToContent(bootstrap.rulesetVersion)} />
         </header>

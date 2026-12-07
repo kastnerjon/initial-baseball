@@ -1,5 +1,10 @@
 # Initial Baseball — Current Work
 
+## December 6 — next official delivery slice
+
+- #747 mobile Discover redesign merged; verify main and production smoke (see #589). Resume existing date-heading/selector branch; exact same-date identities, bounded metadata, no score or admission change, normal-primary footer cleanup. Independent review, CI/Preview and physical/hosted acceptance required.
+- No further broad UI polish until Multiple Dailies and private Custom are live. Complete protected authenticated rollover/activation and first genuine named edition before Custom.
+
 ## December 6 — mobile Discover priority
 
 - #745 is live; owner requested single-field search, compact sorting/rows and evidence-backed local statuses. Finish review/CI/Preview and actual mobile acceptance of this polish. Continue the existing date-selector/footer branch next (the tested earlier candidate was lost before ref update; reconstruct and retest, do not duplicate). See #589 checkpoint 7467069036.

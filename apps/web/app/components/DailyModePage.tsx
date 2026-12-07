@@ -13,6 +13,9 @@ import { DailyHowToDialog } from './DailyHowToDialog';
 import { DailyInningGame } from './DailyInningGame';
 import { DailyModeNavigation } from './DailyModeNavigation';
 import { DailyFooter } from './DailyFooter';
+import { OfficialDateHeading } from './OfficialDateHeading';
+import { readOfficialDateLineupSelector } from '../serverOfficialDateLineupSelector';
+import { isOfficialDailyEditionChooserVisible } from '../serverOfficialDailyEditionChoice';
 import { isOriginalPrimaryArchiveReplayVisible } from '../serverOfficialDailyArchiveSection';
 import { isOriginalPrimaryPuzzleId, originalPrimaryReplayPath } from '../originalPrimaryReplayIdentity';
 import { OriginalPrimaryReplayHistoryMarker } from './OriginalPrimaryReplayHistoryMarker';
@@ -28,9 +31,11 @@ type DailyModeConfig = {
 
 export async function DailyModePage({ rulesetVersion }: DailyModePageProps): Promise<JSX.Element> {
   const authoritative = isAuthoritativeOriginalPrimaryReadEnabled();
+  const chooser = rulesetVersion !== CLASSIC_DAILY_RULESET_VERSION && isOfficialDailyEditionChooserVisible();
   // The authoritative path must also bypass Next's Full Route Cache, not
-  // merely the materialized puzzle cache. Retain legacy ISR when disabled.
-  if (authoritative) await connection();
+  // merely the materialized puzzle cache. The selector also needs a fresh Pacific day.
+  // Retain legacy ISR when both are disabled.
+  if (authoritative || chooser) await connection();
   const bootstrap = authoritative
     ? await loadCurrentDailyBootstrap(dailyRuntime, rulesetVersion)
     : await dailyRuntime.getBootstrap(getPacificDailyDateString(), rulesetVersion);
@@ -40,12 +45,15 @@ export async function DailyModePage({ rulesetVersion }: DailyModePageProps): Pro
   const exactPath = authoritative && mode.path === '/' && bootstrap.originalPrimarySealed === true
     && isOriginalPrimaryArchiveReplayVisible() && isOriginalPrimaryPuzzleId(puzzleDate, id)
     ? originalPrimaryReplayPath(puzzleDate, id) : undefined;
+  const selector = mode.path === '/' && chooser ? await readOfficialDateLineupSelector(puzzleDate) : null;
 
   return (
     <main className="page-shell">
       <section className="daily-card">
         <header className="daily-masthead daily-masthead-compact">
-          <h1>{mode.path === '/' ? 'Daily' : 'Classic Inning'} #{bootstrap.puzzle.puzzleNumber}</h1>
+          {mode.path === '/' ? <OfficialDateHeading puzzleDate={puzzleDate}
+            current={{ kind: 'main', puzzleId: id, title: 'Main lineup' }} selector={selector} />
+            : <h1>Classic Inning #{bootstrap.puzzle.puzzleNumber}</h1>}
           <DailyHowToDialog
             key={`${bootstrap.puzzle.id}:${bootstrap.rulesetVersion}`}
             content={howTo}
@@ -65,10 +73,10 @@ export async function DailyModePage({ rulesetVersion }: DailyModePageProps): Pro
           initialHintBundle={bootstrap.hintBundle}
         />
 
-        <DailyFooter createLineupAvailable={
+        {mode.path === '/classic' && <DailyFooter createLineupAvailable={
           process.env.CUSTOM_LINEUP_PUBLIC_CREATION_ENABLED === 'true'
             && isCustomLineupV2GameplayTransportEnabled()
-        } />
+        } />}
       </section>
     </main>
   );

@@ -8,9 +8,10 @@ const mocked = vi.hoisted(() => ({
   createRuntime: vi.fn(),
   dailyGame: vi.fn(),
   readChoice: vi.fn(),
-  title: vi.fn(),
+  title: vi.fn(), selector: vi.fn(),
 }));
 vi.mock('server-only', () => ({}));
+vi.mock('../../../serverOfficialDateLineupSelector', () => ({ readOfficialDateLineupSelector: mocked.selector }));
 vi.mock('../../../serverSupabaseClient', () => ({ createServerSupabaseClient: () => ({}) }));
 vi.mock('../../../serverOfficialDailyEditionCatalog', () => ({ readReleasedOfficialDailyTitle: mocked.title }));
 vi.mock('next/navigation', () => ({ notFound: mocked.notFound }));
@@ -91,6 +92,7 @@ beforeEach(() => {
   vi.unstubAllEnvs();
   vi.clearAllMocks();
   mocked.title.mockResolvedValue('October Classics');
+  mocked.selector.mockResolvedValue(null);
   vi.mocked(isOfficialDailyEditionChooserVisible).mockReturnValue(false);
   mocked.createRuntime.mockReturnValue({
     getBootstrap: vi.fn(async () => safeBootstrap()),
@@ -106,6 +108,8 @@ describe('default-OFF exact-ID official Daily practice page', () => {
     const preview = renderToStaticMarkup(await OfficialDailyPracticePage(input()));
     expect(mocked.title).toHaveBeenCalledWith({}, ID, DATE);
     expect(preview).toContain('October Classics');
+    expect(preview).toContain('<time dateTime="2026-11-06">11/6</time>');
+    expect(mocked.selector).toHaveBeenCalledWith(DATE);
     expect(preview).toContain('Opening your scorecard');
     expect(mocked.createRuntime).not.toHaveBeenCalled();
     vi.stubEnv('VERCEL_ENV', 'production');
@@ -197,7 +201,8 @@ describe('default-OFF exact-ID official Daily practice page', () => {
     enable();
     vi.mocked(isOfficialDailyEditionChooserVisible).mockReturnValue(true);
     const html = renderToStaticMarkup(await OfficialDailyPracticePage(input()));
-    expect(html).toContain('<h1>October Classics</h1>');
+    expect(html).toContain('<h1><time dateTime="2026-11-06">11/6</time></h1>');
+    expect(html).toContain('October Classics · Practice');
     expect(html).toContain('data-testid="how-to"');
     expect(html).not.toContain('href="/daily/editions"');
     expect(html).not.toContain('href="/archive"');
