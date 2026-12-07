@@ -5,6 +5,7 @@ import { isOfficialDailyEditionChooserVisible, readCurrentOfficialDailyEditionCh
 import { isOfficialDailyArchiveVisible } from './serverOfficialDailyArchiveSection';
 import { readPrivateOfficialDiscover } from './serverUnifiedOfficialDailyArchiveSection';
 import { discoverPath, MAIN_LINEUP_TITLE, OFFICIAL_DISCOVER_START } from './officialDiscoverQuery';
+import { datedMainPath } from './officialMainNavigation';
 import { originalPrimaryReplayPath } from './originalPrimaryReplayIdentity';
 import type { createServerSupabaseClient } from './serverSupabaseClient';
 
@@ -26,9 +27,22 @@ function named(edition: { puzzleId: string; puzzleDate: string; puzzleNumber: nu
       + '?date=' + encodeURIComponent(edition.puzzleDate) };
 }
 
+const SELECTOR_TIMEOUT_MS = 1200;
 /** Optional navigation metadata, never game admission or score authority. */
 export async function readOfficialDateLineupSelector(date: string, options: Options = {}): Promise<OfficialDateLineupSelector | null> {
   if (!isOfficialDailyEditionChooserVisible(options.environment)) return null;
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<null>(resolve => {
+    timer = setTimeout(() => { controller.abort(); resolve(null); }, SELECTOR_TIMEOUT_MS);
+  });
+  try {
+    return await Promise.race([readSelector(date, { ...options, signal: controller.signal }), deadline]);
+  } finally {
+    if (timer !== undefined) clearTimeout(timer);
+  }
+}
+async function readSelector(date: string, options: Options & { signal: AbortSignal }): Promise<OfficialDateLineupSelector | null> {
   try {
     validateIssuedDailyCalendarDate(date);
     const now = options.now ?? new Date();
@@ -40,7 +54,7 @@ export async function readOfficialDateLineupSelector(date: string, options: Opti
       const page = await readCurrentOfficialDailyEditionChoice({}, { ...options, now });
       if (!page || page.puzzleDate !== date || page.editions.some(e => e.puzzleDate !== date)) return null;
       const choices: OfficialDateLineupChoice[] = [{ kind: 'main', puzzleId: null,
-        puzzleNumber: getDailyPuzzleNumber(date), title: MAIN_LINEUP_TITLE, href: '/' },
+        puzzleNumber: getDailyPuzzleNumber(date), title: MAIN_LINEUP_TITLE, href: datedMainPath(date) },
         ...page.editions.map(named)];
       const moreHref = page.nextCursor === null ? null : archive && date >= OFFICIAL_DISCOVER_START
         ? discoverPath({ order: 'newest', date }, { puzzleDate: date, editionNumber: page.nextCursor })

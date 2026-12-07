@@ -1,4 +1,5 @@
 import React, { type JSX } from 'react';
+import { datedMainPath } from '../../officialMainNavigation';
 import { notFound } from 'next/navigation';
 import { isOfficialDailyArchiveVisible } from '../../serverOfficialDailyArchiveSection';
 import {
@@ -40,7 +41,7 @@ export default async function OfficialDailyEditionChoicePage({ searchParams }: P
           <h1>Today’s lineups</h1>
           {page ? <p><time dateTime={page.puzzleDate}>{page.puzzleDate}</time> · New lineups at midnight Pacific</p> : null}
         </header>
-        <a className="lineup-card lineup-card-primary" href="/">
+        <a className="lineup-card lineup-card-primary" href={page ? datedMainPath(page.puzzleDate) : '/'}>
           <span><span className="lineup-tag">Puzzle 1 · Daily</span><strong>Daily Nine</strong><span className="lineup-description">Nine players. Guess the lineup.</span></span>
           <span className="lineup-action">Play / resume <span aria-hidden="true">→</span></span>
         </a>

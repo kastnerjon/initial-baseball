@@ -29,9 +29,9 @@ describe('bounded same-day selector', () => {
   });
   it('uses the today reader and retains the exact date on continuation', async () => {
     const page = await readOfficialDateLineupSelector(today, { now: NOW });
-    expect(page?.choices.map(x => x.href)).toEqual(['/', '/daily/editions/'+ID+'?date='+today]);
+    expect(page?.choices.map(x => x.href)).toEqual(['/daily/main/'+today, '/daily/editions/'+ID+'?date='+today]);
     expect(page?.moreHref).toBe('/archive?date=2026-12-07&afterDate=2026-12-07&afterEdition=2');
-    expect(m.current).toHaveBeenCalledWith({}, { now: NOW }); expect(m.past).not.toHaveBeenCalled();
+    expect(m.current).toHaveBeenCalledWith({}, { now: NOW, signal: expect.any(AbortSignal) }); expect(m.past).not.toHaveBeenCalled();
     m.archive.mockReturnValue(false);
     expect((await readOfficialDateLineupSelector(today, { now: NOW }))?.moreHref)
       .toBe('/daily/editions?afterEdition=2&cursorDate=2026-12-07');
@@ -45,7 +45,7 @@ describe('bounded same-day selector', () => {
     expect(page?.choices.map(x => x.href)).toEqual(['/archive/original/'+past+'/'+PRIMARY,
       '/daily/editions/'+ID+'?date='+past]);
     expect(page?.moreHref).toBe('/archive?date=2026-12-06&afterDate=2026-12-06&afterEdition=2');
-    expect(m.current).not.toHaveBeenCalled(); expect(m.past).toHaveBeenCalledWith({ date: past }, { now: NOW });
+    expect(m.current).not.toHaveBeenCalled(); expect(m.past).toHaveBeenCalledWith({ date: past }, { now: NOW, signal: expect.any(AbortSignal) });
     m.past.mockResolvedValue({ dates: [{ puzzleDate: past, editions: [
       { kind: 'legacy-primary', puzzleDate: past, puzzleId: null, puzzleNumber: 224, editionNumber: 1 },
     ] }], nextCursor: null });
@@ -57,4 +57,17 @@ describe('bounded same-day selector', () => {
     m.past.mockRejectedValue(new Error('private provider'));
     expect(await readOfficialDateLineupSelector(past, { now: NOW })).toBeNull();
   });
+});
+
+it('bounds and aborts optional metadata even when a provider never settles', async () => {
+  vi.useFakeTimers();
+  try {
+    m.current.mockReturnValue(new Promise(() => {}));
+    const pending = readOfficialDateLineupSelector(today, { now: NOW });
+    const signal = m.current.mock.calls[0]?.[1].signal as AbortSignal;
+    expect(signal.aborted).toBe(false);
+    await vi.advanceTimersByTimeAsync(1200);
+    expect(await pending).toBeNull();
+    expect(signal.aborted).toBe(true);
+  } finally { vi.useRealTimers(); }
 });

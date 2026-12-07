@@ -1,5 +1,9 @@
 # Initial Baseball — Start Here
 
+## December 7 — finish Official release, not more UI work
+
+#747–749 date heading/selector, Discover and recovery/footer cleanup are implemented on main `1fb3477178071b08151518b12cf3c39199ab9d9d`. No need to reconstruct them. #750 protected QA sync review identified four UI edge cases plus stale handoff documentation; correct on main before resync. Dec 7 protected QA primary and extra nine-slot scorecards and recovery passed; rollback-only nonzero comparison/rank and current-day release RPC passed. Dec 8 primary scheduled revision 1, unmarked; cutoff remains inactive. See #657 comments 7492998219, 7493376732, 7493496187, 7493629960. Finish independent exact-head review/CI/Preview, protected sync and paired future QA cutoff, actual midnight/held writer, original replay, hosted/mobile parity and compatible rollback. No production flags/schema changes without explicit approval; private Custom follows live Official. Older entries below are historical.
+
 ## December 6 — Discover polish merged; same-day navigation
 
 #747 merged at dfb72d720f026283bf908e2f09b1f9d0614f576d after exact-head CI, independent review and Preview. See #589 for post-merge verification. The owner accepted the current mobile design; defer broad facelift until Multiple Dailies and private Custom are live. The existing date-selector branch owns the next bounded same-day heading and selector, removes redundant normal primary footer, preserves Classic and deliberate recovery. Final review/CI/Preview and hosted/mobile acceptance required. Complete authenticated protected QA automatic publication, compatible rollback, explicit production activation and named-edition parity before private Custom.

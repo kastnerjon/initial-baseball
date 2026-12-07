@@ -5,50 +5,60 @@ import {
   readBrowserCompletedGameHistory, type BrowserCompletedGameHistory, type BrowserCompletedGame,
 } from '../browserCompletedGameHistory';
 import { isOriginalPrimaryPuzzleId, originalPrimaryReplayPath } from '../originalPrimaryReplayIdentity';
+import { readDailyResultSelection, type DailyResultSelection } from '../dailyResultNavigation';
 import { RESULTS_PAGE_SIZE, resultComparisonKey, useResultPercentiles } from './resultPercentiles';
 
 export function ResultsView({ originalPrimaryReplayEnabled = false }: { originalPrimaryReplayEnabled?: boolean } = {}): JSX.Element {
   const [history, setHistory] = useState<BrowserCompletedGameHistory | null>(null);
   const [archivePuzzleId, setArchivePuzzleId] = useState<string | null>(null);
+  const [dailySelection, setDailySelection] = useState<DailyResultSelection | null>(null);
   useEffect(() => {
     try { setHistory(readBrowserCompletedGameHistory(globalThis.localStorage)); }
     catch { setHistory({ status: 'unavailable' }); }
-    const requested = new URLSearchParams((globalThis as { location?: { search?: string } }).location?.search ?? '').get('archivePuzzleId');
+    const query = new URLSearchParams((globalThis as { location?: { search?: string } }).location?.search ?? '');
+    const requested = query.get('archivePuzzleId');
+    setDailySelection(readDailyResultSelection(query));
     if (requested !== null && /^archive-beta-v1-daily-[1-9]\d{0,5}$/.test(requested)) {
       setArchivePuzzleId(requested);
     }
   }, []);
-  return <ResultsList history={history} archivePuzzleId={archivePuzzleId} originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />;
+  return <ResultsList history={history} archivePuzzleId={archivePuzzleId} dailySelection={dailySelection} originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />;
 }
 
-export function ResultsList({ history, archivePuzzleId = null, originalPrimaryReplayEnabled = false }: {
+export function ResultsList({ history, archivePuzzleId = null, dailySelection = null, originalPrimaryReplayEnabled = false }: {
   history: BrowserCompletedGameHistory | null;
   archivePuzzleId?: string | null;
+  dailySelection?: DailyResultSelection | null;
   originalPrimaryReplayEnabled?: boolean;
 }): JSX.Element {
   if (history === null) return <p role="status">Loading your saved results…</p>;
   if (history.status === 'unavailable') return <p role="status">Saved results aren’t available in this browser right now.</p>;
-  return <ReadyResults key={archivePuzzleId ?? 'all'} history={history} archivePuzzleId={archivePuzzleId}
+  return <ReadyResults key={dailySelection ? JSON.stringify(dailySelection) : archivePuzzleId ?? 'all'} history={history} archivePuzzleId={archivePuzzleId} dailySelection={dailySelection}
     originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />;
 }
 
-function ReadyResults({ history, archivePuzzleId, originalPrimaryReplayEnabled }: {
+function ReadyResults({ history, archivePuzzleId, dailySelection, originalPrimaryReplayEnabled }: {
   history: Extract<BrowserCompletedGameHistory, { status: 'ready' }>;
   archivePuzzleId: string | null;
+  dailySelection: DailyResultSelection | null;
   originalPrimaryReplayEnabled: boolean;
 }): JSX.Element {
   const [page, setPage] = useState(0);
-  const games = useMemo(() => archivePuzzleId === null ? history.games
-    : history.games.filter(game => game.mode === 'Archive' && game.puzzleId === archivePuzzleId), [history, archivePuzzleId]);
+  const games = useMemo(() => dailySelection !== null ? history.games.filter(game =>
+    game.mode === 'Daily' && game.rulesetVersion === 'points-v4'
+    && game.puzzleId === dailySelection.puzzleId && game.puzzleDate === dailySelection.puzzleDate
+    && game.puzzleNumber === dailySelection.puzzleNumber)
+    : archivePuzzleId === null ? history.games
+    : history.games.filter(game => game.mode === 'Archive' && game.puzzleId === archivePuzzleId), [history, archivePuzzleId, dailySelection]);
   const pageCount = Math.ceil(games.length / RESULTS_PAGE_SIZE);
   const currentPage = Math.min(page, Math.max(0, pageCount - 1));
   const first = currentPage * RESULTS_PAGE_SIZE;
   const visible = useMemo(() => games.slice(first, first + RESULTS_PAGE_SIZE), [games, first]);
   const ranks = useResultPercentiles(visible);
   return <>
-    {archivePuzzleId !== null ? <p><a href="/results">Show all saved results</a></p> : null}
+    {archivePuzzleId !== null || dailySelection !== null ? <p><a href="/results">Show all saved results</a></p> : null}
     {history.unreadableRecords > 0 ? <p>Some saved results couldn’t be read.</p> : null}
-    {games.length === 0 ? <p>{archivePuzzleId === null
+    {games.length === 0 ? <p>{dailySelection !== null ? 'No completed result is saved here for this Daily lineup.' : archivePuzzleId === null
       ? 'No completed games are saved here yet.'
       : 'No completed result is saved here for this archive puzzle.'}</p> : <>
       <div className="my-results-count"><strong>{games.length} completed {games.length === 1 ? 'lineup' : 'lineups'}</strong><span>Newest first</span></div>
@@ -58,7 +68,7 @@ function ReadyResults({ history, archivePuzzleId, originalPrimaryReplayEnabled }
       </div>
       <ul className="my-results-list scorebook-list" aria-label="Your completed games">
         {visible.map(game => <ResultCard key={game.key} game={game} percentile={ranks?.get(game.key)}
-          originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />)}
+          originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} expanded={dailySelection !== null} />)}
       </ul>
       {pageCount > 1 && <nav className="my-results-pagination" aria-label="Results pages">
         <button type="button" className="button-secondary" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Previous</button>
@@ -71,14 +81,14 @@ function ReadyResults({ history, archivePuzzleId, originalPrimaryReplayEnabled }
 
 const resultDateFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
-export function ResultCard({ game, percentile, originalPrimaryReplayEnabled = false }: {
-  game: BrowserCompletedGame; percentile?: string | null | undefined; originalPrimaryReplayEnabled?: boolean;
+export function ResultCard({ game, percentile, originalPrimaryReplayEnabled = false, expanded = false }: {
+  game: BrowserCompletedGame; percentile?: string | null | undefined; originalPrimaryReplayEnabled?: boolean; expanded?: boolean;
 }): JSX.Element {
   const pending = percentile === undefined && resultComparisonKey(game) !== null;
   const rank = percentile ?? (pending ? '…' : '—');
   return (
     <li>
-      <details className="my-result">
+      <details className="my-result" open={expanded || undefined}>
         <summary className="scorebook-row scorebook-results-grid">
           <span className="my-result-title">
             <strong title={game.editionTitle ?? game.mode + ' #' + game.puzzleNumber}>{game.editionTitle ?? game.mode + ' #' + game.puzzleNumber}</strong>

@@ -1,5 +1,10 @@
 # Initial Baseball — Current Work
 
+## December 7 — sole active release stream
+
+- Date heading/selector, Discover and footer/recovery cleanup already merged #747–749. Address #750 review findings on main (bounded optional selector, owned search draft, exact retained results, dated main links), then sync exact reviewed tree to protected QA. Do not reconstruct merged UI.
+- Dec 8 authenticated synthetic primary scheduled; isolated cutoff remains NULL. Prior Dec 7 gameplay persistence/isolation and rollback-only nonzero/rank and release RPC passed. Actual hosted cutoff/rollover, held writer, replay, physical/mobile parity, compatible rollback and explicit production approval remain required. See #657 and #589 latest checkpoints. No Custom until Official is live. Older entries below are historical.
+
 ## December 6 — next official delivery slice
 
 - #747 mobile Discover redesign merged; verify main and production smoke (see #589). Resume existing date-heading/selector branch; exact same-date identities, bounded metadata, no score or admission change, normal-primary footer cleanup. Independent review, CI/Preview and physical/hosted acceptance required.

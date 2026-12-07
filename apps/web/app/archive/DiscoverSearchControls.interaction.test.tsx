@@ -70,6 +70,15 @@ describe('Discover search interactions', () => {
     act(() => vi.advanceTimersByTime(500));
     expect(mock.replace).not.toHaveBeenCalled();
   });
+  it('preserves trailing whitespace when the current owned search is acknowledged', () => {
+    type('Mets '); act(() => vi.advanceTimersByTime(300));
+    expect(mock.replace).toHaveBeenLastCalledWith('/archive?search=Mets', { scroll: false });
+    mock.route = 'search=Mets';
+    act(() => root.render(<DiscoverSearchControls initialText="Mets" initialOrder="newest" initialLiteralTitle />));
+    expect((host.querySelector('input[type="search"]') as HTMLInputElement).value).toBe('Mets ');
+    type('Mets Legends'); act(() => vi.advanceTimersByTime(300));
+    expect(mock.replace).toHaveBeenLastCalledWith('/archive?search=Mets+Legends', { scroll: false });
+  });
   it('does not lose newer edits when an earlier search arrives', () => {
     type('Met'); act(() => vi.advanceTimersByTime(300));
     type('Mets');

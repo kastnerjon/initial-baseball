@@ -3,16 +3,17 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocked = vi.hoisted(() => ({
-  bootstrap: vi.fn(), authoritative: vi.fn(), replay: vi.fn(), connection: vi.fn(), chooser: vi.fn(), selector: vi.fn(),
+  bootstrap: vi.fn(), authoritative: vi.fn(), replay: vi.fn(), connection: vi.fn(), chooser: vi.fn(), selector: vi.fn(), archive: vi.fn(), today: '2026-12-06',
 }));
 vi.mock('next/server', () => ({ connection: mocked.connection }));
-vi.mock('../getPacificDailyDateString', () => ({ getPacificDailyDateString: () => '2026-12-06' }));
+vi.mock('next/navigation', () => ({ notFound: () => { throw new Error('not-found'); }, redirect: (path: string) => { throw new Error('redirect:' + path); } }));
+vi.mock('../getPacificDailyDateString', () => ({ getPacificDailyDateString: () => mocked.today }));
 vi.mock('../serverOfficialDailyEditionChoice', () => ({ isOfficialDailyEditionChooserVisible: mocked.chooser }));
 vi.mock('../serverOfficialDateLineupSelector', () => ({ readOfficialDateLineupSelector: mocked.selector }));
 vi.mock('../originalPrimaryReadAvailability', () => ({
   isAuthoritativeOriginalPrimaryReadEnabled: mocked.authoritative,
 }));
-vi.mock('../serverOfficialDailyArchiveSection', () => ({ isOriginalPrimaryArchiveReplayVisible: mocked.replay }));
+vi.mock('../serverOfficialDailyArchiveSection', () => ({ isOriginalPrimaryArchiveReplayVisible: mocked.replay, isOfficialDailyArchiveVisible: mocked.archive }));
 vi.mock('../serverCanonicalRuntime', () => ({
   dailyRuntime: { getBootstrap: mocked.bootstrap },
 }));
@@ -41,6 +42,7 @@ beforeEach(() => {
   mocked.authoritative.mockReturnValue(false);
   mocked.replay.mockReturnValue(false);
   mocked.chooser.mockReturnValue(false);
+  mocked.archive.mockReturnValue(false); mocked.today = '2026-12-06';
   mocked.selector.mockResolvedValue(null);
   mocked.connection.mockResolvedValue(undefined);
   mocked.bootstrap.mockImplementation(async (date, rulesetVersion) => ({
@@ -113,4 +115,24 @@ describe('Daily mode edition navigation', () => {
       }
     },
   );
+});
+
+it('dated main renders today normally, and resolves an elapsed date only through its verified receipt', async () => {
+  const date = '2026-12-06';
+  expect(renderToStaticMarkup(await DailyModePage({ rulesetVersion: 'points-v4', requestedDate: date }))).toContain('primary-game');
+  mocked.today = '2026-12-07'; mocked.archive.mockReturnValue(true);
+  const puzzleId = 'daily-2026-12-06-editorial-12345678';
+  mocked.selector.mockResolvedValue({ puzzleDate: date, choices: [{ kind: 'main', puzzleId }] });
+  await expect(DailyModePage({ rulesetVersion: 'points-v4', requestedDate: date })).rejects.toThrow('redirect:/archive/original/'+date+'/'+puzzleId);
+  mocked.selector.mockResolvedValue(null);
+  await expect(DailyModePage({ rulesetVersion: 'points-v4', requestedDate: date })).rejects.toThrow('redirect:/archive?date='+date);
+  await expect(DailyModePage({ rulesetVersion: 'points-v4', requestedDate: '2026-12-08' })).rejects.toThrow('not-found');
+});
+it('does not render a different main if midnight crosses during bootstrap', async () => {
+  mocked.archive.mockReturnValue(true);
+  mocked.bootstrap.mockImplementationOnce(async () => {
+    mocked.today = '2026-12-07';
+    return { puzzle: { id: 'new-day', puzzleDate: mocked.today, puzzleNumber: 225 }, rulesetVersion: 'points-v4' };
+  });
+  await expect(DailyModePage({ rulesetVersion: 'points-v4', requestedDate: '2026-12-06' })).rejects.toThrow('redirect:/archive?date=2026-12-06');
 });
