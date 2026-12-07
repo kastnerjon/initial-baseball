@@ -113,14 +113,20 @@ export function GameCompleteView({
       ) : null}
       <DailyShareCard shareText={shareCardText} />
       {onResetToday !== undefined ? (
-        <button
-          type="button"
-          className="reset-local-result-button"
-          onClick={onResetToday}
-        >
-          Reset today's local result
-        </button>
+        <DailyLocalRecovery onReset={onResetToday} />
       ) : null}
     </div>
+  );
+}
+
+export function DailyLocalRecovery({ onReset }: { onReset: () => void }): JSX.Element {
+  return (
+    <details>
+      <summary>Game recovery</summary>
+      <p>Resetting clears this lineup’s saved progress on this device.</p>
+      <button type="button" className="reset-local-result-button" onClick={onReset}>
+        Reset local game
+      </button>
+    </details>
   );
 }
