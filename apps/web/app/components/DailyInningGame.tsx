@@ -40,7 +40,7 @@ import { useDailyNineScorecardComparisons } from '../useDailyNineScorecardCompar
 import { AtBatCard } from './AtBatCard';
 import { AtBatProgressTracker } from './AtBatProgressTracker';
 import { DailyScorebug } from './DailyScorebug';
-import { GameCompleteView } from './GameCompleteView';
+import { DailyLocalRecovery, GameCompleteView } from './GameCompleteView';
 import { ActiveDailyNineLeaderboard } from './DailyNineLeaderboard';
 import { DailyGameplayOwnershipMessage } from './DailyGameplayOwnershipMessage';
 import { InningScoreboard } from './InningScoreboard';
@@ -322,9 +322,7 @@ export function DailyInningGame({
         />
       ) : null}
       {(competitive || primaryLeaderboard) && <ActiveDailyNineLeaderboard key={puzzle.id} puzzle={puzzle} officialEdition={competitive} />}
-      {!competitive && <button type="button" className="reset-local-result-button" onClick={handleResetToday}>
-        Reset today's local result
-      </button>}
+      {!competitive && <DailyLocalRecovery onReset={handleResetToday} />}
     </div>
   );
 
@@ -491,7 +489,7 @@ export function DailyInningGame({
       }));
       setRequestError(null);
     } catch {
-      setRequestError('The next hint is unavailable. Reset today’s game if this continues.');
+      setRequestError('The next hint is unavailable. Try again or check game recovery.');
     }
   }
 }
