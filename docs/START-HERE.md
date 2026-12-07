@@ -1,5 +1,19 @@
 # Initial Baseball — Start Here
 
+## December 6 — Discover polish merged; same-day navigation
+
+#747 merged at dfb72d720f026283bf908e2f09b1f9d0614f576d after exact-head CI, independent review and Preview. See #589 for post-merge verification. The owner accepted the current mobile design; defer broad facelift until Multiple Dailies and private Custom are live. The existing date-selector branch owns the next bounded same-day heading and selector, removes redundant normal primary footer, preserves Classic and deliberate recovery. Final review/CI/Preview and hosted/mobile acceptance required. Complete authenticated protected QA automatic publication, compatible rollback, explicit production activation and named-edition parity before private Custom.
+
+## December 6 — Discover mobile polish
+
+#745 merged and live at main `f9a1ed14ee86b627ca03db848a2f85962f9cfaff`, CI 47714888671 SUCCESS, matching production dpl_gYEgayvzTmypBDyX5291PB8MCRyJ READY, public HTTP smoke 8/8. Owner prioritized compact mobile Discover after seeing the live form: one title/date input, debounced global navigation, compact sort, M/D rows and exact local status. Preserve old links, unknown-state honesty, practice labels and release gates. See #589 checkpoint 7467069036. Integrate mobile polish before resuming the existing date-heading/selector branch; do not duplicate it. Protected authenticated natural-midnight QA and production authorization remain necessary before the first real named edition and private Custom. No production flags/data changes.
+
+## December 6 — verified integration and next release gates
+
+Automatic permanent publication #743 is merged at `c4e61643bf3b629e5e7aab0b7414d6be82ce5195`; main CI 47706590595 SUCCESS and matching production deployment dpl_DRDbxn637Y5nAuSLsf8BfNLQnCwy READY. Protected QA #744 is exact-tree synced and READY; reviewed release migration installed only in isolated QA, cutoff inactive and rollback-only safety checks passed. No production cutoff or migration activation. Actual authenticated editor and Pacific midnight acceptance remain outstanding. See [verified release checkpoint](https://github.com/kastnerjon/initial-baseball/issues/589#issuecomment-7465826931) and [latest integration checkpoint](https://github.com/kastnerjon/initial-baseball/issues/589#issuecomment-7466390721).
+
+Official Discover search and sort candidate #745 uses global metadata filtering/keyset pagination from December 6; #746 closed as a duplicate. Initial source CI and matching Preview passed; review correction requires new exact-head CI, Preview and independent review. Existing date heading/selector/footer branch is reserved; do not duplicate. After source integration, sync exact reviewed main to protected QA, verify authenticated rollover and exact identity, gameplay, results and sharing, obtain explicit production migration/activation approval with compatible rollback, then publish first genuine named edition through authorized editor. No production credentials in QA, temporary access bypass, manual pre-lock or historical reconstruction. Private Custom follows live Official acceptance.
+
 ## December 6 — automatic permanent release candidate (draft)
 
 #741 main `bced7a41b96e717779cfdf408b8bec95fd29d99a`: push CI 47687467531 SUCCESS; matching live READY deployment dpl_C11atma6F7TFqTiqR3CUBuqGqyvJ. #743 remains draft: removed manual confirmation and staged additive default-inactive database release/commit fence, same-day receipt admission, shared scheduler and first-play recovery with focused native/TypeScript tests. Local execution unavailable; use exact-head CI including disposable native PostgreSQL, independent final review, protected QA and real rollover before rollout. No production writes, cutoff or locks. Do not pre-lock Dec 7–12. See [decision #589](https://github.com/kastnerjon/initial-baseball/issues/589#issuecomment-7462939005).

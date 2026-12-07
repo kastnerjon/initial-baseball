@@ -1,5 +1,20 @@
 # Initial Baseball — Current Work
 
+## December 6 — next official delivery slice
+
+- #747 mobile Discover redesign merged; verify main and production smoke (see #589). Resume existing date-heading/selector branch; exact same-date identities, bounded metadata, no score or admission change, normal-primary footer cleanup. Independent review, CI/Preview and physical/hosted acceptance required.
+- No further broad UI polish until Multiple Dailies and private Custom are live. Complete protected authenticated rollover/activation and first genuine named edition before Custom.
+
+## December 6 — mobile Discover priority
+
+- #745 is live; owner requested single-field search, compact sorting/rows and evidence-backed local statuses. Finish review/CI/Preview and actual mobile acceptance of this polish. Continue the existing date-selector/footer branch next (the tested earlier candidate was lost before ref update; reconstruct and retest, do not duplicate). See #589 checkpoint 7467069036.
+- Complete authenticated protected QA automatic publication, compatible rollback, explicit activation and first genuine named edition full gameplay/result parity before private Custom.
+
+## December 6 — next executable integration gates
+
+- #743 automatic publication source integrated and matching main CI/deployment verified; isolated QA migration installed inactive. Complete authenticated editor fixture, matching cutoff, natural Pacific midnight/held-writer and replay/scoring acceptance; compatible rollback and explicit production authorization remain gates. See #589 checkpoint 7465826931.
+- #745 is the sole Discover search/sort PR; resolve review, verify exact final CI/Preview and merge safely, then finish existing date-selector/footer branch without duplicating work. No Custom before Official is live and accepted. See [integration checkpoint](https://github.com/kastnerjon/initial-baseball/issues/589#issuecomment-7466390721).
+
 ## December 6 — immediate release work
 
 Implement automatic Pacific release with a database-enforced cutoff, scheduler and first-play recovery, then verify exact receipt, held-writer rollover, retries and cohort parity in isolated QA. Do not pre-lock scheduled lineups. An unsealed elapsed day remains unavailable for replay. Finish shared date navigation, library search/order, footer and genuine named-edition acceptance before Custom. See #589.

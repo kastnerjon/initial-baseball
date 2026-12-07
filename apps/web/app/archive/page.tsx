@@ -3,13 +3,13 @@ import { listAvailableArchiveBetaPuzzles } from '../serverArchiveBetaRuntime';
 import { isOfficialDailyArchiveVisible } from '../serverOfficialDailyArchiveSection';
 import {
   isOfficialDailyEditionCompetitiveVisible, isOfficialDailyEditionPracticeVisible,
-  isOfficialDailyEditionChooserVisible, readCurrentOfficialDailyEditionChoice,
 } from '../serverOfficialDailyEditionChoice';
 import { getPacificDailyDateString } from '../getPacificDailyDateString';
-import { readPrivateUnifiedOfficialDailyArchive } from '../serverUnifiedOfficialDailyArchiveSection';
+import { readPrivateOfficialDiscover } from '../serverUnifiedOfficialDailyArchiveSection';
+import { discoverMainMatches, discoverPath, parseDiscoverFilter, type DiscoverFilter } from '../officialDiscoverQuery';
 import type { UnifiedArchivePage } from '../unifiedOfficialDailyArchiveMerge';
-import type { OfficialDailyEditionChoicePage } from '../serverOfficialDailyEditionChoice';
 import { ArchiveLocalResults } from './ArchiveLocalResults';
+import { DiscoverSearchControls } from './DiscoverSearchControls';
 import { UnifiedOfficialDailyArchiveSection } from './UnifiedOfficialDailyArchiveSection';
 
 export const dynamic = 'force-dynamic';
@@ -25,50 +25,41 @@ export default async function ArchivePage({ searchParams }: ArchivePageProps): P
   const now = new Date();
   const query = await searchParams;
   const firstPage = query.afterDate === undefined && query.afterEdition === undefined;
-  const today = firstPage ? getPacificDailyDateString(now) : null;
+  const today = getPacificDailyDateString(now);
+  let filter: DiscoverFilter = { order: 'newest' };
   let official: UnifiedArchivePage | null = null;
-  let current: OfficialDailyEditionChoicePage | null = null;
-  let officialUnavailable = false;
-  let currentUnavailable = false;
-  await Promise.all([
-    (async () => {
-      try {
-        official = await readPrivateUnifiedOfficialDailyArchive({
-          ...(query.afterDate === undefined ? {} : { afterDate: query.afterDate }),
-          ...(query.afterEdition === undefined ? {} : { afterEdition: query.afterEdition }),
-        }, { now });
-      } catch (error) {
-        const fault = error instanceof Error ? error as Error & { kind?: unknown } : null;
-        const known = fault && ['UnifiedDailyArchiveError', 'OfficialDailyCatalogError',
-          'LegacyPrimaryArchiveError'].includes(fault.name);
-        const kind = known && (fault.kind === 'invalid' || fault.kind === 'unavailable') ? fault.kind : 'unknown';
-        console.error('official-daily-archive-read-failed', { kind });
-        officialUnavailable = true;
-      }
-    })(),
-    (async () => {
-      if (!firstPage || !isOfficialDailyEditionChooserVisible()) return;
-      try { current = await readCurrentOfficialDailyEditionChoice({}, { now }); }
-      catch { currentUnavailable = true; }
-    })(),
-  ]);
+  let unavailable = false;
+  let invalid = false;
+  try {
+    filter = parseDiscoverFilter(query, today);
+    official = await readPrivateOfficialDiscover(query, { now });
+  } catch (error) {
+    const fault = error instanceof Error ? error as Error & { kind?: unknown } : null;
+    const known = fault && ['DiscoverQueryError', 'UnifiedDailyArchiveError', 'OfficialDailyCatalogError',
+      'LegacyPrimaryArchiveError'].includes(fault.name);
+    const kind = known && (fault.kind === 'invalid' || fault.kind === 'unavailable') ? fault.kind : 'unknown';
+    invalid = kind === 'invalid';
+    unavailable = !invalid;
+    console.error('official-daily-archive-read-failed', { kind });
+  }
   return (
     <main className="page-shell">
-      <section className="daily-card player-library">
+      <section className="daily-card player-library official-discover">
         <header className="library-heading">
           <h1>Discover</h1>
         </header>
-        <nav aria-label="Lineup categories"><strong>Official</strong></nav>
-        <UnifiedOfficialDailyArchiveSection
+        <DiscoverSearchControls initialText={filter.title ?? filter.date ?? ''}
+          initialOrder={filter.order} initialLiteralTitle={filter.title !== undefined} fixedDate={filter.title && filter.date ? filter.date : undefined} />
+        {invalid && <p role="status" className="library-note">Invalid search. <a className="discover-reset" href="/archive">Clear filters</a> and try again.</p>}
+        {!invalid && <UnifiedOfficialDailyArchiveSection
           page={official ?? { dates: [], nextCursor: null }}
           practiceAvailable={isOfficialDailyEditionPracticeVisible()}
           competitiveAvailable={isOfficialDailyEditionCompetitiveVisible()}
-          today={today}
-          current={current}
-          officialUnavailable={officialUnavailable}
-          currentUnavailable={currentUnavailable}
-        />
-        {!firstPage && <p><a href="/archive">Back to newest lineups</a></p>}
+          today={unavailable && firstPage && discoverMainMatches(filter, today) ? today : null}
+          officialUnavailable={unavailable}
+          discoverFilter={filter}
+        />}
+        {!firstPage && <p><a href={discoverPath(filter)}>Back to first page</a></p>}
       </section>
     </main>
   );

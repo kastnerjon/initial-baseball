@@ -350,3 +350,21 @@ a.scorebook-row, summary.scorebook-row { cursor: pointer; }
   .at-bat-actions > .give-up-confirmation > .button-give-up,
   .at-bat-actions-right > button { padding-inline: 4px; font-size: 12px; }
 }
+
+/* The date is a native disclosure; each alternative keeps its exact game URL. */
+.official-date-selector { position: relative; }
+.official-date-selector > summary { cursor: pointer; list-style: none; min-height: 44px; display: flex; align-items: center; }
+.official-date-selector > summary::-webkit-details-marker { display: none; }
+.official-date-selector > summary h1 { display: flex; align-items: center; gap: 6px; }
+.official-date-selector-panel {
+  position: absolute; left: 0; top: 100%; z-index: 2;
+  width: min(290px, calc(100vw - 48px)); max-height: min(52vh, 380px); overflow: auto;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--paper-light);
+  box-shadow: 0 6px 16px rgb(36 53 44 / 16%); padding: 4px 8px;
+}
+.official-date-selector-panel ul { list-style: none; margin: 0; padding: 0; }
+.official-date-selector-row { display: flex; flex-wrap: wrap; gap: 4px 10px; justify-content: space-between;
+  align-items: center; min-height: 44px; padding: 8px 5px; overflow-wrap: anywhere; color: var(--clubhouse-deep); }
+.official-date-selector-panel li + li { border-top: 1px solid var(--line); }
+.official-date-selector-row small { color: var(--ink-soft); font-size: 11px; }
+.official-date-selector-row[aria-current="page"] { font-weight: 700; }

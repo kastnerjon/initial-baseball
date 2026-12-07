@@ -12,6 +12,8 @@ import {
 } from '@initial-baseball/shared';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getPacificDailyDateString } from './getPacificDailyDateString';
+import { compareDiscoverSlots, discoverTitlePattern, OFFICIAL_DISCOVER_START,
+  type DiscoverCatalogFilter } from './officialDiscoverQuery';
 
 const TABLE = 'official_daily_publications';
 // Never select clue_snapshot or other answer-bearing columns for discovery.
@@ -168,6 +170,7 @@ export async function listPrivateOfficialDailyArchivePage(
   client: SupabaseClient,
   input: Readonly<{ after?: ArchiveCursor; pageSize?: number }> = {},
   now: Date = new Date(),
+  discover?: DiscoverCatalogFilter,
 ): Promise<{ dates: ArchiveEditionGroup[]; nextCursor: ArchiveCursor | null }> {
   const today = getPacificDailyDateString(now);
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new OfficialDailyCatalogError('invalid');
@@ -178,18 +181,25 @@ export async function listPrivateOfficialDailyArchivePage(
     ...(after === undefined ? {} : { afterEditionNumber: after.editionNumber }),
     ...(input.pageSize === undefined ? {} : { pageSize: input.pageSize }),
   });
-  if (after !== undefined && (!isOfficialDailyPositiveNumber(after.editionNumber) || after.puzzleDate >= today)) {
+  if (after !== undefined && (!isOfficialDailyPositiveNumber(after.editionNumber) || (discover ? after.puzzleDate > today : after.puzzleDate >= today))) {
     throw new OfficialDailyCatalogError('invalid');
   }
   try {
-    let query = client.from(TABLE).select(COLUMNS).lt('puzzle_date', today)
+    const ascending = discover?.order === 'oldest';
+    const source = client.from(TABLE).select(COLUMNS);
+    let query = (discover?.includeToday ? source.lte('puzzle_date', today) : source.lt('puzzle_date', today))
       // Historical QA may retain edition-one publications with signed attempts.
       // Filter them at storage before lookahead/cursors; never rewrite their IDs.
       .gte('edition_number', 2)
-      .order('puzzle_date', { ascending: false }).order('edition_number', { ascending: true });
+      .order('puzzle_date', { ascending }).order('edition_number', { ascending: true });
+    if (discover) {
+      query = query.gte('puzzle_date', OFFICIAL_DISCOVER_START);
+      if (discover.date !== undefined) query = query.eq('puzzle_date', discover.date);
+      if (discover.title !== undefined) query = query.filter('title', 'imatch', discoverTitlePattern(discover.title));
+    }
     if (after !== undefined) {
       // Both interpolated values passed strict calendar/integer validation above.
-      query = query.or(`puzzle_date.lt.${after.puzzleDate},and(puzzle_date.eq.${after.puzzleDate},edition_number.gt.${after.editionNumber})`);
+      query = query.or(`puzzle_date.${ascending ? 'gt' : 'lt'}.${after.puzzleDate},and(puzzle_date.eq.${after.puzzleDate},edition_number.gt.${after.editionNumber})`);
     }
     const { data, error } = await query.limit(pageSize + 1);
     if (error !== null || !Array.isArray(data) || data.length > pageSize + 1) throw new OfficialDailyCatalogError('unavailable');
@@ -197,11 +207,13 @@ export async function listPrivateOfficialDailyArchivePage(
     let previous = after;
     let lastReturned: ArchiveCursor | null = null;
     for (const [index, row] of data.entries()) {
-      if (typeof row?.puzzle_date !== 'string' || row.puzzle_date >= today) throw new OfficialDailyCatalogError('unavailable');
+      if (typeof row?.puzzle_date !== 'string' || (discover?.includeToday ? row.puzzle_date > today : row.puzzle_date >= today)
+        || (discover && (row.puzzle_date < OFFICIAL_DISCOVER_START || (discover.date !== undefined && row.puzzle_date !== discover.date)))) {
+        throw new OfficialDailyCatalogError('unavailable');
+      }
       validateIssuedDailyCalendarDate(row.puzzle_date);
       const edition = parseRow(row, row.puzzle_date, 'discovery');
-      if (previous && (edition.puzzleDate > previous.puzzleDate ||
-        (edition.puzzleDate === previous.puzzleDate && edition.editionNumber <= previous.editionNumber))) {
+      if (previous && compareDiscoverSlots(edition, previous, discover?.order ?? 'newest') <= 0) {
         throw new OfficialDailyCatalogError('unavailable');
       }
       previous = { puzzleDate: edition.puzzleDate, editionNumber: edition.editionNumber };

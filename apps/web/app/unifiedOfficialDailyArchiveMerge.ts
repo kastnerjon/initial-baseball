@@ -5,6 +5,7 @@ import {
 import type { PrimaryArchivePublicationPage } from './serverLegacyPrimaryDailyArchiveCatalog';
 import { isOriginalPrimaryPuzzleId } from './originalPrimaryReplayIdentity';
 import { getPacificDailyDateString } from './getPacificDailyDateString';
+import { compareDiscoverSlots, MAIN_LINEUP_TITLE, type DiscoverOrder } from './officialDiscoverQuery';
 
 const DEFAULT_PAGE_SIZE = 30;
 const MAX_PAGE_SIZE = 99; // Backing readers each permit at most 100 records.
@@ -18,6 +19,8 @@ type SecondaryPage = Readonly<{
   nextCursor: UnifiedArchiveCursor | null;
 }>;
 export type UnifiedArchiveEntry =
+  | Readonly<{ kind: 'current-primary'; puzzleDate: string; puzzleNumber: number;
+      editionNumber: 1; title: typeof MAIN_LINEUP_TITLE; puzzleId: null }>
   | Readonly<{ kind: 'legacy-primary'; puzzleDate: string; puzzleNumber: number;
       editionNumber: 1; title: 'Puzzle 1'; puzzleId: null }>
   | Readonly<{ kind: 'sealed-primary'; puzzleDate: string; puzzleNumber: number;
@@ -40,18 +43,23 @@ export class UnifiedDailyArchiveError extends Error {
     this.name = 'UnifiedDailyArchiveError';
   }
 }
-type Input = Readonly<{ after?: UnifiedArchiveCursor; pageSize?: number }>;
+type DiscoverMerge = Readonly<{ order: DiscoverOrder; currentPrimary: boolean }>;
+type Input = Readonly<{ after?: UnifiedArchiveCursor; pageSize?: number; discover?: DiscoverMerge }>;
 
-function parseInput(input: Input, today: string): { after?: UnifiedArchiveCursor; pageSize: number } {
+function parseInput(input: Input, today: string): { after?: UnifiedArchiveCursor; pageSize: number; discover?: DiscoverMerge } {
   if (!input || typeof input !== 'object' || Array.isArray(input)
-    || Object.keys(input).some(key => key !== 'after' && key !== 'pageSize')) {
+    || Object.keys(input).some(key => key !== 'after' && key !== 'pageSize' && key !== 'discover')) {
     throw new UnifiedDailyArchiveError('invalid');
   }
   const pageSize = input.pageSize ?? DEFAULT_PAGE_SIZE;
   if (!Number.isSafeInteger(pageSize) || pageSize < 1 || pageSize > MAX_PAGE_SIZE) {
     throw new UnifiedDailyArchiveError('invalid');
   }
-  if (input.after === undefined) return { pageSize };
+  const discover = input.discover;
+  if (discover !== undefined && (!discover || (discover.order !== 'oldest' && discover.order !== 'newest')
+    || typeof discover.currentPrimary !== 'boolean')) throw new UnifiedDailyArchiveError('invalid');
+  const base = { pageSize, ...(discover === undefined ? {} : { discover }) };
+  if (input.after === undefined) return base;
   const after = input.after;
   if (!after || typeof after !== 'object' || Array.isArray(after)
     || Object.keys(after).sort().join(',') !== 'editionNumber,puzzleDate'
@@ -60,17 +68,16 @@ function parseInput(input: Input, today: string): { after?: UnifiedArchiveCursor
   }
   try { validateIssuedDailyCalendarDate(after.puzzleDate); }
   catch { throw new UnifiedDailyArchiveError('invalid'); }
-  if (after.puzzleDate >= today) throw new UnifiedDailyArchiveError('invalid');
-  return { after, pageSize };
+  if (discover ? after.puzzleDate > today : after.puzzleDate >= today) throw new UnifiedDailyArchiveError('invalid');
+  return { ...base, after };
 }
-function compare(a: Pick<UnifiedArchiveEntry, 'puzzleDate' | 'editionNumber'>,
-  b: Pick<UnifiedArchiveEntry, 'puzzleDate' | 'editionNumber'>): number {
-  return b.puzzleDate.localeCompare(a.puzzleDate) || a.editionNumber - b.editionNumber;
-}
-function validateEntry(entry: UnifiedArchiveEntry, today: string): void {
+function validateEntry(entry: UnifiedArchiveEntry, today: string, discover: boolean): void {
   try { validateIssuedDailyCalendarDate(entry.puzzleDate); }
   catch { throw new UnifiedDailyArchiveError('unavailable'); }
-  if (entry.puzzleDate >= today || !Number.isSafeInteger(entry.editionNumber)
+  if ((discover ? entry.puzzleDate > today : entry.puzzleDate >= today)
+    || (entry.puzzleDate === today && entry.kind !== 'current-primary' && entry.kind !== 'official-secondary')
+    || (entry.kind === 'current-primary' && (!discover || entry.puzzleDate !== today))
+    || !Number.isSafeInteger(entry.editionNumber)
     || entry.editionNumber < 1 || entry.puzzleNumber !== getDailyPuzzleNumber(entry.puzzleDate)
     || (entry.kind === 'sealed-primary' && !isOriginalPrimaryPuzzleId(entry.puzzleDate, entry.puzzleId))
     || (entry.kind === 'official-secondary'
@@ -100,6 +107,7 @@ export async function mergePrivateOfficialDailyArchive(
   const today = getPacificDailyDateString(now);
   const query = parseInput(input, today);
   const limit = query.pageSize + 1;
+  const compare = (a: UnifiedArchiveCursor, b: UnifiedArchiveCursor) => compareDiscoverSlots(a, b, query.discover?.order ?? 'newest');
   try {
     const [primary, secondary] = await Promise.all([
       sources.primary({ pageSize: limit,
@@ -129,8 +137,13 @@ export async function mergePrivateOfficialDailyArchive(
       }
     }
     if (entries.length > limit * 2) throw new UnifiedDailyArchiveError('unavailable');
+    if (query.discover?.currentPrimary) {
+      const primary: UnifiedArchiveEntry = { kind: 'current-primary', puzzleDate: today,
+        puzzleNumber: getDailyPuzzleNumber(today), editionNumber: 1, title: MAIN_LINEUP_TITLE, puzzleId: null };
+      if (!query.after || compare(primary, query.after) > 0) entries.push(primary);
+    }
     for (const entry of entries) {
-      validateEntry(entry, today);
+      validateEntry(entry, today, query.discover !== undefined);
       if (query.after && compare(entry, query.after) <= 0) {
         throw new UnifiedDailyArchiveError('unavailable');
       }

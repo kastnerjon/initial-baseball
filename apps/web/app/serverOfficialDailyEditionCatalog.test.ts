@@ -36,6 +36,7 @@ function database(rows: unknown[], error: unknown = null) {
     select: vi.fn().mockReturnThis(),
     eq: vi.fn().mockReturnThis(),
     lt: vi.fn().mockReturnThis(),
+    lte: vi.fn().mockReturnThis(), filter: vi.fn().mockReturnThis(),
     or: vi.fn().mockReturnThis(),
     order: vi.fn().mockReturnThis(),
     gt: vi.fn().mockReturnThis(),
@@ -320,4 +321,20 @@ describe('released edition heading', () => {
     await expect(read(database([{ ...row, puzzle_date: '2026-11-05' }]))).rejects.toThrow(OfficialDailyCatalogError);
     await expect(read(database([], { message: 'private' }))).rejects.toThrow(OfficialDailyCatalogError);
   });
+});
+
+it('filters the entire released Discover catalog before oldest-first keyset lookahead', async () => {
+  const date = '2026-12-06';
+  const db = database([{ ...edition(3), puzzle_date: date, puzzle_number: 224, title: 'Mets (70s)' }]);
+  const now = new Date('2026-12-06T12:00:00Z');
+  const page = await listPrivateOfficialDailyArchivePage(db.client,
+    { after: { puzzleDate: date, editionNumber: 2 }, pageSize: 1 }, now,
+    { order: 'oldest', includeToday: true, title: 'Mets (70s)', date });
+  expect(page.dates[0]?.editions.map(x => x.editionNumber)).toEqual([3]);
+  expect(db.query.lte).toHaveBeenCalledWith('puzzle_date', date);
+  expect(db.query.gte).toHaveBeenCalledWith('puzzle_date', date);
+  expect(db.query.filter).toHaveBeenCalledWith('title', 'imatch', 'Mets \\(70s\\)');
+  expect(db.query.order).toHaveBeenCalledWith('puzzle_date', { ascending: true });
+  expect(db.query.or).toHaveBeenCalledWith('puzzle_date.gt.2026-12-06,and(puzzle_date.eq.2026-12-06,edition_number.gt.2)');
+  expect(db.query.limit).toHaveBeenCalledWith(2);
 });
