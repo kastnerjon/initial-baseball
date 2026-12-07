@@ -56,6 +56,10 @@ describe('Discover official library', () => {
     expect(html).toContain('Back to first page');
     expect(html).toContain('type="hidden" name="date" value="2026-12-06"');
   });
+  it('retains the literal-title input name when an existing query looks like a date', async () => {
+    const html = await render({ q: '12/6' });
+    expect(html).toContain('name="q" value="12/6"');
+  });
   it('rejects invalid repeated filters before privileged reader and never reflects secrets', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
