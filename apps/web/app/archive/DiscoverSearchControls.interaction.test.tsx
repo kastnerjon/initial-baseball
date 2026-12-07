@@ -2,13 +2,13 @@
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-const mock = vi.hoisted(() => ({ replace: vi.fn() }));
-vi.mock('next/navigation', () => ({ useRouter: () => mock }));
+const mock = vi.hoisted(() => ({ replace: vi.fn(), route: '' }));
+vi.mock('next/navigation', () => ({ useRouter: () => mock, useSearchParams: () => new URLSearchParams(mock.route) }));
 import { DiscoverSearchControls } from './DiscoverSearchControls';
 
 let root: Root, host: HTMLDivElement;
 beforeEach(() => {
-  vi.useFakeTimers(); mock.replace.mockReset();
+  vi.useFakeTimers(); mock.replace.mockReset(); mock.route = '';
   Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
   host = document.createElement('div'); document.body.append(host);
   root = createRoot(host);
@@ -56,6 +56,34 @@ describe('Discover search interactions', () => {
     expect(mock.replace).toHaveBeenCalledOnce();
     expect(mock.replace).toHaveBeenCalledWith('/archive?search=Mets', { scroll: false });
     expect(document.activeElement).toBe(input);
+  });
+  it('synchronizes on same-route navigation and cancels pending input without remounting', () => {
+    const input = host.querySelector('input[type="search"]') as HTMLInputElement;
+    input.focus(); type('stale');
+    mock.route = 'q=Retro&date=2026-12-06&sort=oldest';
+    act(() => root.render(<DiscoverSearchControls initialText="Retro" initialOrder="oldest" fixedDate="2026-12-06" initialLiteralTitle />));
+    expect(input.value).toBe('Retro');
+    expect(input.name).toBe('q');
+    expect(host.querySelector('select')!.value).toBe('oldest');
+    expect(host.querySelector('.discover-active-date')?.textContent).toContain('2026-12-06');
+    expect(document.activeElement).toBe(input);
+    act(() => vi.advanceTimersByTime(500));
+    expect(mock.replace).not.toHaveBeenCalled();
+  });
+  it('does not lose newer edits when an earlier search arrives', () => {
+    type('Met'); act(() => vi.advanceTimersByTime(300));
+    type('Mets');
+    mock.route = 'search=Met';
+    act(() => root.render(<DiscoverSearchControls initialText="Met" initialOrder="newest" initialLiteralTitle />));
+    expect((host.querySelector('input[type="search"]') as HTMLInputElement).value).toBe('Mets');
+    act(() => vi.advanceTimersByTime(300));
+    expect(mock.replace).toHaveBeenLastCalledWith('/archive?search=Mets', { scroll: false });
+  });
+  it('cancels a pending debounce immediately on browser back or forward', () => {
+    type('stale');
+    act(() => window.dispatchEvent(new PopStateEvent('popstate')));
+    act(() => vi.advanceTimersByTime(500));
+    expect(mock.replace).not.toHaveBeenCalled();
   });
   it('sorts immediately using the pending text and cancels stale navigation', () => {
     type('12/6'); const select = host.querySelector('select')!;

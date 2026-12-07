@@ -1,7 +1,7 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
-vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
 import { DiscoverSearchControls, discoverSearchUrl } from './DiscoverSearchControls';
 import { OfficialDiscoverRows, officialDiscoverStatus, type OfficialDiscoverRow } from './OfficialDiscoverRows';
 import { parseDiscoverFilter, discoverPath } from '../officialDiscoverQuery';

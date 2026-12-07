@@ -17,7 +17,7 @@
 .discover-clear { background: none; border: 0; color: var(--clubhouse-deep); font: 500 23px/1 system-ui;
   flex: 0 0 44px; height: 44px; padding: 0; cursor: pointer; }
 .discover-active-date button { border: 1px solid var(--line); border-radius: 5px; background: var(--paper-light);
-  color: var(--clubhouse-deep); min-height: 36px; padding: 4px 8px; font: 500 12px system-ui; }
+  color: var(--clubhouse-deep); min-height: 44px; padding: 4px 8px; font: 500 12px system-ui; }
 .official-discover .scorebook-list { --scorebook-row-height: 3rem; }
 .official-discover .scorebook-archive-grid { grid-template-columns: 2.6rem minmax(0,1fr) 4.25rem 10px; gap: 7px; padding-inline: 10px; }
 .official-discover .scorebook-row .scorebook-date { font-size: 13px; }
@@ -26,3 +26,4 @@
   .official-discover .scorebook-archive-grid { grid-template-columns: 2.35rem minmax(0,1fr) 3.6rem 8px; gap: 5px; padding-inline: 6px; }
   .official-discover .scorebook-row .scorebook-status { font-size: 11px; }
 }
+.discover-reset { display: inline-flex; min-height: 44px; align-items: center; }

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState, useTransition, type JSX } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import type { DiscoverOrder } from '../officialDiscoverQuery';
 
 export function discoverSearchUrl(text: string, order: DiscoverOrder, fixedDate?: string, literalTitle = false): string {
@@ -18,6 +18,7 @@ export function DiscoverSearchControls({ initialText, initialOrder, fixedDate, i
   initialText: string; initialOrder: DiscoverOrder; fixedDate?: string | undefined; initialLiteralTitle?: boolean;
 }): JSX.Element {
   const router = useRouter();
+  const routeKey = useSearchParams()?.toString() ?? '';
   const [value, setValue] = useState(initialText);
   const [order, setOrder] = useState(initialOrder);
   const [date, setDate] = useState(fixedDate);
@@ -26,14 +27,47 @@ export function DiscoverSearchControls({ initialText, initialOrder, fixedDate, i
   const [pending, startTransition] = useTransition();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const input = useRef<HTMLInputElement>(null);
-  useEffect(() => () => { if (timer.current !== null) clearTimeout(timer.current); }, []);
+  const revision = useRef(0);
+  const ownNavigations = useRef(new Map<string, number>());
+
+  useEffect(() => {
+    const ownRevision = ownNavigations.current.get(routeKey);
+    ownNavigations.current.delete(routeKey);
+    // An earlier search can finish while the user is still editing a newer one.
+    if (ownRevision !== undefined && ownRevision < revision.current) return;
+    if (timer.current !== null) clearTimeout(timer.current);
+    timer.current = null;
+    ownNavigations.current.clear();
+    setValue(initialText);
+    setOrder(initialOrder);
+    setDate(fixedDate);
+    setLiteralTitle(initialLiteralTitle);
+  }, [routeKey, initialText, initialOrder, fixedDate, initialLiteralTitle]);
+
+  useEffect(() => {
+    const cancel = () => {
+      if (timer.current !== null) clearTimeout(timer.current);
+      timer.current = null;
+      ownNavigations.current.clear();
+    };
+    window.addEventListener('popstate', cancel);
+    return () => { window.removeEventListener('popstate', cancel); cancel(); };
+  }, []);
 
   function navigate(text: string, nextOrder: DiscoverOrder, nextDate: string | undefined, asTitle: boolean, debounce = false) {
     if (timer.current !== null) clearTimeout(timer.current);
     timer.current = null;
+    const currentRevision = ++revision.current;
     const commit = () => {
       timer.current = null;
-      startTransition(() => router.replace(discoverSearchUrl(text, nextOrder, nextDate, asTitle), { scroll: false }));
+      const url = discoverSearchUrl(text, nextOrder, nextDate, asTitle);
+      const key = url.split('?')[1] ?? '';
+      ownNavigations.current.set(key, currentRevision);
+      if (ownNavigations.current.size > 16) {
+        const oldest = ownNavigations.current.keys().next().value;
+        if (oldest !== undefined) ownNavigations.current.delete(oldest);
+      }
+      startTransition(() => router.replace(url, { scroll: false }));
     };
     if (debounce) timer.current = setTimeout(commit, 300);
     else commit();

@@ -50,7 +50,7 @@ export default async function ArchivePage({ searchParams }: ArchivePageProps): P
         </header>
         <DiscoverSearchControls initialText={filter.title ?? filter.date ?? ''}
           initialOrder={filter.order} initialLiteralTitle={filter.title !== undefined} fixedDate={filter.title && filter.date ? filter.date : undefined} />
-        {invalid && <p role="status" className="library-note">Invalid search. Please clear the filters and try again.</p>}
+        {invalid && <p role="status" className="library-note">Invalid search. <a className="discover-reset" href="/archive">Clear filters</a> and try again.</p>}
         {!invalid && <UnifiedOfficialDailyArchiveSection
           page={official ?? { dates: [], nextCursor: null }}
           practiceAvailable={isOfficialDailyEditionPracticeVisible()}

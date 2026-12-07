@@ -2,7 +2,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocked = vi.hoisted(() => ({ beta: vi.fn(), visible: vi.fn(), archive: vi.fn(), practice: vi.fn(), competitive: vi.fn() }));
-vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
 vi.mock('../serverArchiveBetaRuntime', () => ({ listAvailableArchiveBetaPuzzles: mocked.beta }));
 vi.mock('../serverOfficialDailyArchiveSection', () => ({ isOfficialDailyArchiveVisible: mocked.visible }));
 vi.mock('../serverOfficialDailyEditionChoice', () => ({
@@ -65,6 +65,7 @@ describe('Discover official library', () => {
     try {
       const html = await render({ q: ['PRIVATE', 'OTHER'] });
       expect(html).toContain('Invalid search');
+      expect(html).toContain('href="/archive">Clear filters</a>');
       expect(html).not.toContain('PRIVATE');
       expect(mocked.archive).not.toHaveBeenCalled();
     } finally { log.mockRestore(); }
