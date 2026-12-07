@@ -52,14 +52,14 @@ export async function readPrivateOfficialDiscover(
   options: { environment?: Environment; createClient?: () => SupabaseClient; now?: Date } = {},
 ): Promise<UnifiedArchivePage | null> {
   if (!isOfficialDailyArchiveVisible(options.environment)) return null;
-  const filter = parseDiscoverFilter(query);
+  const now = options.now ?? new Date();
+  if (!Number.isFinite(now.getTime())) throw new DiscoverQueryError();
+  const today = getPacificDailyDateString(now);
+  const filter = parseDiscoverFilter(query, today);
   const cursor = parseOfficialDailyArchiveCursor({
     ...(query.afterDate === undefined ? {} : { afterDate: query.afterDate }),
     ...(query.afterEdition === undefined ? {} : { afterEdition: query.afterEdition }),
   });
-  const now = options.now ?? new Date();
-  if (!Number.isFinite(now.getTime())) throw new DiscoverQueryError();
-  const today = getPacificDailyDateString(now);
   if (cursor.after && (cursor.after.puzzleDate > today || cursor.after.puzzleDate < OFFICIAL_DISCOVER_START
     || (filter.date !== undefined && cursor.after.puzzleDate !== filter.date))) throw new DiscoverQueryError();
   if (today < OFFICIAL_DISCOVER_START || (filter.date !== undefined

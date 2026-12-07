@@ -1,5 +1,9 @@
 # Initial Baseball — Start Here
 
+## December 6 — Discover mobile polish
+
+#745 merged and live at main `f9a1ed14ee86b627ca03db848a2f85962f9cfaff`, CI 47714888671 SUCCESS, matching production dpl_gYEgayvzTmypBDyX5291PB8MCRyJ READY, public HTTP smoke 8/8. Owner prioritized compact mobile Discover after seeing the live form: one title/date input, debounced global navigation, compact sort, M/D rows and exact local status. Preserve old links, unknown-state honesty, practice labels and release gates. See #589 checkpoint 7467069036. Integrate mobile polish before resuming the existing date-heading/selector branch; do not duplicate it. Protected authenticated natural-midnight QA and production authorization remain necessary before the first real named edition and private Custom. No production flags/data changes.
+
 ## December 6 — verified integration and next release gates
 
 Automatic permanent publication #743 is merged at `c4e61643bf3b629e5e7aab0b7414d6be82ce5195`; main CI 47706590595 SUCCESS and matching production deployment dpl_DRDbxn637Y5nAuSLsf8BfNLQnCwy READY. Protected QA #744 is exact-tree synced and READY; reviewed release migration installed only in isolated QA, cutoff inactive and rollback-only safety checks passed. No production cutoff or migration activation. Actual authenticated editor and Pacific midnight acceptance remain outstanding. See [verified release checkpoint](https://github.com/kastnerjon/initial-baseball/issues/589#issuecomment-7465826931) and [latest integration checkpoint](https://github.com/kastnerjon/initial-baseball/issues/589#issuecomment-7466390721).

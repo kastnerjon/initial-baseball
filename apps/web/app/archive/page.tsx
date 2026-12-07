@@ -6,9 +6,10 @@ import {
 } from '../serverOfficialDailyEditionChoice';
 import { getPacificDailyDateString } from '../getPacificDailyDateString';
 import { readPrivateOfficialDiscover } from '../serverUnifiedOfficialDailyArchiveSection';
-import { discoverMainMatches, discoverPath, OFFICIAL_DISCOVER_START, parseDiscoverFilter, type DiscoverFilter } from '../officialDiscoverQuery';
+import { discoverMainMatches, discoverPath, parseDiscoverFilter, type DiscoverFilter } from '../officialDiscoverQuery';
 import type { UnifiedArchivePage } from '../unifiedOfficialDailyArchiveMerge';
 import { ArchiveLocalResults } from './ArchiveLocalResults';
+import { DiscoverSearchControls } from './DiscoverSearchControls';
 import { UnifiedOfficialDailyArchiveSection } from './UnifiedOfficialDailyArchiveSection';
 
 export const dynamic = 'force-dynamic';
@@ -30,7 +31,7 @@ export default async function ArchivePage({ searchParams }: ArchivePageProps): P
   let unavailable = false;
   let invalid = false;
   try {
-    filter = parseDiscoverFilter(query);
+    filter = parseDiscoverFilter(query, today);
     official = await readPrivateOfficialDiscover(query, { now });
   } catch (error) {
     const fault = error instanceof Error ? error as Error & { kind?: unknown } : null;
@@ -43,20 +44,13 @@ export default async function ArchivePage({ searchParams }: ArchivePageProps): P
   }
   return (
     <main className="page-shell">
-      <section className="daily-card player-library">
+      <section className="daily-card player-library official-discover">
         <header className="library-heading">
           <h1>Discover</h1>
         </header>
-        <nav aria-label="Lineup categories"><strong>Official</strong></nav>
-        <form action="/archive" method="get" aria-label="Search official lineups">
-          <label>Lineup title <input name="q" type="search" maxLength={80} defaultValue={filter.title ?? ''} /></label>
-          <label>Date <input name="date" type="date" min={OFFICIAL_DISCOVER_START} max={today} defaultValue={filter.date ?? ''} /></label>
-          <label>Sort <select name="sort" defaultValue={filter.order}>
-            <option value="newest">Newest first</option><option value="oldest">Oldest first</option>
-          </select></label>
-          <button type="submit">Search</button> <a href="/archive">Clear</a>
-        </form>
-        {invalid && <p role="status" className="library-note">Invalid search. Please clear the filters and try again.</p>}
+        <DiscoverSearchControls initialText={filter.title ?? filter.date ?? ''}
+          initialOrder={filter.order} initialLiteralTitle={filter.title !== undefined} fixedDate={filter.title && filter.date ? filter.date : undefined} />
+        {invalid && <p role="status" className="library-note">Invalid search. <a className="discover-reset" href="/archive">Clear filters</a> and try again.</p>}
         {!invalid && <UnifiedOfficialDailyArchiveSection
           page={official ?? { dates: [], nextCursor: null }}
           practiceAvailable={isOfficialDailyEditionPracticeVisible()}
@@ -65,7 +59,6 @@ export default async function ArchivePage({ searchParams }: ArchivePageProps): P
           officialUnavailable={unavailable}
           discoverFilter={filter}
         />}
-        <p className="library-note">Discover includes playable official lineups from December 6 onward. Earlier saved scores remain in <a href="/results">My Baseball</a>.</p>
         {!firstPage && <p><a href={discoverPath(filter)}>Back to first page</a></p>}
       </section>
     </main>

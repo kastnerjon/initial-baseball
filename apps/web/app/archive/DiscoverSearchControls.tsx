@@ -1,0 +1,111 @@
+'use client';
+
+import React, { useEffect, useRef, useState, useTransition, type JSX } from 'react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import type { DiscoverOrder } from '../officialDiscoverQuery';
+
+export function discoverSearchUrl(text: string, order: DiscoverOrder, fixedDate?: string, literalTitle = false): string {
+  const query = new URLSearchParams();
+  if (text.trim()) query.set(literalTitle ? 'q' : 'search', text.trim());
+  if (fixedDate) query.set('date', fixedDate);
+  if (order !== 'newest') query.set('sort', order);
+  const suffix = query.toString();
+  return suffix ? '/archive?' + suffix : '/archive';
+}
+
+/** Debounced server navigation, not a filter of the already-loaded page. */
+export function DiscoverSearchControls({ initialText, initialOrder, fixedDate, initialLiteralTitle = false }: {
+  initialText: string; initialOrder: DiscoverOrder; fixedDate?: string | undefined; initialLiteralTitle?: boolean;
+}): JSX.Element {
+  const router = useRouter();
+  const routeKey = useSearchParams()?.toString() ?? '';
+  const [value, setValue] = useState(initialText);
+  const [order, setOrder] = useState(initialOrder);
+  const [date, setDate] = useState(fixedDate);
+  // Existing literal-title URLs retain their interpretation until the text is edited.
+  const [literalTitle, setLiteralTitle] = useState(initialLiteralTitle);
+  const [pending, startTransition] = useTransition();
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const input = useRef<HTMLInputElement>(null);
+  const revision = useRef(0);
+  const ownNavigations = useRef(new Map<string, number>());
+
+  useEffect(() => {
+    const ownRevision = ownNavigations.current.get(routeKey);
+    ownNavigations.current.delete(routeKey);
+    // An earlier search can finish while the user is still editing a newer one.
+    if (ownRevision !== undefined && ownRevision < revision.current) return;
+    if (timer.current !== null) clearTimeout(timer.current);
+    timer.current = null;
+    ownNavigations.current.clear();
+    setValue(initialText);
+    setOrder(initialOrder);
+    setDate(fixedDate);
+    setLiteralTitle(initialLiteralTitle);
+  }, [routeKey, initialText, initialOrder, fixedDate, initialLiteralTitle]);
+
+  useEffect(() => {
+    const cancel = () => {
+      if (timer.current !== null) clearTimeout(timer.current);
+      timer.current = null;
+      ownNavigations.current.clear();
+    };
+    window.addEventListener('popstate', cancel);
+    return () => { window.removeEventListener('popstate', cancel); cancel(); };
+  }, []);
+
+  function navigate(text: string, nextOrder: DiscoverOrder, nextDate: string | undefined, asTitle: boolean, debounce = false) {
+    if (timer.current !== null) clearTimeout(timer.current);
+    timer.current = null;
+    const currentRevision = ++revision.current;
+    const commit = () => {
+      timer.current = null;
+      const url = discoverSearchUrl(text, nextOrder, nextDate, asTitle);
+      const key = url.split('?')[1] ?? '';
+      ownNavigations.current.set(key, currentRevision);
+      if (ownNavigations.current.size > 16) {
+        const oldest = ownNavigations.current.keys().next().value;
+        if (oldest !== undefined) ownNavigations.current.delete(oldest);
+      }
+      startTransition(() => router.replace(url, { scroll: false }));
+    };
+    if (debounce) timer.current = setTimeout(commit, 300);
+    else commit();
+  }
+
+  return <form className="discover-controls" action="/archive" method="get" aria-label="Search official lineups"
+    onSubmit={event => { event.preventDefault(); navigate(value, order, date, literalTitle); }}>
+    <div className="discover-controls-heading">
+      <h2>Official</h2>
+      <label className="discover-sort">
+        <span className="sr-only">Sort lineups</span>
+        <select name="sort" value={order} onChange={event => {
+          const next = event.target.value === 'oldest' ? 'oldest' : 'newest';
+          setOrder(next); navigate(value, next, date, literalTitle);
+        }}><option value="newest">Newest</option><option value="oldest">Oldest</option></select>
+      </label>
+    </div>
+    <div className="discover-search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+        <circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" strokeLinecap="round" />
+      </svg>
+      <input ref={input} type="search" name={literalTitle ? "q" : "search"} maxLength={80} value={value}
+        aria-label="Search by title or date" placeholder="Search by title or date" enterKeyHint="search"
+        autoComplete="off" onChange={event => {
+          const text = event.target.value; setValue(text); setLiteralTitle(false);
+          navigate(text, order, date, false, true);
+        }} />
+      {(value || date) && <button type="button" className="discover-clear" aria-label="Clear search" onClick={() => {
+        setValue(''); setDate(undefined); setLiteralTitle(false); navigate('', order, undefined, false); input.current?.focus();
+      }}>×</button>}
+    </div>
+    {date && <div className="discover-active-date">
+      <input name="date" type="hidden" value={date} />
+      <button type="button" onClick={() => { setDate(undefined); setLiteralTitle(true); navigate(value, order, undefined, true); }}>
+        Date: {date} ×
+      </button>
+    </div>}
+    <button type="submit" className="sr-only">Search</button>
+    <span className="sr-only" role="status">{pending ? 'Updating lineups' : ''}</span>
+  </form>;
+}

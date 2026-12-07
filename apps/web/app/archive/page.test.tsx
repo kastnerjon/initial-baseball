@@ -2,6 +2,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocked = vi.hoisted(() => ({ beta: vi.fn(), visible: vi.fn(), archive: vi.fn(), practice: vi.fn(), competitive: vi.fn() }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
 vi.mock('../serverArchiveBetaRuntime', () => ({ listAvailableArchiveBetaPuzzles: mocked.beta }));
 vi.mock('../serverOfficialDailyArchiveSection', () => ({ isOfficialDailyArchiveVisible: mocked.visible }));
 vi.mock('../serverOfficialDailyEditionChoice', () => ({
@@ -38,8 +39,10 @@ describe('Discover official library', () => {
     expect(html).toContain('Retro');
     expect(html.indexOf('Main lineup')).toBeLessThan(html.indexOf('Retro'));
     expect(html).toContain('href="/daily/editions/' + ID + '?date=2026-12-06"');
-    expect(html).toContain('name="q"'); expect(html).toContain('name="date"');
-    expect(html).toContain('Oldest first');
+    expect(html).toContain('name="search"'); expect(html).not.toContain('type="date"');
+    expect(html).toContain('Search by title or date'); expect(html).toContain('Oldest');
+    expect(html).toContain('>12/7</time>'); expect(html).toContain('>12/6</time>');
+    expect(html).not.toContain('Discover includes playable official lineups from');
     expect(html).not.toContain('Archive beta'); expect(html).not.toContain('Daily #224');
     expect(mocked.beta).not.toHaveBeenCalled();
     expect(mocked.archive).toHaveBeenCalledWith({}, { now: expect.any(Date) });
@@ -51,12 +54,18 @@ describe('Discover official library', () => {
     expect(html).toContain('/archive?sort=oldest&amp;q=Retro&amp;date=2026-12-06&amp;afterDate=2026-12-06&amp;afterEdition=2');
     expect(html).toContain('/archive?sort=oldest&amp;q=Retro&amp;date=2026-12-06');
     expect(html).toContain('Back to first page');
+    expect(html).toContain('type="hidden" name="date" value="2026-12-06"');
+  });
+  it('retains the literal-title input name when an existing query looks like a date', async () => {
+    const html = await render({ q: '12/6' });
+    expect(html).toContain('name="q" value="12/6"');
   });
   it('rejects invalid repeated filters before privileged reader and never reflects secrets', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       const html = await render({ q: ['PRIVATE', 'OTHER'] });
       expect(html).toContain('Invalid search');
+      expect(html).toContain('href="/archive">Clear filters</a>');
       expect(html).not.toContain('PRIVATE');
       expect(mocked.archive).not.toHaveBeenCalled();
     } finally { log.mockRestore(); }

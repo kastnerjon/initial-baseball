@@ -1,5 +1,10 @@
 # Initial Baseball — Current Work
 
+## December 6 — mobile Discover priority
+
+- #745 is live; owner requested single-field search, compact sorting/rows and evidence-backed local statuses. Finish review/CI/Preview and actual mobile acceptance of this polish. Continue the existing date-selector/footer branch next (the tested earlier candidate was lost before ref update; reconstruct and retest, do not duplicate). See #589 checkpoint 7467069036.
+- Complete authenticated protected QA automatic publication, compatible rollback, explicit activation and first genuine named edition full gameplay/result parity before private Custom.
+
 ## December 6 — next executable integration gates
 
 - #743 automatic publication source integrated and matching main CI/deployment verified; isolated QA migration installed inactive. Complete authenticated editor fixture, matching cutoff, natural Pacific midnight/held-writer and replay/scoring acceptance; compatible rollback and explicit production authorization remain gates. See #589 checkpoint 7465826931.
