@@ -1,5 +1,9 @@
 # Initial Baseball — Start Here
 
+## December 6 — Discover polish merged; same-day navigation
+
+#747 merged at dfb72d720f026283bf908e2f09b1f9d0614f576d after exact-head CI, independent review and Preview. See #589 for post-merge verification. The owner accepted the current mobile design; defer broad facelift until Multiple Dailies and private Custom are live. The existing date-selector branch owns the next bounded same-day heading and selector, removes redundant normal primary footer, preserves Classic and deliberate recovery. Final review/CI/Preview and hosted/mobile acceptance required. Complete authenticated protected QA automatic publication, compatible rollback, explicit production activation and named-edition parity before private Custom.
+
 ## December 6 — Discover mobile polish
 
 #745 merged and live at main `f9a1ed14ee86b627ca03db848a2f85962f9cfaff`, CI 47714888671 SUCCESS, matching production dpl_gYEgayvzTmypBDyX5291PB8MCRyJ READY, public HTTP smoke 8/8. Owner prioritized compact mobile Discover after seeing the live form: one title/date input, debounced global navigation, compact sort, M/D rows and exact local status. Preserve old links, unknown-state honesty, practice labels and release gates. See #589 checkpoint 7467069036. Integrate mobile polish before resuming the existing date-heading/selector branch; do not duplicate it. Protected authenticated natural-midnight QA and production authorization remain necessary before the first real named edition and private Custom. No production flags/data changes.
