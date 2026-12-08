@@ -82,6 +82,9 @@
   grid-column: 3;
   white-space: nowrap;
 }
+.daily-gameplay-progress:empty {
+  display: none;
+}
 .daily-gameplay-progress .at-bat-progress {
   padding: 0;
 }

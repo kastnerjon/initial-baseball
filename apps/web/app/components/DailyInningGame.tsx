@@ -1,7 +1,8 @@
 'use client';
 
 import { useCompletedEditionHistory } from '../useCompletedEditionHistory';
-import { useEffect, useMemo, useRef, useState, type JSX, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type JSX } from 'react';
+import { createPortal } from 'react-dom';
 import { formatDailyShareText, type PlayerSearchResult } from '@initial-baseball/engine';
 import {
   POINTS_V4_DAILY_RULESET_VERSION,
@@ -50,6 +51,7 @@ import { isArchiveDailyPuzzleId } from '../dailyModeStorage';
 import { isSecondaryOfficialDailyEditionId } from '../dailyGameplayPersistenceAuthority';
 type DailyInningGameProps = {
   header?: DailyGameplayHeaderContent;
+  headerProgressTarget?: HTMLDivElement | null;
   puzzle: DailyPublicPuzzle;
   rulesetVersion: DailyBootstrapRulesetVersion;
   initialProgressionToken: string;
@@ -62,6 +64,7 @@ type DailyInningGameProps = {
 };
 export function DailyInningGame({
   header,
+  headerProgressTarget,
   puzzle,
   rulesetVersion,
   initialProgressionToken,
@@ -256,7 +259,8 @@ export function DailyInningGame({
     : null;
   return withHeader(
     <div className="game-shell">
-      {!header && progress}
+      {!header && headerProgressTarget === undefined && progress}
+      {progress && headerProgressTarget && createPortal(progress, headerProgressTarget)}
       {performanceLayout ? null : inningScoreboard === null ? (
         <DailyScorebug
           currentAtBat={activePitch.pitchNumber}
@@ -332,7 +336,7 @@ export function DailyInningGame({
     progress,
   );
 
-  function withHeader(content: JSX.Element, progress?: ReactNode): JSX.Element {
+  function withHeader(content: JSX.Element, progress?: JSX.Element | null): JSX.Element {
     return header ? <><DailyGameplayHeader {...header} progress={progress} />{content}</> : content;
   }
 
