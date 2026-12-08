@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, type JSX } from 'react';
 import { readBrowserCompletedGameHistory, type BrowserCompletedGameHistory } from '../browserCompletedGameHistory';
+import { dailyResultPath } from '../dailyResultNavigation';
 import { readBrowserExactSavedProgress, type ExactSavedProgressIdentity } from './browserArchiveSavedProgress';
 
 export type OfficialDiscoverRow = Readonly<{
@@ -53,7 +54,7 @@ export function OfficialDiscoverRows({ rows, compact }: {
       const date = compact ? Number(row.date.slice(5, 7)) + '/' + Number(row.date.slice(8, 10)) : label;
       const status = compact ? officialDiscoverStatus(row, local.history, local.saved) : row.status;
       return <li key={row.href}>
-        <a className="scorebook-row scorebook-archive-grid" href={row.href}>
+        <a className="scorebook-row scorebook-archive-grid" href={status === 'Results' && row.identity ? dailyResultPath(row.identity) : row.href}>
           <time className="scorebook-date" dateTime={row.date} title={label} aria-label={label}>{date}</time>
           <span className="scorebook-name"><strong title={row.title}>{row.title}</strong></span>
           <span className="scorebook-status" title={compact ? (row.status === 'Practice · no competitive score'

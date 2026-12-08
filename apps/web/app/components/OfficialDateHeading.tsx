@@ -2,6 +2,7 @@
 
 import React, { useState, type JSX } from 'react';
 import { readBrowserCompletedGameHistory, type BrowserCompletedGameHistory } from '../browserCompletedGameHistory';
+import { dailyResultPath } from '../dailyResultNavigation';
 import type { OfficialDateLineupChoice, OfficialDateLineupSelector } from '../serverOfficialDateLineupSelector';
 
 type Current = Readonly<{ kind: 'main' | 'named'; puzzleId: string; title: string }>;
@@ -46,7 +47,10 @@ export function OfficialDateHeading({ puzzleDate, current, selector, practice = 
               <small>{officialDateChoiceStatus(choice, current, puzzleDate, history)}</small></>;
             return <li key={choice.href}>{selected
               ? <span className="official-date-selector-row" aria-current="page">{cells}</span>
-              : <a className="official-date-selector-row" href={choice.href}>{cells}</a>}</li>;
+              : <a className="official-date-selector-row" href={choice.puzzleId !== null
+                && officialDateChoiceStatus(choice, current, puzzleDate, history) === 'Results'
+                ? dailyResultPath({ puzzleId: choice.puzzleId, puzzleDate, puzzleNumber: choice.puzzleNumber })
+                : choice.href}>{cells}</a>}</li>;
           })}
         </ul>
         {moreHref !== null && <a className="official-date-selector-row" href={moreHref}>More lineups on this date →</a>}

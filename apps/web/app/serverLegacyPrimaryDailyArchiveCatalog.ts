@@ -123,7 +123,7 @@ export function listPrivateLegacyPrimaryDailyPublications(
   client: SupabaseClient, input?: Query, now?: Date, includeSealed?: false,
 ): Promise<LegacyPrimaryPublicationPage>;
 export function listPrivateLegacyPrimaryDailyPublications(
-  client: SupabaseClient, input: Query, now: Date, includeSealed: true, discover?: DiscoverFilter,
+  client: SupabaseClient, input: Query, now: Date, includeSealed: true, discover?: DiscoverFilter, signal?: AbortSignal,
 ): Promise<PrimaryArchivePublicationPage>;
 export async function listPrivateLegacyPrimaryDailyPublications(
   client: SupabaseClient,
@@ -131,6 +131,7 @@ export async function listPrivateLegacyPrimaryDailyPublications(
   now: Date = new Date(),
   includeSealed = false,
   discover?: DiscoverFilter,
+  signal?: AbortSignal,
 ): Promise<PrimaryArchivePublicationPage> {
   if (!Number.isFinite(now.getTime())) throw new LegacyPrimaryArchiveError('invalid');
   const today = getPacificDailyDateString(now);
@@ -157,6 +158,7 @@ export async function listPrivateLegacyPrimaryDailyPublications(
     if (query.afterDate !== undefined) {
       builder = ascending ? builder.gt('puzzle_date', query.afterDate) : builder.lt('puzzle_date', query.afterDate);
     }
+    if (signal) builder = builder.abortSignal(signal);
     const { data, error } = await builder.limit(query.pageSize + 1);
     if (error !== null || !Array.isArray(data) || data.length > query.pageSize + 1) {
       throw new LegacyPrimaryArchiveError('unavailable');

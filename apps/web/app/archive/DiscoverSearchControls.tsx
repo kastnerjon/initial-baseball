@@ -33,8 +33,9 @@ export function DiscoverSearchControls({ initialText, initialOrder, fixedDate, i
   useEffect(() => {
     const ownRevision = ownNavigations.current.get(routeKey);
     ownNavigations.current.delete(routeKey);
-    // An earlier search can finish while the user is still editing a newer one.
-    if (ownRevision !== undefined && ownRevision < revision.current) return;
+    // Acknowledging our own navigation must not normalize the editable draft.
+    // This includes trailing spaces at the current revision and older responses.
+    if (ownRevision !== undefined) return;
     if (timer.current !== null) clearTimeout(timer.current);
     timer.current = null;
     ownNavigations.current.clear();

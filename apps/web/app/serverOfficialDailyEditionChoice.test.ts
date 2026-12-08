@@ -145,7 +145,7 @@ describe('default-off official Daily edition chooser', () => {
     }, { environment: ON, now });
     expect(mocked.catalog).toHaveBeenCalledWith(expect.anything(), {
       puzzleDate: '2026-11-06', afterEditionNumber: 31, pageSize: 30,
-    }, now);
+    }, now, undefined);
     expect(mocked.client).toHaveBeenCalledTimes(1);
     const afterMidnight = new Date('2026-11-07T08:01:00.000Z');
     await expect(readCurrentOfficialDailyEditionChoice({
@@ -156,7 +156,7 @@ describe('default-off official Daily edition chooser', () => {
     await readCurrentOfficialDailyEditionChoice({}, { environment: ON, now: afterMidnight });
     expect(mocked.catalog).toHaveBeenLastCalledWith(expect.anything(), {
       puzzleDate: '2026-11-07', pageSize: 30,
-    }, afterMidnight);
+    }, afterMidnight, undefined);
   });
 
   it('denies a partial, invalid, duplicated or stale date cursor before privileged reads', async () => {

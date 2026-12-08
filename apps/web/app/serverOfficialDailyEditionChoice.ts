@@ -64,6 +64,7 @@ export async function readCurrentOfficialDailyEditionChoice(
     environment?: Environment;
     now?: Date;
     createClient?: typeof createServerSupabaseClient;
+    signal?: AbortSignal;
   } = {},
 ): Promise<OfficialDailyEditionChoicePage | null> {
   if (!isOfficialDailyEditionChooserVisible(options.environment)) return null;
@@ -83,6 +84,6 @@ export async function readCurrentOfficialDailyEditionChoice(
       ...(after === undefined ? {} : { afterEditionNumber: after }),
       pageSize: 30,
     },
-    now,
+    now, options.signal,
   );
 }

@@ -126,6 +126,7 @@ export async function listPrivateOfficialDailyEditionsByDate(
   client: SupabaseClient,
   input: CatalogQuery,
   now: Date = new Date(),
+  signal?: AbortSignal,
 ): Promise<OfficialDailyCatalogPage> {
   const query = parseQuery(input);
   if (query.puzzleDate > getPacificDailyDateString(now)) {
@@ -140,6 +141,7 @@ export async function listPrivateOfficialDailyEditionsByDate(
       .gte('edition_number', 2)
       .order('edition_number', { ascending: true });
     if (after !== undefined) builder = builder.gt('edition_number', after);
+    if (signal) builder = builder.abortSignal(signal);
     const { data, error } = await builder.limit(query.pageSize + 1);
     if (error !== null || !Array.isArray(data) || data.length > query.pageSize + 1) {
       throw new OfficialDailyCatalogError('unavailable');
@@ -171,6 +173,7 @@ export async function listPrivateOfficialDailyArchivePage(
   input: Readonly<{ after?: ArchiveCursor; pageSize?: number }> = {},
   now: Date = new Date(),
   discover?: DiscoverCatalogFilter,
+  signal?: AbortSignal,
 ): Promise<{ dates: ArchiveEditionGroup[]; nextCursor: ArchiveCursor | null }> {
   const today = getPacificDailyDateString(now);
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw new OfficialDailyCatalogError('invalid');
@@ -201,6 +204,7 @@ export async function listPrivateOfficialDailyArchivePage(
       // Both interpolated values passed strict calendar/integer validation above.
       query = query.or(`puzzle_date.${ascending ? 'gt' : 'lt'}.${after.puzzleDate},and(puzzle_date.eq.${after.puzzleDate},edition_number.gt.${after.editionNumber})`);
     }
+    if (signal) query = query.abortSignal(signal);
     const { data, error } = await query.limit(pageSize + 1);
     if (error !== null || !Array.isArray(data) || data.length > pageSize + 1) throw new OfficialDailyCatalogError('unavailable');
     const dates: ArchiveEditionGroup[] = [];
