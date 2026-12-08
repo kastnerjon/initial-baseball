@@ -103,12 +103,12 @@ async function testSimulatedCutovers({ session, today, tomorrow, day, clues }) {
     const read = async () => JSON.parse(await rollover.run(
       `select public.read_authoritative_original_primary('${tomorrow}');`));
     await move(tomorrow, "- interval '1 second'");
-    await rollover.run(`do $ begin
+    await rollover.run(`do $clock_check$ begin
       perform public.read_authoritative_original_primary('${tomorrow}');
       raise exception 'Future puzzle unexpectedly readable';
     exception when invalid_parameter_value then
       if sqlerrm <> 'Primary date not released' then raise; end if;
-    end $;`);
+    end $clock_check$;`);
     const fixture = JSON.parse(await rollover.run(`select to_jsonb(e)
       from public.daily_editorial_puzzles e where puzzle_date = '${tomorrow}';`));
     const id = 'daily-' + tomorrow + '-editorial-12345678';
