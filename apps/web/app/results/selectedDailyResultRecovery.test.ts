@@ -19,7 +19,8 @@ describe('exact selected Daily scorecard recovery', () => {
     const deps = dependencies();
     expect(matchesDailyResultSelection(game, selection)).toBe(true);
     expect(await retrySelectedDailyResult(history({ ...game, puzzleId: 'sibling' }, game), selection, deps)).toBe(true);
-    expect(deps.submit).toHaveBeenCalledExactlyOnceWith({
+    expect(deps.submit).toHaveBeenCalledTimes(1);
+    expect(deps.submit).toHaveBeenCalledWith({
       puzzle: { id: selection.puzzleId, puzzleDate: selection.puzzleDate, puzzleNumber: selection.puzzleNumber },
       rulesetVersion: 'points-v4', completedAtBats: [],
     }, { allowCreate: false });
