@@ -67,5 +67,67 @@ export async function testAutomaticPrimaryRelease({q, session, waitBlocked}) {
   service("update public.daily_editorial_puzzles set status='archived',revision=revision+1,archived_at=now(),archived_by='qa' where puzzle_date='"+today+"'");
   assert.deepEqual(read(today).receipt,sealed.receipt);
   a.close(); b.close();
+  await testSimulatedCutovers({ session, today, tomorrow, day, clues });
   console.log('Automatic primary release native proof PASS: disabled/mismatch, roles, deferred activation race, stale/future denial, rollback, concurrent retry and receipt.');
+}
+
+// Rebind clock reads only inside a rolled-back transaction in the fresh native
+// test database. The installed migration and every hosted clock stay untouched.
+async function testSimulatedCutovers({ session, today, tomorrow, day, clues }) {
+  const rollover = session('simulated-primary-cutovers');
+  try {
+    await rollover.run(`begin;
+      do $$
+      declare definition text;
+      begin
+        for definition in
+          select pg_get_functiondef(p.oid)
+          from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+          where n.nspname = 'public' and p.proname in (
+            'guard_original_primary_snapshot', 'guard_sealed_original_primary_editorial',
+            'guard_original_primary_date', 'read_authoritative_original_primary',
+            'guard_forward_primary_release_write', 'release_original_primary'
+          )
+        loop
+          execute replace(definition, 'clock_timestamp()',
+            'current_setting(''initial_baseball_test.clock'')::timestamptz');
+        end loop;
+      end $$;
+      set local role service_role;`);
+    // Derive midnight in PostgreSQL so changes in Pacific UTC offset need no
+    // fixture adjustments. Advance the effective time without sleeping.
+    const move = (date, offset) => rollover.run(`select set_config(
+      'initial_baseball_test.clock',
+      ((date '${date}'::timestamp at time zone 'America/Los_Angeles') ${offset})::text,
+      true);`);
+    const read = async () => JSON.parse(await rollover.run(
+      `select public.read_authoritative_original_primary('${tomorrow}');`));
+    await move(tomorrow, "- interval '1 second'");
+    await rollover.run(`do $clock_check$ begin
+      perform public.read_authoritative_original_primary('${tomorrow}');
+      raise exception 'Future puzzle unexpectedly readable';
+    exception when invalid_parameter_value then
+      if sqlerrm <> 'Primary date not released' then raise; end if;
+    end $clock_check$;`);
+    const fixture = JSON.parse(await rollover.run(`select to_jsonb(e)
+      from public.daily_editorial_puzzles e where puzzle_date = '${tomorrow}';`));
+    const id = 'daily-' + tomorrow + '-editorial-12345678';
+    const release = `select public.release_original_primary('${tomorrow}',
+      ${fixture.puzzle_number},'${id}',${fixture.revision},'${clues}','${today}');`;
+    assert.equal(await rollover.run(release), 'conflict');
+
+    await move(tomorrow, "+ interval '1 second'");
+    assert.equal(await rollover.run(release), 'created');
+    const released = await read();
+    assert.equal(released.receipt.puzzle_id, id);
+    assert.deepEqual(released.receipt.clue_snapshot, JSON.parse(clues));
+    assert.equal(released.editorial.sealed_snapshot_date, tomorrow);
+
+    await move(day(2), "+ interval '1 second'");
+    assert.deepEqual((await read()).receipt, released.receipt);
+    await rollover.run('rollback;');
+    console.log('Simulated Pacific cutovers PASS: future release denied, exact release admitted, original receipt and clues retained the following day.');
+  } finally {
+    rollover.close();
+  }
 }
