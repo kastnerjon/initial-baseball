@@ -3,13 +3,17 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocked = vi.hoisted(() => ({
-  bootstrap: vi.fn(), authoritative: vi.fn(), replay: vi.fn(), connection: vi.fn(),
+  bootstrap: vi.fn(), authoritative: vi.fn(), replay: vi.fn(), connection: vi.fn(), chooser: vi.fn(), selector: vi.fn(), archive: vi.fn(), today: '2026-12-06',
 }));
 vi.mock('next/server', () => ({ connection: mocked.connection }));
+vi.mock('next/navigation', () => ({ notFound: () => { throw new Error('not-found'); }, redirect: (path: string) => { throw new Error('redirect:' + path); } }));
+vi.mock('../getPacificDailyDateString', () => ({ getPacificDailyDateString: () => mocked.today }));
+vi.mock('../serverOfficialDailyEditionChoice', () => ({ isOfficialDailyEditionChooserVisible: mocked.chooser }));
+vi.mock('../serverOfficialDateLineupSelector', () => ({ readOfficialDateLineupSelector: mocked.selector }));
 vi.mock('../originalPrimaryReadAvailability', () => ({
   isAuthoritativeOriginalPrimaryReadEnabled: mocked.authoritative,
 }));
-vi.mock('../serverOfficialDailyArchiveSection', () => ({ isOriginalPrimaryArchiveReplayVisible: mocked.replay }));
+vi.mock('../serverOfficialDailyArchiveSection', () => ({ isOriginalPrimaryArchiveReplayVisible: mocked.replay, isOfficialDailyArchiveVisible: mocked.archive }));
 vi.mock('../serverCanonicalRuntime', () => ({
   dailyRuntime: { getBootstrap: mocked.bootstrap },
 }));
@@ -37,6 +41,9 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocked.authoritative.mockReturnValue(false);
   mocked.replay.mockReturnValue(false);
+  mocked.chooser.mockReturnValue(false);
+  mocked.archive.mockReturnValue(false); mocked.today = '2026-12-06';
+  mocked.selector.mockResolvedValue(null);
   mocked.connection.mockResolvedValue(undefined);
   mocked.bootstrap.mockImplementation(async (date, rulesetVersion) => ({
     puzzle: { id: 'legacy-primary', puzzleDate: date, puzzleNumber: 194 },
@@ -48,7 +55,8 @@ describe('Daily mode edition navigation', () => {
   it('keeps the primary gameplay and hides unlaunched chooser navigation', async () => {
     const html = renderToStaticMarkup(await DailyModePage({ rulesetVersion: 'points-v4' }));
     expect(html).toContain('primary-game');
-    expect(html).toContain('<h1>Daily #194</h1>');
+    expect(html).toContain('<h1><time dateTime="2026-12-06">12/6</time></h1>');
+    expect(html).not.toContain('<footer');
     expect(html).not.toContain('daily-brand-lockup');
     expect(html).not.toContain('All today’s lineups');
     expect(mocked.connection).not.toHaveBeenCalled();
@@ -56,13 +64,26 @@ describe('Daily mode edition navigation', () => {
   it('uses one non-clickable puzzle heading and no redundant lineup link', async () => {
     const html = renderToStaticMarkup(await DailyModePage({ rulesetVersion: 'points-v4' }));
     expect(html).toContain('daily-masthead daily-masthead-compact');
-    expect(html).toContain('<h1>Daily #194</h1>');
+    expect(html).toContain('<h1><time dateTime="2026-12-06">12/6</time></h1>');
+    expect(html).not.toContain('<footer');
     expect(html).not.toContain('href="/daily/editions"');
     expect(html).not.toContain('All today’s lineups');
     const classic = renderToStaticMarkup(await DailyModePage({ rulesetVersion: 'classic-inning-v1' }));
     expect(classic).toContain('<h1>Classic Inning #194</h1>');
     expect(classic).toContain('primary-game');
+    expect(classic).toContain('<footer');
     expect(mocked.connection).not.toHaveBeenCalled();
+  });
+  it('reads bounded selector metadata only when enabled and preserves the game', async () => {
+    mocked.chooser.mockReturnValue(true);
+    mocked.selector.mockResolvedValue({ puzzleDate: '2026-12-06', choices: [{ kind: 'named',
+      puzzleId: 'daily-ed-v1-907f33db-c38f-43c3-8e6b-a3aaf19bbd08', puzzleNumber: 224, title: 'Retro',
+      href: '/daily/editions/daily-ed-v1-907f33db-c38f-43c3-8e6b-a3aaf19bbd08?date=2026-12-06' }], moreHref: null });
+    const html = renderToStaticMarkup(await DailyModePage({ rulesetVersion: 'points-v4' }));
+    expect(html).toContain('Switch lineups for 2026-12-06');
+    expect(html).toContain('Retro'); expect(html).toContain('primary-game');
+    expect(mocked.connection).toHaveBeenCalledOnce();
+    expect(mocked.selector).toHaveBeenCalledWith('2026-12-06');
   });
   it('uses the permanent share only for a verified primary under the release gates', async () => {
     mocked.authoritative.mockReturnValue(true);
@@ -94,4 +115,24 @@ describe('Daily mode edition navigation', () => {
       }
     },
   );
+});
+
+it('dated main renders today normally, and resolves an elapsed date only through its verified receipt', async () => {
+  const date = '2026-12-06';
+  expect(renderToStaticMarkup(await DailyModePage({ rulesetVersion: 'points-v4', requestedDate: date }))).toContain('primary-game');
+  mocked.today = '2026-12-07'; mocked.archive.mockReturnValue(true);
+  const puzzleId = 'daily-2026-12-06-editorial-12345678';
+  mocked.selector.mockResolvedValue({ puzzleDate: date, choices: [{ kind: 'main', puzzleId }] });
+  await expect(DailyModePage({ rulesetVersion: 'points-v4', requestedDate: date })).rejects.toThrow('redirect:/archive/original/'+date+'/'+puzzleId);
+  mocked.selector.mockResolvedValue(null);
+  await expect(DailyModePage({ rulesetVersion: 'points-v4', requestedDate: date })).rejects.toThrow('redirect:/archive?date='+date);
+  await expect(DailyModePage({ rulesetVersion: 'points-v4', requestedDate: '2026-12-08' })).rejects.toThrow('not-found');
+});
+it('does not render a different main if midnight crosses during bootstrap', async () => {
+  mocked.archive.mockReturnValue(true);
+  mocked.bootstrap.mockImplementationOnce(async () => {
+    mocked.today = '2026-12-07';
+    return { puzzle: { id: 'new-day', puzzleDate: mocked.today, puzzleNumber: 225 }, rulesetVersion: 'points-v4' };
+  });
+  await expect(DailyModePage({ rulesetVersion: 'points-v4', requestedDate: '2026-12-06' })).rejects.toThrow('redirect:/archive?date=2026-12-06');
 });

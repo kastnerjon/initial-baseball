@@ -45,7 +45,7 @@ describe('Daily edition choice page', () => {
     const html = renderToStaticMarkup(await ChoicePage(args({
       afterEdition: '1', cursorDate: '2026-11-06', utm_campaign: 'x',
     })));
-    expect(html).toContain('class="lineup-card lineup-card-primary" href="/"');
+    expect(html).toContain('class="lineup-card lineup-card-primary" href="/daily/main/2026-11-06"');
     expect(html).toContain('Practice · no competitive score');
     expect(html).toContain('Modern');
     expect(html).toContain('70s/80s/90s');

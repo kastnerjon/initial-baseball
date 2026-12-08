@@ -13,6 +13,8 @@ import {
 import { CompetitiveDailyGame } from '../../../components/CompetitiveDailyGame';
 import { DailyInningGame } from '../../../components/DailyInningGame';
 import { DailyHowToDialog } from '../../../components/DailyHowToDialog';
+import { OfficialDateHeading } from '../../../components/OfficialDateHeading';
+import { readOfficialDateLineupSelector } from '../../../serverOfficialDateLineupSelector';
 import { getDailyHowToContent } from '../../../dailyHowTo';
 
 export const dynamic = 'force-dynamic';
@@ -60,14 +62,13 @@ export default async function OfficialDailyPracticePage({
     }
   }
   const ruleset = bootstrap?.rulesetVersion ?? 'points-v4';
+  const selector = await readOfficialDateLineupSelector(date);
   return (
     <main className="page-shell">
       <section className="daily-card">
         <header className="daily-masthead daily-masthead-compact">
-          <div className="compact-puzzle-identity">
-            <h1>{title}</h1>
-            <p className="compact-puzzle-meta">{date}{competitive ? '' : ' · Practice — scores are not submitted'}</p>
-          </div>
+          <OfficialDateHeading puzzleDate={date} current={{ kind: 'named', puzzleId, title }}
+            selector={selector} practice={!competitive} />
           <DailyHowToDialog
             key={`${puzzleId}:${ruleset}`}
             content={getDailyHowToContent(ruleset)}

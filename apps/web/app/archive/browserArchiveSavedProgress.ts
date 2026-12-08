@@ -4,7 +4,8 @@ import { getDailyModeStorageKey } from '../dailyModeStorage';
 import type { IssuedArchiveListEntry } from './ArchiveLocalResults';
 
 type ReadOnlyStorage = Pick<Storage, 'getItem'>;
-const ARCHIVE_BETA_LENGTH = 9;
+const OFFICIAL_DAILY_LENGTH = 9;
+export type ExactSavedProgressIdentity = Readonly<{ puzzleId: string; puzzleDate: string; puzzleNumber: number }>;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -19,12 +20,18 @@ export function readBrowserArchiveSavedProgress(
   storage: ReadOnlyStorage | null,
   puzzles: readonly IssuedArchiveListEntry[],
 ): ReadonlySet<string> {
+  return readBrowserExactSavedProgress(storage, puzzles.map(({ dailyNumber, puzzleDate }) => ({
+    puzzleId: 'archive-beta-v1-daily-' + dailyNumber, puzzleDate, puzzleNumber: dailyNumber,
+  })));
+}
+
+/** Reuse the exact, display-only save checks for admitted official rows. */
+export function readBrowserExactSavedProgress(storage: ReadOnlyStorage | null,
+  puzzles: readonly ExactSavedProgressIdentity[]): ReadonlySet<string> {
   const found = new Set<string>();
   if (storage === null) return found;
-
-  for (const { dailyNumber, puzzleDate } of puzzles) {
+  for (const { puzzleId, puzzleDate, puzzleNumber: dailyNumber } of puzzles) {
     if (!Number.isSafeInteger(dailyNumber) || dailyNumber < 1) continue;
-    const puzzleId = 'archive-beta-v1-daily-' + dailyNumber;
     const key = getDailyModeStorageKey(puzzleDate, POINTS_V4_DAILY_RULESET_VERSION, puzzleId);
     try {
       const raw = storage.getItem(key);
@@ -35,7 +42,7 @@ export function readBrowserArchiveSavedProgress(
         || saved.puzzleNumber !== dailyNumber
         || !Number.isInteger(saved.currentPitchIndex)
         || (saved.currentPitchIndex as number) < 0
-        || (saved.currentPitchIndex as number) >= ARCHIVE_BETA_LENGTH
+        || (saved.currentPitchIndex as number) >= OFFICIAL_DAILY_LENGTH
         || !isRecord(saved.gameState) || !isRecord(saved.gameState.puzzle)
         || saved.gameState.puzzle.id !== puzzleId
         || saved.gameState.puzzle.puzzleDate !== puzzleDate
@@ -49,7 +56,7 @@ export function readBrowserArchiveSavedProgress(
           || (isRecord(saved.pendingAdvance)
             && Number.isInteger(saved.pendingAdvance.nextPitchIndex)
             && (saved.pendingAdvance.nextPitchIndex as number) >= 1
-            && (saved.pendingAdvance.nextPitchIndex as number) <= ARCHIVE_BETA_LENGTH
+            && (saved.pendingAdvance.nextPitchIndex as number) <= OFFICIAL_DAILY_LENGTH
             && Array.isArray(saved.pendingAdvance.pitchLines)
             && isRecord(saved.pendingAdvance.score)))
         || !isRecord(saved.atBatState)

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
+import { compareDiscoverSlots, discoverMainMatches, discoverPath, discoverTitlePattern, parseDiscoverFilter } from './officialDiscoverQuery';
 import type { LegacyPrimaryPublicationPage } from './serverLegacyPrimaryDailyArchiveCatalog';
 import {
   mergePrivateOfficialDailyArchive, UnifiedDailyArchiveError,
@@ -186,4 +187,63 @@ describe('private primary-plus-secondary Archive cursor merger', () => {
       expect(String(error)).not.toContain('PROVIDER_SECRET_SELECTION');
     }
   });
+});
+
+it('merges current main and named editions into oldest-first global pages without duplication', async () => {
+  const now = new Date('2026-12-07T12:00:00Z');
+  const today = '2026-12-07';
+  const old = '2026-12-06';
+  const sources: UnifiedArchiveSources = {
+    primary: async q => ({ publications: q.afterDate === undefined
+      ? [{ ...primary(old, 224), sealedPrimaryPuzzleId: 'daily-2026-12-06-editorial-12345678' }] : [], nextCursor: null }),
+    secondary: async q => ({ dates: [{ puzzleDate: today, editions: [secondary(today, 225, 2)] }]
+      .filter(() => !q.after || q.after.puzzleDate < today || q.after.editionNumber < 2), nextCursor: null }),
+  };
+  const first = await mergePrivateOfficialDailyArchive(sources, {
+    discover: { order: 'oldest', currentPrimary: true }, pageSize: 2,
+  }, now);
+  expect(first.dates.flatMap(g => g.editions.map(e => e.kind))).toEqual(['sealed-primary', 'current-primary']);
+  const next = await mergePrivateOfficialDailyArchive(sources, {
+    discover: { order: 'oldest', currentPrimary: true }, pageSize: 2, after: first.nextCursor!,
+  }, now);
+  expect(next.dates.flatMap(g => g.editions.map(e => e.kind))).toEqual(['official-secondary']);
+  expect(next.nextCursor).toBeNull();
+});
+
+it('paginates 65 current named editions and the virtual main in a single newest-first list', async () => {
+  const today = '2026-12-07', now = new Date('2026-12-07T12:00:00Z');
+  const editions = Array.from({ length: 65 }, (_, i) => secondary(today, 225, i + 2));
+  const sources: UnifiedArchiveSources = {
+    primary: async () => ({ publications: [], nextCursor: null }),
+    secondary: async q => {
+      const list = editions.filter(x => !q.after || compareDiscoverSlots(x, q.after, 'newest') > 0);
+      const page = list.slice(0, q.pageSize);
+      return { dates: [{ puzzleDate: today, editions: page }],
+        nextCursor: list.length > q.pageSize ? { puzzleDate: today, editionNumber: page.at(-1)!.editionNumber } : null };
+    },
+  };
+  let after: { puzzleDate: string; editionNumber: number } | undefined;
+  const seen: number[] = [];
+  for (let i = 0; i < 4; i++) {
+    const page = await mergePrivateOfficialDailyArchive(sources, {
+      discover: { order: 'newest', currentPrimary: true }, pageSize: 30, ...(after ? { after } : {}),
+    }, now);
+    seen.push(...page.dates.flatMap(g => g.editions.map(x => x.editionNumber)));
+    if (!page.nextCursor) break;
+    after = page.nextCursor;
+  }
+  expect(seen).toEqual(Array.from({ length: 66 }, (_, i) => i + 1));
+});
+
+it('validates search and escapes literal regex operators before query construction', () => {
+  const filter = parseDiscoverFilter({ q: ' Mets (70s)* ', sort: 'oldest', date: '2026-12-06' });
+  expect(filter).toEqual({ title: 'Mets (70s)*', order: 'oldest', date: '2026-12-06' });
+  expect(discoverTitlePattern(filter.title!)).toBe('Mets \\(70s\\)\\*');
+  expect(discoverPath(filter, { puzzleDate: '2026-12-06', editionNumber: 2 }))
+    .toBe('/archive?sort=oldest&q=Mets+%2870s%29*&date=2026-12-06&afterDate=2026-12-06&afterEdition=2');
+  for (const query of [{ q: ['Mets'] }, { q: 'a'.repeat(81) }, { q: 'a\nb' }, { sort: 'random' }, { date: '2026-02-30' }]) {
+    expect(() => parseDiscoverFilter(query)).toThrow();
+  }
+  expect(discoverMainMatches({ order: 'newest', title: 'MAIN' }, '2026-12-06')).toBe(true);
+  expect(discoverMainMatches({ order: 'newest' }, '2026-12-05')).toBe(false);
 });

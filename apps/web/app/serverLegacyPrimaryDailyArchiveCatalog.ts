@@ -5,6 +5,7 @@ import { isOriginalPrimaryPuzzleId } from './originalPrimaryReplayIdentity';
 import { getPacificDailyDateString } from './getPacificDailyDateString';
 import { validIssuanceDate } from './serverOriginalPrimaryStore';
 import { requiredPrimaryStart } from './forwardPrimaryPolicy';
+import { OFFICIAL_DISCOVER_START, type DiscoverFilter } from './officialDiscoverQuery';
 
 // Server metadata only. Never select player selections, clues or actor information.
 const FIELDS = 'id,puzzle_date,puzzle_number,version,lineup_contract_version,status,published_at';
@@ -39,7 +40,7 @@ export class LegacyPrimaryArchiveError extends Error {
 }
 type Query = Readonly<{ afterDate?: string; pageSize?: number }>;
 
-function parseInput(input: Query, today: string): { afterDate?: string; pageSize: number } {
+function parseInput(input: Query, today: string, discover?: DiscoverFilter): { afterDate?: string; pageSize: number } {
   if (input === null || typeof input !== 'object' || Array.isArray(input)
     || Object.keys(input).some(key => key !== 'afterDate' && key !== 'pageSize')) {
     throw new LegacyPrimaryArchiveError('invalid');
@@ -51,7 +52,7 @@ function parseInput(input: Query, today: string): { afterDate?: string; pageSize
   if (input.afterDate !== undefined) {
     try { validateIssuedDailyCalendarDate(input.afterDate); }
     catch { throw new LegacyPrimaryArchiveError('invalid'); }
-    if (input.afterDate >= today) throw new LegacyPrimaryArchiveError('invalid');
+    if (discover ? input.afterDate > today : input.afterDate >= today) throw new LegacyPrimaryArchiveError('invalid');
   }
   return { pageSize, ...(input.afterDate === undefined ? {} : { afterDate: input.afterDate }) };
 }
@@ -122,17 +123,20 @@ export function listPrivateLegacyPrimaryDailyPublications(
   client: SupabaseClient, input?: Query, now?: Date, includeSealed?: false,
 ): Promise<LegacyPrimaryPublicationPage>;
 export function listPrivateLegacyPrimaryDailyPublications(
-  client: SupabaseClient, input: Query, now: Date, includeSealed: true,
+  client: SupabaseClient, input: Query, now: Date, includeSealed: true, discover?: DiscoverFilter, signal?: AbortSignal,
 ): Promise<PrimaryArchivePublicationPage>;
 export async function listPrivateLegacyPrimaryDailyPublications(
   client: SupabaseClient,
   input: Query = {},
   now: Date = new Date(),
   includeSealed = false,
+  discover?: DiscoverFilter,
+  signal?: AbortSignal,
 ): Promise<PrimaryArchivePublicationPage> {
   if (!Number.isFinite(now.getTime())) throw new LegacyPrimaryArchiveError('invalid');
   const today = getPacificDailyDateString(now);
-  const query = parseInput(input, today);
+  const query = parseInput(input, today, discover);
+  if (discover && !includeSealed) throw new LegacyPrimaryArchiveError('invalid');
   try {
     // Old schema remains supported while the cutoff is absent. Active rollout
     // requires the new metadata column; never infer release mode from a timestamp.
@@ -145,18 +149,26 @@ export async function listPrivateLegacyPrimaryDailyPublications(
       : source.eq('status', 'published'))
       .eq('version', 1).eq('lineup_contract_version', 1).lt('puzzle_date', today);
     if (!includeSealed) builder = builder.lte('published_at', now.toISOString());
-    builder = builder.order('puzzle_date', { ascending: false });
-    if (query.afterDate !== undefined) {
-      builder = builder.lt('puzzle_date', query.afterDate);
+    const ascending = discover?.order === 'oldest';
+    if (discover) {
+      builder = builder.gte('puzzle_date', OFFICIAL_DISCOVER_START).not('sealed_snapshot_date', 'is', null);
+      if (discover.date !== undefined) builder = builder.eq('puzzle_date', discover.date);
     }
+    builder = builder.order('puzzle_date', { ascending });
+    if (query.afterDate !== undefined) {
+      builder = ascending ? builder.gt('puzzle_date', query.afterDate) : builder.lt('puzzle_date', query.afterDate);
+    }
+    if (signal) builder = builder.abortSignal(signal);
     const { data, error } = await builder.limit(query.pageSize + 1);
     if (error !== null || !Array.isArray(data) || data.length > query.pageSize + 1) {
       throw new LegacyPrimaryArchiveError('unavailable');
     }
     const rows = data.map(row => parseRow(row, today, now, includeSealed));
-    let previous = query.afterDate ?? today;
+    let previous = query.afterDate;
     for (const row of rows) {
-      if (row.puzzleDate >= previous) throw new LegacyPrimaryArchiveError('unavailable');
+      if ((previous !== undefined && (ascending ? row.puzzleDate <= previous : row.puzzleDate >= previous))
+        || (discover && (row.sealedPrimaryPuzzleId === undefined || row.puzzleDate < OFFICIAL_DISCOVER_START
+          || (discover.date !== undefined && row.puzzleDate !== discover.date)))) throw new LegacyPrimaryArchiveError('unavailable');
       previous = row.puzzleDate;
     }
     const page = rows.slice(0, query.pageSize);
