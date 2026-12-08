@@ -57,7 +57,6 @@ export function ConfirmGiveUp({
       </button>
       {confirming ? (
         <>
-          <span className="give-up-confirmation-question" role="status">Are you sure?</span>
           <button type="button" className="give-up-confirmation-yes"
             onClick={() => {
               const next = transitionGiveUpConfirmation(armed, 'confirm');
