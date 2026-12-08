@@ -463,6 +463,10 @@ A successful operation returns a metadata-only 303 redirect with `private, no-st
 
 Explicit `POST /admin/daily/archive-beta/issue` remains separately authenticated and restricted to the beta start through the current Pacific date. Both operations share the same server-only issuance/read-back composition; neither serializes answer IDs, clues or provider error payloads. Public route renders never issue puzzles.
 
+## Scheduled current-primary release
+
+`POST /admin/daily/original-primary/release` requires the existing Daily ChatOps bearer principal. Send the request without a body or query parameters. The server selects the current Pacific date, returns an inactive status before the configured cutoff, and delegates active release to the authoritative original-primary service. A successful response contains only release status and, when active, the puzzle date. The operation does not run legacy archive backfill.
+
 ## Completed-day archive rollover
 
 `POST /admin/daily/archive-beta/rollover` accepts existing Basic administrator authorization or the existing `DAILY_CHATOPS_TOKEN` Bearer principal. Cross-origin requests are rejected and authorization completes before repository access. No date, lineup, or cutoff is supplied by the caller: the server determines completed Pacific dates from the explicit beta epoch. It returns metadata-only cutoff/created/preserved/remaining counts and sanitized per-date failure categories, with `private, no-store`; complete runs return 200 and incomplete/unavailable runs 503. Missing/incorrect credentials fail closed with 401/503. Publication and immutable copy/read-back are separate writes; failed copies retry against committed publication without another audit revision. Existing copies/timestamps are retained without clue regeneration. Public catalog/gameplay GETs remain read-only. Scheduler activation belongs to the following private-transport migration, not this endpoint release.
