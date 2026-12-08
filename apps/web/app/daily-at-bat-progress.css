@@ -80,7 +80,6 @@
 }
 .daily-gameplay-header .daily-gameplay-help {
   grid-column: 3;
-  white-space: nowrap;
 }
 .daily-gameplay-progress:empty {
   display: none;
