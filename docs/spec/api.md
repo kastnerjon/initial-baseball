@@ -465,7 +465,7 @@ Explicit `POST /admin/daily/archive-beta/issue` remains separately authenticated
 
 ## Scheduled current-primary release
 
-`POST /admin/daily/original-primary/release` requires the existing Daily ChatOps bearer principal. Send the request without a body or query parameters. The server selects the current Pacific date, returns an inactive status before the configured cutoff, and delegates active release to the authoritative original-primary service. A successful response contains only release status and, when active, the puzzle date. The operation does not run legacy archive backfill.
+`POST /admin/daily/original-primary/release` requires the dedicated `ORIGINAL_PRIMARY_RELEASE_TOKEN` bearer credential. Send the request without a body or query parameters. The server selects the current Pacific date, returns an inactive status before the configured cutoff, and delegates active release to the authoritative original-primary service. A successful response contains only release status and, when active, the puzzle date. The operation does not run legacy archive backfill.
 
 ## Completed-day archive rollover
 
