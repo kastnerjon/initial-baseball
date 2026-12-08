@@ -1,7 +1,7 @@
 'use client';
 
 import { useCompletedEditionHistory } from '../useCompletedEditionHistory';
-import { useEffect, useMemo, useRef, useState, type JSX } from 'react';
+import { useEffect, useMemo, useRef, useState, type JSX, type ReactNode } from 'react';
 import { formatDailyShareText, type PlayerSearchResult } from '@initial-baseball/engine';
 import {
   POINTS_V4_DAILY_RULESET_VERSION,
@@ -38,6 +38,7 @@ import {
 import { createDailyNineCompletedComparisonInput, useDailyNineCompletedComparison } from '../useDailyNineCompletedComparison';
 import { useDailyNineScorecardComparisons } from '../useDailyNineScorecardComparisons';
 import { AtBatCard } from './AtBatCard';
+import { DailyGameplayHeader, type DailyGameplayHeaderContent } from './DailyGameplayHeader';
 import { AtBatProgressTracker } from './AtBatProgressTracker';
 import { DailyScorebug } from './DailyScorebug';
 import { DailyLocalRecovery, GameCompleteView } from './GameCompleteView';
@@ -48,6 +49,7 @@ import { PitchResultList } from './PitchResultList';
 import { isArchiveDailyPuzzleId } from '../dailyModeStorage';
 import { isSecondaryOfficialDailyEditionId } from '../dailyGameplayPersistenceAuthority';
 type DailyInningGameProps = {
+  header?: DailyGameplayHeaderContent;
   puzzle: DailyPublicPuzzle;
   rulesetVersion: DailyBootstrapRulesetVersion;
   initialProgressionToken: string;
@@ -59,6 +61,7 @@ type DailyInningGameProps = {
   onCompetitiveActionFailure?: () => void;
 };
 export function DailyInningGame({
+  header,
   puzzle,
   rulesetVersion,
   initialProgressionToken,
@@ -181,7 +184,7 @@ export function DailyInningGame({
   if (gameplayPersistence.access === 'checking'
     || gameplayPersistence.access === 'follower'
     || gameplayPersistence.access === 'blocked') {
-    return <DailyGameplayOwnershipMessage access={gameplayPersistence.access} />;
+    return withHeader(<DailyGameplayOwnershipMessage access={gameplayPersistence.access} />);
   }
   if (shareResult !== null) {
     const completedInningScoreboard = isDailyPointsRulesetVersion(gameState.rulesetVersion) && !performanceLayout
@@ -195,7 +198,7 @@ export function DailyInningGame({
           completedComparison: completedComparison.state,
         })
       : undefined;
-    return (
+    return withHeader(
       <GameCompleteView
         practiceOnly={editionPractice}
         scorecardAnswers={scorecardAnswers}
@@ -214,7 +217,7 @@ export function DailyInningGame({
     );
   }
   if (isRestoringActiveHints) {
-    return (
+    return withHeader(
       <div className="game-shell">
         <section className="at-bat-card" aria-live="polite">
           <p>{bundlePending ? 'Restoring today’s at-bat…' : requestError ?? 'The saved at-bat could not be restored.'}</p>
@@ -228,7 +231,7 @@ export function DailyInningGame({
     );
   }
   if (currentPitch === null || (hintBundle === null && pendingAdvance === null)) {
-    return <div className="game-shell" />;
+    return withHeader(<div className="game-shell" />);
   }
   const activePitch = currentPitch;
   const displayedPoints = pendingAdvance?.points ?? gameState.points;
@@ -248,10 +251,12 @@ export function DailyInningGame({
     ? null
     : pendingAdvance.points.points - gameState.points.points;
 
-  return (
+  const progress = gameState.rulesetVersion === POINTS_V4_DAILY_RULESET_VERSION
+    ? <AtBatProgressTracker currentAtBat={activePitch.pitchNumber} completedAtBats={displayedCompletedAtBats.map(atBat => atBat.pitchNumber)} />
+    : null;
+  return withHeader(
     <div className="game-shell">
-      {gameState.rulesetVersion === POINTS_V4_DAILY_RULESET_VERSION &&
-        <AtBatProgressTracker currentAtBat={activePitch.pitchNumber} completedAtBats={displayedCompletedAtBats.map(atBat => atBat.pitchNumber)} />}
+      {!header && progress}
       {performanceLayout ? null : inningScoreboard === null ? (
         <DailyScorebug
           currentAtBat={activePitch.pitchNumber}
@@ -323,8 +328,13 @@ export function DailyInningGame({
       ) : null}
       {(competitive || primaryLeaderboard) && <ActiveDailyNineLeaderboard key={puzzle.id} puzzle={puzzle} officialEdition={competitive} />}
       {!competitive && <DailyLocalRecovery onReset={handleResetToday} />}
-    </div>
+    </div>,
+    progress,
   );
+
+  function withHeader(content: JSX.Element, progress?: ReactNode): JSX.Element {
+    return header ? <><DailyGameplayHeader {...header} progress={progress} />{content}</> : content;
+  }
 
   async function handleSubmit(): Promise<void> {
     if (atBatState.selectedPlayerId === null) return;

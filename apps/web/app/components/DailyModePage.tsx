@@ -1,7 +1,7 @@
 import React, { type JSX } from 'react';
 import { connection } from 'next/server';
 import { notFound, redirect } from 'next/navigation';
-import { discoverPath } from '../officialDiscoverQuery';
+import { discoverPath, MAIN_LINEUP_TITLE } from '../officialDiscoverQuery';
 import { CLASSIC_DAILY_RULESET_VERSION } from '@initial-baseball/shared';
 import type { DailyBootstrapRulesetVersion } from '../dailyRuntimeContracts';
 import { isClassicInningEnabled } from '../gameAvailability';
@@ -53,25 +53,26 @@ export async function DailyModePage({ rulesetVersion, requestedDate }: DailyMode
     ? originalPrimaryReplayPath(puzzleDate, id) : undefined;
   const selector = mode.path === '/' && chooser ? await readOfficialDateLineupSelector(puzzleDate) : null;
 
+  const header = {
+    identity: mode.path === '/' ? <OfficialDateHeading puzzleDate={puzzleDate}
+      current={{ kind: 'main', puzzleId: id, title: MAIN_LINEUP_TITLE }} selector={selector} />
+      : <h1>Classic Inning #{bootstrap.puzzle.puzzleNumber}</h1>,
+    howTo: <DailyHowToDialog
+      key={`${bootstrap.puzzle.id}:${bootstrap.rulesetVersion}`}
+      content={howTo}
+    />,
+  };
+
   return (
     <main className="page-shell">
       <section className="daily-card">
-        <header className="daily-masthead daily-masthead-compact">
-          {mode.path === '/' ? <OfficialDateHeading puzzleDate={puzzleDate}
-            current={{ kind: 'main', puzzleId: id, title: 'Main lineup' }} selector={selector} />
-            : <h1>Classic Inning #{bootstrap.puzzle.puzzleNumber}</h1>}
-          <DailyHowToDialog
-            key={`${bootstrap.puzzle.id}:${bootstrap.rulesetVersion}`}
-            content={howTo}
-          />
-        </header>
 
         <DailyModeNavigation
           currentPath={mode.path}
           classicInningEnabled={isClassicInningEnabled()}
         />
         {exactPath && <OriginalPrimaryReplayHistoryMarker puzzleDate={puzzleDate} puzzleId={id} />}
-        <DailyInningGame
+        <DailyInningGame header={header}
           {...(exactPath === undefined ? {} : { archivePath: exactPath })}
           puzzle={bootstrap.puzzle}
           rulesetVersion={bootstrap.rulesetVersion}

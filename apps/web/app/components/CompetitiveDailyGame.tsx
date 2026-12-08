@@ -9,12 +9,13 @@ import { createCompletedDailyShareResult } from '../dailyCompletedShareResult';
 import { createDailyScorecardPoints } from '../dailyScorecard';
 import { restoreCompetitiveHintSafely } from '../competitiveDailyLocalHint';
 import { getBrowserDailyAtBatLockPort } from '../dailyAtBatOwnershipCoordinator';
+import { DailyGameplayHeader, type DailyGameplayHeaderContent } from './DailyGameplayHeader';
 import { DailyInningGame } from './DailyInningGame';
 import { GameCompleteView } from './GameCompleteView';
 import { createDailyNineCompletedComparisonInput, useDailyNineCompletedComparison } from '../useDailyNineCompletedComparison';
 import { useDailyNineScorecardComparisons } from '../useDailyNineScorecardComparisons';
 
-export function CompetitiveDailyGame({ puzzleId, date, title }: { puzzleId: string; date: string; title?: string }): JSX.Element {
+export function CompetitiveDailyGame({ puzzleId, date, title, header }: { puzzleId: string; date: string; title?: string; header?: DailyGameplayHeaderContent }): JSX.Element {
   const [card, setCard] = useState<ReturnType<typeof restoreCompetitiveScorecard> | null>(null);
   const [localBootstrap, setLocalBootstrap] = useState<ReturnType<typeof restoreCompetitiveHintSafely> | null>(null);
   const [retry, setRetry] = useState(0);
@@ -50,14 +51,14 @@ export function CompetitiveDailyGame({ puzzleId, date, title }: { puzzleId: stri
     return () => { closed = true; controller.abort(); release(); };
   }, [puzzleId, date, retry]);
   useCompletedEditionHistory(title, card?.status === 'completed' ? card.gameState : null);
-  if (!card) return <section aria-live="polite"><p>{message}</p>
-    {message !== 'Opening your scorecard…' && <button onClick={() => setRetry(value => value + 1)}>Reload scorecard</button>}</section>;
+  if (!card) return <>{header && <DailyGameplayHeader {...header} />}<section aria-live="polite"><p>{message}</p>
+    {message !== 'Opening your scorecard…' && <button onClick={() => setRetry(value => value + 1)}>Reload scorecard</button>}</section></>;
   const path = '/daily/editions/' + puzzleId + '?date=' + date;
   if (card.status === 'completed') {
-    return <CompletedCompetitiveDailyGame key={puzzleId} card={card} path={path} />;
+    return <>{header && <DailyGameplayHeader {...header} />}<CompletedCompetitiveDailyGame key={puzzleId} card={card} path={path} /></>;
   }
   const bootstrap = localBootstrap ?? card.bootstrap;
-  return <DailyInningGame editionTitle={title} competitiveCard={card} puzzle={card.bootstrap.puzzle}
+  return <DailyInningGame {...(header ? { header } : {})} editionTitle={title} competitiveCard={card} puzzle={card.bootstrap.puzzle}
     rulesetVersion={card.bootstrap.rulesetVersion} initialProgressionToken={bootstrap.progressionToken}
     initialHintBundle={bootstrap.hintBundle} archivePath={path}
     onCompetitiveActionFailure={() => {

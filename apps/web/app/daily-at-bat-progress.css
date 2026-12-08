@@ -72,3 +72,34 @@
     border-width: 1.5px;
   }
 }
+
+.daily-gameplay-header {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  column-gap: clamp(14px, 3vw, 32px);
+}
+.daily-gameplay-header .daily-gameplay-help {
+  grid-column: 3;
+  white-space: nowrap;
+}
+.daily-gameplay-progress .at-bat-progress {
+  padding: 0;
+}
+.daily-gameplay-progress .at-bat-progress-circle {
+  width: clamp(24px, 3.5vw, 42px);
+  height: clamp(24px, 3.5vw, 42px);
+}
+@media (max-width: 640px) {
+  .daily-gameplay-header {
+    grid-template-columns: minmax(0, 1fr) auto;
+    row-gap: 10px;
+  }
+  .daily-gameplay-header .daily-gameplay-help {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .daily-gameplay-progress {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
