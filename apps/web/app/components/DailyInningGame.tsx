@@ -2,7 +2,6 @@
 
 import { useCompletedEditionHistory } from '../useCompletedEditionHistory';
 import { useEffect, useMemo, useRef, useState, type JSX } from 'react';
-import { createPortal } from 'react-dom';
 import { formatDailyShareText, type PlayerSearchResult } from '@initial-baseball/engine';
 import {
   POINTS_V4_DAILY_RULESET_VERSION,
@@ -39,10 +38,10 @@ import {
 import { createDailyNineCompletedComparisonInput, useDailyNineCompletedComparison } from '../useDailyNineCompletedComparison';
 import { useDailyNineScorecardComparisons } from '../useDailyNineScorecardComparisons';
 import { AtBatCard } from './AtBatCard';
-import { DailyGameplayHeader, type DailyGameplayHeaderContent } from './DailyGameplayHeader';
+import { DailyGameplayHeader, renderDailyHeaderProgress, type DailyGameplayHeaderContent } from './DailyGameplayHeader';
 import { AtBatProgressTracker } from './AtBatProgressTracker';
 import { DailyScorebug } from './DailyScorebug';
-import { DailyLocalRecovery, GameCompleteView } from './GameCompleteView';
+import { DailyActiveHintsRecovery, DailyLocalRecovery, GameCompleteView } from './GameCompleteView';
 import { ActiveDailyNineLeaderboard } from './DailyNineLeaderboard';
 import { DailyGameplayOwnershipMessage } from './DailyGameplayOwnershipMessage';
 import { InningScoreboard } from './InningScoreboard';
@@ -174,8 +173,7 @@ export function DailyInningGame({
     savedGameRestoreController.invalidate();
   }, [savedGameRestoreController]);
   const performanceLayout = isYourNineEnabled(gameState.rulesetVersion);
-  const isPuzzleComplete = currentPitchIndex >= puzzle.pitches.length;
-  const isGameComplete = gameState.points.completed || gameState.score.completed || isPuzzleComplete;
+  const isGameComplete = gameState.points.completed || gameState.score.completed || currentPitchIndex >= puzzle.pitches.length;
   const requestPending = resolutionRequests.pendingAction !== null;
   const isRestoringActiveHints = hasLoadedSavedState && hintBundle === null
     && pendingAdvance === null && !isGameComplete;
@@ -220,18 +218,7 @@ export function DailyInningGame({
     );
   }
   if (isRestoringActiveHints) {
-    return withHeader(
-      <div className="game-shell">
-        <section className="at-bat-card" aria-live="polite">
-          <p>{bundlePending ? 'Restoring today’s at-bat…' : requestError ?? 'The saved at-bat could not be restored.'}</p>
-          {!bundlePending ? (
-            <button type="button" className="button-secondary" onClick={handleResetToday}>
-              Reset today’s game
-            </button>
-          ) : null}
-        </section>
-      </div>
-    );
+    return withHeader(<DailyActiveHintsRecovery pending={bundlePending} error={requestError} onReset={handleResetToday} />);
   }
   if (currentPitch === null || (hintBundle === null && pendingAdvance === null)) {
     return withHeader(<div className="game-shell" />);
@@ -257,15 +244,10 @@ export function DailyInningGame({
   const progress = gameState.rulesetVersion === POINTS_V4_DAILY_RULESET_VERSION
     ? <AtBatProgressTracker currentAtBat={activePitch.pitchNumber} completedAtBats={displayedCompletedAtBats.map(atBat => atBat.pitchNumber)} />
     : null;
-  // React portals render as elements, but the web JSX and react-dom declarations
-  // resolve different React type instances in this workspace.
-  const headerProgress = progress && headerProgressTarget
-    ? createPortal(progress, headerProgressTarget) as JSX.Element
-    : null;
   return withHeader(
     <div className="game-shell">
       {!header && headerProgressTarget === undefined && progress}
-      {headerProgress}
+      {renderDailyHeaderProgress(progress, headerProgressTarget)}
       {performanceLayout ? null : inningScoreboard === null ? (
         <DailyScorebug
           currentAtBat={activePitch.pitchNumber}
