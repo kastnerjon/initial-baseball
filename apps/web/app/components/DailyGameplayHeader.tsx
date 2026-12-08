@@ -1,4 +1,4 @@
-import type { JSX, Ref } from 'react';
+import type { JSX } from 'react';
 
 export type DailyGameplayHeaderContent = {
   identity: JSX.Element;
@@ -7,7 +7,7 @@ export type DailyGameplayHeaderContent = {
 
 export function DailyGameplayHeader({ identity, howTo, progress, progressRef }: DailyGameplayHeaderContent & {
   progress?: JSX.Element | null;
-  progressRef?: Ref<HTMLDivElement>;
+  progressRef?: (target: HTMLDivElement | null) => void;
 }): JSX.Element {
   return <header className="daily-masthead daily-masthead-compact daily-gameplay-header">
     <div className="daily-gameplay-identity">{identity}</div>

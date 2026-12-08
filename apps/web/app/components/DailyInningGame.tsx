@@ -257,10 +257,15 @@ export function DailyInningGame({
   const progress = gameState.rulesetVersion === POINTS_V4_DAILY_RULESET_VERSION
     ? <AtBatProgressTracker currentAtBat={activePitch.pitchNumber} completedAtBats={displayedCompletedAtBats.map(atBat => atBat.pitchNumber)} />
     : null;
+  // React portals render as elements, but the web JSX and react-dom declarations
+  // resolve different React type instances in this workspace.
+  const headerProgress = progress && headerProgressTarget
+    ? createPortal(progress, headerProgressTarget) as JSX.Element
+    : null;
   return withHeader(
     <div className="game-shell">
       {!header && headerProgressTarget === undefined && progress}
-      {progress && headerProgressTarget && createPortal(progress, headerProgressTarget)}
+      {headerProgress}
       {performanceLayout ? null : inningScoreboard === null ? (
         <DailyScorebug
           currentAtBat={activePitch.pitchNumber}
@@ -336,7 +341,7 @@ export function DailyInningGame({
     progress,
   );
 
-  function withHeader(content: JSX.Element, progress?: JSX.Element | null): JSX.Element {
+  function withHeader(content: JSX.Element, progress: JSX.Element | null = null): JSX.Element {
     return header ? <><DailyGameplayHeader {...header} progress={progress} />{content}</> : content;
   }
 
