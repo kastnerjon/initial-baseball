@@ -6,6 +6,9 @@ import {
 } from '../browserCompletedGameHistory';
 import { isOriginalPrimaryPuzzleId, originalPrimaryReplayPath } from '../originalPrimaryReplayIdentity';
 import { readDailyResultSelection, type DailyResultSelection } from '../dailyResultNavigation';
+import { submitCompletedDailyResultIfNeeded } from '../dailyCompletedResultClient';
+import { isDailyResultCollectionEnabled } from '../dailyGameplayPersistenceAuthority';
+import { matchesDailyResultSelection, retrySelectedDailyResult } from './selectedDailyResultRecovery';
 import { RESULTS_PAGE_SIZE, resultComparisonKey, useResultPercentiles } from './resultPercentiles';
 
 export function ResultsView({ originalPrimaryReplayEnabled = false }: { originalPrimaryReplayEnabled?: boolean } = {}): JSX.Element {
@@ -13,14 +16,27 @@ export function ResultsView({ originalPrimaryReplayEnabled = false }: { original
   const [archivePuzzleId, setArchivePuzzleId] = useState<string | null>(null);
   const [dailySelection, setDailySelection] = useState<DailyResultSelection | null>(null);
   useEffect(() => {
-    try { setHistory(readBrowserCompletedGameHistory(globalThis.localStorage)); }
-    catch { setHistory({ status: 'unavailable' }); }
+    let active = true;
+    function readHistory(): BrowserCompletedGameHistory {
+      try { return readBrowserCompletedGameHistory(globalThis.localStorage); }
+      catch { return { status: 'unavailable' }; }
+    }
+    const localHistory = readHistory();
+    setHistory(localHistory);
     const query = new URLSearchParams((globalThis as { location?: { search?: string } }).location?.search ?? '');
     const requested = query.get('archivePuzzleId');
-    setDailySelection(readDailyResultSelection(query));
+    const selection = readDailyResultSelection(query);
+    setDailySelection(selection);
+    // Render retained results immediately; retry only the existing exact primary submission.
+    void retrySelectedDailyResult(localHistory, selection, {
+      submit: submitCompletedDailyResultIfNeeded, eligible: isDailyResultCollectionEnabled,
+    }).then(attempted => {
+      if (active && attempted) setHistory(readHistory());
+    }).catch(() => { /* Keep the retained scorecard available on delivery failure. */ });
     if (requested !== null && /^archive-beta-v1-daily-[1-9]\d{0,5}$/.test(requested)) {
       setArchivePuzzleId(requested);
     }
+    return () => { active = false; };
   }, []);
   return <ResultsList history={history} archivePuzzleId={archivePuzzleId} dailySelection={dailySelection} originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />;
 }
@@ -45,9 +61,7 @@ function ReadyResults({ history, archivePuzzleId, dailySelection, originalPrimar
 }): JSX.Element {
   const [page, setPage] = useState(0);
   const games = useMemo(() => dailySelection !== null ? history.games.filter(game =>
-    game.mode === 'Daily' && game.rulesetVersion === 'points-v4'
-    && game.puzzleId === dailySelection.puzzleId && game.puzzleDate === dailySelection.puzzleDate
-    && game.puzzleNumber === dailySelection.puzzleNumber)
+    matchesDailyResultSelection(game, dailySelection))
     : archivePuzzleId === null ? history.games
     : history.games.filter(game => game.mode === 'Archive' && game.puzzleId === archivePuzzleId), [history, archivePuzzleId, dailySelection]);
   const pageCount = Math.ceil(games.length / RESULTS_PAGE_SIZE);
