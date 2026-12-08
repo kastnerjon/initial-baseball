@@ -11,7 +11,9 @@ export async function POST(request: Request): Promise<Response> {
   }
 
   try {
-    requireDailyChatOpsPrincipal(request.headers.get('authorization'));
+    requireDailyChatOpsPrincipal(request.headers.get('authorization'), {
+      DAILY_CHATOPS_TOKEN: process.env.ORIGINAL_PRIMARY_RELEASE_TOKEN,
+    });
     if (new URL(request.url).search || request.body !== null) {
       return response({ error: 'Release does not accept parameters.' }, 400);
     }
