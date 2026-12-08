@@ -141,7 +141,7 @@ it('passes global filters to storage and excludes nonmatching virtual mains befo
   expect(page?.dates[0]?.editions.map(e => e.kind)).toEqual(['official-secondary']);
   expect(mocked.primary).not.toHaveBeenCalled();
   expect(mocked.secondary).toHaveBeenCalledWith(expect.anything(), { pageSize: 31 }, now,
-    { title: 'Mets', order: 'oldest', date: '2026-12-06', includeToday: true });
+    { title: 'Mets', order: 'oldest', date: '2026-12-06', includeToday: true }, undefined);
   mocked.secondary.mockClear();
   expect(await readPrivateOfficialDiscover({ date: '2026-12-08' }, { environment: env, now }))
     .toEqual({ dates: [], nextCursor: null });

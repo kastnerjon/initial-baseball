@@ -332,18 +332,30 @@ a.scorebook-row, summary.scorebook-row { cursor: pointer; }
 .daily-masthead-compact .daily-how-to-trigger { flex: 0 0 auto; font-size: 13px; white-space: nowrap; }
 .compact-puzzle-identity { min-width: 0; }
 .compact-puzzle-meta { margin: 3px 0 0; color: var(--ink-soft); font-size: 11px; line-height: 1.3; }
-.at-bat-actions { align-items: stretch; gap: 8px; }
-.at-bat-actions > .give-up-confirmation { flex: 1 1 0; align-items: stretch; }
+.at-bat-actions {
+  display: grid; grid-template-columns: minmax(180px, 1fr) minmax(0, 3fr);
+  align-items: stretch; gap: 8px;
+}
+.at-bat-actions > .give-up-confirmation { align-items: stretch; flex-wrap: nowrap; }
 .at-bat-actions > .give-up-confirmation > .button-give-up {
   flex: 1 1 0; min-width: 0; padding: 8px 6px; border-color: var(--line);
   text-decoration: none; font-weight: 500; white-space: normal;
 }
-.at-bat-actions-right { flex: 3 1 0; align-items: stretch; }
+.at-bat-actions-right { align-items: stretch; }
 .at-bat-actions-right > button { flex: 1 1 0; min-width: 0; padding: 8px 6px; white-space: normal; }
 .at-bat-actions > .give-up-confirmation > .button-give-up,
 .at-bat-actions-right > button { min-height: 46px; font-size: 13px; line-height: 1.2; }
-.at-bat-actions > .give-up-confirmation[role="group"] { flex: 1 1 100%; flex-wrap: wrap; }
-.at-bat-actions > .give-up-confirmation[role="group"] > .button-give-up { flex: 0 1 auto; }
+.at-bat-actions > .give-up-confirmation > .give-up-confirmation-yes {
+  flex: 0 0 auto; white-space: nowrap;
+}
+/* On narrow screens only, give the confirmation its own row rather than
+   squeezing either primary action. Desktop columns remain stable. */
+@media (max-width: 640px) {
+  .at-bat-actions { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); }
+  .at-bat-actions > .give-up-confirmation[role="group"],
+  .at-bat-actions > .give-up-confirmation[role="group"] + .at-bat-actions-right { grid-column: 1 / -1; }
+  .at-bat-actions > .give-up-confirmation[role="group"] > .button-give-up { flex: 0 1 auto; }
+}
 @media (max-width: 360px) {
   .at-bat-actions { gap: 5px; }
   .at-bat-actions-right { gap: 5px; }

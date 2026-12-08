@@ -1,4 +1,5 @@
 import React, { type JSX } from 'react';
+import { datedMainPath } from '../officialMainNavigation';
 import { originalPrimaryReplayPath } from '../originalPrimaryReplayIdentity';
 import type { UnifiedArchivePage } from '../unifiedOfficialDailyArchiveMerge';
 import type { OfficialDailyEditionChoicePage } from '../serverOfficialDailyEditionChoice';
@@ -25,7 +26,7 @@ export function UnifiedOfficialDailyArchiveSection({ page, practiceAvailable, co
   const rows: OfficialDiscoverRow[] = [];
   const editionStatus = competitiveAvailable ? 'Scored play' : 'Practice · no competitive score';
   if (today !== null) {
-    rows.push({ date: today, title: 'Main lineup', href: '/', status: 'Play / resume' });
+    rows.push({ date: today, title: 'Main lineup', href: datedMainPath(today), status: 'Play / resume' });
     if (practiceAvailable && current?.puzzleDate === today) {
       for (const edition of current.editions) rows.push({
         date: today, title: edition.title, href: editionPath(edition.puzzleId, today), status: editionStatus,
@@ -37,7 +38,7 @@ export function UnifiedOfficialDailyArchiveSection({ page, practiceAvailable, co
   for (const group of page.dates) {
     for (const entry of group.editions) {
       if (entry.kind === 'current-primary') {
-        rows.push({ date: entry.puzzleDate, title: entry.title, href: '/', status: 'Play / resume' });
+        rows.push({ date: entry.puzzleDate, title: entry.title, href: datedMainPath(entry.puzzleDate), status: 'Play / resume' });
       } else if (entry.kind === 'sealed-primary') {
         rows.push({ date: entry.puzzleDate, title: 'Main lineup',
           href: originalPrimaryReplayPath(entry.puzzleDate, entry.puzzleId), status: 'Play / resume',

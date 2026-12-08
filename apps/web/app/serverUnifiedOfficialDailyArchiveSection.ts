@@ -49,7 +49,7 @@ export async function readPrivateUnifiedOfficialDailyArchive(
 /** Global released metadata filtering, before keyset lookahead, not after rendering. */
 export async function readPrivateOfficialDiscover(
   query: ArchiveQuery,
-  options: { environment?: Environment; createClient?: () => SupabaseClient; now?: Date } = {},
+  options: { environment?: Environment; createClient?: () => SupabaseClient; now?: Date; signal?: AbortSignal } = {},
 ): Promise<UnifiedArchivePage | null> {
   if (!isOfficialDailyArchiveVisible(options.environment)) return null;
   const now = options.now ?? new Date();
@@ -68,10 +68,10 @@ export async function readPrivateOfficialDiscover(
   const mainMatches = discoverMainMatches(filter, filter.date ?? today);
   return mergePrivateOfficialDailyArchive({
     primary: (q, clock) => isOriginalPrimaryArchiveReplayVisible(options.environment) && mainMatches
-      ? listPrivateLegacyPrimaryDailyPublications(client, q, clock, true, filter)
+      ? listPrivateLegacyPrimaryDailyPublications(client, q, clock, true, filter, options.signal)
       : Promise.resolve({ publications: [], nextCursor: null }),
     secondary: (q, clock) => listPrivateOfficialDailyArchivePage(client, q, clock, {
       ...filter, includeToday: isOfficialDailyEditionChooserVisible(options.environment),
-    }),
+    }, options.signal),
   }, { ...cursor, pageSize: 30, discover: { order: filter.order, currentPrimary: discoverMainMatches(filter, today) } }, now);
 }
