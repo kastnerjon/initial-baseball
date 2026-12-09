@@ -234,3 +234,22 @@ function toRow(record: DailyPuzzleEditorialRecord): Record<string, unknown> {
 function asClient(from: ReturnType<typeof vi.fn>): SupabaseClient {
   return { from } as unknown as SupabaseClient;
 }
+
+it('persists prepared fields in the same revision-CAS write, never a second mutation', async () => {
+  const scheduled = scheduleDailyPuzzle(buildDraft(), { actorId: 'editor-2', occurredAt: SCHEDULED_AT });
+  const fields = { prepared_snapshot: { schemaVersion: 1, editorialRevision: 1 } } as unknown as Awaited<
+    ReturnType<typeof import('./serverPreparedPrimary').prepareOriginalPrimaryFields>>;
+  const prepare = vi.fn(async () => fields);
+  const maybeSingle = vi.fn().mockResolvedValue({ data: toRow(scheduled), error: null });
+  const select = vi.fn().mockReturnValue({ maybeSingle });
+  const eq = vi.fn().mockReturnValue({ select });
+  const version = vi.fn().mockReturnValue({ eq });
+  const date = vi.fn().mockReturnValue({ eq: version });
+  const update = vi.fn().mockReturnValue({ eq: date });
+  const from = vi.fn().mockReturnValue({ update });
+  await createSupabaseDailyPuzzleRepository(asClient(from), prepare).save(scheduled, { expectedRevision: 0 });
+  expect(prepare).toHaveBeenCalledWith(scheduled);
+  expect(update).toHaveBeenCalledWith(expect.objectContaining({ revision: 1, ...fields }));
+  expect(eq).toHaveBeenCalledWith('revision', 0);
+  expect(from).toHaveBeenCalledTimes(1);
+});

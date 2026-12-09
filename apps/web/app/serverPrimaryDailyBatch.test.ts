@@ -2,8 +2,9 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { processPrimaryDailyNotification } from './serverPrimaryDailyBatch';
 
-const mock = vi.hoisted(() => ({ rpc: vi.fn(), getByDate: vi.fn(), getHorizon: vi.fn(), invalidate: vi.fn() }));
+const mock = vi.hoisted(() => ({ rpc: vi.fn(), getByDate: vi.fn(), getHorizon: vi.fn(), invalidate: vi.fn(), prepare: vi.fn() }));
 vi.mock('server-only', () => ({}));
+vi.mock('./serverPreparedPrimary', () => ({ prepareOriginalPrimaryFields: mock.prepare }));
 vi.mock('./supabaseDailyPuzzleRepository', () => ({
   createSupabaseDailyPuzzleRepository: () => ({ getByDate: mock.getByDate, listByDateRange: async () => [] }),
 }));
@@ -17,6 +18,7 @@ const roster = requested.canonicalPlayerIds.map((id, i) => ({
 const validation = { warnings: [], slots: roster.map(s => ({ slot: s.slot, warnings: [] as string[] })) };
 beforeEach(() => {
   vi.resetAllMocks();
+  mock.prepare.mockResolvedValue({});
   mock.getByDate.mockResolvedValue(null);
   mock.getHorizon.mockResolvedValue([{ selections: roster, validation }]);
   mock.rpc.mockResolvedValue({ error: null, data: true });
@@ -49,4 +51,18 @@ it('refuses existing date, changed identities and newly discovered warnings', as
   mock.getHorizon.mockResolvedValue([{selections:roster,validation:{...validation,slots:validation.slots.map((s,i)=>i===0?{...s,warnings:['recently-used']}:s)}}]);
   await expect(processPrimaryDailyNotification(db,{lease:'schedule',requested,reviewed},true)).rejects.toThrow();
   expect(mock.rpc).toHaveBeenCalledTimes(1);
+});
+
+it('binds the prepared payload digest to the approved batch and commits it atomically', async () => {
+  const fields = { prepared_snapshot: { schemaVersion: 1, editorialRevision: 1, clueSnapshot: { pitches: ['frozen'] } } };
+  mock.prepare.mockResolvedValue(fields);
+  const reviewed = await review();
+  expect(reviewed.preparedDigest).toMatch(/^[a-f0-9]{64}$/);
+  mock.prepare.mockResolvedValueOnce({ prepared_snapshot: { ...fields.prepared_snapshot, clueSnapshot: { pitches: ['changed'] } } });
+  await expect(processPrimaryDailyNotification(db,{lease:'schedule',requested,reviewed},true)).rejects.toThrow();
+  expect(mock.rpc).toHaveBeenCalledTimes(1);
+  await processPrimaryDailyNotification(db,{lease:'schedule',requested,reviewed},true);
+  expect(mock.rpc).toHaveBeenLastCalledWith('finish_primary_daily_schedule',expect.objectContaining({
+    p_record:expect.objectContaining(fields),
+  }));
 });

@@ -4,13 +4,18 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { isOriginalPrimaryPuzzleId } from './originalPrimaryReplayIdentity';
 import { getPacificDailyDateString } from './getPacificDailyDateString';
 import { validIssuanceDate } from './serverOriginalPrimaryStore';
-import { requiredPrimaryStart } from './forwardPrimaryPolicy';
+import { requiredPrimaryStart, requiredPreparedPrimaryStart } from './forwardPrimaryPolicy';
 import { OFFICIAL_DISCOVER_START, type DiscoverFilter } from './officialDiscoverQuery';
 
 // Server metadata only. Never select player selections, clues or actor information.
 const FIELDS = 'id,puzzle_date,puzzle_number,version,lineup_contract_version,status,published_at';
 // A many-to-one FK to the explicitly marked receipt, never a date-only join.
 const SEALED_FIELDS = FIELDS + ',revision,sealed_snapshot_date,receipt:original_primary_snapshots!daily_editorial_puzzles_sealed_snapshot_date_fkey(puzzle_date,puzzle_id,puzzle_number,ruleset_version,editorial_revision,issued_at)';
+// PostgREST scalar JSON projections only: no roster or clue payload enters catalog.
+const PREPARED_FIELDS = ',prepared_id:prepared_snapshot->>puzzleId,prepared_date:prepared_snapshot->>puzzleDate'
+  + ',prepared_number:prepared_snapshot->>puzzleNumber,prepared_revision:prepared_snapshot->>editorialRevision'
+  + ',prepared_schema:prepared_snapshot->>schemaVersion,prepared_ruleset:prepared_snapshot->>rulesetVersion'
+  + ',prepared_at:prepared_snapshot->>preparedAt';
 const MAX_SIZE = 100;
 const DEFAULT_SIZE = 30;
 
@@ -57,7 +62,8 @@ function parseInput(input: Query, today: string, discover?: DiscoverFilter): { a
   return { pageSize, ...(input.afterDate === undefined ? {} : { afterDate: input.afterDate }) };
 }
 
-function parseRow(value: unknown, today: string, now: Date, includeSealed: boolean): PrimaryArchivePublication {
+function parseRow(value: unknown, today: string, now: Date, includeSealed: boolean,
+  preparedFrom: string | null): PrimaryArchivePublication {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
     throw new LegacyPrimaryArchiveError('unavailable');
   }
@@ -70,7 +76,10 @@ function parseRow(value: unknown, today: string, now: Date, includeSealed: boole
   const date = row.puzzle_date;
   const publishedAt = row.published_at;
   const marked = includeSealed && row.sealed_snapshot_date === date;
-  const scheduled = marked && row.status === 'scheduled';
+  const prepared = preparedFrom !== null && date >= preparedFrom;
+  const scheduled = (marked || prepared) && row.status === 'scheduled';
+  if (prepared ? marked || row.status !== 'scheduled' || row.receipt !== null
+    : row.prepared_id != null) throw new LegacyPrimaryArchiveError('unavailable');
   if (row.id !== 'daily-' + date + '-v1' || row.version !== 1
     || row.lineup_contract_version !== 1 || (!scheduled && row.status !== 'published')
     || !Number.isSafeInteger(row.puzzle_number)
@@ -89,6 +98,18 @@ function parseRow(value: unknown, today: string, now: Date, includeSealed: boole
     puzzleNumber: row.puzzle_number as number,
     publishedAt: timestamp === null ? null : new Date(timestamp).toISOString(),
   };
+  if (prepared) {
+    const preparedAt = row.prepared_at;
+    if (!isOriginalPrimaryPuzzleId(date, row.prepared_id) || row.prepared_date !== date
+      || row.prepared_number !== String(row.puzzle_number) || row.prepared_revision !== String(row.revision)
+      || row.prepared_schema !== '1' || row.prepared_ruleset !== 'points-v4'
+      || typeof row.revision !== 'number' || !Number.isSafeInteger(row.revision)
+      || row.revision < 0 || row.revision > 2147483647
+      || typeof preparedAt !== 'string' || !/T.*(?:Z|[+-]\d{2}:\d{2})$/.test(preparedAt)
+      || !Number.isFinite(Date.parse(preparedAt)) || Date.parse(preparedAt) > now.getTime()
+      || getPacificDailyDateString(new Date(preparedAt)) >= date) throw new LegacyPrimaryArchiveError('unavailable');
+    return { ...publication, sealedPrimaryPuzzleId: row.prepared_id };
+  }
   if (!marked) return publication;
   const receipt = row.receipt;
   if (!receipt || typeof receipt !== 'object' || Array.isArray(receipt)) {
@@ -140,18 +161,21 @@ export async function listPrivateLegacyPrimaryDailyPublications(
   try {
     // Old schema remains supported while the cutoff is absent. Active rollout
     // requires the new metadata column; never infer release mode from a timestamp.
+    const preparedFrom = includeSealed ? requiredPreparedPrimaryStart() : null;
     const fields = includeSealed && requiredPrimaryStart() !== null
       ? SEALED_FIELDS.replace('issued_at)', 'issued_at,issuance_mode)') : includeSealed ? SEALED_FIELDS : FIELDS;
-    const source = client.from('daily_editorial_puzzles').select(fields);
-    let builder = (includeSealed
-      ? source.or('and(status.eq.published,published_at.lte.' + now.toISOString()
-        + '),and(status.eq.scheduled,sealed_snapshot_date.not.is.null)')
-      : source.eq('status', 'published'))
+    const source = client.from('daily_editorial_puzzles').select(fields + (preparedFrom === null ? '' : PREPARED_FIELDS));
+    const eligibility = 'and(status.eq.published,published_at.lte.' + now.toISOString()
+      + (discover && preparedFrom !== null ? ',sealed_snapshot_date.not.is.null' : '')
+      + '),and(status.eq.scheduled,sealed_snapshot_date.not.is.null)'
+      + (preparedFrom === null ? '' : ',and(status.eq.scheduled,prepared_snapshot.not.is.null,puzzle_date.gte.' + preparedFrom + ')');
+    let builder = (includeSealed ? source.or(eligibility) : source.eq('status', 'published'))
       .eq('version', 1).eq('lineup_contract_version', 1).lt('puzzle_date', today);
     if (!includeSealed) builder = builder.lte('published_at', now.toISOString());
     const ascending = discover?.order === 'oldest';
     if (discover) {
-      builder = builder.gte('puzzle_date', OFFICIAL_DISCOVER_START).not('sealed_snapshot_date', 'is', null);
+      builder = builder.gte('puzzle_date', OFFICIAL_DISCOVER_START);
+      if (preparedFrom === null) builder = builder.not('sealed_snapshot_date', 'is', null);
       if (discover.date !== undefined) builder = builder.eq('puzzle_date', discover.date);
     }
     builder = builder.order('puzzle_date', { ascending });
@@ -163,7 +187,7 @@ export async function listPrivateLegacyPrimaryDailyPublications(
     if (error !== null || !Array.isArray(data) || data.length > query.pageSize + 1) {
       throw new LegacyPrimaryArchiveError('unavailable');
     }
-    const rows = data.map(row => parseRow(row, today, now, includeSealed));
+    const rows = data.map(row => parseRow(row, today, now, includeSealed, preparedFrom));
     let previous = query.afterDate;
     for (const row of rows) {
       if ((previous !== undefined && (ascending ? row.puzzleDate <= previous : row.puzzleDate >= previous))

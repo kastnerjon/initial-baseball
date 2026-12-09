@@ -1,5 +1,11 @@
 # Initial Baseball — Current Work
 
+## December 8 — prepared Daily integration candidate (ACTIVE)
+
+- #764 merged as `d6f0fbc25ec83b0fcd3f6ac63fac73e28734f641`, all eight changed blobs equal reviewed HEAD 130095c; exact-head CI 48217203614, 48217360670, 48217628750 SUCCESS, Codex and CodeRabbit no actionable findings, Preview dpl_A3obgsPZbfsVZdeoH5tfGD4dGGG2 READY. No hosted migration/cutoff; verify main and exact production deployment.
+- This application candidate connects the existing editor and approved batch to revision-bound preparation; exact current and historical gameplay uses read-only prepared content under explicit `ORIGINAL_PRIMARY_RELEASE_MODE=prepared` and existing matching cutoff/reader settings. Discover uses scalar metadata projections; legacy paths remain default. Existing future edits return to draft and require Schedule again; neither a dataset deployment nor a scheduler may publish content. Tests and independent review pending; see #657.
+- Next: verify exact-head CI/Preview and review; apply reviewed migration only to isolated QA, pair future cutoff and mode, reapprove a consecutive scheduled horizon through authenticated editor, prove natural two-midnight no-job rollover, exact IDs, clues, results and hosted/mobile parity, compatible rollback. No production migration/cutoff/legacy scheduler retirement until separately authorized. Preserve genuine named production acceptance before private Custom.
+
 ## December 8 — owner-approved scheduler-free original Daily (ACTIVE)
 
 - **Primary stream:** prepare the complete original primary on each future schedule/approved edit, then release by Pacific date on read; no midnight preservation write, no scheduler, no new credentials. Owner approved this direction after the architecture review ([decision and baseline](https://github.com/kastnerjon/initial-baseball/issues/657#issuecomment-7538369886)). Supersedes older scheduler/first-play release gates below. No historical reconstruction; preserve all existing identities, scores, beta links and separate named-edition competition gates.
