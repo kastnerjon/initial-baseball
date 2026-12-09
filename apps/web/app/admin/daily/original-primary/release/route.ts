@@ -14,7 +14,7 @@ export async function POST(request: Request): Promise<Response> {
     requireDailyChatOpsPrincipal(request.headers.get('authorization'), {
       DAILY_CHATOPS_TOKEN: process.env.ORIGINAL_PRIMARY_RELEASE_TOKEN,
     });
-    if (new URL(request.url).search || request.body !== null) {
+    if (new URL(request.url).search || await hasReleaseBody(request)) {
       return response({ error: 'Release does not accept parameters.' }, 400);
     }
 
@@ -32,6 +32,20 @@ export async function POST(request: Request): Promise<Response> {
     }
     console.error(JSON.stringify({ event: 'original-primary-scheduled-release-unavailable' }));
     return response({ error: 'Scheduled release is temporarily unavailable.' }, 503);
+  }
+}
+
+async function hasReleaseBody(request: Request): Promise<boolean> {
+  if (request.body === null) return false;
+  // Hosted adapters can expose a stream even for a bodyless POST.
+  const reader = request.body.getReader();
+  try {
+    const firstChunk = await reader.read();
+    if (firstChunk.done) return false;
+    await reader.cancel();
+    return true;
+  } finally {
+    reader.releaseLock();
   }
 }
 
