@@ -1,4 +1,6 @@
 import 'server-only';
+import { createHash } from 'node:crypto';
+import { prepareOriginalPrimaryFields } from './serverPreparedPrimary';
 import { createDailyPuzzleDraft, getDailyPuzzleNumber, scheduleDailyPuzzle, type DailyPuzzleRepository } from '@initial-baseball/daily';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createDailyAdminWorkflow } from './dailyAdminWorkflow';
@@ -38,7 +40,12 @@ export async function processPrimaryDailyNotification(
   if (!puzzle || puzzle.selections.length !== 9 || puzzle.selections.some(s => !s.player?.revealReady)) {
     throw new Error('Primary candidate unavailable');
   }
+  const scheduled = scheduleDailyPuzzle(draft, { actorId, occurredAt: new Date().toISOString() });
+  const fields = await prepareOriginalPrimaryFields(scheduled);
+  const preparedDigest = fields.prepared_snapshot
+    ? createHash('sha256').update(JSON.stringify(fields.prepared_snapshot)).digest('hex') : undefined;
   const preview = {
+    ...(preparedDigest === undefined ? {} : { preparedDigest }),
     recordId: draft.id, puzzleDate: draft.puzzleDate, puzzleNumber: draft.puzzleNumber,
     selections: puzzle.selections.map(s => ({
       slot: s.slot, canonicalPlayerId: s.player!.canonicalPlayerId, displayName: s.player!.player.displayName,
@@ -57,15 +64,15 @@ export async function processPrimaryDailyNotification(
   if (!schedulingEnabled || !approved.validation || preview.validation.slots.some((slot, index) =>
       slot.warnings.some(warning => !approved.validation?.slots[index]?.warnings.includes(warning))) ||
     preview.validation.warnings.some(warning => !approved.validation?.warnings.includes(warning)) ||
+    approved.preparedDigest !== preview.preparedDigest ||
     approved.recordId !== preview.recordId ||
     approved.puzzleDate !== preview.puzzleDate || approved.puzzleNumber !== preview.puzzleNumber ||
     JSON.stringify(approved.selections?.map(s => [s.slot,s.canonicalPlayerId,s.displayName])) !==
       JSON.stringify(preview.selections.map(s => [s.slot,s.canonicalPlayerId,s.displayName]))) {
     throw new Error('Primary approval changed');
   }
-  const scheduled = scheduleDailyPuzzle(draft, { actorId, occurredAt: new Date().toISOString() });
   const done = await db.rpc('finish_primary_daily_schedule', {
-    p_lease: claim.lease, p_record: encodeDailyPuzzleInsert(scheduled),
+    p_lease: claim.lease, p_record: { ...encodeDailyPuzzleInsert(scheduled), ...fields },
   });
   if (done.error || done.data !== true) throw new Error('Primary scheduling reconciliation required');
   invalidatePublicDailyPuzzleCache();
