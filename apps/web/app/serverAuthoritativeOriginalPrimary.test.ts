@@ -3,6 +3,8 @@ import { baseballPlayers, dailyEligiblePlayers } from '@initial-baseball/basebal
 import { createEditorialDailyPuzzleId, getDailyPuzzleNumber, type ProductionCanonicalDailySelector } from '@initial-baseball/daily';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { captureOriginalPrimary } from './serverOriginalPrimarySnapshot';
+import { prepareOriginalPrimaryFields } from './serverPreparedPrimary';
+import { decodeDailyPuzzleRow } from './supabaseDailyPuzzleRowCodec';
 import { createAuthoritativeOriginalPrimarySource, readMarkedOriginalPrimary } from './serverAuthoritativeOriginalPrimary';
 import { isAuthoritativeOriginalPrimaryReadEnabled } from './originalPrimaryReadAvailability';
 import { loadCurrentDailyBootstrap } from './currentDailyBootstrap';
@@ -33,14 +35,14 @@ const row = () => ({
   archived_at: null, archived_by: null, sealed_snapshot_date: null as string | null,
 });
 const response = () => ({ editorial: row(), receipt: null as unknown, observed_at: observed });
-function fixture(data: unknown, start: string | null = null) {
-  const withCutoff = (data && typeof data === 'object') ? { ...data, required_from: start } : data;
+function fixture(data: unknown, start: string | null = null, prepared: string | null = null) {
+  const withCutoff = (data && typeof data === 'object') ? { ...data, required_from: start, prepared_from: prepared } : data;
   const rpc = vi.fn().mockResolvedValue({ data: withCutoff, error: null });
   const select = vi.fn(() => dailyEligiblePlayers.map(player => ({
     player, canonicalPlayerId: 'canonical:' + player.id,
   }))) as unknown as ProductionCanonicalDailySelector;
   const source = createAuthoritativeOriginalPrimarySource(
-    { rpc } as unknown as Pick<SupabaseClient, 'rpc'>, select, () => date, start,
+    { rpc } as unknown as Pick<SupabaseClient, 'rpc'>, select, () => date, start, prepared,
   );
   return { rpc, select, source };
 }
@@ -200,4 +202,55 @@ describe('authoritative original primary source', () => {
     expect(getBootstrap.mock.calls).toEqual([[date, 'points-v4'], [next, 'points-v4']]);
     await expect(loadCurrentDailyBootstrap({ getBootstrap: async () => ({ puzzle: { puzzleDate: date } } as DailyBootstrap) }, 'points-v4', () => next)).rejects.toThrow('Daily date mismatch');
   });
+});
+
+describe('prepared primary authority', () => {
+  it('reads the same frozen puzzle at release and on replay without a release write', async () => {
+    const data = response();
+    const live = await fixture(data).source(date);
+    const snapshot = captureOriginalPrimary(live, 'points-v4');
+    const clues = structuredClone(snapshot.clueSnapshot);
+    Object.assign(clues.pitches[0]!, { hintValues: ['frozen-before-release', ...clues.pitches[0]!.hintValues.slice(1)] });
+    const prepared = { ...snapshot, clueSnapshot: clues, schemaVersion: 1, editorialRevision: data.editorial.revision,
+      preparedAt: before };
+    const row = { ...data.editorial, prepared_snapshot: prepared };
+    const { rpc, select, source } = fixture({ ...data, editorial: row }, date, date);
+    const today = await source(date);
+    expect(today.id).toBe(live.id);
+    expect(today.originalPrimarySealed).toBe(true);
+    expect(Object.values(today.pitches[0]!.hints)).toContain('frozen-before-release');
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(select).not.toHaveBeenCalled();
+    rpc.mockResolvedValue({ data: { ...data, editorial: row, required_from: date, prepared_from: date,
+      observed_at: '2026-12-06T12:00:00Z' }, error: null });
+    const client = { rpc } as unknown as Pick<SupabaseClient, 'rpc'>;
+    expect(await readMarkedOriginalPrimary(client, date, live.id, () => '2026-12-06', date, date)).toEqual(today);
+    expect(rpc).toHaveBeenCalledTimes(2);
+    for (const bad of [null, { ...prepared, editorialRevision: 9 },
+      { ...prepared, preparedAt: observed }, { ...prepared, puzzleId: 'wrong' }]) {
+      const broken = fixture({ ...data, editorial: { ...row, prepared_snapshot: bad } }, date, date);
+      await expect(broken.source(date)).rejects.toThrow();
+      expect(broken.rpc).toHaveBeenCalledTimes(1);
+    }
+    const mismatch = fixture({ ...data, editorial: row }, date, date);
+    mismatch.rpc.mockResolvedValueOnce({ data: { ...data, editorial: row, required_from: date, prepared_from: null }, error: null });
+    await expect(mismatch.source(date)).rejects.toThrow();
+    expect(mismatch.rpc).toHaveBeenCalledTimes(1);
+  });
+});
+
+it('prepares the exact proposed editorial revision and clears preparation for a draft', async () => {
+  const data = response();
+  const record = decodeDailyPuzzleRow(data.editorial);
+  const env = { ORIGINAL_PRIMARY_RELEASE_MODE: 'prepared', ORIGINAL_PRIMARY_REQUIRED_FROM: date,
+    ORIGINAL_PRIMARY_AUTHORITATIVE_READ_ENABLED: 'true' };
+  const live = await fixture(data).source(date);
+  const expected = captureOriginalPrimary(live, 'points-v4');
+  const fields = await prepareOriginalPrimaryFields(record, env, () => '2026-12-04');
+  expect(fields).toEqual({ prepared_snapshot: { ...expected, schemaVersion: 1, editorialRevision: record.revision } });
+  expect(fields.prepared_snapshot).not.toHaveProperty('preparedAt');
+  expect(await prepareOriginalPrimaryFields({ ...record, status: 'draft' }, env, () => '2026-12-04'))
+    .toEqual({ prepared_snapshot: null });
+  expect(await prepareOriginalPrimaryFields(record, {}, () => date)).toEqual({});
+  await expect(prepareOriginalPrimaryFields(record, env, () => date)).rejects.toThrow();
 });

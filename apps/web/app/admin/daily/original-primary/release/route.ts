@@ -1,6 +1,6 @@
 import { DailyChatOpsAuthorizationError, requireDailyChatOpsPrincipal } from '../../../../dailyChatOpsAuthorization';
 import { isSameOriginDailyAdminMutation } from '../../../../dailyAdminRequestSecurity';
-import { requiredPrimaryStart } from '../../../../forwardPrimaryPolicy';
+import { requiredPrimaryStart, requiredPreparedPrimaryStart } from '../../../../forwardPrimaryPolicy';
 import { getPacificDailyDateString } from '../../../../getPacificDailyDateString';
 import { ensureReleasedOriginalPrimary } from '../../../../serverAuthoritativeOriginalPrimary';
 import { createServerSupabaseClient } from '../../../../serverSupabaseClient';
@@ -20,7 +20,7 @@ export async function POST(request: Request): Promise<Response> {
 
     const requiredFrom = requiredPrimaryStart();
     const today = getPacificDailyDateString(new Date());
-    if (requiredFrom === null || today < requiredFrom) {
+    if (requiredPreparedPrimaryStart() !== null || requiredFrom === null || today < requiredFrom) {
       return response({ status: 'inactive' }, 200);
     }
 

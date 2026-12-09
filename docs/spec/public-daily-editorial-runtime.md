@@ -1,5 +1,9 @@
 # Public Daily editorial runtime
 
+## Prepared original-primary release (December 8 owner decision, staged)
+
+This supersedes the scheduler/first-play release design below for the next forward cutover. Store complete private clue content, identity and ruleset atomically on the scheduled editorial tuple with its approved revision; the database stamps preparation time. Before the Pacific release date, future revisions may replace the payload; on and after that date the prepared tuple is immutable. An explicit owner-controlled prepared policy mode shares the existing prospective cutoff and date fence; the old release receipt insertion is rejected for prepared-mode dates. A coherent released read includes the tuple and policy; no release write occurs on the player path. Existing advance/release receipts stay immutable and separately interpretable. For covered scheduled rows, missing/mismatched prepared content is unavailable, not deterministic fallback. Catalog reads metadata only and admits exact prepared IDs only after date eligibility. Exact replay uses the same signed gameplay and points-v4 cohorts. No retroactive preparation or fabricated history. See [decision](https://github.com/kastnerjon/initial-baseball/issues/657#issuecomment-7538369886); the editor, batch approval and authoritative gameplay paths are integrated in source; protected QA and production activation remain pending. Existing inactive release mode remains supported until a separately reviewed prospective cutover.
+
 Status: Implemented contract
 Last updated: 2026-11-05
 

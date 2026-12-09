@@ -1,5 +1,9 @@
 # Architecture and launch-scale plan
 
+## Prepared primary publication (December 8 owner decision; staged)
+
+A scheduled original primary is prepared before release, with private, revision-bound frozen clue content on its existing editorial tuple. The authenticated application derives the exact editorial gameplay ID, ordered roster, initials, clue layout/values and ruleset using existing Daily snapshot/materialization logic. The database atomically persists the payload with the revision and stamps preparation time. A future cutoff and explicit prepared policy mode, existing advisory lock and immediate/deferred Pacific-clock fences enforce the immutable boundary. Today and Discover use read-time date eligibility; no midnight write or job. Existing immutable original receipts and beta identities remain distinct compatibility paths; never infer historical provenance or change result cohorts. Catalog projects metadata only. Old writers must fail closed if they cannot supply a matching prepared payload, including the ticket batch RPC. Future editor-approved revisions can refresh clues; a data deployment alone cannot. This is a staged design, not production activation. [Contract and rollout](https://github.com/kastnerjon/initial-baseball/issues/657#issuecomment-7538369886).
+
 Status: Living architecture source of truth  
 Last updated: 2026-11-05
 

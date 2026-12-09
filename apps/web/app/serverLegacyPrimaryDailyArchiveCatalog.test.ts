@@ -199,3 +199,29 @@ it('Discover filters old or unmarked primaries before pagination and verifies re
     database([{ ...row(date, 224), published_at: '2026-12-06T12:00:00Z', sealed_snapshot_date: null, receipt: null }]).client,
     {}, now, true, filter)).rejects.toMatchObject({ kind: 'unavailable' });
 });
+
+it('projects only scalar prepared metadata for past dates and preserves exact original identity', async () => {
+  vi.stubEnv('ORIGINAL_PRIMARY_AUTHORITATIVE_READ_ENABLED','true');
+  vi.stubEnv('ORIGINAL_PRIMARY_REQUIRED_FROM','2026-12-10');
+  vi.stubEnv('ORIGINAL_PRIMARY_RELEASE_MODE','prepared');
+  try {
+    const date = '2026-12-10';
+    const { getDailyPuzzleNumber } = await import('@initial-baseball/daily');
+    const number = getDailyPuzzleNumber(date);
+    const id = 'daily-'+date+'-editorial-12345678';
+    const value = { ...row(date,number), status:'scheduled',published_at:null,revision:2,
+      sealed_snapshot_date:null,receipt:null,prepared_id:id,prepared_date:date,prepared_number:String(number),
+      prepared_revision:'2',prepared_schema:'1',prepared_ruleset:'points-v4',prepared_at:'2026-12-09T12:00:00Z' };
+    const db=database([value]);
+    const now=new Date('2026-12-11T12:00:00Z');
+    const page=await listPrivateLegacyPrimaryDailyPublications(db.client,{},now,true,{order:'newest'});
+    expect(page.publications[0]?.sealedPrimaryPuzzleId).toBe(id);
+    const columns=db.query.select.mock.calls[0]![0] as string;
+    expect(columns).toContain('prepared_id:prepared_snapshot->>puzzleId');
+    expect(columns).not.toMatch(/(?:^|,)prepared_snapshot(?:,|$)|clueSnapshot|selections/);
+    expect(db.query.or.mock.calls[0]![0]).toContain('prepared_snapshot.not.is.null');
+    expect(db.query.not).not.toHaveBeenCalled();
+    for(const invalid of [{...value,prepared_revision:'1'},{...value,prepared_at:'2026-12-10T12:00:00Z'}])
+      await expect(listPrivateLegacyPrimaryDailyPublications(database([invalid]).client,{},now,true,{order:'newest'})).rejects.toThrow();
+  } finally { vi.unstubAllEnvs(); }
+});

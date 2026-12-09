@@ -11,7 +11,8 @@ import { getPacificDailyDateString } from './getPacificDailyDateString';
 import { isOriginalPrimaryPuzzleId } from './originalPrimaryReplayIdentity';
 import { createPublicDailyPuzzleSource } from './publicDailyPuzzleSource';
 import { captureOriginalPrimary, restoreOriginalPrimary } from './serverOriginalPrimarySnapshot';
-import { requiredPrimaryStart } from './forwardPrimaryPolicy';
+import { requiredPrimaryStart, requiredPreparedPrimaryStart } from './forwardPrimaryPolicy';
+import { restorePreparedPrimary } from './serverPreparedPrimary';
 import { decodeOriginalPrimaryReceipt } from './serverOriginalPrimaryStore';
 import { decodeDailyPuzzleRow } from './supabaseDailyPuzzleRowCodec';
 
@@ -41,7 +42,13 @@ async function readCoherent(client: Client, date: string, today: () => string) {
   const cutoff = response.required_from ?? null;
   if (cutoff !== null && typeof cutoff !== 'string') throw unavailable();
   if (cutoff !== null) validateIssuedDailyCalendarDate(cutoff);
-  return { raw, record, receipt: response.receipt, marked, observedDate, observed, cutoff };
+  const preparedFrom = response.prepared_from ?? null;
+  if (preparedFrom !== null && typeof preparedFrom !== 'string') throw unavailable();
+  if (preparedFrom !== null) {
+    validateIssuedDailyCalendarDate(preparedFrom);
+    if (preparedFrom !== cutoff) throw unavailable();
+  }
+  return { raw, record, receipt: response.receipt, marked, observedDate, observed, cutoff, preparedFrom };
 }
 
 function restoreMarked(date: string, state: Awaited<ReturnType<typeof readCoherent>>): DailyRuntimePuzzle {
@@ -66,8 +73,19 @@ function restoreMarked(date: string, state: Awaited<ReturnType<typeof readCohere
   return { ...restored, status: record.status, originalPrimarySealed: true };
 }
 
-function requireMatchingCutoff(state: Awaited<ReturnType<typeof readCoherent>>, requiredFrom: string | null) {
-  if (state.cutoff !== requiredFrom) throw unavailable();
+function requireMatchingPolicy(state: Awaited<ReturnType<typeof readCoherent>>, requiredFrom: string | null,
+  preparedFrom: string | null) {
+  if (state.cutoff !== requiredFrom || state.preparedFrom !== preparedFrom) throw unavailable();
+  if (preparedFrom !== null && preparedFrom !== requiredFrom) throw unavailable();
+}
+
+function preparedPuzzle(date: string, state: Awaited<ReturnType<typeof readCoherent>>): DailyRuntimePuzzle | null {
+  if (state.preparedFrom === null || date < state.preparedFrom) {
+    if (state.raw?.prepared_snapshot != null) throw unavailable();
+    return null;
+  }
+  if (state.marked || state.receipt !== null || !state.record) throw unavailable();
+  return restorePreparedPrimary(state.record, state.raw?.prepared_snapshot, state.observed);
 }
 
 /** One server-only release path for rollover and first-play recovery. No historical synthesis. */
@@ -75,7 +93,8 @@ export async function ensureReleasedOriginalPrimary(client: Client, date: string
   today: () => string = getPacificDailyDateString,
   state?: Awaited<ReturnType<typeof readCoherent>>): Promise<DailyRuntimePuzzle> {
   const before = state ?? await readCoherent(client, date, today);
-  requireMatchingCutoff(before, requiredFrom);
+  requireMatchingPolicy(before, requiredFrom, null);
+  if (before.raw?.prepared_snapshot != null) throw unavailable();
   if (date < requiredFrom) throw unavailable();
   if (before.marked) return restoreMarked(date, before);
   const record = before.record;
@@ -96,7 +115,7 @@ export async function ensureReleasedOriginalPrimary(client: Client, date: string
     });
   } catch { /* reconcile exactly once below */ }
   const after = await readCoherent(client, date, today);
-  requireMatchingCutoff(after, requiredFrom);
+  requireMatchingPolicy(after, requiredFrom, null);
   if (!after.marked) throw unavailable();
   const verified = restoreMarked(date, after);
   if (verified.id !== candidate.puzzleId) throw unavailable();
@@ -109,11 +128,14 @@ export function createAuthoritativeOriginalPrimarySource(
   selectDeterministicPlayers: ProductionCanonicalDailySelector,
   today: () => string = getPacificDailyDateString,
   requiredFrom: string | null = null,
+  preparedFrom: string | null = requiredPreparedPrimaryStart(),
 ): (date: string) => Promise<DailyRuntimePuzzle> {
   return async date => {
     try {
       const state = await readCoherent(client, date, today);
-      requireMatchingCutoff(state, requiredFrom);
+      requireMatchingPolicy(state, requiredFrom, preparedFrom);
+      const prepared = preparedPuzzle(date, state);
+      if (prepared) return prepared;
       if (state.marked) return restoreMarked(date, state);
       if (requiredFrom !== null && date >= requiredFrom)
         return await ensureReleasedOriginalPrimary(client, date, requiredFrom, today, state);
@@ -129,13 +151,17 @@ export async function readMarkedOriginalPrimary(
   client: Client, date: string, puzzleId: string,
   today: () => string = getPacificDailyDateString,
   requiredFrom: string | null = requiredPrimaryStart(),
+  preparedFrom: string | null = requiredPreparedPrimaryStart(),
 ): Promise<DailyPuzzle | null> {
   try {
     validateIssuedDailyCalendarDate(date);
     if (date > today() || !isOriginalPrimaryPuzzleId(date, puzzleId)) return null;
     const state = await readCoherent(client, date, today);
-    requireMatchingCutoff(state, requiredFrom);
-    if (date > state.observedDate || date > today() || !state.marked) return null;
+    requireMatchingPolicy(state, requiredFrom, preparedFrom);
+    if (date > state.observedDate || date > today()) return null;
+    const prepared = preparedPuzzle(date, state);
+    if (prepared) return prepared.id === puzzleId ? prepared : null;
+    if (!state.marked) return null;
     // Archived editorial rows retain the existing unavailable policy.
     if (state.record?.status === 'archived') return null;
     const puzzle = restoreMarked(date, state);
