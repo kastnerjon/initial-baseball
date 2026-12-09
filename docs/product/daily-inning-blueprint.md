@@ -1,5 +1,9 @@
 # Daily Inning end-to-end blueprint
 
+## December 8, 2026 — owner-approved schedule-time preservation
+
+Every prospective original primary Daily is a single puzzle throughout its lifetime. Scheduling or an approved future edit atomically stores the complete ordered roster, exact initials and clues, puzzle identity and ruleset. The final prepared revision is editable until Pacific midnight; from then onward immutable. Today's game and Discover replay read that same content and use the same score population, without any midnight publication/preservation job or dependence on a visit. A missing approved prepared puzzle fails closed; the operator maintains a scheduled horizon. Later baseball-data updates do not silently change approved clues. Earlier unverified originals are not reconstructed; existing beta copies, results and direct links remain unchanged. Named editions retain their own issuance and competition gates. This supersedes the scheduler-based December 6 mechanism, not the product roadmap or production approval gates. [Decision](https://github.com/kastnerjon/initial-baseball/issues/657#issuecomment-7538369886).
+
 Status: Living product source of truth  
 Last updated: 2026-12-06
 
