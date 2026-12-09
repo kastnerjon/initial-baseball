@@ -1,5 +1,7 @@
 # Protected QA original-primary scheduled caller
 
+> **Superseded legacy procedure:** Keep this scheduler inactive. Do not provision secrets or enable scheduled calls for the prepared-mode release. Follow the active scheduler-free checkpoint in [Start Here](../START-HERE.md).
+
 This is a QA-only, default-off transport for the existing bodyless, bearer-protected original-primary release endpoint. The application and database still own publication, the Pacific date, exact identity, clues and immutable receipt. It is not a production scheduler or approval to enable either cutoff.
 
 ## Before enabling

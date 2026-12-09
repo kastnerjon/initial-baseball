@@ -1,5 +1,5 @@
 import 'server-only';
-import { requiredPrimaryStart } from './forwardPrimaryPolicy';
+import { requiredPrimaryStart, requiredPreparedPrimaryStart } from './forwardPrimaryPolicy';
 import { verifyForwardPrimaryCutoff } from './serverForwardPrimaryPolicy';
 import {
   publishDailyPuzzle,
@@ -47,7 +47,8 @@ export async function runArchiveBetaRollover(
     cutoffDate: today, created: 0, preserved: 0, remaining: 0,
     failures: [] as Array<{ puzzleDate: string; kind: 'missing-source' | 'immutable-conflict' | 'unavailable' }>,
   };
-  const releaseToday = requiredFrom !== null && today >= requiredFrom;
+  const preparedFrom = requiredPreparedPrimaryStart();
+  const releaseToday = requiredFrom !== null && today >= requiredFrom && preparedFrom === null;
   if (!releaseToday && (current === null || current.dailyNumber === 1)) return result;
   const { repository, listIssuedIdentities, issueAndVerify, releaseOriginalPrimary, verifyCutoff } = dependencies ?? createDependencies();
   if (verifyCutoff) await verifyCutoff(requiredFrom);
