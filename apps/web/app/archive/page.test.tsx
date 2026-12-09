@@ -19,7 +19,7 @@ beforeEach(() => {
   mocked.visible.mockReturnValue(true); mocked.practice.mockReturnValue(true); mocked.competitive.mockReturnValue(true);
   mocked.archive.mockResolvedValue({ dates: [
     { puzzleDate: '2026-12-07', editions: [{ kind: 'current-primary', puzzleId: null, puzzleDate: '2026-12-07',
-      puzzleNumber: 225, editionNumber: 1, title: 'Main lineup' }] },
+      puzzleNumber: 225, editionNumber: 1, title: 'Daily Nine (All Eras)' }] },
     { puzzleDate: '2026-12-06', editions: [{ kind: 'official-secondary', puzzleId: ID, puzzleDate: '2026-12-06',
       puzzleNumber: 224, editionNumber: 2, title: 'Retro' }] },
   ], nextCursor: { puzzleDate: '2026-12-06', editionNumber: 2 } });
@@ -35,9 +35,9 @@ describe('Discover official library', () => {
   it('lists today and past exact playable official lineups with global filter controls', async () => {
     const html = await render();
     expect(html).toContain('<h1>Discover</h1>');
-    expect(html).toContain('Main lineup');
+    expect(html).toContain('Daily Nine (All Eras)');
     expect(html).toContain('Retro');
-    expect(html.indexOf('Main lineup')).toBeLessThan(html.indexOf('Retro'));
+    expect(html.indexOf('Daily Nine (All Eras)')).toBeLessThan(html.indexOf('Retro'));
     expect(html).toContain('href="/daily/editions/' + ID + '?date=2026-12-06"');
     expect(html).toContain('name="search"'); expect(html).not.toContain('type="date"');
     expect(html).toContain('Search by title or date'); expect(html).toContain('Oldest');
@@ -75,11 +75,11 @@ describe('Discover official library', () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {});
     try {
       const html = await render();
-      expect(html).toContain('Main lineup');
+      expect(html).toContain('Daily Nine (All Eras)');
       expect(html).toContain('temporarily unavailable');
       expect(html).not.toContain('PRIVATE_');
       expect(log).toHaveBeenCalledWith('official-daily-archive-read-failed', { kind: 'unknown' });
-      expect(await render({ q: 'Retro' })).not.toContain('Main lineup');
+      expect(await render({ q: 'Retro' })).not.toContain('Daily Nine (All Eras)');
     } finally { log.mockRestore(); }
   });
   it('shows a sanitized legacy rollback failure', async () => {

@@ -27,8 +27,10 @@ const { build } = createRequire(createRequire(require.resolve('vitest/package.js
 const entry = [
   "import React from 'react';",
   "import { createRoot } from 'react-dom/client';",
+  "import { getDailyHowToContent } from './app/dailyHowTo';",
+  "import { DailyHowToDialog } from './app/components/DailyHowToDialog';",
   "import { CompetitiveDailyGame } from './app/components/CompetitiveDailyGame';",
-  "createRoot(document.getElementById('app')).render(React.createElement(CompetitiveDailyGame, { puzzleId: 'daily-ed-v1-907f33db-c38f-43c3-8e6b-a3aaf19bbd08', date: '2026-11-06' }));",
+  "createRoot(document.getElementById('app')).render(React.createElement(CompetitiveDailyGame, { puzzleId: 'daily-ed-v1-907f33db-c38f-43c3-8e6b-a3aaf19bbd08', date: '2026-11-06', header: { identity: React.createElement('h1', null, 'Test edition'), howTo: React.createElement(DailyHowToDialog, { content: getDailyHowToContent('points-v4') }) } }));",
 ].join('\n');
 const built = await build({ stdin: { contents: entry, resolveDir: web,
   sourcefile:'qa-competitive-recovery-entry.tsx',loader:'tsx' },
@@ -68,6 +70,8 @@ const scorecard=()=>({
  ...bootstrap(revision?2:1), revision, atBats:revision?[fact]:[],
  resolvedNames:revision?['Synthetic Player']:[],status:'active',strikeCount:0,
 });
+let releaseFirstScorecard;
+const firstScorecardGate = new Promise(resolve => { releaseFirstScorecard = resolve; });
 const server=createServer(async(req,res)=>{
   const path=(req.url||'').split('?')[0];
   res.setHeader('Cache-Control','no-store');
@@ -88,6 +92,7 @@ const server=createServer(async(req,res)=>{
     actions.push(action);
     if(action==='scorecard') {
       scoreReads++;
+      if (scoreReads === 1) await firstScorecardGate;
       if(scoreReads===2){res.writeHead(503,{'Content-Type':'application/json'});res.end('{"error":"unavailable"}');return;}
       res.setHeader('Content-Type','application/json');res.end(JSON.stringify(scorecard()));return;
     }
@@ -137,8 +142,13 @@ try {
   page.on('pageerror',e=>errors.push({name:e.name,message:e.message}));
   const nav=await page.goto(base,{waitUntil:'domcontentloaded'});
   assert.equal(nav?.status(),200,'Only loopback fixture should serve the game');
+  const help = page.locator('.daily-how-to-dialog');
+  await page.getByRole('button', { name: 'Close How to play' }).click();
+  assert.equal(await help.isVisible(), false, 'player can dismiss help while the scorecard loads');
+  releaseFirstScorecard();
   await page.getByRole('button',{name:'Give Up'}).waitFor({timeout:20000});
-  const initial=await page.locator('.at-bat-progress-step[aria-current="step"]').getAttribute('aria-label');
+  assert.equal(await help.isVisible(), false, 'opening the scorecard must preserve help dismissal');
+  const initial=await page.locator('.daily-gameplay-header .at-bat-progress-step[aria-current="step"]').getAttribute('aria-label');
   const firstLock=await page.evaluate(()=>navigator.locks.query());
   assert.equal(firstLock.held.length,1,'initial gameplay must hold native exclusive Web Lock');
   assert.equal(firstLock.held[0].name,'official-daily-competitive:'+ID,'initial lock must be edition-scoped');
@@ -155,6 +165,7 @@ try {
   await page.getByText('Your scorecard could not be opened.').waitFor({timeout:25000});
   await page.getByRole('button',{name:'Reload scorecard'}).waitFor({timeout:25000});
 
+  assert.equal(await help.isVisible(), false, 'failed action recovery must preserve help dismissal');
   assert.equal(revision,1);
   assert.equal(await page.evaluate(() => window.__ibQaResolveFetchCalls()),1,
     'one application-level resolve fetch through automatic recovery');
@@ -170,6 +181,10 @@ try {
 
   await page.getByRole('button',{name:'Reload scorecard'}).click();
   await page.locator('.at-bat-progress-step[aria-current="step"][aria-label="At-bat 2: current"]').waitFor({timeout:25000});
+  assert.equal(await help.isVisible(), false, 'reloading the scorecard must preserve help dismissal');
+  await page.getByRole('button', { name: 'How to play' }).click();
+  await help.waitFor({ state: 'visible' });
+  await page.getByRole('button', { name: 'Close How to play' }).click();
   const finalLock=await page.evaluate(()=>navigator.locks.query());
   assert.equal(finalLock.held.length,1,'recovered game must acquire one exclusive lock');
   assert.equal(finalLock.held[0].name,'official-daily-competitive:'+ID,'recovered lock must be edition-scoped');
@@ -205,6 +220,7 @@ try {
     ' competitive POST response loss, failed scorecard + bootstrap, exclusive Web Lock release, manual authoritative reload and reacquire, one accepted action');
   await context.close();
 } finally {
+ releaseFirstScorecard();
  await browser?.close();
  await new Promise(resolve=>{server.close(resolve);server.closeAllConnections();});
 }

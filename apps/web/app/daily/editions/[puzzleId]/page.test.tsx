@@ -1,4 +1,5 @@
 import React from 'react';
+import { DailyGameplayHeader, type DailyGameplayHeaderContent } from '../../../components/DailyGameplayHeader';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_DAILY_HINT_CONFIG, DEFAULT_DAILY_STATS_HINT_CONFIG } from '@initial-baseball/shared';
@@ -19,9 +20,12 @@ vi.mock('../../../serverOfficialDailyEditionRuntime', () => ({
   createServerOfficialDailyEditionRuntime: mocked.createRuntime,
 }));
 vi.mock('../../../components/DailyInningGame', () => ({
-  DailyInningGame: (props: unknown) => {
+  DailyInningGame: (props: { header: DailyGameplayHeaderContent }) => {
     mocked.dailyGame(props);
-    return React.createElement('div', { 'data-testid': 'shared-daily-game' });
+    return <>
+      <DailyGameplayHeader {...props.header} />
+      <div data-testid="shared-daily-game" />
+    </>;
   },
 }));
 vi.mock('../../../components/DailyHowToDialog', () => ({

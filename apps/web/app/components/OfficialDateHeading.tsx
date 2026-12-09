@@ -56,8 +56,8 @@ export function OfficialDateHeading({ puzzleDate, current, selector, practice = 
         {moreHref !== null && <a className="official-date-selector-row" href={moreHref}>More lineups on this date →</a>}
       </div>
     </details> : <h1>{heading}</h1>}
-    {(current.kind === 'named' || showSelector || practice) && <p className="compact-puzzle-meta">
+    <p className="compact-puzzle-meta">
       {current.title}{practice ? ' · Practice — scores are not submitted' : ''}
-    </p>}
+    </p>
   </div>;
 }
