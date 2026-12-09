@@ -1,5 +1,5 @@
 import 'server-only';
-import { requiredPrimaryStart } from './forwardPrimaryPolicy';
+import { requiredPrimaryStart, requiredPreparedPrimaryStart } from './forwardPrimaryPolicy';
 import type { DailyRuntimePuzzle } from './dailyRuntimeContracts';
 import { DAILY_PUZZLE_OVERRIDES } from './dailyPuzzleOverrides';
 import { createDailyProgressionTokenCodec } from './dailyProgressionToken';
@@ -22,6 +22,7 @@ type MaterializedPublicDailyPuzzleSource = (date: string) => Promise<DailyRuntim
 let materializedPublicDailyPuzzleSourcePromise: Promise<MaterializedPublicDailyPuzzleSource> | null = null;
 
 const requiredFrom = requiredPrimaryStart();
+const preparedFrom = requiredPreparedPrimaryStart();
 const authoritativePrimaryRead = isAuthoritativeOriginalPrimaryReadEnabled();
 const createPuzzle = authoritativePrimaryRead
   ? materializePublicDailyPuzzle
@@ -79,7 +80,7 @@ async function buildMaterializedPublicDailyPuzzleSource(): Promise<MaterializedP
     const [{ createServerSupabaseClient }, { createAuthoritativeOriginalPrimarySource }] = await Promise.all([
       import('./serverSupabaseClient'), import('./serverAuthoritativeOriginalPrimary'),
     ]);
-    return createAuthoritativeOriginalPrimarySource(createServerSupabaseClient(), selectCanonicalDailyPlayers, undefined, requiredFrom);
+    return createAuthoritativeOriginalPrimarySource(createServerSupabaseClient(), selectCanonicalDailyPlayers, undefined, requiredFrom, preparedFrom);
   }
   return publicSource.createPublicDailyPuzzleSource({
     repository: await createOptionalPublicDailyRepository(),

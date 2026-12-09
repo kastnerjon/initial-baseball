@@ -12,6 +12,8 @@ import {
   validateDailyPuzzleRevisionTransition,
 } from './supabaseDailyPuzzleRowCodec';
 
+import { prepareOriginalPrimaryFields } from './serverPreparedPrimary';
+
 const DAILY_PUZZLES_TABLE = 'daily_editorial_puzzles';
 export const DAILY_PUZZLE_COLUMNS = [
   'id',
@@ -41,6 +43,7 @@ export {
 
 export function createSupabaseDailyPuzzleRepository(
   client: SupabaseClient,
+  prepare = prepareOriginalPrimaryFields,
 ): DailyPuzzleRepository {
   return {
     async getByDate(puzzleDate) {
@@ -70,9 +73,10 @@ export function createSupabaseDailyPuzzleRepository(
 
     async save(record, options) {
       validateDailyPuzzleRevisionTransition(record, options);
+      const fields = await prepare(record);
       return options.expectedRevision === null
-        ? insertDailyPuzzle(client, record)
-        : updateDailyPuzzle(client, record, options.expectedRevision);
+        ? insertDailyPuzzle(client, record, fields)
+        : updateDailyPuzzle(client, record, options.expectedRevision, fields);
     },
   };
 }
@@ -80,10 +84,11 @@ export function createSupabaseDailyPuzzleRepository(
 async function insertDailyPuzzle(
   client: SupabaseClient,
   record: DailyPuzzleEditorialRecord,
+  fields: Awaited<ReturnType<typeof prepareOriginalPrimaryFields>>,
 ): Promise<DailyPuzzleEditorialRecord> {
   const { data, error } = await client
     .from(DAILY_PUZZLES_TABLE)
-    .insert(encodeDailyPuzzleInsert(record))
+    .insert({ ...encodeDailyPuzzleInsert(record), ...fields })
     .select(DAILY_PUZZLE_COLUMNS)
     .single();
 
@@ -98,10 +103,11 @@ async function updateDailyPuzzle(
   client: SupabaseClient,
   record: DailyPuzzleEditorialRecord,
   expectedRevision: number,
+  fields: Awaited<ReturnType<typeof prepareOriginalPrimaryFields>>,
 ): Promise<DailyPuzzleEditorialRecord> {
   const { data, error } = await client
     .from(DAILY_PUZZLES_TABLE)
-    .update(encodeDailyPuzzleUpdate(record))
+    .update({ ...encodeDailyPuzzleUpdate(record), ...fields })
     .eq('puzzle_date', record.puzzleDate)
     .eq('lineup_contract_version', 1)
     .eq('revision', expectedRevision)
