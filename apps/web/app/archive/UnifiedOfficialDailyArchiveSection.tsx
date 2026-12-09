@@ -3,7 +3,7 @@ import { datedMainPath } from '../officialMainNavigation';
 import { originalPrimaryReplayPath } from '../originalPrimaryReplayIdentity';
 import type { UnifiedArchivePage } from '../unifiedOfficialDailyArchiveMerge';
 import type { OfficialDailyEditionChoicePage } from '../serverOfficialDailyEditionChoice';
-import { discoverPath, type DiscoverFilter } from '../officialDiscoverQuery';
+import { discoverPath, MAIN_LINEUP_TITLE, type DiscoverFilter } from '../officialDiscoverQuery';
 
 import { OfficialDiscoverRows, type OfficialDiscoverRow } from './OfficialDiscoverRows';
 function editionPath(id: string, date: string) {
@@ -26,7 +26,7 @@ export function UnifiedOfficialDailyArchiveSection({ page, practiceAvailable, co
   const rows: OfficialDiscoverRow[] = [];
   const editionStatus = competitiveAvailable ? 'Scored play' : 'Practice · no competitive score';
   if (today !== null) {
-    rows.push({ date: today, title: 'Main lineup', href: datedMainPath(today), status: 'Play / resume' });
+    rows.push({ date: today, title: MAIN_LINEUP_TITLE, href: datedMainPath(today), status: 'Play / resume' });
     if (practiceAvailable && current?.puzzleDate === today) {
       for (const edition of current.editions) rows.push({
         date: today, title: edition.title, href: editionPath(edition.puzzleId, today), status: editionStatus,
@@ -40,7 +40,7 @@ export function UnifiedOfficialDailyArchiveSection({ page, practiceAvailable, co
       if (entry.kind === 'current-primary') {
         rows.push({ date: entry.puzzleDate, title: entry.title, href: datedMainPath(entry.puzzleDate), status: 'Play / resume' });
       } else if (entry.kind === 'sealed-primary') {
-        rows.push({ date: entry.puzzleDate, title: 'Main lineup',
+        rows.push({ date: entry.puzzleDate, title: MAIN_LINEUP_TITLE,
           href: originalPrimaryReplayPath(entry.puzzleDate, entry.puzzleId), status: 'Play / resume',
           identity: { puzzleId: entry.puzzleId, puzzleDate: entry.puzzleDate, puzzleNumber: entry.puzzleNumber } });
       } else if (entry.kind === 'official-secondary' && practiceAvailable) {

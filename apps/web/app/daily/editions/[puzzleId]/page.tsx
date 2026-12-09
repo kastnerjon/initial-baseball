@@ -63,19 +63,20 @@ export default async function OfficialDailyPracticePage({
   }
   const ruleset = bootstrap?.rulesetVersion ?? 'points-v4';
   const selector = await readOfficialDateLineupSelector(date);
+  const header = {
+    identity: <OfficialDateHeading puzzleDate={date}
+      current={{ kind: 'named', puzzleId, title }} selector={selector} practice={!competitive} />,
+    howTo: <DailyHowToDialog
+      key={`${puzzleId}:${ruleset}`}
+      content={getDailyHowToContent(ruleset)}
+    />,
+  };
+
   return (
     <main className="page-shell">
       <section className="daily-card">
-        <header className="daily-masthead daily-masthead-compact">
-          <OfficialDateHeading puzzleDate={date} current={{ kind: 'named', puzzleId, title }}
-            selector={selector} practice={!competitive} />
-          <DailyHowToDialog
-            key={`${puzzleId}:${ruleset}`}
-            content={getDailyHowToContent(ruleset)}
-          />
-        </header>
-        {bootstrap === null ? <CompetitiveDailyGame title={title} key={puzzleId + date} puzzleId={puzzleId} date={date} />
-          : <DailyInningGame key={bootstrap.puzzle.id}
+        {bootstrap === null ? <CompetitiveDailyGame header={header} title={title} key={puzzleId + date} puzzleId={puzzleId} date={date} />
+          : <DailyInningGame header={header} key={bootstrap.puzzle.id}
           puzzle={bootstrap.puzzle} rulesetVersion={bootstrap.rulesetVersion}
           initialProgressionToken={bootstrap.progressionToken}
           initialHintBundle={bootstrap.hintBundle}

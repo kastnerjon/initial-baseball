@@ -83,7 +83,7 @@ describe('one date-grouped historical official Archive presentation', () => {
       ] }, records[1]!], nextCursor: null,
     }} />);
     expect(html).toContain('/archive/original/2026-11-05/' + id);
-    expect(html).toContain('Main lineup');
+    expect(html).toContain('Daily Nine (All Eras)');
     expect(html).toContain('Some earlier lineups');
     expect(html).not.toContain('archive-beta-v1');
   });

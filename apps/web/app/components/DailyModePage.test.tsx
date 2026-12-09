@@ -1,4 +1,5 @@
 import React from 'react';
+import { DailyGameplayHeader, type DailyGameplayHeaderContent } from './DailyGameplayHeader';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -24,7 +25,10 @@ vi.mock('../serverCustomLineupV2GameplayHttp', () => ({
   isCustomLineupV2GameplayTransportEnabled: () => false,
 }));
 vi.mock('./DailyInningGame', () => ({
-  DailyInningGame: ({ archivePath }: { archivePath?: string }) => React.createElement('div', { id: 'primary-game', 'data-share-path': archivePath }),
+  DailyInningGame: ({ archivePath, header }: { archivePath?: string; header: DailyGameplayHeaderContent }) => <>
+    <DailyGameplayHeader {...header} />
+    <div id="primary-game" data-share-path={archivePath} />
+  </>,
 }));
 vi.mock('./DailyHowToDialog', () => ({
   DailyHowToDialog: () => React.createElement('div'),

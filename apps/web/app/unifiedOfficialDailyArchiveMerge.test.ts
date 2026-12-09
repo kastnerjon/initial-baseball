@@ -244,6 +244,6 @@ it('validates search and escapes literal regex operators before query constructi
   for (const query of [{ q: ['Mets'] }, { q: 'a'.repeat(81) }, { q: 'a\nb' }, { sort: 'random' }, { date: '2026-02-30' }]) {
     expect(() => parseDiscoverFilter(query)).toThrow();
   }
-  expect(discoverMainMatches({ order: 'newest', title: 'MAIN' }, '2026-12-06')).toBe(true);
+  expect(discoverMainMatches({ order: 'newest', title: 'DAILY NINE (ALL ERAS)' }, '2026-12-06')).toBe(true);
   expect(discoverMainMatches({ order: 'newest' }, '2026-12-05')).toBe(false);
 });
