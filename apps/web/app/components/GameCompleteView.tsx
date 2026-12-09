@@ -130,3 +130,22 @@ export function DailyLocalRecovery({ onReset }: { onReset: () => void }): JSX.El
     </details>
   );
 }
+
+export function DailyActiveHintsRecovery({ pending, error, onReset }: {
+  pending: boolean;
+  error: string | null;
+  onReset: () => void;
+}): JSX.Element {
+  return (
+    <div className="game-shell">
+      <section className="at-bat-card" aria-live="polite">
+        <p>{pending ? 'Restoring today’s at-bat…' : error ?? 'The saved at-bat could not be restored.'}</p>
+        {!pending && (
+          <button type="button" className="button-secondary" onClick={onReset}>
+            Reset today’s game
+          </button>
+        )}
+      </section>
+    </div>
+  );
+}

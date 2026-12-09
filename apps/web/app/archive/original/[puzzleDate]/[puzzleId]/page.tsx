@@ -1,3 +1,4 @@
+import { MAIN_LINEUP_TITLE } from '../../../../officialDiscoverQuery';
 import React, { type JSX } from 'react';
 import { notFound } from 'next/navigation';
 import { loadOriginalPrimaryReplayBootstrap } from '../../../../serverOriginalPrimaryReplay';
@@ -22,17 +23,18 @@ export default async function OriginalPrimaryReplayPage({ params }: {
   const bootstrap = await loadOriginalPrimaryReplayBootstrap(puzzleDate, puzzleId);
   if (!bootstrap) notFound();
   const selector = await readOfficialDateLineupSelector(puzzleDate);
+  const header = {
+    identity: <OfficialDateHeading puzzleDate={puzzleDate}
+      current={{ kind: 'main', puzzleId, title: MAIN_LINEUP_TITLE }} selector={selector} />,
+    howTo: <DailyHowToDialog key={puzzleId + ':' + bootstrap.rulesetVersion}
+      content={getDailyHowToContent(bootstrap.rulesetVersion)} />,
+  };
+
   return (
     <main className="page-shell">
       <section className="daily-card">
-        <header className="daily-masthead daily-masthead-compact">
-          <OfficialDateHeading puzzleDate={puzzleDate} current={{ kind: 'main', puzzleId, title: 'Main lineup' }}
-            selector={selector} />
-          <DailyHowToDialog key={puzzleId + ':' + bootstrap.rulesetVersion}
-            content={getDailyHowToContent(bootstrap.rulesetVersion)} />
-        </header>
         <OriginalPrimaryReplayHistoryMarker puzzleDate={puzzleDate} puzzleId={puzzleId} />
-        <DailyInningGame key={puzzleId} puzzle={bootstrap.puzzle} rulesetVersion={bootstrap.rulesetVersion}
+        <DailyInningGame header={header} key={puzzleId} puzzle={bootstrap.puzzle} rulesetVersion={bootstrap.rulesetVersion}
           initialProgressionToken={bootstrap.progressionToken} initialHintBundle={bootstrap.hintBundle}
           archivePath={originalPrimaryReplayPath(puzzleDate, puzzleId)} />
       </section>
