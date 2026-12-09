@@ -3,6 +3,8 @@ import { baseballPlayers, dailyEligiblePlayers } from '@initial-baseball/basebal
 import { createEditorialDailyPuzzleId, getDailyPuzzleNumber, type ProductionCanonicalDailySelector } from '@initial-baseball/daily';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { captureOriginalPrimary } from './serverOriginalPrimarySnapshot';
+import { prepareOriginalPrimaryFields } from './serverPreparedPrimary';
+import { decodeDailyPuzzleRow } from './supabaseDailyPuzzleRowCodec';
 import { createAuthoritativeOriginalPrimarySource, readMarkedOriginalPrimary } from './serverAuthoritativeOriginalPrimary';
 import { isAuthoritativeOriginalPrimaryReadEnabled } from './originalPrimaryReadAvailability';
 import { loadCurrentDailyBootstrap } from './currentDailyBootstrap';
@@ -235,4 +237,20 @@ describe('prepared primary authority', () => {
     await expect(mismatch.source(date)).rejects.toThrow();
     expect(mismatch.rpc).toHaveBeenCalledTimes(1);
   });
+});
+
+it('prepares the exact proposed editorial revision and clears preparation for a draft', async () => {
+  const data = response();
+  const record = decodeDailyPuzzleRow(data.editorial);
+  const env = { ORIGINAL_PRIMARY_RELEASE_MODE: 'prepared', ORIGINAL_PRIMARY_REQUIRED_FROM: date,
+    ORIGINAL_PRIMARY_AUTHORITATIVE_READ_ENABLED: 'true' };
+  const live = await fixture(data).source(date);
+  const expected = captureOriginalPrimary(live, 'points-v4');
+  const fields = await prepareOriginalPrimaryFields(record, env, () => '2026-12-04');
+  expect(fields).toEqual({ prepared_snapshot: { ...expected, schemaVersion: 1, editorialRevision: record.revision } });
+  expect(fields.prepared_snapshot).not.toHaveProperty('preparedAt');
+  expect(await prepareOriginalPrimaryFields({ ...record, status: 'draft' }, env, () => '2026-12-04'))
+    .toEqual({ prepared_snapshot: null });
+  expect(await prepareOriginalPrimaryFields(record, {}, () => date)).toEqual({});
+  await expect(prepareOriginalPrimaryFields(record, env, () => date)).rejects.toThrow();
 });
