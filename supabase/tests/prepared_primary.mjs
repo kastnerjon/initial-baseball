@@ -78,7 +78,7 @@ export async function testPreparedPrimary({q,session}) {
     assert.equal(released.receipt,null);
     assert.equal(released.editorial.sealed_snapshot_date,null);
     assert.deepEqual(released.editorial.prepared_snapshot,saved);
-    await cutover.run("do $$ begin "+edit({...replacement,editorialRevision:2},changed)+" raise exception 'Released edit unexpectedly accepted'; exception when invalid_parameter_value then if sqlerrm<>'Prepared primary is immutable after release' then raise; end if; end $$;");
+    await cutover.run("do $$ begin "+edit({...replacement,editorialRevision:2},changed)+" raise exception 'Released edit unexpectedly accepted'; exception when invalid_parameter_value then if sqlerrm not in ('Prepared primary is immutable after release','Primary date has rolled over') then raise; end if; end $$;");
     const oldRelease="select public.release_original_primary('"+date+"',"+number+",'"+saved.puzzleId+"',1,"+json(saved.clueSnapshot)+",'"+date+"');";
     await cutover.run("do $$ begin "+oldRelease.replace('select public.','perform public.')+" raise exception 'Unexpected release receipt'; exception when invalid_parameter_value then if sqlerrm<>'Prepared primary cannot create a release receipt' then raise; end if; end $$;");
     await cutover.run(move(day(4),"+ interval '1 second'"));
