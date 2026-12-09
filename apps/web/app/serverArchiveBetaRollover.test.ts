@@ -50,6 +50,18 @@ describe('automatic completed-day archive rollover', () => {
       expect(s.repository.save).toHaveBeenCalledTimes(1);
     } finally { vi.unstubAllEnvs(); }
   });
+  it('preserves historical catch-up without invoking legacy release in prepared mode', async () => {
+    vi.stubEnv('ORIGINAL_PRIMARY_AUTHORITATIVE_READ_ENABLED', 'true');
+    vi.stubEnv('ORIGINAL_PRIMARY_REQUIRED_FROM', '2026-10-05');
+    vi.stubEnv('ORIGINAL_PRIMARY_RELEASE_MODE', 'prepared');
+    try {
+      const s = setup();
+      const result = await runArchiveBetaRollover(new Date('2026-10-07T12:00:00Z'), s.dependencies);
+      expect(result).toMatchObject({ created: 1, failures: [] });
+      expect(s.releaseOriginalPrimary).not.toHaveBeenCalled();
+      expect([...s.issued.keys()]).toEqual(['2026-10-04']);
+    } finally { vi.unstubAllEnvs(); }
+  });
   it('reports automatic release failure without issuing any covered beta or future receipt', async () => {
     vi.stubEnv('ORIGINAL_PRIMARY_AUTHORITATIVE_READ_ENABLED', 'true');
     vi.stubEnv('ORIGINAL_PRIMARY_REQUIRED_FROM', '2026-10-05');
