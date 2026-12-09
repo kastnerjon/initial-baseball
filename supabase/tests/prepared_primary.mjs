@@ -94,6 +94,20 @@ export async function testPreparedPrimary({q,session}) {
   await held.run(move(date,"+ interval '1 second'"));
   await assert.rejects(held.run('commit;'),/Permanent primary release boundary|Prepared primary commit boundary/);
   assert.deepEqual(inspect(),saved);
+  // Isolate the prepared deferred guard from the earlier legacy midnight fence.
+  const policyHeld=session('prepared-primary-policy-held');
+  try {
+    await policyHeld.run(rebind);
+    await policyHeld.run(move(date,"- interval '1 second'"));
+    await policyHeld.run(edit({...replacement,editorialRevision:2},changed));
+    q("update private.original_primary_release_policy set release_mode='release' where singleton");
+    await assert.rejects(policyHeld.run('commit;'),/Prepared primary commit boundary/);
+  } finally {
+    policyHeld.close();
+    q("update private.original_primary_release_policy set release_mode='prepared' where singleton");
+  }
+  assert.deepEqual(inspect(),saved);
+  assert.equal(service("select revision from public.daily_editorial_puzzles where puzzle_date='"+date+"'"),'1');
   assert.equal(q("select count(*) from public.original_primary_snapshots where puzzle_date='"+date+"'"),'0');
   console.log('Prepared primary native proof PASS: ACL, policy, exact revision/roster, old writers, no release receipt, zero-write cutovers and deferred boundary.');
 }
