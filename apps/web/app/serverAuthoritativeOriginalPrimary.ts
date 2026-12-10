@@ -48,7 +48,8 @@ async function readCoherent(client: Client, date: string, today: () => string) {
     validateIssuedDailyCalendarDate(preparedFrom);
     if (preparedFrom !== cutoff) throw unavailable();
   }
-  return { raw, record, receipt: response.receipt, marked, observedDate, observed, cutoff, preparedFrom };
+  const preparedPolicyInactive = response.required_from === null && response.prepared_from === null;
+  return { raw, record, receipt: response.receipt, marked, observedDate, observed, cutoff, preparedFrom, preparedPolicyInactive };
 }
 
 function restoreMarked(date: string, state: Awaited<ReturnType<typeof readCoherent>>): DailyRuntimePuzzle {
@@ -77,6 +78,16 @@ function requireMatchingPolicy(state: Awaited<ReturnType<typeof readCoherent>>, 
   preparedFrom: string | null) {
   if (state.cutoff !== requiredFrom || state.preparedFrom !== preparedFrom) throw unavailable();
   if (preparedFrom !== null && preparedFrom !== requiredFrom) throw unavailable();
+}
+
+function requireReadablePolicy(state: Awaited<ReturnType<typeof readCoherent>>, requiredFrom: string | null,
+  preparedFrom: string | null, today: string) {
+  // A prepared deployment can take traffic ahead of the database switch.
+  // Both clocks must still be before the cutoff and the migrated reader must
+  // explicitly report an inactive policy. Writes still require an exact match.
+  if (preparedFrom !== null && preparedFrom === requiredFrom && state.preparedPolicyInactive
+    && today < preparedFrom && state.observedDate < preparedFrom) return;
+  requireMatchingPolicy(state, requiredFrom, preparedFrom);
 }
 
 function preparedPuzzle(date: string, state: Awaited<ReturnType<typeof readCoherent>>): DailyRuntimePuzzle | null {
@@ -133,7 +144,7 @@ export function createAuthoritativeOriginalPrimarySource(
   return async date => {
     try {
       const state = await readCoherent(client, date, today);
-      requireMatchingPolicy(state, requiredFrom, preparedFrom);
+      requireReadablePolicy(state, requiredFrom, preparedFrom, today());
       const prepared = preparedPuzzle(date, state);
       if (prepared) return prepared;
       if (state.marked) return restoreMarked(date, state);
@@ -157,7 +168,7 @@ export async function readMarkedOriginalPrimary(
     validateIssuedDailyCalendarDate(date);
     if (date > today() || !isOriginalPrimaryPuzzleId(date, puzzleId)) return null;
     const state = await readCoherent(client, date, today);
-    requireMatchingPolicy(state, requiredFrom, preparedFrom);
+    requireReadablePolicy(state, requiredFrom, preparedFrom, today());
     if (date > state.observedDate || date > today()) return null;
     const prepared = preparedPuzzle(date, state);
     if (prepared) return prepared.id === puzzleId ? prepared : null;
