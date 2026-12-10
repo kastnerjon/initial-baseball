@@ -1,5 +1,11 @@
 # Initial Baseball — Start Here
 
+## December 9 — Multiple Dailies production preparation (ACTIVE)
+
+- The owner moved real Pacific midnight observations to follow-up. The controlled-clock browser test passed both transitions with a simulated database. Protected QA still needs a completed #228 game, exact-ID Supabase score and nine at-bats, comparisons, leaderboard opt-in, and compatible fallback readback. Play the original #228 Discover replay if #229 has taken over. Preserve both prepared QA fixtures. See [#657 checkpoint](https://github.com/kastnerjon/initial-baseball/issues/657#issuecomment-7574150596).
+- PR #768 stages a future prepared build against the migrated but inactive database so the current Daily and marked replays can stay online while traffic moves. Require independent review, exact-head CI and Preview, and rehearse the switch and fallback in isolation. Apply production migrations inactive in order and pair the Vercel and database policy only with explicit production approval. Recheck the scheduled horizon and prepare every covered date in the authenticated editor before its Pacific date.
+- Verify that secondary competitive scoring is off on the serving deployment before issuing the genuine named edition. Current production Vercel settings preconfigure the competitive switches as true, with no named editions or competitive attempts in production. Include any flag correction in the approval scope. Accept the genuine named edition alongside the primary before private Custom. This release needs no scheduler or new credentials. Older checkpoints below describe earlier designs.
+
 ## December 8 — prepared Daily integration candidate (ACTIVE)
 
 - #764 merged as `d6f0fbc25ec83b0fcd3f6ac63fac73e28734f641`, all eight changed blobs equal reviewed HEAD 130095c; exact-head CI 48217203614, 48217360670, 48217628750 SUCCESS, Codex and CodeRabbit no actionable findings, Preview dpl_A3obgsPZbfsVZdeoH5tfGD4dGGG2 READY. No hosted migration/cutoff; verify main and exact production deployment.

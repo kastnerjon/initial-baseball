@@ -205,6 +205,52 @@ describe('authoritative original primary source', () => {
 });
 
 describe('prepared primary authority', () => {
+  it('keeps the current puzzle and marked replay readable while staging a future cutoff', async () => {
+    const cutoff = '2026-12-06';
+    const { rpc, select, source } = fixture(response(), cutoff, cutoff);
+    const inactive = { ...response(), required_from: null, prepared_from: null };
+    const legacy = await fixture(response()).source(date);
+    rpc.mockResolvedValueOnce({ data: inactive, error: null });
+    expect(await source(date)).toEqual(legacy);
+    rpc.mockResolvedValueOnce({ data: { ...response(), required_from: cutoff, prepared_from: cutoff }, error: null });
+    expect(await source(date)).toEqual(legacy);
+    const { data, live } = await sealedResponse();
+    rpc.mockResolvedValueOnce({ data: { ...data, required_from: null, prepared_from: null }, error: null });
+    const client = { rpc } as unknown as Pick<SupabaseClient, 'rpc'>;
+    const replay = await readMarkedOriginalPrimary(client, date, live.id, () => date, cutoff, cutoff);
+    expect(replay?.id).toBe(live.id);
+    expect(Object.values(replay!.pitches[0]!.hints)).toContain('frozen-not-regenerated');
+    rpc.mockResolvedValueOnce({ data: inactive, error: null });
+    expect(await readMarkedOriginalPrimary(client, date, live.id, () => date, cutoff, cutoff)).toBeNull();
+    expect(rpc.mock.calls.map(([method]) => method)).toEqual(Array(4).fill('read_authoritative_original_primary'));
+    expect(select).not.toHaveBeenCalled();
+  });
+
+  it('rejects missing schema, conflicting policies and inactive policy after either clock reaches the cutoff', async () => {
+    const cutoff = '2026-12-06';
+    const inactive = { ...response(), required_from: null, prepared_from: null };
+    const { rpc, select, source } = fixture(response(), cutoff, cutoff);
+    const client = { rpc } as unknown as Pick<SupabaseClient, 'rpc'>;
+    for (const data of [
+      { ...inactive, prepared_from: undefined },
+      { ...inactive, required_from: cutoff },
+      { ...inactive, required_from: '2026-12-07', prepared_from: '2026-12-07' },
+      { ...inactive, observed_at: '2026-12-06T08:00:00Z' },
+      { ...inactive, editorial: { ...row(), prepared_snapshot: {} } },
+    ]) {
+      rpc.mockResolvedValueOnce({ data, error: null });
+      await expect(source(date)).rejects.toThrow('Unable to read authoritative Daily puzzle.');
+    }
+    const advanced = createAuthoritativeOriginalPrimarySource(client, select, () => cutoff, cutoff, cutoff);
+    rpc.mockResolvedValueOnce({ data: inactive, error: null });
+    await expect(advanced(date)).rejects.toThrow('Unable to read authoritative Daily puzzle.');
+    rpc.mockResolvedValueOnce({ data: inactive, error: null });
+    const id = createEditorialDailyPuzzleId(date, ids);
+    await expect(readMarkedOriginalPrimary(client, date, id, () => cutoff, cutoff, cutoff))
+      .rejects.toThrow('Unable to read authoritative Daily puzzle.');
+    expect(select).not.toHaveBeenCalled();
+  });
+
   it('reads the same frozen puzzle at release and on replay without a release write', async () => {
     const data = response();
     const live = await fixture(data).source(date);
