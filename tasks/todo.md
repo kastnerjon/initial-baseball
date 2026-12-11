@@ -1,5 +1,10 @@
 # Initial Baseball — Current Work
 
+## Scheduled primary edits from ChatOps
+
+- Extend the existing reviewed primary batch to commit an approved future prepared-lineup revision. Keep the roster and its archive copy atomic, with compare-and-set against the reviewed editorial revision and the existing Pacific date fence.
+- Verify the normal missing-date batch still works. Require independent review and isolated QA for stale approval, exact roster, released-date denial, and retry before authorizing the additive production migration. December 12 substitutions were canceled and are outside this work.
+
 ## December 8 — prepared Daily integration candidate (ACTIVE)
 
 - #764 merged as `d6f0fbc25ec83b0fcd3f6ac63fac73e28734f641`, all eight changed blobs equal reviewed HEAD 130095c; exact-head CI 48217203614, 48217360670, 48217628750 SUCCESS, Codex and CodeRabbit no actionable findings, Preview dpl_A3obgsPZbfsVZdeoH5tfGD4dGGG2 READY. No hosted migration/cutoff; verify main and exact production deployment.
