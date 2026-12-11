@@ -318,7 +318,7 @@ it('routes a scheduled named roster edit back through draft review', async () =>
     ...selection, canonicalPlayerId: canonicalPlayerIds[index],
   }));
   const request = { namedAction: 'revise', occurrenceId: ticket, expectedRevision: 4, canonicalPlayerIds };
-  const preview = { action: 'revise', current: scheduled, selections };
+  const preview = { action: 'revise', current: scheduled, title: scheduled.title, selections };
   mocks.read.mockResolvedValue(scheduled);
   mocks.replace.mockResolvedValue({ status: 'updated', occurrenceId: ticket, revision: 5 });
   mocks.rpc.mockResolvedValueOnce({ data: { lease: 'review', requested: request, reviewed: null } })
@@ -333,7 +333,7 @@ it('routes a scheduled named roster edit back through draft review', async () =>
   });
   expect((await send()).status).toBe(204);
   expect(mocks.replace).toHaveBeenCalledWith(
-    mocks, ticket, 4, canonicalPlayerIds, 'chatops:assistant', expect.any(Date), undefined, 'scheduled',
+    mocks, ticket, 4, canonicalPlayerIds, 'chatops:assistant', expect.any(Date), undefined, 'scheduled', undefined,
   );
   expect(mocks.schedule).not.toHaveBeenCalled();
   expect(mocks.issue).not.toHaveBeenCalled();

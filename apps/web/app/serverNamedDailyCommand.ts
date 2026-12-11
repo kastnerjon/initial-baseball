@@ -25,12 +25,14 @@ function hasOnly(value: Record<string, unknown>, keys: string[]) {
   if (Object.keys(value).some(key => !keys.includes(key))) throw invalid();
 }
 
-function normalizeRoster(value: unknown, current: OfficialDailyDraftPreview, now: Date) {
+function previewRevision(options: Record<string, unknown>, current: OfficialDailyDraftPreview, now: Date) {
   const parsed = parseOfficialDailyDraftInput({
     puzzleDate: current.puzzleDate, editionKey: current.editionKey,
-    editionNumber: current.editionNumber, title: current.title, canonicalPlayerIds: value,
+    editionNumber: current.editionNumber, title: options.title === undefined ? current.title : options.title,
+    canonicalPlayerIds: options.canonicalPlayerIds === undefined
+      ? current.selections.map(({ canonicalPlayerId }) => canonicalPlayerId) : options.canonicalPlayerIds,
   }, now);
-  return previewRoster(parsed, current.occurrenceId);
+  return { title: parsed.title, selections: previewRoster(parsed, current.occurrenceId) };
 }
 
 function previewRoster(input: ReturnType<typeof parseOfficialDailyDraftInput>, occurrenceId: string) {
@@ -56,16 +58,14 @@ async function review(db: SupabaseClient, action: Action, options: Record<string
     return { action, ...input, selections: previewRoster(input, randomUUID()) };
   }
   hasOnly(options, action === 'revise'
-    ? ['occurrenceId', 'expectedRevision', 'canonicalPlayerIds'] : ['occurrenceId', 'expectedRevision']);
+    ? ['occurrenceId', 'expectedRevision', 'canonicalPlayerIds', 'title'] : ['occurrenceId', 'expectedRevision']);
   if (typeof options.occurrenceId !== 'string') throw invalid();
   const current = await readOfficialDailyEditorialDraftPreview(db, options.occurrenceId, now);
   if (options.expectedRevision !== current.revision || current.puzzleDate <= getPacificDailyDateString(now)
     || current.status === 'issued'
     || (action === 'schedule' && (current.status !== 'draft' || !current.canSchedule))
     || (action === 'issue' && current.status !== 'scheduled')) throw invalid();
-  return { action, current, ...(action === 'revise' ? {
-    selections: normalizeRoster(options.canonicalPlayerIds, current, now),
-  } : {}) };
+  return { action, current, ...(action === 'revise' ? previewRevision(options, current, now) : {}) };
 }
 
 async function apply(db: SupabaseClient, action: Action, options: Record<string, unknown>,
@@ -83,15 +83,16 @@ async function apply(db: SupabaseClient, action: Action, options: Record<string,
   const current = await readOfficialDailyEditorialDraftPreview(db, before.occurrenceId, now);
   const original = isDeepStrictEqual(stable(current), stable(before));
   if (action === 'revise') {
-    const selections = normalizeRoster(options.canonicalPlayerIds, before, now);
-    if (!isDeepStrictEqual(selections, approved.selections)) throw invalid();
-    const saved = { ...before, revision: before.revision + 1, status: 'draft' as const, selections };
+    const change = previewRevision(options, before, now);
+    if (change.title !== approved.title || !isDeepStrictEqual(change.selections, approved.selections)) throw invalid();
+    const saved = { ...before, ...change, revision: before.revision + 1, status: 'draft' as const };
     if (isDeepStrictEqual(stable(current), stable(saved))) {
       return { status: 'existing', occurrenceId: current.occurrenceId, revision: current.revision };
     }
     if (!original) throw invalid();
     return replaceOfficialDailyEditorialDraftRoster(db, before.occurrenceId, before.revision,
-      options.canonicalPlayerIds, actor, now, undefined, before.status === 'scheduled' ? 'scheduled' : 'draft');
+      change.selections.map(({ canonicalPlayerId }) => canonicalPlayerId), actor, now, undefined,
+      before.status, change.title === before.title ? undefined : change.title);
   }
   if (action === 'schedule') {
     const scheduled = { ...before, revision: before.revision + 1, status: 'scheduled' as const };

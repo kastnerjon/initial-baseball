@@ -5,6 +5,7 @@ import { dailyEligiblePlayers } from '@initial-baseball/baseball-data';
 import { rankPlayersByRecognizability, createCanonicalDailyLineupCandidates } from '@initial-baseball/daily';
 import { resolveCanonicalPlayerId } from './serverCanonicalData';
 import { processDailyNotification } from './serverDailyBatch';
+import { processNamedDailyCommand } from './serverNamedDailyCommand';
 import { createOfficialDailyEditorialDraft, renameOfficialDailyEditorialDraft } from './serverOfficialDailyEditorialDrafts';
 import * as canonicalLookup from './canonicalDailyPlayerLookup';
 vi.mock('server-only', () => ({}));
@@ -22,7 +23,7 @@ it.skipIf(!process.env.DAILY_TEST_PGLITE_ROOT)(
     for (const f of fs
       .readdirSync('../../supabase/migrations')
       .sort()
-      .filter((f) => /^(20261105221000|20261105233000|20261115192342|20261204010000)/.test(f)))
+      .filter((f) => /^(20260721143000|20260923021950|20260925012000|20260929155000|20261013160000|20261105221000|20261105233000|20261115192342|20261204010000|20261204175000)/.test(f)))
       await pg.exec(fs.readFileSync('../../supabase/migrations/' + f, 'utf8'));
     async function q(sql, args = []) {
       return (await pg.query(sql, args)).rows;
@@ -197,6 +198,55 @@ it.skipIf(!process.env.DAILY_TEST_PGLITE_ROOT)(
     });
     expect((await q('select status,revision,created_by from official_daily_editorial_drafts where edition_key=$1', ['foreign-editor']))[0])
       .toMatchObject({ status: 'draft', revision: 0, created_by: 'other-editor' });
+    await pg.exec(fs.readFileSync('../../supabase/migrations/20261211170000_named_daily_production_chatops.sql', 'utf8'));
+    async function named(namedAction, inputs, accept = () => {}) {
+      const command = (await q('select private.prepare_named_daily_command($1) id', [
+        JSON.stringify({ namedAction, ...inputs }),
+      ]))[0].id;
+      const read = async () => (await q('select private.read_named_daily_command($1) state', [command]))[0].state;
+      async function deliverNamed() {
+        expect((await q('select private.dispatch_named_daily_command_production($1) sent', [command]))[0].sent)
+          .toBe(true);
+        const [{ body }] = await q('delete from net.sent returning body');
+        expect(Object.keys(body)).toEqual(['ticket']);
+        expect(await processNamedDailyCommand(db, body.ticket, true)).toBe(true);
+      }
+      await deliverNamed();
+      const state = await read();
+      expect(state.result).toBeNull();
+      expect(state.review.action).toBe(namedAction);
+      accept(state.review);
+      await q('select private.approve_named_daily_command($1,$2)', [command, state.reviewDigest]);
+      await deliverNamed();
+      return (await read()).result;
+    }
+
+    const namedDraft = { ...items[0], editionNumber: 18, editionKey: 'named-command' };
+    const created = await named('create', namedDraft, review => {
+      expect(review.selections.map(slot => slot.canonicalPlayerId)).toEqual(ids);
+    });
+    const occurrenceId = created.occurrenceId;
+    expect(created).toMatchObject({ status: 'created', revision: 0 });
+    expect(await named('schedule', { occurrenceId, expectedRevision: 0 }))
+      .toMatchObject({ status: 'scheduled', revision: 1 });
+    expect((await q('select puzzle_id from official_daily_publications')).length).toBe(15);
+
+    const revisedRoster = [...ids].reverse();
+    expect(await named('revise', {
+      occurrenceId, expectedRevision: 1, title: 'Revised named fixture', canonicalPlayerIds: revisedRoster,
+    }, review => expect(review.current).toMatchObject({ status: 'scheduled', revision: 1 })))
+      .toMatchObject({ status: 'updated', revision: 2 });
+    expect((await q('select status,title from official_daily_editorial_drafts where occurrence_id=$1', [occurrenceId]))[0])
+      .toEqual({ status: 'draft', title: 'Revised named fixture' });
+
+    expect(await named('schedule', { occurrenceId, expectedRevision: 2 }))
+      .toMatchObject({ status: 'scheduled', revision: 3 });
+    const puzzleId = 'daily-ed-v1-' + occurrenceId;
+    expect(await named('issue', { occurrenceId, expectedRevision: 3 }))
+      .toEqual({ status: 'created', puzzleId });
+    const [frozen] = await q('select title,clue_snapshot from official_daily_publications where puzzle_id=$1', [puzzleId]);
+    expect(frozen.title).toBe('Revised named fixture');
+    expect(frozen.clue_snapshot.pitches.map(pitch => pitch.canonicalPlayerId)).toEqual(revisedRoster);
     await pg.close();
   },
   120000,
