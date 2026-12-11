@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   find: vi.fn(),
   create: vi.fn(),
   primary: vi.fn(),
+  replace: vi.fn(),
 }));
 vi.mock('server-only', () => ({}));
 vi.mock('../../../../serverPrimaryDailyBatch', () => ({ processPrimaryDailyNotification: mocks.primary }));
@@ -19,8 +20,15 @@ vi.mock('../../../../serverOfficialDailyEditorialDrafts', async (importOriginal)
   scheduleOfficialDailyEditorialDraft: mocks.schedule,
   findOfficialDailyEditorialDraftForRecovery: mocks.find,
   createOfficialDailyEditorialDraft: mocks.create,
+  replaceOfficialDailyEditorialDraftRoster: mocks.replace,
 }));
 vi.mock('../../../../serverOfficialDailyIssuance', () => ({ issuePrivateOfficialDaily: mocks.issue }));
+vi.mock('../../../../materializePermanentDailyIssuedClueSnapshot', () => ({
+  prepareServerOfficialDailyPublication: vi.fn(),
+}));
+vi.mock('../../../../canonicalDailyPlayerLookup', () => ({
+  getCanonicalDailyPlayer: () => ({ displayName: 'Fixture' }),
+}));
 import { parseOfficialDailyDraftInput } from '../../../../serverOfficialDailyEditorialDrafts';
 
 const ticket = '907f33db-c38f-43c3-8e6b-a3aaf19bbd08';
@@ -61,6 +69,8 @@ beforeEach(() => {
     OFFICIAL_DAILY_PRIMARY_BATCH_PRODUCTION_ENABLED: 'false',
     OFFICIAL_DAILY_PRIMARY_SCHEDULING_QA_ENABLED: 'false',
     OFFICIAL_DAILY_BATCH_QA_ENABLED: 'true',
+    OFFICIAL_DAILY_NAMED_BATCH_QA_ENABLED: 'false',
+    OFFICIAL_DAILY_NAMED_BATCH_PRODUCTION_ENABLED: 'false',
     OFFICIAL_DAILY_EDITOR_DRAFTS_ENABLED: 'true',
     OFFICIAL_DAILY_EDITOR_ISSUANCE_ENABLED: 'true',
     SUPABASE_URL: 'https://iklbnlicgsxxhaoiscor.supabase.co',
@@ -209,4 +219,122 @@ it('matching production URLs cannot make Preview a QA database',async ()=>{
   vi.stubEnv('OFFICIAL_DAILY_BATCH_QA_DATABASE_URL','https://dwreeiydvwikpamlokji.supabase.co');
   expect((await send()).status).toBe(404);
   expect(mocks.rpc).not.toHaveBeenCalled();
+});
+
+it('requires dedicated named production enablement and a separate issue command', async () => {
+  production();
+  vi.stubEnv('OFFICIAL_DAILY_NAMED_BATCH_PRODUCTION_ENABLED','true');
+  const options = { occurrenceId: reviewed.occurrenceId, expectedRevision: reviewed.revision };
+  mocks.read.mockResolvedValue(reviewed);
+  mocks.schedule.mockResolvedValue({status:'scheduled',occurrenceId:reviewed.occurrenceId,revision:5});
+  mocks.rpc
+    .mockResolvedValueOnce({data:{lease:'named',requested:{namedAction:'schedule',...options},
+      reviewed:{action:'schedule',current:reviewed}}})
+    .mockResolvedValueOnce({data:true})
+    .mockResolvedValueOnce({data:null});
+  expect((await send()).status).toBe(204);
+  expect(mocks.schedule).toHaveBeenCalledTimes(1);
+  expect(mocks.issue).not.toHaveBeenCalled();
+  expect(mocks.rpc).toHaveBeenCalledWith('finish_named_daily_command',{
+    p_lease:'named',p_review:null,p_result:{status:'scheduled',occurrenceId:reviewed.occurrenceId,revision:5},
+  });
+});
+
+it('reviews a named issue without writing, and requires the issuance flag to execute it', async () => {
+  production();
+  vi.stubEnv('OFFICIAL_DAILY_PRIMARY_BATCH_PRODUCTION_ENABLED','false');
+  vi.stubEnv('OFFICIAL_DAILY_NAMED_BATCH_PRODUCTION_ENABLED','true');
+  vi.stubEnv('OFFICIAL_DAILY_EDITOR_ISSUANCE_ENABLED','false');
+  const scheduled = {...reviewed,status:'scheduled',canSchedule:false,revision:5};
+  const request = {namedAction:'issue',occurrenceId:scheduled.occurrenceId,expectedRevision:5};
+  mocks.read.mockResolvedValue(scheduled);
+  mocks.rpc.mockResolvedValueOnce({data:{lease:'review',requested:request,reviewed:null}})
+    .mockResolvedValueOnce({data:true})
+    .mockResolvedValueOnce({data:{lease:'apply',requested:request,reviewed:{action:'issue',current:scheduled}}})
+    .mockResolvedValueOnce({data:true});
+  expect((await send()).status).toBe(204);
+  expect(mocks.rpc).toHaveBeenCalledWith('finish_named_daily_command',{p_lease:'review',
+    p_review:{action:'issue',current:scheduled},p_result:null});
+  expect((await send()).status).toBe(204);
+  expect(mocks.rpc).toHaveBeenLastCalledWith('finish_named_daily_command',{
+    p_lease:'apply',p_review:null,p_result:null,
+  });
+  expect(mocks.issue).not.toHaveBeenCalled();
+});
+
+it('issues only the reviewed scheduled revision when separately approved', async () => {
+  production();
+  vi.stubEnv('OFFICIAL_DAILY_PRIMARY_BATCH_PRODUCTION_ENABLED','false');
+  vi.stubEnv('OFFICIAL_DAILY_NAMED_BATCH_PRODUCTION_ENABLED','true');
+  const scheduled = {...reviewed,status:'scheduled',canSchedule:false,revision:5};
+  const request = {namedAction:'issue',occurrenceId:scheduled.occurrenceId,expectedRevision:5};
+  const claimed = {data:{lease:'apply',requested:request,reviewed:{action:'issue',current:scheduled}}};
+  const issued = {status:'created',puzzleId:'daily-ed-v1-'+scheduled.occurrenceId};
+  mocks.read.mockResolvedValueOnce({...scheduled,revision:6}).mockResolvedValueOnce(scheduled);
+  mocks.issue.mockResolvedValue(issued);
+  mocks.rpc.mockResolvedValueOnce(claimed).mockResolvedValueOnce({data:true})
+    .mockResolvedValueOnce(claimed).mockResolvedValueOnce({data:true});
+  expect((await send()).status).toBe(204);
+  expect(mocks.issue).not.toHaveBeenCalled();
+  expect((await send()).status).toBe(204);
+  expect(mocks.issue).toHaveBeenCalledWith(mocks,scheduled.occurrenceId,5);
+  expect(mocks.schedule).not.toHaveBeenCalled();
+  expect(mocks.rpc).toHaveBeenLastCalledWith('finish_named_daily_command',{
+    p_lease:'apply',p_review:null,p_result:issued,
+  });
+});
+
+it('runs a named create in isolated QA only after its exact private review', async () => {
+  vi.stubEnv('OFFICIAL_DAILY_NAMED_BATCH_QA_ENABLED', 'true');
+  const request = { ...requested, namedAction: 'create' };
+  const preview = { action: 'create', ...input, selections: reviewed.selections };
+  const saved = { status: 'created', occurrenceId: ticket, revision: 0 };
+  mocks.create.mockResolvedValue(saved);
+  mocks.rpc.mockResolvedValueOnce({ data: { lease: 'review', requested: request, reviewed: null } })
+    .mockResolvedValueOnce({ data: true })
+    .mockResolvedValueOnce({ data: { lease: 'apply', requested: request, reviewed: preview } })
+    .mockResolvedValueOnce({ data: true });
+
+  expect((await send()).status).toBe(204);
+  expect(mocks.create).not.toHaveBeenCalled();
+  expect(mocks.rpc).toHaveBeenLastCalledWith('finish_named_daily_command', {
+    p_lease: 'review', p_review: preview, p_result: null,
+  });
+
+  expect((await send()).status).toBe(204);
+  expect(mocks.create).toHaveBeenCalledWith(mocks, requested, 'chatops:assistant', expect.any(Date));
+  expect(mocks.rpc).toHaveBeenLastCalledWith('finish_named_daily_command', {
+    p_lease: 'apply', p_review: null, p_result: saved,
+  });
+  expect(mocks.schedule).not.toHaveBeenCalled();
+  expect(mocks.issue).not.toHaveBeenCalled();
+});
+
+it('routes a scheduled named roster edit back through draft review', async () => {
+  vi.stubEnv('OFFICIAL_DAILY_NAMED_BATCH_QA_ENABLED', 'true');
+  const scheduled = { ...reviewed, status: 'scheduled', canSchedule: false };
+  const canonicalPlayerIds = [...requested.canonicalPlayerIds].reverse();
+  const selections = reviewed.selections.map((selection, index) => ({
+    ...selection, canonicalPlayerId: canonicalPlayerIds[index],
+  }));
+  const request = { namedAction: 'revise', occurrenceId: ticket, expectedRevision: 4, canonicalPlayerIds };
+  const preview = { action: 'revise', current: scheduled, selections };
+  mocks.read.mockResolvedValue(scheduled);
+  mocks.replace.mockResolvedValue({ status: 'updated', occurrenceId: ticket, revision: 5 });
+  mocks.rpc.mockResolvedValueOnce({ data: { lease: 'review', requested: request, reviewed: null } })
+    .mockResolvedValueOnce({ data: true })
+    .mockResolvedValueOnce({ data: { lease: 'apply', requested: request, reviewed: preview } })
+    .mockResolvedValueOnce({ data: true });
+
+  expect((await send()).status).toBe(204);
+  expect(mocks.replace).not.toHaveBeenCalled();
+  expect(mocks.rpc).toHaveBeenLastCalledWith('finish_named_daily_command', {
+    p_lease: 'review', p_review: preview, p_result: null,
+  });
+  expect((await send()).status).toBe(204);
+  expect(mocks.replace).toHaveBeenCalledWith(
+    mocks, ticket, 4, canonicalPlayerIds, 'chatops:assistant', expect.any(Date), undefined, 'scheduled',
+  );
+  expect(mocks.schedule).not.toHaveBeenCalled();
+  expect(mocks.issue).not.toHaveBeenCalled();
 });

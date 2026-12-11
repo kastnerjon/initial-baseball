@@ -1,5 +1,10 @@
 # Initial Baseball — Current Work
 
+## One chat workflow for official lineups
+
+- Start with themed Daily create, roster edits, schedule and issuance on the private production ticket workflow. Verify that approving a schedule does not issue it. Require separate approval for issuance and preserve the Pacific-date and revision guards.
+- After a real named Daily completes live acceptance, bring private Custom Lineups into the same conversation flow using their ownership and publication rules. An issued lineup remains immutable.
+
 ## Scheduled primary edits from ChatOps
 
 - Extend the existing reviewed primary batch to commit an approved future prepared-lineup revision. Keep the roster and its archive copy atomic, with compare-and-set against the reviewed editorial revision and the existing Pacific date fence.

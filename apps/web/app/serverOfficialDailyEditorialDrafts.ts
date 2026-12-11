@@ -355,11 +355,12 @@ export async function findOfficialDailyEditorialDraftForRecovery(
   }
 }
 
-/** Atomically replace the ordered roster of a future unscheduled draft. */
+/** Replace a future roster. A reviewed scheduled revision returns to draft. */
 export async function replaceOfficialDailyEditorialDraftRoster(
   client: SupabaseClient, occurrenceId: string, expectedRevision: number,
   canonicalPlayerIds: unknown, actorId: string, now: Date = new Date(),
   writeClock: () => Date = () => new Date(),
+  expectedStatus: 'draft' | 'scheduled' = 'draft',
 ) {
   if (typeof occurrenceId !== 'string' || !UUID.test(occurrenceId)
       || !Number.isSafeInteger(expectedRevision) || expectedRevision < 0 || expectedRevision >= 2147483647
@@ -369,7 +370,7 @@ export async function replaceOfficialDailyEditorialDraftRoster(
     if (found.error !== null) unavailable();
     if (found.data === null) throw new OfficialDailyDraftError('conflict');
     const draft = readDraft(found.data);
-    if (draft.occurrence_id !== occurrenceId || draft.status !== 'draft'
+    if (draft.occurrence_id !== occurrenceId || draft.status !== expectedStatus
         || draft.revision !== expectedRevision || draft.puzzle_date <= getPacificDailyDateString(now)) {
       throw new OfficialDailyDraftError('conflict');
     }
@@ -386,9 +387,10 @@ export async function replaceOfficialDailyEditorialDraftRoster(
     } catch { invalid(); }
     const writeTime = writeClock();
     if (!Number.isFinite(writeTime.getTime())) unavailable();
-    const updated = await client.from(TABLE).update({ selections: parsed.selections,
+    const updated = await client.from(TABLE).update({ ...(expectedStatus === 'scheduled' ? { status: 'draft' } : {}),
+      selections: parsed.selections,
       revision: expectedRevision + 1, updated_by: actorId, updated_at: now.toISOString() })
-      .eq('occurrence_id', occurrenceId).eq('status', 'draft').eq('revision', expectedRevision)
+      .eq('occurrence_id', occurrenceId).eq('status', expectedStatus).eq('revision', expectedRevision)
       .gt('puzzle_date', getPacificDailyDateString(writeTime)).select(COLUMNS).maybeSingle();
     if (updated.error !== null) unavailable();
     if (updated.data === null) throw new OfficialDailyDraftError('conflict');

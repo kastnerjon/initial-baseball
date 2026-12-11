@@ -1,5 +1,15 @@
 # Daily lineup ChatOps
 
+## Named Daily production candidate
+
+Use the same private operator and fixed-origin disposable ticket workflow as primary Dailies. A named command carries `namedAction` and its private inputs. Prepare it with `private.prepare_named_daily_command`, dispatch with `private.dispatch_named_daily_command_production`, and read with `private.read_named_daily_command`. Show the exact review and obtain owner approval for its digest before calling `private.approve_named_daily_command` and dispatching again. Check the authoritative command result and the editorial row before reporting success. On an uncertain response, read back before retrying the same operation.
+
+- `create` accepts the future date, edition key and number, title, and ordered canonical player IDs.
+- `revise` accepts the occurrence ID, expected revision, and ordered canonical player IDs. An approved revision of a future scheduled lineup returns it to draft for review.
+- `schedule` and `issue` each bind an occurrence ID and expected revision. Each is its own review and approval. Issued editions keep their immutable lineup and clues.
+
+Hosted QA uses the existing private dispatcher against the isolated batch ingress with `OFFICIAL_DAILY_NAMED_BATCH_QA_ENABLED=true`. The production named flag `OFFICIAL_DAILY_NAMED_BATCH_PRODUCTION_ENABLED` defaults off and requires the exact production database plus the existing draft flag. Issuance also requires the existing issuance flag. Keep this candidate off in production until independent review, CI, hosted QA and explicit production approval of the migration and activation. This candidate changes neither practice access nor competitive scoring.
+
 ## Future scheduled primary revision candidate
 
 For an already scheduled future primary governed by the prepared cutoff, pass its current integer `expectedRevision` along with the existing complete ordered roster and `schedule: true` in the private primary batch. Preview and approve the exact current revision, proposed order, and warnings using the existing review digest. A stale revision requires a fresh review. The worker uses the existing primary editorial validator and commits only through `finish_primary_daily_revision`, which verifies the approved roster and expected revision. The scheduled lineup, prepared snapshot and completed batch receipt commit together. The existing no-revision request still schedules only a missing date. No draft window, released edits, new credential, or second transport.
