@@ -41,6 +41,7 @@ export {
 export {
   archiveDailyPuzzle,
   createDailyPuzzleDraft,
+  correctScheduledDailyPuzzleLineup,
   createProspectiveDailyFiveEditorialDraft,
   createDailyPuzzleEditorialService,
   validateDailyEditorialSelectionsForContract,

@@ -196,6 +196,7 @@ try {
   execFileSync('psql',[...args,'--single-transaction','-f',new URL('migrations/20261206203000_automatic_original_primary_release.sql',root).pathname]);
   await testAutomaticPrimaryRelease({q,session,waitBlocked});
   execFileSync('psql',[...args,'--single-transaction','-f',new URL('migrations/20261209025215_prepare_original_primary.sql',root).pathname]);
+  file(new URL('migrations/20261211070000_primary_daily_batch_revision.sql', root));
   await testPreparedPrimary({q,session});
 } finally { for(const child of children)if(child.exitCode===null)child.kill(); }
 console.log('Original primary seal proof PASS: permissions, legacy compatibility, immutability, rollback, two race orders, stale RR and identical retry.');

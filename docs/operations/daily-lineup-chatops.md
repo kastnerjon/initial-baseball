@@ -1,5 +1,11 @@
 # Daily lineup ChatOps
 
+## Future scheduled primary revision candidate
+
+For an already scheduled future primary governed by the prepared cutoff, pass its current integer `expectedRevision` along with the existing complete ordered roster and `schedule: true` in the private primary batch. Preview and approve the exact current revision, proposed order, and warnings using the existing review digest. A stale revision requires a fresh review. The worker uses the existing primary editorial validator and commits only through `finish_primary_daily_revision`, which verifies the approved roster and expected revision. The scheduled lineup, prepared snapshot and completed batch receipt commit together. The existing no-revision request still schedules only a missing date. No draft window, released edits, new credential, or second transport.
+
+This is a source candidate. Require independent review, CI and isolated hosted QA before separate production migration approval. Do not submit revision requests to an older worker.
+
 ## December 4 — primary-only production candidate
 
 Do not use legacy shared-queue transport below for new rosters. The primary ticket worker passed
