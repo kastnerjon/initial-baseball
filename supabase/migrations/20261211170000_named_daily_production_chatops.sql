@@ -49,6 +49,18 @@ begin
   return true;
 end $$;
 
+-- A disabled named worker or a stale ticket must never select the legacy
+-- review/issue state machine, including on the isolated shared QA route.
+create or replace function public.claim_daily_batch_item(p_ticket uuid) returns jsonb
+language sql security definer set search_path = pg_catalog as $$
+  update private.daily_batch_items set ticket_hash=null,expires=null,lease=gen_random_uuid(),
+    lease_until=clock_timestamp()+interval '3 minutes'
+  where ticket_hash=sha256(uuid_send(p_ticket)) and expires>clock_timestamp()
+    and lease is null and puzzle_id is null and primary_record_id is null
+    and not (requested ? 'namedAction') and (reviewed is null or approved_at is not null)
+  returning jsonb_build_object('kind',kind,'lease',lease,'requested',requested,'reviewed',reviewed)
+$$;
+
 create function public.claim_named_daily_command(p_ticket uuid) returns jsonb
 language sql security definer set search_path = pg_catalog as $$
   update private.daily_batch_items set ticket_hash=null,expires=null,lease=gen_random_uuid(),

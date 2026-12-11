@@ -36,7 +36,7 @@ export async function POST(request: Request): Promise<Response> {
     try {
       const db = createServerSupabaseClient();
       if (named && await processNamedDailyCommand(db, value.ticket,
-        env.OFFICIAL_DAILY_EDITOR_ISSUANCE_ENABLED === 'true').catch(() => false)) {
+        env.OFFICIAL_DAILY_EDITOR_ISSUANCE_ENABLED === 'true')) {
         return new Response(null, { status: 204, headers });
       }
       if (productionPrimary || qa) await processDailyNotification(

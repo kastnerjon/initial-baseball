@@ -10,6 +10,7 @@ begin
   update private.daily_batch_items set ticket_hash=sha256(uuid_send(ticket)),expires=clock_timestamp()+interval '1 minute'
     where batch=batch_id;
   assert public.claim_primary_daily_batch_item(ticket) is null;
+  assert public.claim_daily_batch_item(ticket) is null;
   claim := public.claim_named_daily_command(ticket);
   assert claim->'reviewed'='null'::jsonb;
   assert public.claim_named_daily_command(ticket) is null;

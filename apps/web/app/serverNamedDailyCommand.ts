@@ -106,7 +106,8 @@ async function apply(db: SupabaseClient, action: Action, options: Record<string,
 
 export async function processNamedDailyCommand(db: SupabaseClient, ticket: string, issuanceEnabled: boolean) {
   const claim = await db.rpc('claim_named_daily_command', { p_ticket: ticket });
-  if (claim.error || !claim.data) return false;
+  if (claim.error) throw invalid();
+  if (!claim.data) return false;
   let nextReview: unknown = null;
   let result: unknown = null;
   try {

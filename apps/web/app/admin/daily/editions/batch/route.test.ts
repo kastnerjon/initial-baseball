@@ -338,3 +338,25 @@ it('routes a scheduled named roster edit back through draft review', async () =>
   expect(mocks.schedule).not.toHaveBeenCalled();
   expect(mocks.issue).not.toHaveBeenCalled();
 });
+
+it('leaves the ticket recoverable after a named claim error in QA', async () => {
+  vi.stubEnv('OFFICIAL_DAILY_NAMED_BATCH_QA_ENABLED', 'true');
+  mocks.rpc.mockResolvedValueOnce({ data: null, error: { message: 'fixture failure' } })
+    .mockRejectedValueOnce(new Error('transport failure'));
+  expect((await send()).status).toBe(204);
+  expect((await send()).status).toBe(204);
+  expect(mocks.rpc.mock.calls).toEqual([
+    ['claim_named_daily_command', { p_ticket: ticket }],
+    ['claim_named_daily_command', { p_ticket: ticket }],
+  ]);
+});
+
+it('falls back to the legacy handler after a successful empty named claim', async () => {
+  vi.stubEnv('OFFICIAL_DAILY_NAMED_BATCH_QA_ENABLED', 'true');
+  mocks.rpc.mockResolvedValueOnce({ data: null, error: null }).mockResolvedValueOnce({ data: null });
+  expect((await send()).status).toBe(204);
+  expect(mocks.rpc.mock.calls).toEqual([
+    ['claim_named_daily_command', { p_ticket: ticket }],
+    ['claim_daily_batch_item', { p_ticket: ticket }],
+  ]);
+});
