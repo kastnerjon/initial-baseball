@@ -410,6 +410,16 @@ Before `POST /api/daily/at-bats` is called from gameplay, a separate version-1 p
 
 ## Private Daily lineup ChatOps
 
+### Additional official edition ChatOps (source-staged, default OFF)
+
+`POST /admin/daily/editions/chatops` requires both exact-true edition-editor and edition-ChatOps flags, the existing dedicated ChatOps bearer credential, JSON, an empty query, and same-origin Fetch Metadata when supplied. It accepts only a bounded 8 KiB `create` envelope containing a draft, a read-only `lookup` envelope with exact future date and edition key, a `preview` envelope containing the exact occurrence UUID, a `revise` envelope containing that UUID, expected revision and nine ordered canonical player IDs, a `schedule` envelope containing that UUID, expected revision and explicit confirmation, or a separately confirmed `issue` envelope containing exactly `{action:'issue',occurrenceId,expectedRevision,confirmed:true}`. Create and revise never schedule; lookup and preview never write. The trusted `chatops:assistant` actor and existing private editorial service supply validation, lifecycle and revision CAS. Create and revise verify the complete ordered roster against private readback; schedule checks the status and revision readback. **Issue additionally requires exact-true `OFFICIAL_DAILY_EDITOR_ISSUANCE_ENABLED`; disabling this flag denies issuance (404) but leaves private draft review/scheduling independently available. Issue never happens as part of create or schedule**: after separate owner confirmation it reuses `issuePrivateOfficialDaily` to atomically freeze an already scheduled edition, enforce its exact revision, and verify the immutable persisted publication. A new winner returns HTTP 201 and `{result:{status:'created',puzzleId}}`; an already issued exact winner returns HTTP 200 and `{result:{status:'existing',puzzleId}}`. Invalid/stale or provider errors fail closed (400/409/503) without exposing frozen clues. On ambiguous delivery, privately preview/read back the occurrence and publication before any retry; never blindly issue a different draft. Responses are `private, no-store` and may contain future roster identities; errors are sanitized. This **only adds a default-OFF private application issuance action**, not a ChatGPT connector or approved transport, public competition, production migration or activation. Database-atomic Pacific-date protection remains a release gate (#664).
+
+**No additional-edition database/assistant transport ships in this source candidate.** The shared-queue `pg_net` and synchronous SQL HTTP drafts were removed after confidentiality and redirect review, respectively (#666). The private application route remains default-OFF, authenticated and independently verifiable. A secure connector or private application-owned intent transport must be separately designed and reviewed before use; do not put future lineups or reusable credentials in a shared SQL network queue. The primary production ChatOps transport still uses `pg_net` and requires a separate controlled cutover. The #664 database-atomic future-date guard, protected hosted acceptance, and explicit release authorization remain outstanding.
+
+### Primary Daily editor player search and preview
+
+`POST /admin/daily/players` is a private read-only primary editor endpoint. It requires the existing Basic administrator principal and first-party browser context, rejects URL query strings, bounds URL-encoded bodies to 1 KiB, and accepts either an exact `q` search field or the exact `playerId`, `puzzleDate`, and `slot` preview fields. Search returns at most 10 allowlisted candidate records and conservatively signals when the existing search limit was reached; preview requires an existing horizon date and slot, and returns the private game-preview presentation. Responses are private/no-store with no-referrer and sanitized errors. The editor keeps search and candidate selection in page state. Replacing a player remains a separate explicit POST, whose redirect contains date/slot/status but no player identity. This source change does not establish hosted request-body/log redaction or secure the separate ChatOps transport.
+
 ### `POST /admin/daily/chatops`
 
 This is a server-to-server operational adapter, not a browser or public gameplay API. It exists so an authorized assistant transport can apply one exact future nine-player lineup without manually replacing nine admin slots.
@@ -453,6 +463,496 @@ A successful operation returns a metadata-only 303 redirect with `private, no-st
 
 Explicit `POST /admin/daily/archive-beta/issue` remains separately authenticated and restricted to the beta start through the current Pacific date. Both operations share the same server-only issuance/read-back composition; neither serializes answer IDs, clues or provider error payloads. Public route renders never issue puzzles.
 
+## Scheduled current-primary release
+
+`POST /admin/daily/original-primary/release` requires the dedicated `ORIGINAL_PRIMARY_RELEASE_TOKEN` bearer credential. Send the request without a body or query parameters. The server selects the current Pacific date, returns an inactive status before the configured cutoff, and delegates active release to the authoritative original-primary service. A successful response contains only release status and, when active, the puzzle date. The operation does not run legacy archive backfill.
+
 ## Completed-day archive rollover
 
 `POST /admin/daily/archive-beta/rollover` accepts existing Basic administrator authorization or the existing `DAILY_CHATOPS_TOKEN` Bearer principal. Cross-origin requests are rejected and authorization completes before repository access. No date, lineup, or cutoff is supplied by the caller: the server determines completed Pacific dates from the explicit beta epoch. It returns metadata-only cutoff/created/preserved/remaining counts and sanitized per-date failure categories, with `private, no-store`; complete runs return 200 and incomplete/unavailable runs 503. Missing/incorrect credentials fail closed with 401/503. Publication and immutable copy/read-back are separate writes; failed copies retry against committed publication without another audit revision. Existing copies/timestamps are retained without clue regeneration. Public catalog/gameplay GETs remain read-only. Scheduler activation belongs to the following private-transport migration, not this endpoint release.
+
+## Official edition issuance boundary
+
+The official Daily publication candidate is server-private. Its clue snapshot includes canonical answers and unrevealed hints. Keep it out of route responses, rendered props and error logs. The server materialization boundary reports only a generic preparation failure. Public routes for additional editions require separate ID-based admission and spoiler-safe projections.
+
+The internal official publication writer takes a trusted editorial occurrence and returns created/existing plus puzzle ID, or conflict. It compares immutable fields and frozen clues on duplicate ID, omitting the database-generated issuance time from replay comparison. A date/edition collision under another ID also yields conflict. Only a future authorized editor action with revision checks may call it.
+
+The server-only exact-ID reader validates each immutable official v1 row and clones its private issued clue snapshot before any gameplay projection. Invalid IDs return no match; malformed stored records and provider failures use a generic error without answers. This reader is deliberately not a public endpoint: future public admission must check the Pacific game date, signed progression, archive practice context, and spoiler-safe one-hint transport before exposing any data.
+
+## Restricted secondary official Daily editorial drafts (source staged, default OFF)
+
+POST /admin/daily/editions/drafts creates one future-date, independently named
+nine-player secondary editorial draft. PATCH on the same endpoint schedules an
+existing draft by occurrenceId and expectedRevision, after private canonical
+clue verification and an optimistic revision compare-and-swap. Creation accepts
+puzzleDate, editionKey, editionNumber (2 or greater while legacy primary is
+authoritative), optional title, and an ordered canonicalPlayerIds array of nine.
+The server allocates the occurrence UUID and derives the date's editorial number.
+The authenticated principal, not the request body, supplies audit identity.
+
+Both methods require exact server flag OFFICIAL_DAILY_EDITOR_DRAFTS_ENABLED=true,
+existing Daily administrator Basic authorization, same-origin mutation,
+application/json, a bounded 8192-byte body, and no URL query parameters.
+Responses contain only occurrenceId, revision and status with private, no-store.
+Invalid inputs, revision races and unavailable storage are sanitized; no hidden
+answers or hints are returned. Public play, issued publication, Archive and
+the legacy primary remain unaffected. The new editorial database migration,
+hosted QA and physical acceptance are separate prerequisites; production
+activation requires explicit release approval.
+
+### Secondary draft title revision (server service only)
+
+The server-only `renameOfficialDailyEditorialDraft` adapter normalizes a title
+using the same 3–60-character policy as draft creation and changes only that
+title plus revision/audit fields. It requires an exact occurrence UUID, a current
+PostgreSQL integer revision that can be incremented, and a trusted server actor.
+The read and conditional update both require a future Pacific date and
+`status=draft`; scheduled/issued drafts, stale revisions and lost races fail
+closed. Successful writes preserve occurrence/date/edition identity and all nine
+ordered selections, returning only safe status, occurrence ID and new revision.
+Even an identical stale retry must reload the current revision; it cannot infer
+that another editor's write was its own. Provider errors remain redacted.
+The private form adapter below is its only new consumer. It does not change
+the existing default-OFF editor flag, database schema, issuance, or release gates.
+
+### Restricted draft title form (source staged, default OFF)
+
+The exact-occurrence review page offers a title field only for a future Pacific
+`draft`, independent of clue readiness. `POST /admin/daily/editions/review/rename`
+requires the existing exact-true editor flag, first-party same-origin form
+admission and Basic admin principal. It accepts only occurrenceId,
+expectedRevision and title in a 1 KiB bounded UTF-8 URL-encoded body with no query,
+duplicate or unexpected fields. Invalid title/revision values fail before
+privileged database construction. The server-derived actor is passed to the
+rename service; browser actor/roster/status input is never accepted. Success
+redirects with 303 to exact-occurrence review to obtain the new revision; stale
+or scheduled drafts produce generic 409 responses. All responses are private,
+no-store and vary by Authorization. Rendering the form grants no write authority;
+the service rechecks date, status and revision. No schema, issuance, public link
+or production activation is added. Hosted/physical acceptance remains pending.
+
+
+## Official secondary Daily result admission: fail-closed until signed evidence
+
+The existing anonymous Daily at-bat and completed-game submission HTTP
+services must not admit \`daily-ed-v1-\` puzzle IDs. Both server-side routing
+boundaries reject these reserved edition IDs as invalid_puzzle **before**
+authoritative puzzle lookup, score normalization, or database access.
+The browser-side result-collection policy agrees and does not create a
+competitive attempt for those IDs. Current Daily Nine, Classic, archive-beta
+and permanent Archive behavior remains unchanged.
+
+This is a deliberate temporary release gate, **not** final edition scoring.
+The current engine validates submitted facts against the chosen authoritative
+puzzle but cannot establish which of two identical-roster editions generated
+the anonymous attempt. Before activation, separately implement signed
+per-edition result evidence, single-attempt/idempotency guarantees and
+delayed-live-versus-archive admission as tracked in GitHub issue #566.
+Never enable a secondary leaderboard or score-write path merely by teaching
+the authoritative loader to find new IDs.
+
+## Server-only released official Daily reader (staged)
+
+Private gameplay reads apply a server-clock Pacific date ceiling in the exact-ID publication query. Missing and future editions produce no puzzle. Only a validated, released snapshot reaches the shared frozen materializer. Unrestricted private editorial readback remains available for scheduling. Gameplay reads alone confer no scoring eligibility.
+
+## Restricted private official Daily issuance command (staged, default OFF)
+
+POST /admin/daily/editions/issue is a separate authenticated server-only
+command accepting exactly {occurrenceId, expectedRevision}; the JSON body is
+capped at 2048 bytes, requires same-origin Daily administrator Basic auth, and
+must not include query parameters. Both
+OFFICIAL_DAILY_EDITOR_DRAFTS_ENABLED=true and
+OFFICIAL_DAILY_EDITOR_ISSUANCE_ENABLED=true are required; otherwise the route
+responds with 404 before reading credentials or data. These switches remain
+OFF in production.
+
+The server loads the stable editorial occurrence and expected revision, then
+prepares private frozen clues and calls the atomic PostgreSQL issuer from the
+staged official_daily_editorial_drafts migration. It verifies the immutable
+publication by exact ID and frozen clue content before returning only
+{status, puzzleId}. A retry of an issued draft verifies the existing frozen
+publication without rematerializing clues from potentially updated baseball
+data. Conflicts and storage failures return generic private no-store errors.
+No public puzzle loader, hints, player identities, guesses, archive admission,
+or scoring behavior is activated by this command.
+
+The transaction migration (#559), draft-admin path (#560), exact-ID reader
+(#558), hosted QA and independent release checks are separate prerequisites.
+Production migration/activation still requires release approval.
+
+## Reserved official Daily result-admission namespace (#566, defensive source change)
+
+The legacy Daily at-bat/completion submission adapters and browser result collection now fail closed for **all** IDs beginning with `daily-ed-`, not solely `daily-ed-v1-`. Future format versions must not become competitive by introducing a new ID suffix before explicit signed, exact-ID A3 admission. This is a reserved namespace check, not proof of game identity and not a score eligibility grant; existing primary, Classic and Archive beta result behavior is unchanged. The official secondary edition practice transport remains separately default-OFF. Production database, schemas, and flags are not changed.
+
+## Restricted secondary Daily editor exact-draft preview (staged)
+
+With OFFICIAL_DAILY_EDITOR_DRAFTS_ENABLED=true and the existing same-origin and Basic admin authentication, GET /admin/daily/editions/preview?occurrenceId=UUID returns a private draft's date, edition metadata, revision, nine ordered canonical player IDs and resolved display names. The canonical clue materializer is invoked server-side to derive a non-authoritative canSchedule indicator for a future draft, but no frozen hint values, snapshot, actor metadata or provider diagnostics are returned. Responses are private, no-store and vary by Authorization; invalid IDs fail before private DB construction. GET additionally requires either an exact request Origin or first-party browser Fetch Metadata (`Sec-Fetch-Site: same-origin` or `none`), rejecting cross-site, same-site and ambiguous missing-context requests even when browsers omit Origin. No other admin mutation admission rule is changed.
+
+The preview does not schedule, issue, publish or authorize competitive results. The existing revision-CAS PATCH independently validates clues on the mutation. The separate restricted review page now presents all nine choices and requires explicit confirmation before a revision-checked scheduling POST; this preview GET alone cannot schedule or release an edition. Production flags and schema remain unchanged.
+
+
+## Authenticated secondary Daily editorial roster review page (staged)
+
+The source-staged server-rendered /admin/daily/editions/review page uses the same OFFICIAL_DAILY_EDITOR_DRAFTS_ENABLED exact-true gate, private Basic editor principal and canonical exact-draft preview service as the restricted JSON GET. An editor may enter an immutable occurrence UUID to inspect all nine ordered canonical selections and resolved names, editorial status and revision, and the non-authoritative canSchedule readiness indicator. This page is dynamically rendered, unindexed, and displays no hidden clue values; malformed query parameters are rejected before private database I/O. For a clue-ready draft it presents an explicit reviewed-revision scheduling form, but never schedules merely from an ordinary GET. It additionally requires first-party browser Fetch Metadata (`Sec-Fetch-Site: same-origin` or `none`); missing or cross-site/same-site navigation context is denied before privileged reads even if Basic credentials are cached. The authenticated metadata-only workbench links to this exact-occurrence review; the existing primary editor links to the workbench when the feature gate is enabled. Actual scheduling uses a separate authenticated revision-checked POST.
+
+No scheduling, publication or competitive scoring privilege follows from viewing a draft; the existing scheduling PATCH still requires explicit expectedRevision and revalidates clue readiness. Production flags and database schema stay unchanged.
+
+
+## Reviewed secondary Daily draft scheduling confirmation (staged)
+
+On the restricted server-rendered /admin/daily/editions/review page, a draft that is still editable and whose nine ordered canonical selections have materializable clues may expose a required I-reviewed-all-nine confirmation checkbox and a Confirm lineup and schedule form. The new POST /admin/daily/editions/review/confirm accepts only a bounded urlencoded same-origin form with occurrenceId, the current expectedRevision and confirmed=yes. It independently authenticates the Basic admin principal under OFFICIAL_DAILY_EDITOR_DRAFTS_ENABLED=true, rejects invalid/duplicate/unexpected fields and cross-origin requests before DB work, then reuses the existing scheduleOfficialDailyEditorialDraft backend with its private nine-clue validation and optimistic revision CAS. Success is a 303 redirect to the authenticated exact-occurrence review; stale versions produce a generic 409, provider errors are redacted. Server readiness at rendering time is informational, never a scheduling authority. Two simultaneous confirmations cannot both transition the same draft revision; the already-scheduled exact retry remains idempotent under the backend policy.
+
+This is a source-staged editor operation only. It does not issue the lineup, reveal public clues, activate a new secondary gameplay transport, permit secondary competitive scores or alter existing primary/Classic Daily behavior. A hosted Basic-authenticated review, duplicate-tab revision conflict exercise, and real-device acceptance are still required before enabling the flag.
+
+
+## Private secondary official Daily editorial catalog (source staged, default OFF)
+
+The restricted editor GET `/admin/daily/editions/catalog?puzzleDate=YYYY-MM-DD` returns a bounded, metadata-only page of secondary editorial drafts for that exact date. Optional `pageSize` (1–100, default 50) and `afterEditionNumber` (positive integer cursor) support arbitrarily many same-date editions without silently truncating the editor’s list. Keyset ordering is by immutable edition number ascending; returned status is draft, scheduled or issued with occurrence ID and revision for subsequent authenticated actions. The route validates each URL parameter and stored row, rejects malformed or duplicated rows, and maps provider failures to sanitized no-store responses.
+
+The database selects only occurrence ID, date/number, edition key/number, title, status and revision. It does not select ordered player IDs, selections, private authors, frozen clues or hint snapshots. Access requires the existing Daily Basic administrator principal, exact request Origin or first-party Fetch Metadata admission (rejecting missing/ambiguous, same-site and cross-site browser context), and the exact server flag `OFFICIAL_DAILY_EDITOR_DRAFTS_ENABLED=true`; otherwise it fails closed before database access. The response is private/no-store and varies by Authorization. It is **not a public edition discovery route** and does not issue, edit, publish or activate any puzzle. A separate read-only server-rendered workbench at `/admin/daily/editions` follows the same flag, Basic principal and first-party `Sec-Fetch-Site` navigation requirement; it accepts a validated Pacific date and a page cursor, shows only metadata and a next-page link, and never renders a published gameplay link or a player roster. The existing primary editor links to this workbench only when the flag is enabled. The integrated workbench links to an authenticated, exact-occurrence nine-player review, where explicit scheduling confirmation rechecks the current draft revision. It still does not show hidden player selections in the catalog response. New draft creation and issuance UI controls remain separate staged milestones. Hosted/physical QA, separate scoring admission and production release approval remain pending.
+
+
+## Restricted secondary Daily draft creation form (source staged, default OFF)
+
+The authenticated /admin/daily/editions workbench now includes a nine-slot Create secondary Daily draft form. It accepts a future Pacific date, arbitrary edition number >=2, stable edition key, optional title and exactly nine ordered canonical player IDs. POST /admin/daily/editions/create accepts a bounded (4096 actual UTF-8 bytes) application/x-www-form-urlencoded body with only the 13 named fields, requires Basic Daily admin authorization, first-party Fetch Metadata or matching exact Origin, and the existing exact-true OFFICIAL_DAILY_EDITOR_DRAFTS_ENABLED gate. Extra/duplicate/missing form fields, invalid numbering, cross-site requests and unauthorized access fail before private database reads. The route passes the validated input to the existing canonical createOfficialDailyEditorialDraft service, which independently checks real calendar/slot/duplicate/clue readiness and idempotence. Created or identical existing drafts redirect with 303 to the exact-UUID private review page. Provider and canonical validation failures return generic no-store errors.
+
+Creation itself does not schedule, issue, publish, allow public gameplay or admit competitive scores. The separate review and explicit current-revision confirmation page is mandatory before scheduling; issuance has its own independent gate. The common bounded-form reader is used by both create and reviewed-schedule forms; the latter also rejects ambiguous Origin-less cross-site posts, with no change to existing JSON admin mutation policies. Production flags, schema and provider settings remain untouched. Protected hosted Basic-auth review, multi-tab conflicts and iPhone/Android acceptance remain release gates.
+
+
+## Reserved secondary Daily leaderboard and comparison read gates (#566)
+
+Existing public Daily leaderboard GET, name submission and personal-rank reads reject all reserved `daily-ed-*` IDs, including unknown future versions, without admitting an anonymous secondary leaderboard population. Leaderboard reads deny explicit reserved IDs before repository I/O, while name and rank operations check the stored completion ID before aggregate reads or name writes. Public AVG/BEAT comparison reads deny explicit reserved IDs before authoritative puzzle lookup and aggregate access; the omitted-ID legacy primary path independently rejects an implicitly resolved secondary ID before querying either comparison population. Existing primary, Classic, permanent Archive and Archive-beta behavior remains unchanged. These checks complement the result-write guards; they do not prove signed exact-ID competitive eligibility or alter any database, issuer or feature flag. The signed A3 requirement in issue #566 remains an explicit separate release gate.
+
+## Restricted reviewed secondary Daily issuance confirmation (source-staged, default OFF)
+
+The authenticated exact-draft review page presents an irreversible issuance confirmation only for a scheduled secondary edition when both OFFICIAL_DAILY_EDITOR_DRAFTS_ENABLED and OFFICIAL_DAILY_EDITOR_ISSUANCE_ENABLED are exactly true. The editor first reviews all nine ordered canonical players, exact occurrence ID, and current revision; issuance is not triggered from the metadata-only catalog. POST /admin/daily/editions/review/issue accepts only a 1 KiB bounded URL-encoded form with the exact occurrence UUID, a canonical positive expected revision and confirmed=yes. It requires Basic admin authentication, first-party browser request admission, an empty query, and both independent default-OFF flags before privileged I/O.
+
+The form route delegates to the existing issuePrivateOfficialDaily service, which exclusively enforces scheduled status, revision CAS, immutable clue materialization, atomic PostgreSQL publication and exact frozen-record readback. A verified created or idempotent existing result redirects 303 back to the private review page; stale/conflicting revisions fail with sanitized 409 errors. An already issued edition has no issuance control. No independent issuer, competitive score authorization or published public link is introduced. Production feature flags/schema remain unchanged, and isolated hosted transactional and physical-browser acceptance remain mandatory prior to any release.
+
+If a scheduled selection no longer resolves to a nonempty canonical player display name, the private review page shows a sanitized catalog-repair status and withholds the issuance form. It also refuses an incomplete nine-slot selection list. This is a UI fail-closed safeguard only; the canonical server issuer still revalidates all selections, clue material and the exact revision atomically.
+
+## Bounded Archive beta rollover diagnostics (#615)
+
+The authenticated same-origin Archive beta rollover POST still returns HTTP 503 when any historical source/issuance failure or unprocessed backlog remains; this does not change issuance, publication or legacy score identity. Its private operational error event now records counts by the existing three sanitized failure classes (`missing-source`, `immutable-conflict`, `unavailable`) and at most five date/kind samples, plus the omitted count. No player selections, clues, raw provider exceptions, bearer credentials or unbounded issue list are logged. A successful zero-failure, zero-backlog run logs no error. The confirmed missing 2026-10-16 editorial source and original accepted primary results remain untouched; see issue #615. The change improves diagnosis only and does not waive that missing source, suppress 503, repair historical data or activate official secondary Daily editions.
+
+## November 12 product override — existing on-demand secondary protocol is superseded
+
+The following sections document the retained optional on-demand transport and the active-batter bundle now implemented on the #588 source branch, not a production feature-flag activation. The owner has explicitly chosen production Primary Daily parity for additional official Dailies and matching Custom Lineups. Before merging #588, the exact-ID secondary client/server path must supply the **active batter's four authorized hints plus signed reveal-depth checkpoints** at bootstrap, verified resume and next-batter resolution, so each Reveal Hint action is immediate and local, just as in the live primary game. A technical user may inspect current-batter hints; this is an explicitly accepted casual-gameplay tradeoff. Never expose future-batter hints, canonical answer IDs or names, other puzzles or privileged data before authorization. Exact-edition signed progression, isolated browser saves and #657 competitive score attribution remain separate non-negotiable gates; no secondary competitive writes are approved.
+
+The #588 implementation uses the shared Daily runtime's **active-batter four-hint bundle** and locally consumed signed checkpoints. The optional on-demand transport still exists for compatibility/testing, but is **not used by the edition practice UI**. The source change does not authorize production feature activation; independent exact-head review, signed-playback/answer-safety and physical device QA remain gates. Secondary competitive writes stay OFF until #657.
+
+## Opt-in, spoiler-safe on-demand Daily hint transport (legacy staging, not approved default)
+
+The shared server Daily runtime supports a new opt-in on-demand hint projection.
+For that mode, bootstrap, resume and next-batter hint bundles contain only
+values already revealed by the signed progression token, and **no presigned
+future reveal checkpoints**. The explicit revealHint command remains the sole
+transport of the next clue and its next signed progression token. Each
+incorrect guess preserves the same partial visibility; an at-bat completion
+never preloads the next batter's clue. The private server may still construct
+complete hint bundles internally for authoritative resolution.
+
+The legacy-bundle transport remains the default for the public Primary Daily.
+The source-staged secondary exact-ID runtime now **explicitly opts into that
+same bundle behavior**, with only its current batter's authorized four clues
+and signed reveal-depth checkpoints. The optional on-demand projection remains
+available to the shared runtime but is not used by official edition practice.
+Pacific date admission, exact-ID isolation and physical device QA still apply.
+
+The private exact-ID adapter binds a runtime to one frozen publication and the issued points-v4 ruleset. Its reader must enforce Pacific release eligibility and return the exact materialized puzzle or null. Signed continuation tokens for another edition or ruleset fail before publication lookup. Bootstrap, continuation and terminal play use the shared Daily runtime with the current active batter's complete authorized hint bundle. Competitive admission is gated separately by #657.
+
+## Default-OFF private exact-ID Daily server runtime composition
+
+The web server can compose a private official edition runtime from the existing immutable release-aware reader and the shared exact-ID points-v4 current-batter hint-bundle runtime. The composition factory validates the canonical daily-ed-v1 occurrence ID and requires the exact server-only setting OFFICIAL_DAILY_EDITION_PRIVATE_RUNTIME_ENABLED=true **before** obtaining a service-role client or canonical runtime. Every gameplay read re-evaluates release eligibility using the server Pacific clock; future and missing publications yield no puzzle.
+
+This source-staged composition is used by the separately default-OFF exact-ID HTTP and server-rendered practice routes, but is not publicly activated. Even with the private factory flag on, the existing fail-closed secondary score and comparison admission remain active. The separately verified edition-bound signed-attempt provenance in issue #657 is required before public competitive starts. The existing primary Daily, Classic and archive-beta runtime selection and their legacy token/hint contracts remain unchanged.
+
+### Source-staged exact-ID edition gameplay HTTP transport (default OFF)
+
+The route `/api/daily/editions/:puzzleId/:action` is gated by an additional exact server setting `OFFICIAL_DAILY_EDITION_HTTP_ENABLED=true` **and** the private runtime's independent `OFFICIAL_DAILY_EDITION_PRIVATE_RUNTIME_ENABLED=true` gate. Both default OFF. Only `GET .../bootstrap?date=YYYY-MM-DD` and strict JSON `POST .../hint`, `POST .../hints`, and `POST .../resolve` are recognized. They compose the immutable-ID, release-aware server runtime, return `private, no-store` data, and reject invalid/unknown actions and payloads. Bootstrap, valid resume and next-pitch responses include exactly four **current-batter** hints and remaining signed reveal-depth checkpoints; the shared browser game reveals each locally without a per-hint POST. The source-compatible single-hint POST remains supported, but the official edition practice UI does not invoke it. No future-batter clue, answer identity or privileged field is serialized.
+
+This HTTP transport is source-only and not an approved player-facing activation. In particular, its `resolve` returns portable at-bat outcomes but makes **no competitive writes, attempt reservation, leaderboard projection or eligibility decision**. Existing result writers explicitly reject all `daily-ed-v1-` IDs pending issue #657's independently verified signed per-edition attempt/score admission. The new HTTP gate must remain OFF until the complete A2/A3 integration, independent review, QA/physical-device verification and explicit production release decision. Primary Daily/Classic/Archive routes are unchanged.
+
+### Source-only browser adapter for exact-ID edition requests
+
+The browser-only `createOfficialDailyEditionHttpTransport(puzzleId)` binds the future client to one validated immutable `daily-ed-v1-` identity. It addresses only the separately gated edition `bootstrap`, `hint`, `hints` and `resolve` endpoints; it never routes a secondary puzzle to legacy `/api/daily/resolve`, exposes score-writing methods or silently falls back to primary Daily. The source-staged bootstrap parser verifies the exact returned puzzle ID/date, points-v4 ruleset, nine answer-free public pitch shells, and the four authorized **current-batter** hints plus ordered signed checkpoints. Resume and resolution responses must contain exactly four current-pitch hints and checkpoints for depths after the verified revealed count; malformed or additional fields fail closed. Server tokens and eligibility remain authoritative on the server, not browser-verified. The shared `DailyInningGame` consumes this browser adapter in officialEditionPractice mode behind the three default-OFF settings. This is implemented but not publicly activated; the signed secondary result-admission gate (#657) remains mandatory before competitive usage.
+
+The exact-ID browser transport independently validates nested public hint and statistics configuration and each single-hint envelope before passing data to the UI. Its default GET and POST transports preserve sanitized typed outcomes: `not_found` for 404, `invalid_request` for other 4xx, `unavailable` for 5xx/network failures, and `invalid_response` for malformed successful JSON. Underlying provider/token diagnostics are not surfaced. These are browser transport error categories, not competitive admission decisions.
+
+The browser transport additionally validates the discriminator-specific at-bat result and the post-terminal canonical public reveal projection (stat lines, seasons, career peaks and known fields). Incorrect guesses must have a null player reveal. Unexpected nested answer-bearing fields are rejected rather than forwarded. This does not validate the server's signed competitive eligibility; issue #657 remains the authority for that later integration.
+
+### Source-staged shared Daily UI for exact-ID practice
+
+The existing Daily Nine component can be rendered with `officialEditionPractice` for an immutable `daily-ed-v1-` ID. In this mode resolution and saved-game restoration use edition-bound server endpoints rather than legacy primary endpoints, while each current-batter Hint tap uses the existing browser-local `revealNextHintFromBundle` and a signed checkpoint without any per-hint network request. Secondary-edition leaderboard/comparison reads and score submissions remain suppressed. Local saves and share links use the edition ID. The separate server-rendered practice route and default-OFF activation gates are implemented, but are not publicly enabled. No competitive admission, database writes, or new scoring rules are introduced; primary Daily and Classic keep their previous behavior.
+
+### Default-OFF official Daily practice route
+
+`/daily/editions/:puzzleId?date=YYYY-MM-DD` is a private, no-index, noncompetitive acceptance page using the existing Daily Nine UI. It requires all three exact server settings `OFFICIAL_DAILY_EDITION_PRACTICE_UI_ENABLED=true`, `OFFICIAL_DAILY_EDITION_HTTP_ENABLED=true`, and `OFFICIAL_DAILY_EDITION_PRIVATE_RUNTIME_ENABLED=true`, each OFF by default. It rejects invalid IDs, malformed dates, query extras, unreleased/future editions before rendering an answer-free bootstrap. Gameplay and local saves remain edition-bound; results and comparison populations are not admitted. This page is staged for hosted QA only, not enabled on production or approved for public activation.
+
+### Browser-safe edition identity dependency
+
+The exact-ID browser transport resolves its immutable occurrence-ID and strict real-date validators through the narrow `@initial-baseball/daily/official-edition-identity` export, not the `@initial-baseball/daily` barrel. That isolated module has no selection, clue snapshot, canonical player-data or server imports, preventing browser chunk inclusion of private player catalogs. The original Daily private issuer exports delegate to precisely the same validators; no published identity format or existing ID/date validation changes. The production hidden-answer bundle QA must pass before this is mergeable.
+
+The browser bootstrap decoder also rejects non-positive or unsafe puzzle numbers and metadata statuses other than released `published` / `archived`. Metadata scalar validation occurs before any payload reaches the shared gameplay UI; objects containing answer data are never accepted as number or status fields.
+
+### Server-rendered edition bootstrap boundary
+
+The gated official edition practice page reuses the exact strict public bootstrap decoder before passing any payload into the shared client-side Daily game. Private clue-layout fields, additional player identities, invalid status/number fields and **future-batter** hint/checkpoint fields are rejected at the React server-component boundary; signed current-batter checkpoints are permitted. Tests assert that malicious bootstrap fixtures never reach the `DailyInningGame` client props. This preserves the hidden-answer invariant for initial HTML/RSC, not merely subsequent HTTP responses.
+
+The strict `validateOfficialDailyEditionBootstrap` schema is exported for reuse at the Next.js server-to-client render boundary. A server-rendered official practice page must validate the full public puzzle, hint configurations, nine public pitches, signed progression token, and only the authorized **current-batter** four-hint bundle/checkpoints **before** passing the bootstrap as serialized client props. Unexpected nested private fields fail closed rather than being forwarded.
+
+
+## Official secondary Daily practice-only results and comparison presentation (#583, staged)
+
+Secondary practice sessions use the same shared Daily Nine at-bat/game engine and preserve each authoritative personal at-bat and cumulative points result. Because these sessions are noncompetitive, the read adapters intentionally never query Daily AVG/BEAT/percentile populations. The React game and completed-scorecard presentation must enforce the same policy: suppress all comparison loading tiles, peer average/percentile tracks, expandable score histograms, leaderboard, and chart disclosures rather than showing an indefinite loading state. The private practice UI still supports spoiler-aware reveal of already completed players and the standard personal score/share flow; primary Daily, Classic and Archive-beta competitive comparisons are unchanged. The official edition practice route remains strictly default OFF and is not publicly activated without separate complete hosted/device and answer-integrity acceptance.
+
+The source-stage same-date edition storage regression additionally asserts that exactly identified secondary editions never share browser saves, reset boundaries or gameplay ownership keys with one another, current primary, Classic or Archive beta. Both retained and unknown future `daily-ed-*` IDs remain excluded from competitive result collection. The unit test does not substitute for real multi-tab Safari/Android acceptance.
+
+## Private official-edition date catalog (staged, no public route)
+
+The web server now has a private metadata-only date catalog reader for
+immutable official Daily publications. It accepts a valid Pacific game
+date and pages by increasing editionNumber, returning up to 100 records
+per request and an edition-number cursor if more results exist. It does
+not impose a maximum number of editions per date: consumers must continue
+through the pages for complete archive/date discovery.
+
+The database projection is restricted to puzzle_id, puzzle_date,
+puzzle_number, edition_key, edition_number, title, schema_version and
+ruleset_version. It never reads frozen clue snapshots, canonical player
+IDs or hint values. Each row is validated against the existing Daily
+identity, date/number, slug, title and ruleset rules. Provider failures
+and malformed metadata are sanitized; the reader fails closed rather
+than returning partially verified pages. Future Pacific dates return
+empty results without querying the database.
+
+This is only a server-private discovery adapter: it does not activate
+public browsing, a share link, editor access, public gameplay, Archive
+routing, or secondary edition score admission. The legacy primary is
+not included or changed. Public date/edition browsing and full
+archive grouping require separately reviewed UI and server admission;
+the immutable official publication store and rollout flags remain
+release-gated.
+
+The private cross-date official Archive catalog groups metadata for completed Pacific dates only (strictly before the current Pacific game date), descending by date and ascending by edition number. Publication titles are validated against the shared title parser, preserving parser-valid stored text (including repeated interior spaces) instead of rejecting an entire catalog page; invalid titles still fail closed. Its cursor contains the last returned date and edition number so a single date may span pages. The public Archive must also retain historical numbered entries and their device-local results. This private query does not issue play links or change the public Archive.
+
+### Default-off official Daily Archive section (A4, source staged)
+
+The existing public `/archive` page continues serving legacy Archive beta unchanged when the new feature is OFF. A separately gated official edition section may read only immutable past-Pacific-day publication metadata using the server-only, keyset-paginated catalog from #571. It displays each occurrence as `YYYY-MM-DD – Puzzle title` with a secondary exact-ID practice link only behind the four existing exact-true Archive/HTTP/runtime/UI gates; hosted/browser acceptance and release approval are separate; a date may have any number of editions. Its pagination cursor is a validated date/positive edition number pair and never a title or roster hash. The section requires four exact server flags, all default OFF: `OFFICIAL_DAILY_EDITION_ARCHIVE_ENABLED`, `OFFICIAL_DAILY_EDITION_PRACTICE_UI_ENABLED`, `OFFICIAL_DAILY_EDITION_HTTP_ENABLED`, and `OFFICIAL_DAILY_EDITION_PRIVATE_RUNTIME_ENABLED`. When any is OFF the official catalog is not touched; when the catalog fails, only a sanitized availability message renders, preserving historical Archive beta access. The public route does not expose frozen clue snapshots, server service keys, live/current-day editions, scores or comparison populations. This staging depends on the shared edition practice route (#583) and is **not a public-release authorization**; integrated/physical QA, the signed A3 admission gate (#566), independent reviews and rollout approval remain outstanding.
+
+The public Archive view ignores unrelated URL tracking parameters while passing only present `afterDate` and `afterEdition` fields to its strict cursor decoder. Partial or malformed cursor fields still fail closed. Current/future-Pacific-day cursors are rejected **before** the privileged Supabase client is constructed, and the same authoritative clock value is passed to the catalog for its independent cutoff check.
+
+## Private legacy-primary Daily publication catalog (#589, source only)
+
+A server-only historical primary reader returns strictly verified publication metadata from the legacy daily_editorial_puzzles table for past-Pacific-day, already-published nine-player contract-v1 records. It selects only id, puzzle_date, puzzle_number, version, lineup_contract_version, status, published_at. It never selects selections, roster, player identities, hints, clues, actor details or results. It validates timestamps against the request clock, published status, immutable date/number consistency and descending unique dates. A 1–100 row (default 30) exclusive date cursor supports bounded pagination. Invalid input fails before private provider I/O; bad provider data fails closed without partial output.
+
+The stored editorial ID (daily-YYYY-MM-DD-v1) is NOT necessarily the legacy gameplay/result puzzle ID, which can be roster-fingerprint or deterministic-fallback based. The reader deliberately exposes editorialRecordId, not puzzleId; it must not be linked or used for competitive admission without proving the historical authoritative identity and preserving existing results. This is source-only with no route, migration or activation, and not a completed unified Archive.
+
+### Verified historical primary gameplay identity — private precursor (#592)
+
+The server-only `verifyPublishedLegacyPrimaryGameIdentity` validates past published editorial identity, publication timestamp, Pacific date, number and all nine canonical ordered selections, then calls the existing `resolvePublicDailyPuzzleSelection` before deriving the opaque roster-fingerprint gameplay ID. A pre-2026-07-22 deterministic-fallback date is rejected even if a published editorial record exists. Invalid/future/stale/unpublished rows and provider failures fail closed; no player selections, hints, secrets or raw provider errors are returned. The verified current published roster does **not** prove all historic accepted results shared one immutable score/gameplay identity; distinct old result populations are preserved. There is no public route, replay link, score reclassification, new schema or enablement from this utility. Historical primary Archive items remain unlinked until separately verified source, route and gameplay acceptance.
+
+## Private primary-and-secondary Archive read-model merger (#589, source staged)
+
+A private, source-only cross-catalog read model takes verified published primary editorial metadata and immutable secondary official edition metadata, orders by puzzle date descending and edition number ascending, and returns date-grouped pages with one exclusive (date, edition number) cursor. Each source fetches one more than the requested final page size (default 30, maximum 99), so a date containing hundreds of secondary editions can resume without duplicates, skipped dates or fixed edition limits. It checks date/number consistency, source identity collisions, malformed cursors and cross-source duplicate editions before exposing a page, redacting provider errors.
+
+The original primary appears as Puzzle 1 **only when independently published editorial metadata exists**, with kind=legacy-primary and puzzleId=null. This is intentional: editorial record IDs are not authoritative gameplay/result IDs, and this merger does not make primary entries playable, admit scores, or silently combine accepted historical score populations. Secondary entries retain immutable exact IDs and titles. The merger is consumed by the shared server-only Archive composition and the existing default-OFF /archive route; the pure merger itself constructs no privileged client and is not A4 release approval. Preserve the original Archive beta as a separate series.
+
+The read-model merger independently enforces each source's requested row limit and rejects secondary puzzle IDs repeated across different edition numbers, including the lookahead row. These are separate invariants from duplicate (date, edition) detection. The entire module is server-only to prevent client-side use of private source adapters.
+
+## Unified historical official Archive date-grouped presentation (#589, staged)
+
+The source-staged `UnifiedOfficialDailyArchiveSection` renders exactly one historical official Daily Archive from the verified primary/secondary metadata merge, grouped newest Pacific date first, with primary `Puzzle 1` and arbitrarily many immutable secondary editions. Published secondary entries now link to the existing exact-ID, date-bound practice route when the entire Archive is enabled; their title and immutable identity come only from verified publication metadata, never clue or score data. Legacy primary editorial publication records are intentionally **unlinked** with an explicit replay-unavailable label until the historical game ID, clue snapshot and result-population continuity are verified. Pagination uses the complete date/edition keyset in `afterDate`/`afterEdition` query fields, including continuation within one date. It renders titles as escaped text, has no direct Supabase access, score writes, hidden answers or comparison aggregates, and is now wired to the single existing default-OFF /archive route. The earlier #587 secondary-only renderer/test have been deleted, rather than shipping two competing official Archive sections.
+
+## Unified official Daily Archive service-only composition (#589)
+
+A distinct server-only unified-Archive reader composes the verified legacy published-primary catalog with immutable secondary publication metadata using **one Supabase service client and one Pacific request clock**. It reuses exactly the existing four default-OFF Archive/practice/HTTP/private-runtime flags and strict date/edition cursor decoding; OFF or invalid/current/future cursors cannot construct a privileged database client. Each catalog queries only publication metadata (not clue snapshots, player selections or score data); the merger keeps unverified historical primaries as unlinked `puzzleId:null` and exact secondary practice IDs intact. The existing default-OFF /archive route now consumes this service and the unified renderer. Historical primaries remain unlinked and beta remains a separate section on the same page. Errors are sanitized and preserve beta listings; route wiring alone is not public release approval. Neither this composition nor metadata discovery grants signed A3 scoring admission.
+
+## Unified official Daily Archive route staging (#589)
+
+The existing `/archive` page preserves the legacy Archive beta experience with all four new server gates OFF and performs zero unified publication access. When all gates are exact true, one official historical section groups verified published primary placeholders and secondary exact-ID/date practice links by Pacific date, using the same date/edition keyset for pages split within one date. It discards unrelated tracking query keys but rejects incomplete/malformed cursor data before privileged client construction. Legacy primary entries remain **unlinked**, marked unavailable for replay until their exact historical gameplay and scoring identity is independently established. The browser emits secondary practice URLs only within the four-gate Archive; the destination independently rechecks its three practice flags, exact ID, date and released publication. Hosted/physical acceptance remains a release gate. A private source error does not reflect secrets or block Archive beta. The former secondary-only renderer/test and private reader were removed; there is no second official Archive implementation. This staged route does not grant A3 score admission, apply a DB migration, or activate production flags.
+
+
+### Practice-link prerequisite (Codex review, source-only)
+
+Historical primary entries remain **non-clickable** until their exact gameplay ID and clue/result continuity are proven. The older Archive source removed secondary links because the practice route was absent, avoiding 404s. Following the source-integrated #608 exact-ID practice route, the new A4 navigation displays only validated secondary publication ID/date practice URLs while all Archive gates are active. The practice route remains independently gated and noncompetitive. Neither a local route test nor a READY Preview substitutes for protected hosted HTTP/physical-device acceptance and rollout approval. A historical primary additionally requires authoritative gameplay ID and clue/result continuity proof. No competitive score admission or public enablement follows from the Archive display.
+
+## Private account My Creations keyset pagination (source-stage, default OFF)
+
+The existing verified-account-only `GET /api/account/creations` returns a first page of up to 40 immutable Custom v2 challenges. The same endpoint accepts one optional `cursor` query parameter to request older entries; any other, duplicate, empty or malformed parameter fails closed with HTTP 404. All pages require the existing trusted Origin/Auth configuration and a server-verified nonanonymous creator account; missing authentication returns 401. The account ID is taken exclusively from the verified session and never from a query or a browser-supplied owner ID.
+
+Response: `{ "creations": [{ "puzzleId", "title", "issuedAt" }], "nextCursor": string | null, "accountScope": string }`. The 64-character SHA-256 presentation marker is purpose-separated from other account uses and derived exclusively from the verified account UUID. It is not an authorization token or database filter and does not expose the UUID. Only safe, typed display metadata is projected from `custom_nine_issued_challenges`; hidden players, clue snapshots, owner capabilities, creator UUIDs and private result data are excluded. `nextCursor: null` means no older page. The server performs deterministic keyset traversal by `issued_at DESC, puzzle_id ASC`, matching the isolated-QA `custom_v2_verified_creator_recent_idx` index (the second key breaks same-timestamp ties); the two-key cursor avoids skipped or duplicated entries when multiple lineups share an issuance timestamp and avoids offset drift if a newer lineup is created. The cursor is bounded and carries only the previously returned timestamp and immutable puzzle ID. It is **not an authorization token**; every page rechecks the verified account and scopes the service-role SQL to that account and schema version 2. The reader fetches at most 41 projected rows to determine whether another 40-row page exists.
+
+The private account UI appends older lineups on demand, validates response structure, deduplicates IDs defensively and provides a retry path for later-page failures. A newly expired account session clears its displayed list instead of retaining private metadata. If another tab switches accounts between page requests, a changed `accountScope` clears all retained rows and the cursor and asks the visitor to reload; pages from two accounts are never appended together. Source integration does not enable account creation, Custom publication, guest scores or production flags. Hosted authenticated QA, device acceptance and explicit launch authorization remain separate gates.
+
+
+`scripts/qa-my-creations-pagination-browser.mjs` bundles the actual My Creations component and browser fetch path using the existing Vitest/Vite toolchain, then verifies eight mounted Chromium scenarios: 390px and 1280px viewports, unchanged or switched account scope, and empty or populated later pages. It uses a fresh browser context per case, an ephemeral loopback-only HTTP fixture and synthetic metadata; external requests and service workers are blocked. CI reuses the existing pinned QA-only Playwright installation. It does not sign in, use database credentials, exercise hosted ingress, capture screenshots/traces, or establish physical-device acceptance. A browser/fixture failure fails this verification.
+
+## Restricted revision-checked secondary Daily draft player replacement (source-staged)
+
+An authenticated editor may change **one selected player** of a future, still-unpublished secondary Daily draft on the exact nine-player review page. POST `/admin/daily/editions/review/replace` accepts exactly four unique URL-encoded fields: occurrence UUID, the presently reviewed draft revision (zero or greater), a batting-order slot 1–9, and a nonempty trimmed canonical player ID. The form body is bounded to 1024 actual UTF-8 bytes. The exact-true `OFFICIAL_DAILY_EDITOR_DRAFTS_ENABLED` feature flag, Basic administrator credentials, first-party Origin/Fetch Metadata and empty query are enforced before any private database access.
+
+The existing server-authoritative editorial draft service reads only the requested draft, rejects scheduled/issued/expired or stale revisions, preserves the immutable occurrence/date/edition identity, substitutes only the requested canonical player, validates all nine unique ordered selections and complete clue readiness privately, and commits a `draft`→`draft` revision CAS update. A matching unchanged player is a verified no-op; concurrent changes return sanitized 409 conflicts rather than silently overwriting another editor. Successful updates redirect to the private review page, requiring another review before scheduling. No private hint snapshot is returned.
+
+Draft rename and replacement refresh the Pacific date immediately before constructing their conditional writes. This narrows a request-spanning-midnight race but does not prove database-atomic timing if execution or lock acquisition is delayed after the application samples the clock. Database-side statement-time enforcement remains release issue #664.
+
+The database trigger and existing issuer continue to enforce immutable published selections. This does not add bulk editing, player autocomplete, public gameplay, secondary competitive score eligibility, an account permission grant, a migration or a production flag change. Isolated hosted multi-tab acceptance and physical mobile editing remain release gates.
+
+## Restricted secondary Daily candidate lookup (source-staged, default OFF)
+
+GET `/admin/daily/editions/players` is an authenticated first-party, default-OFF page for finding canonical player IDs. It rejects query parameters and performs no candidate search in the URL. The client submits a 2–80 character name or alias in a bounded URL-encoded POST body to `/admin/daily/editions/players/search`; the endpoint requires the exact-true editor flag, Basic admin authorization, first-party request metadata, an empty URL query and exactly one `q` field. It returns at most 25 projected identity-only matches with private no-store and no-referrer headers, or a sanitized error. It does not expose hidden clues or mutate a draft.
+
+On the exact-draft review page, the same lookup operates inline. Selecting a clue-ready candidate populates the replacement form in memory; neither the query nor selected player is written to a navigation URL. The editor chooses a slot and explicitly submits the existing one-slot replacement against the displayed revision. Server-side CAS, validation and scheduling confirmation remain unchanged. Player search requires JavaScript; hosted authorization, browser and device acceptance remain release gates. This does not activate a feature, authorize a migration, or establish privacy of server/access logs for request bodies.
+
+
+### Current-day official Daily edition choice (A4, default OFF)
+
+The existing Daily Nine at `/` remains the primary, guest-playable default and Classic remains separate. A source-staged, unindexed and server-rendered `/daily/editions` page lists only today's **Pacific-date** immutable official secondary publication metadata, with bounded 30-per-page keyset continuation by positive `afterEdition`. A primary `/` link is always shown. With the existing default-OFF practice route source integrated, each published secondary title links only to `/daily/editions/:immutableId?date=YYYY-MM-DD` when all four chooser flags are true; the destination separately checks exact identity, date and release. Each link is labeled practice-only and never claims competitive score submission. The page includes no unrevealed hints and admits no competitive scores. Positive protected-hosted and device navigation acceptance is still required before enabling any flag. Unrelated query tracking parameters are ignored; a continuation keyset carries both the positive edition cursor and its authoritative Pacific puzzle date. Partial, malformed or stale-across-midnight cursor pairs fail closed before any privileged client or catalog read, rather than accidentally skipping new-day editions. The page provides a no-secret first-page restart link on failure. Valid current-day cursors remain date-bound, and the existing catalog independently enforces identity, ordering, date, metadata schema and answer-free selection. The current home shows the chooser link only in the Daily Nine mode when all four exact server flags are `true`: `OFFICIAL_DAILY_EDITION_CHOICE_ENABLED`, `OFFICIAL_DAILY_EDITION_PRACTICE_UI_ENABLED`, `OFFICIAL_DAILY_EDITION_HTTP_ENABLED`, `OFFICIAL_DAILY_EDITION_PRIVATE_RUNTIME_ENABLED`. All remain default OFF. This is metadata navigation only, not signed A3 competitive admission; competitive score admission under #566, protected-hosted/mobile navigation acceptance, and production authorization remain separate release gates.
+
+## Default-OFF practice navigation from the unified Archive and current-day chooser (A4)
+
+The shared exact-ID official practice route is source-integrated in #608. The staged Archive and today-chooser UI now render published secondary metadata as encoded `/daily/editions/:puzzleId?date=:PacificDate` links **only inside their already gated section/page**: Archive requires its four exact-true flags, and the chooser requires its separate four exact-true flags. The destination independently requires its three practice/HTTP/private-runtime flags, validates the one-field date query and immutable `daily-ed-v1-UUID`, and uses the existing released-publication reader and signed practice gameplay. Archive links retain the historical immutable publication date; the current-day chooser uses its server-authoritative Pacific date. No answer, clue, result, user identity, score, or server secret is placed in the URL.
+
+Legacy-primary entries remain plain-text/unlinked, because an editorial record ID is not an established historical gameplay/scoring ID. Issued secondary gameplay is **practice-only**: browser result collection, per-batter/completion competitive submissions, leaderboards and comparisons remain fail-closed under A3 issue #566. The existing beta Archive and primary Daily are unchanged. Source tests cover positive exact-ID/date links, default-OFF/no-private-I/O gates, escaping of editor titles, absent legacy-primary links, and existing route validation. This staging does **not** authorize production flags, official migrations, real account/Auth release, or public competition. Protected hosted QA and physical Safari/Android navigation and rollover remain required.
+
+## Custom v2 first-result guest display transport (source-only, default OFF)
+
+`GET /api/custom-lineup/challenges/:puzzleId/completion/display` returns `{status:"not_set"}` or the original immutable `{status:"saved",mode:"named",displayName:"..."}` / `{status:"saved",mode:"anonymous",displayName:null}` only for the exact signed noncreator first-attempt browser after private SQL readback. Query strings and conflicting Origin are rejected. `POST` accepts only bounded (4 KiB UTF-8) same-origin `application/json` with exactly `{mode:"named",displayName:"..."}` or `{mode:"anonymous"}`. SQL validates complete N-row points-v4 admission, summary/award parity and irrevocable first write; exact retry returns `200 existing`, new choice `201 created`, and a conflicting choice is rejected as SQLSTATE 23505 and exposed only as sanitized HTTP 503 (not an `existing` success). Other failures are redacted. Both exact-true server switches are required and remain OFF. `Cache-Control: private, no-store`, `Vary: Cookie`, `nosniff` and same-origin referrer/cross-origin resource policies protect private responses. Neither endpoint accepts/returns submission IDs, scores, hidden player/hint data or account profile claims. Public activation requires separate SQL, Auth, cross-tab and physical device acceptance.
+
+## Default-OFF Custom v2 guest completion display UI (source-staged)
+
+The unlisted v2 game page passes `completionDisplayEnabled` only when both exact-true gameplay and display HTTP gates are enabled. The authoritative first-attempt `/attempt/submit` returns `created` or `existing` on success; only then does `CustomLineupGame` set its admission state to `saved` and render the browser completion-choice panel. Failed or pending results cannot offer a name. It uses an exact-challenge same-origin, no-store GET/POST transport to choose a shared-valid 1–32 UTF-16-unit display name or Anonymous, once. It sends no score, submission ID, roster, clue, signed progression token or account identity. On uncertain POST, the client re-reads the saved server-authoritative first choice before retrying and never overwrites locally. React escapes plain-text names. Refresh restoration is limited to the exact signed browser, without public leaderboard name display or nickname/account linking. This is **source-only, disabled in production**; independent reviews, isolated migration/transaction QA, physical Safari/Android, browser security and abuse acceptance are pending.
+
+### Secondary Daily competitive gameplay candidate (#657)
+
+The server stages `POST /api/daily/editions/:puzzleId/competitive/:action` behind both `OFFICIAL_DAILY_EDITION_COMPETITIVE_HTTP_ENABLED=true` and `OFFICIAL_DAILY_EDITION_PRIVATE_RUNTIME_ENABLED=true`. Both default off. Each request requires HTTPS, a matching Origin, and a bounded JSON body. Responses carry `private, no-store`. The server requires a dedicated `OFFICIAL_DAILY_COMPETITIVE_SECRET` for the edition-scoped browser credential and signed progression. With that credential, players may start or resume any released edition and read their completed scorecard without a gameplay deadline. Production policy and rollout require approval.
+
+| Action | JSON fields | Behavior |
+| --- | --- | --- |
+| `bootstrap` | `date` | First contact returns HTTP 428 with an edition-scoped, host-only, HttpOnly, Secure, SameSite=Strict cookie. Repeat with the same edition credential to start any released edition or resume the original attempt with its current-batter hints, regardless of elapsed time. Future editions remain closed. |
+| `hints` | `progressionToken` | Reads the saved attempt and returns the authorized current-batter bundle for resume. Individual hint taps still use the local signed checkpoints. |
+| `resolve` | `progressionToken` and either `submittedPlayerId` or `giveUp: true` | Reads the saved attempt, checks the signed play and durably advances it. The ninth terminal play and engine-derived scorecard commit in one transaction. Identical response-loss retries recover the same result. |
+
+The edition, browser reservation and server-issued attempt govern score attribution. A missing cookie on a gameplay action or an invalid cookie is rejected. The player interface still uses its existing practice transport. First-entry setup, multi-tab cookie establishment, hosted PostgREST acceptance, shared UI integration and physical-device parity are release gates. An anonymous cookie cannot establish a unique person.
+
+
+A source-staged browser adapter for this transport retries the exact `428 {"error":"cookie_required"}` response once with same-origin credentials; it does not clear, overwrite or read the HttpOnly credential, and never sends score, at-bat facts or browser identity. It validates the four current-batter hints, checkpoints, and public puzzle/resolve responses using the existing practice parser. Unlike practice-first-entry validation, competitive bootstrap may legitimately return a later batter or an advanced local reveal depth. This is **not** authority to reset the UI to batter one: a future caller must reconcile the returned signed progression against the correct local scorecard and authoritative completion, fail closed when reconciliation is impossible, and isolate practice and competitive save semantics. The adapter is not yet connected to the player page; public activation is still disabled.
+
+An existing edition credential can request `POST /api/daily/editions/:puzzleId/competitive/scorecard` with only the issued date. The service reads the existing reservation and verifies its stored signed transcript against the released puzzle. Both responses include one display name per resolved pitch. The active response includes normalized terminal at-bats, revision, current strike count, signed progression and the current hint bundle. The completed response includes all nine normalized at-bats and the engine-derived summary. The read neither reserves an attempt nor advances progression.
+
+### OAuth-authenticated secondary Official Daily MCP connector (#666, source-only)
+
+The default-OFF remote MCP endpoint \`POST /api/official-daily/mcp\` uses
+stateless Streamable HTTP with a bounded 8 KiB JSON request envelope and
+\`private, no-store\` responses. \`/.well-known/oauth-protected-resource\`
+advertises the exact configured HTTPS resource and separate Supabase OAuth
+authorization server only when the editor and MCP flags are both exact-true.
+The server requires a valid signature against that QA Supabase issuer's
+asymmetric JWKS, exact resource \`aud\` and \`iss\`, unexpired JWT, authenticated
+role, exact approved OAuth \`client_id\` and single-editor UUID \`sub\`.
+Neither a normal Supabase user JWT for \`authenticated\` audience, a primary
+ChatOps bearer, a token for another client, a wrong-host Origin, nor missing
+configuration is accepted. Unauthenticated MCP requests receive a standard
+OAuth resource-discovery challenge, not future roster content. Host, Origin,
+Fetch Metadata and query path are checked before credential handling.
+The endpoint never accepts an arbitrary network destination or stores
+assistant payloads in an asynchronous database queue.
+
+The nine MCP tools are \`search_official_daily_players\`,
+\`create_official_daily_draft\`, \`lookup_official_daily_draft\`,
+\`preview_official_daily_draft\`, \`revise_official_daily_draft\`,
+\`list_official_daily_drafts\`, \`rename_official_daily_draft\`,
+\`schedule_official_daily_draft\` and \`issue_official_daily_draft\`.
+These use precisely the same existing canonical search, draft validation,
+revision CAS and immutable SQL issuer as first-party editorial services.
+Discovery returns metadata only within a validated date range of at most 31
+calendar dates, with optional title substring, edition and status filters and
+a date/edition continuation cursor (including empty filtered pages). A rename
+requires the exact future draft UUID and revision, uses the existing title CAS,
+and checks title, roster and immutable identity on readback. Rename never
+schedules or issues.
+Create/revise cannot schedule; schedule and issue require distinct owner
+confirmations and exact revisions; issuance additionally requires the
+existing exact-true issuance kill switch. The issue tool returns only
+\`created\`/\`existing\` and immutable \`puzzleId\`; there is no clue serialization
+in its output. On response loss use private authoritative readback; do not
+assume a timeout implies no write. All input validation and service errors
+remain sanitized.
+
+This is a **source candidate** and not evidence of a connected ChatGPT
+plugin, OAuth authorization-server setup, hosted QA acceptance, production
+permission, editor activation, issued edition or scored play. Existing
+primary Daily gameplay and primary ChatOps paths remain unchanged.
+
+### Private named Daily batch candidate (#666)
+
+Preview only, disabled by default. The batch workflow allows one explicit owner confirmation
+covering both scheduling and irreversible issuance of the exact ordered review. Individual editor
+routes retain separate confirmations. The private database report is authoritative for batch
+processing outcomes. A verified publication is distinct from public availability.
+A changed unfinished draft requires an advanced revision and a new explicit review; the private
+operator reset invalidates stale tickets/leases and retains prior approval evidence and completed
+siblings. Already issued readback uses immutable identity and ordered canonical IDs.
+The notification endpoint accepts only a disposable ticket and returns no editorial content.
+See [operator sequence and remaining gates](../../tasks/plans/private-daily-batches.md).
+
+
+## Released official edition comparison reads (competitive gate)
+
+`GET /api/daily/editions/{puzzleId}/comparison/at-bat?date=YYYY-MM-DD&ruleset=points-v4&pitch=1`
+and `GET /api/daily/editions/{puzzleId}/comparison/completed?date=YYYY-MM-DD&ruleset=points-v4`
+reuse the Daily aggregate response schema. The competitive visibility and global comparison-disable
+gates apply before private reads. Exact released ID/date and a valid existing edition-scoped HttpOnly
+attempt credential are required; no start, score or name write occurs. The server derives self-exclusion
+from the authoritative reservation (attempt UUID for pitch rows; official-prefixed completion ID for
+completed rows), never from request parameters. Responses omit the private exclusion ID and use
+private, no-store caching. Practice, primary and Archive beta behavior is unchanged. The completed
+scorecard and live game share the same aggregate hooks. This source change does not enable production
+competition or leaderboard writes; hosted parity and release approval remain required.
+
+
+### Exact-edition official competitive leaderboard (source staged)
+
+`GET /api/daily/editions/{puzzleId}/leaderboard?date=YYYY-MM-DD&ruleset=points-v4` and same-origin HTTPS `POST` to that path with exactly `{date,ruleset,displayName}` require the existing competitive visibility gate, released exact edition/date and valid edition-scoped signed browser credential (including retained signing keys). The service reads the existing reservation only, derives the immutable official completion ID server-side and matches its stored exact ID/date/number/ruleset before naming or personal rank. Active attempts may read Top 10 but cannot submit a name. No new attempt, primary score submission, caller-selected ID, score or answer is accepted. All responses are private/no-store; errors are sanitized; a same-name retry is idempotent and conflicting replacement is 409. Existing primary endpoints continue to reject reserved edition IDs. Shared playing, fresh finish and restored finish use the same optional name/rank display. Practice and Custom are unchanged. No schema or production flag change; hosted isolation and release acceptance remain mandatory.
+
+### Private original primary snapshots (staged, no public endpoint)
+
+The server captures the composed editorial points-v4 puzzle before play. It checks the original roster-derived ID, date, number, layout and rules, then freezes nine ordered identities, initials and four clue strings per slot. Restoration reuses the frozen gameplay adapter and verifies the expected cohort. Display and reveal metadata still use the existing canonical resolver. A matching reconstruction alone does not authorize historical replay.
+
+The private original_primary_snapshots table accepts one future scheduled primary per date. Only trusted server code validates the full payload and computes the fingerprint. PostgreSQL locks the schedule, checks revision, ordered selections and Pacific date, and assigns issuance time. Application roles cannot update or delete snapshots. The private writer reads the immutable receipt before attempting insertion (the BEFORE INSERT guard precedes uniqueness) and reconciles a failed or ambiguous insert with one exact readback, never a blind second insert. The private reader validates the requested date, cohort, ordered clues, revision and database-issued timestamp strictly before the Pacific release date. Only identical original content and reviewed revision count as existing; changed content or revision conflicts. Absent or malformed receipts fail closed after a failed insert. A private receipt does not grant live or replay authority. The table cannot admit historical cohorts. A staged receipt alone does not lock subsequent editorial edits. The additive sealing migration adds an opt-in same-date editorial marker and a service-only seal RPC. The RPC atomically binds the immutable receipt to the locked scheduled revision, increments the editorial revision, and rejects changed content, noncanonical identity or a non-future date. A sealed row cannot change content or be deleted; ordinary revisioned publish/archive transitions remain possible. Service-role marker updates, TRUNCATE and TRIGGER privileges are denied. Existing schedules and staged receipts are not backfilled. The installation asserts table ownership, RLS and effective permissions; it requires a single migration transaction. The database migration alone grants no application caller or public admission. The explicit editor command below is separate from scheduling; use the marked frozen record for live play and replay only after corresponding reader/replay gates. Keep older cohorts, fallback IDs, beta and secondary populations separate.
+
+
+### Coherent original-primary read (default OFF, no public RPC access)
+
+The service-only RPC read_authoritative_original_primary(p_date date) returns one private JSON object with editorial (row or null), receipt (joined only via the immutable editorial marker, or null) and observed_at (database wall-clock after the date lock). It requires READ COMMITTED, bounds lock acquisition to five seconds, and denies unreleased dates. The server validates the full result and fails closed on transport, permission, date, identity, revision, roster or receipt mismatch; the JSON object must never be exposed through a public route. The exact-true ORIGINAL_PRIMARY_AUTHORITATIVE_READ_ENABLED flag replaces the legacy date-only cache with this authoritative source and opts the Today pages out of the Full Route Cache before bootstrap; flag-off ISR remains unchanged. See [runtime contract](public-daily-editorial-runtime.md) for write fencing, explicit same-day correction, current bootstrap retry and rollout limitations.
+
+### Explicit original-primary sealing (private, default OFF)
+
+POST /admin/daily/original-primary/seal requires both exact-true server flags
+ORIGINAL_PRIMARY_AUTHORITATIVE_READ_ENABLED and ORIGINAL_PRIMARY_EDITOR_SEAL_ENABLED,
+existing Daily editor Basic credentials, same-origin JSON requests (non-browser
+clients may omit Origin), and a maximum 2048-byte body. Cross-site and same-site
+cross-origin Fetch Metadata, query parameters and extra fields are rejected.
+
+- Review: {"action":"preview","puzzleDate":"YYYY-MM-DD"} returns
+  {puzzleDate,puzzleId,expectedRevision,digest} for an unsealed, future,
+  scheduled version-one nine-player primary only. The digest binds the exact
+  canonical clue snapshot, original ID, ruleset, date, number and editorial
+  revision; this is not an answer payload or an authorization credential.
+- Confirm: {"action":"seal", "puzzleDate":"...", "puzzleId":"...", "expectedRevision":1, "digest":"..."}
+  is the explicit editor approval. Obtain the roster/revision through the existing
+  authenticated editorial workflow. The caller must re-preview after any changed
+  candidate; nothing is automatically sealed. The service rematerializes with the
+  existing primary builder, compares the complete approval and calls the atomic
+  seal RPC with the authenticated actor. The RPC rechecks date/revision/roster.
+- 201 created or 200 existing returns only status and puzzleId; a previously
+  marked receipt can reconcile the identical approval even after rollover without
+  regenerating clues. An ambiguous response gets one immutable marker/receipt
+  readback, never a blind mutation. A staged receipt alone cannot establish success.
+  Invalid input returns 400; stale/changed approval or ineligible candidate returns
+  409; provider or inconsistent persisted data fails closed with 503.
+  All responses are private/no-store and contain no clue payload or database errors.
+
+No automatic scheduling, new public gameplay calls, historical backfill, Archive
+admission or production activation is authorized by this command. Both migrations
+must be installed and independently verified before protected QA enablement.

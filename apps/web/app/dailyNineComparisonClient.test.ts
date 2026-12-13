@@ -43,6 +43,26 @@ describe('Daily Nine browser comparison client', () => {
     );
   });
 
+  it('uses the exact edition-scoped path and never transmits a client exclusion', async () => {
+    const puzzleId = 'daily-ed-v1-12345678-1234-4234-8234-123456789012';
+    const base = { ...BASE, puzzleId, rulesetVersion: POINTS_V4_DAILY_RULESET_VERSION };
+    const atBatKey = { ...AT_BAT_KEY, ...base };
+    const completedKey = { ...COMPLETED_KEY, ...base };
+    const request = vi.fn()
+      .mockResolvedValueOnce(response(200, atBatPayload(base)))
+      .mockResolvedValueOnce(response(200, completedPayload(base)));
+    const client = createDailyNineComparisonClient({ request });
+    const signal = new AbortController().signal;
+    await client.readAtBat(atBatKey, signal);
+    await client.readCompleted(completedKey, signal);
+    expect(request.mock.calls.map(call => call[0])).toEqual([
+      '/api/daily/editions/' + puzzleId + '/comparison/at-bat?date=2026-09-19&ruleset=points-v4&pitch=3',
+      '/api/daily/editions/' + puzzleId + '/comparison/completed?date=2026-09-19&ruleset=points-v4',
+    ]);
+    await expect(client.readAtBat({ ...atBatKey, excludedResultId: 'forged' }, signal)).rejects.toThrow();
+    expect(request).toHaveBeenCalledTimes(2);
+  });
+
   it('carries and verifies an anonymous exclusion identity on both read paths', async () => {
     const signal = new AbortController().signal;
     const excludedResultId = 'attempt-one_123';

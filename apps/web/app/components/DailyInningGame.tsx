@@ -1,10 +1,9 @@
 'use client';
 
-import type { JSX } from 'react';
-import { useEffect, useMemo, useState } from 'react';
-import { createDailyShareResult, formatDailyShareText, type PlayerSearchResult } from '@initial-baseball/engine';
+import { useCompletedEditionHistory } from '../useCompletedEditionHistory';
+import { useEffect, useMemo, useRef, useState, type JSX } from 'react';
+import { formatDailyShareText, type PlayerSearchResult } from '@initial-baseball/engine';
 import {
-  CLASSIC_DAILY_RULESET_VERSION,
   POINTS_V4_DAILY_RULESET_VERSION,
   isDailyPointsRulesetVersion,
   type DailyAtBatResolution,
@@ -17,13 +16,16 @@ import { revealNextHintFromBundle } from '../dailyHintBundle';
 import type { LoadedSavedDailyGame, SavedDailyGame } from '../dailyLocalStorage';
 import { createDailySavedGameRestoreController } from '../dailySavedGameRestoreController';
 import { useDailyGameplayPersistence } from '../useDailyGameplayPersistence';
-import { createDailyShareUrl } from '../dailyShareUrl';
+import { createCompletedDailyShareResult } from '../dailyCompletedShareResult';
+import { requireHintBundle, requireReveal } from '../dailyRuntimeResponseRequirements';
+import { createOfficialDailyEditionHttpTransport } from '../officialDailyEditionHttpTransport';
+import { restoreCompetitiveWrongGuessesSafely, saveCompetitiveHintSafely, saveCompetitiveWrongGuessesSafely } from '../competitiveDailyLocalHint';
+import type { restoreCompetitiveScorecard } from '../restoreCompetitiveScorecard';
+import { createOfficialDailyCompetitiveHttpTransport } from '../officialDailyCompetitiveHttpTransport';
+import { createOfficialEditionResolutionTransport } from '../officialEditionResolutionTransport';
 import type { CanonicalRevealViewModel } from '../canonicalRevealViewModel';
 import { type DailyAtBatUiState, createInitialAtBatUiState, createInitialDailyGameState, withConfirmedIncorrectGuess } from '../dailyClientState';
-import type {
-  DailyBootstrapRulesetVersion,
-  DailyHintBundle,
-} from '../dailyRuntimeContracts';
+import type { DailyBootstrapRulesetVersion, DailyHintBundle } from '../dailyRuntimeContracts';
 import { createDailyScorecardPoints, type DailyScorecardAnswers } from '../dailyScorecard';
 import { createDailyNineInningScoreboardPresentation } from '../dailyNineInningScoreboardPresentation';
 import { isYourNineEnabled } from '../dailyNineYourNineLayout';
@@ -36,48 +38,82 @@ import {
 import { createDailyNineCompletedComparisonInput, useDailyNineCompletedComparison } from '../useDailyNineCompletedComparison';
 import { useDailyNineScorecardComparisons } from '../useDailyNineScorecardComparisons';
 import { AtBatCard } from './AtBatCard';
+import { DailyGameplayHeader, renderDailyHeaderProgress, type DailyGameplayHeaderContent } from './DailyGameplayHeader';
 import { AtBatProgressTracker } from './AtBatProgressTracker';
 import { DailyScorebug } from './DailyScorebug';
-import { GameCompleteView } from './GameCompleteView';
-import { DailyNineLeaderboard } from './DailyNineLeaderboard';
+import { DailyActiveHintsRecovery, DailyLocalRecovery, GameCompleteView } from './GameCompleteView';
+import { ActiveDailyNineLeaderboard } from './DailyNineLeaderboard';
+import { DailyGameplayOwnershipMessage } from './DailyGameplayOwnershipMessage';
 import { InningScoreboard } from './InningScoreboard';
 import { PitchResultList } from './PitchResultList';
 import { isArchiveDailyPuzzleId } from '../dailyModeStorage';
+import { isSecondaryOfficialDailyEditionId } from '../dailyGameplayPersistenceAuthority';
 type DailyInningGameProps = {
+  header?: DailyGameplayHeaderContent;
+  headerProgressTarget?: HTMLDivElement | null;
   puzzle: DailyPublicPuzzle;
   rulesetVersion: DailyBootstrapRulesetVersion;
   initialProgressionToken: string;
   initialHintBundle: DailyHintBundle;
   archivePath?: string;
+  officialEditionPractice?: boolean;
+  editionTitle?: string | undefined;
+  competitiveCard?: Extract<ReturnType<typeof restoreCompetitiveScorecard>, { status: 'active' }>;
+  onCompetitiveActionFailure?: () => void;
 };
 export function DailyInningGame({
+  header,
+  headerProgressTarget,
   puzzle,
   rulesetVersion,
   initialProgressionToken,
   initialHintBundle,
   archivePath,
+  editionTitle, officialEditionPractice = false, competitiveCard, onCompetitiveActionFailure,
 }: DailyInningGameProps): JSX.Element {
   const archive = isArchiveDailyPuzzleId(puzzle.id);
-  const [gameState, setGameState] = useState<DailyGameState>(() => createInitialDailyGameState(puzzle, rulesetVersion));
-  const [scorecardAnswers, setScorecardAnswers] = useState<DailyScorecardAnswers>({});
-  const [currentPitchIndex, setCurrentPitchIndex] = useState(0);
-  const [atBatState, setAtBatState] = useState<DailyAtBatUiState>(() => createInitialAtBatUiState());
+  const editionPractice = officialEditionPractice && isSecondaryOfficialDailyEditionId(puzzle.id);
+  const competitive = competitiveCard !== undefined;
+  const competitiveAnchor = useRef(competitiveCard?.bootstrap.progressionToken ?? '');
+  const isolatedEdition = editionPractice || competitive;
+  const editionTransport = useMemo(() => competitive ? createOfficialDailyCompetitiveHttpTransport(puzzle.id)
+    : editionPractice ? createOfficialDailyEditionHttpTransport(puzzle.id) : null, [competitive, editionPractice, puzzle.id]);
+  const editionResolution = useMemo(() => editionTransport === null
+    ? undefined : createOfficialEditionResolutionTransport(puzzle.id, editionTransport, competitive),
+    [editionTransport, puzzle.id, competitive]);
+  const [gameState, setGameState] = useState<DailyGameState>(() => competitiveCard?.gameState ?? createInitialDailyGameState(puzzle, rulesetVersion));
+  const [scorecardAnswers, setScorecardAnswers] = useState<DailyScorecardAnswers>(competitiveCard?.scorecardAnswers ?? {});
+  const [currentPitchIndex, setCurrentPitchIndex] = useState(competitiveCard?.gameState.completedAtBats.length ?? 0);
+  const [atBatState, setAtBatState] = useState<DailyAtBatUiState>(() => ({
+    ...createInitialAtBatUiState(), strikeCount: competitiveCard?.strikeCount ?? 0,
+    revealCount: initialHintBundle.revealedCount,
+    revealedHints: initialHintBundle.hints.slice(0, initialHintBundle.revealedCount),
+    ...(competitiveCard ? { wrongGuesses: restoreCompetitiveWrongGuessesSafely(
+      puzzle.id, competitiveCard.bootstrap.progressionToken, competitiveCard.strikeCount,
+    ) } : {}),
+  }));
   const [pendingAdvance, setPendingAdvance] = useState<PendingAtBatAdvance | null>(null);
   const [progressionToken, setProgressionToken] = useState(initialProgressionToken);
   const [hintBundle, setHintBundle] = useState<DailyHintBundle | null>(initialHintBundle);
-  const [hasLoadedSavedState, setHasLoadedSavedState] = useState(false);
+  const [hasLoadedSavedState, setHasLoadedSavedState] = useState(competitive);
   const [bundlePending, setBundlePending] = useState(false);
   const [requestError, setRequestError] = useState<string | null>(null);
-  const resolutionRequests = useDailyGameplayResolutionRequests(setRequestError);
-  const [savedGameRestoreController] = useState(createDailySavedGameRestoreController);
+  const resolutionRequests = useDailyGameplayResolutionRequests(message => {
+    setRequestError(message);
+    if (message !== null && competitive) onCompetitiveActionFailure?.();
+  }, editionResolution);
+  const [savedGameRestoreController] = useState(() => createDailySavedGameRestoreController(
+    editionTransport === null ? undefined : token => editionTransport.hints(token),
+  ));
   const currentPitch = puzzle.pitches[currentPitchIndex] ?? null;
   const displayedCompletedAtBats = pendingAdvance?.completedAtBats ?? gameState.completedAtBats;
   const scorecardPoints = useMemo(
     () => createDailyScorecardPoints(displayedCompletedAtBats, gameState.rulesetVersion),
     [displayedCompletedAtBats, gameState.rulesetVersion],
   );
-  const completedResultSubmission = useCompletedDailyResultSubmission(hasLoadedSavedState, gameState);
+  const completedResultSubmission = useCompletedDailyResultSubmission(hasLoadedSavedState && !competitive, gameState);
   const gameplayPersistence = useDailyGameplayPersistence({
+    serverOwned: competitive,
     puzzle,
     rulesetVersion,
     initialProgressionToken,
@@ -94,8 +130,9 @@ export function DailyInningGame({
     onPersistenceSessionInvalidated: resolutionRequests.invalidate,
     submitCompletedResultCreationIfEligible: completedResultSubmission.submitCreationIfEligible,
   });
-  const comparisonExcludedResultId = gameplayPersistence.comparisonExcludedResultId;
-  const completedComparison = useDailyNineCompletedComparison(!hasLoadedSavedState ? null : createDailyNineCompletedComparisonInput({
+  const primaryLeaderboard = !archive && !isolatedEdition && gameState.rulesetVersion === POINTS_V4_DAILY_RULESET_VERSION;
+  const comparisonExcludedResultId = competitive ? null : gameplayPersistence.comparisonExcludedResultId;
+  const completedComparison = useDailyNineCompletedComparison(!hasLoadedSavedState || editionPractice ? null : createDailyNineCompletedComparisonInput({
     puzzle,
     rulesetVersion: gameState.rulesetVersion,
     points: gameState.points,
@@ -113,14 +150,14 @@ export function DailyInningGame({
     [gameState.completedPitchLines.length, puzzle.pitches],
   );
   const scorecardComparisons = useDailyNineScorecardComparisons({
-    enabled: hasLoadedSavedState,
+    enabled: hasLoadedSavedState && !editionPractice,
     puzzle,
     rulesetVersion: gameState.rulesetVersion,
     requestedPitchNumbers,
     completedPitchNumbers,
     excludedResultId: comparisonExcludedResultId,
   });
-  const atBatComparisonInput = hasLoadedSavedState
+  const atBatComparisonInput = hasLoadedSavedState && !editionPractice
     ? createDailyNineAtBatComparisonInput({
         puzzle, rulesetVersion: gameState.rulesetVersion, pitch: currentPitch, result: atBatState.submittedResult,
         currentPoints: gameState.points.points, terminalPoints: pendingAdvance?.points.points ?? null,
@@ -132,53 +169,24 @@ export function DailyInningGame({
       : scorecardComparisons.comparisons[atBatComparisonInput.key.pitchNumber],
     atBatComparisonInput?.ownPoints ?? null,
   );
-
   useEffect(() => () => {
     savedGameRestoreController.invalidate();
   }, [savedGameRestoreController]);
-
   const performanceLayout = isYourNineEnabled(gameState.rulesetVersion);
-  const isPuzzleComplete = currentPitchIndex >= puzzle.pitches.length;
-  const isGameComplete = gameState.points.completed || gameState.score.completed || isPuzzleComplete;
+  const isGameComplete = gameState.points.completed || gameState.score.completed || currentPitchIndex >= puzzle.pitches.length;
   const requestPending = resolutionRequests.pendingAction !== null;
   const isRestoringActiveHints = hasLoadedSavedState && hintBundle === null
     && pendingAdvance === null && !isGameComplete;
-
   const shareResult = useMemo(
-    () => (isGameComplete
-      ? createDailyShareResult({
-          gameState: {
-            ...gameState,
-            status: 'completed',
-            score: { ...gameState.score, completed: true },
-            points: { ...gameState.points, completed: true },
-          },
-          url: archivePath ? `${createDailyShareUrl().replace(/\/$/, '')}${archivePath}` : createDailyShareUrl(
-            gameState.rulesetVersion === CLASSIC_DAILY_RULESET_VERSION ? '/classic' : '/',
-          ),
-        })
-      : null),
+    () => createCompletedDailyShareResult(gameState, isGameComplete, archivePath),
     [gameState, isGameComplete, archivePath],
   );
-
+  useCompletedEditionHistory(competitive ? editionTitle : undefined, shareResult ? gameState : null);
   if (gameplayPersistence.access === 'checking'
     || gameplayPersistence.access === 'follower'
     || gameplayPersistence.access === 'blocked') {
-    return (
-      <div className="game-shell">
-        <section className="at-bat-card" aria-live="polite">
-          <p>
-            {gameplayPersistence.access === 'checking'
-              ? 'Opening today’s game…'
-              : gameplayPersistence.access === 'follower'
-                ? 'This Daily is active in another tab. Close that tab to continue here.'
-                : 'This Daily could not be restored safely in this tab. Refresh to try again.'}
-          </p>
-        </section>
-      </div>
-    );
+    return withHeader(<DailyGameplayOwnershipMessage access={gameplayPersistence.access} />);
   }
-
   if (shareResult !== null) {
     const completedInningScoreboard = isDailyPointsRulesetVersion(gameState.rulesetVersion) && !performanceLayout
       ? createDailyNineInningScoreboardPresentation({
@@ -191,8 +199,9 @@ export function DailyInningGame({
           completedComparison: completedComparison.state,
         })
       : undefined;
-    return (
+    return withHeader(
       <GameCompleteView
+        practiceOnly={editionPractice}
         scorecardAnswers={scorecardAnswers}
         shareResult={shareResult}
         shareText={`${archive ? 'Archive beta\n' : ''}${formatDailyShareText(shareResult)}`}
@@ -200,31 +209,19 @@ export function DailyInningGame({
         atBatPoints={scorecardPoints}
         atBatComparisons={scorecardComparisons.comparisons}
         {...(completedInningScoreboard !== undefined ? { inningScoreboard: completedInningScoreboard } : {})}
-        leaderboard={!archive && gameState.rulesetVersion === POINTS_V4_DAILY_RULESET_VERSION ? {
+        leaderboard={competitive ? { puzzle, officialEdition: true } : primaryLeaderboard ? {
           puzzle, completedAtBats: gameState.completedAtBats,
-          attemptId: gameplayPersistence.contribution?.status === 'active'
-            ? gameplayPersistence.contribution.attemptId : null,
+          attemptId: gameplayPersistence.contribution?.status === 'active' ? gameplayPersistence.contribution.attemptId : null,
         } : undefined}
-        onResetToday={handleResetToday}
+        {...(!competitive ? { onResetToday: handleResetToday } : {})}
       />
     );
   }
   if (isRestoringActiveHints) {
-    return (
-      <div className="game-shell">
-        <section className="at-bat-card" aria-live="polite">
-          <p>{bundlePending ? 'Restoring today’s at-bat…' : requestError ?? 'The saved at-bat could not be restored.'}</p>
-          {!bundlePending ? (
-            <button type="button" className="button-secondary" onClick={handleResetToday}>
-              Reset today’s game
-            </button>
-          ) : null}
-        </section>
-      </div>
-    );
+    return withHeader(<DailyActiveHintsRecovery pending={bundlePending} error={requestError} onReset={handleResetToday} />);
   }
   if (currentPitch === null || (hintBundle === null && pendingAdvance === null)) {
-    return <div className="game-shell" />;
+    return withHeader(<div className="game-shell" />);
   }
   const activePitch = currentPitch;
   const displayedPoints = pendingAdvance?.points ?? gameState.points;
@@ -244,10 +241,13 @@ export function DailyInningGame({
     ? null
     : pendingAdvance.points.points - gameState.points.points;
 
-  return (
+  const progress = gameState.rulesetVersion === POINTS_V4_DAILY_RULESET_VERSION
+    ? <AtBatProgressTracker currentAtBat={activePitch.pitchNumber} completedAtBats={displayedCompletedAtBats.map(atBat => atBat.pitchNumber)} />
+    : null;
+  return withHeader(
     <div className="game-shell">
-      {gameState.rulesetVersion === POINTS_V4_DAILY_RULESET_VERSION &&
-        <AtBatProgressTracker currentAtBat={activePitch.pitchNumber} completedAtBats={displayedCompletedAtBats.map(atBat => atBat.pitchNumber)} />}
+      {!header && headerProgressTarget === undefined && progress}
+      {renderDailyHeaderProgress(progress, headerProgressTarget)}
       {performanceLayout ? null : inningScoreboard === null ? (
         <DailyScorebug
           currentAtBat={activePitch.pitchNumber}
@@ -268,6 +268,7 @@ export function DailyInningGame({
         giveUpPending={resolutionRequests.pendingAction === 'give_up'}
         requestError={requestError}
         comparison={atBatComparisonState}
+        practiceOnly={editionPractice}
         terminalAwardedPoints={terminalAwardedPoints} cumulativePoints={displayedPoints.points}
         nextActionLabel={terminalPending ? 'View Results' : 'Next At Bat'}
         onQueryChange={(query) => {
@@ -294,6 +295,7 @@ export function DailyInningGame({
       />
       {performanceLayout || gameState.completedPitchLines.length > 0 ? (
         <PitchResultList
+          practiceOnly={editionPractice}
           answers={scorecardAnswers}
           {...(performanceLayout ? {
             performanceLayout,
@@ -315,12 +317,15 @@ export function DailyInningGame({
           compact
         />
       ) : null}
-      {!archive && gameState.rulesetVersion === POINTS_V4_DAILY_RULESET_VERSION && <DailyNineLeaderboard puzzle={puzzle} viewOnly />}
-      <button type="button" className="reset-local-result-button" onClick={handleResetToday}>
-        Reset today's local result
-      </button>
-    </div>
+      {(competitive || primaryLeaderboard) && <ActiveDailyNineLeaderboard key={puzzle.id} puzzle={puzzle} officialEdition={competitive} />}
+      {!competitive && <DailyLocalRecovery onReset={handleResetToday} />}
+    </div>,
+    progress,
   );
+
+  function withHeader(content: JSX.Element, progress: JSX.Element | null = null): JSX.Element {
+    return header ? <><DailyGameplayHeader {...header} progress={progress} />{content}</> : content;
+  }
 
   async function handleSubmit(): Promise<void> {
     if (atBatState.selectedPlayerId === null) return;
@@ -331,11 +336,17 @@ export function DailyInningGame({
       progressionToken,
       action: { submittedPlayerId },
       onSuccess: (response) => {
+        competitiveAnchor.current = response.progressionToken;
         setProgressionToken(response.progressionToken);
         const { result } = response;
 
         if (result.kind === 'incorrect') {
-          setHintBundle(requireHintBundle(response.hintBundle));
+          const nextBundle = requireHintBundle(response.hintBundle);
+          setHintBundle(nextBundle);
+          if (competitive) {
+            saveCompetitiveWrongGuessesSafely(puzzle.id, response.progressionToken, nextBundle.revealedCount,
+              [...(atBatState.wrongGuesses ?? []), { playerId: submittedPlayerId, displayName: submittedDisplayName }]);
+          }
           setAtBatState(currentState => withConfirmedIncorrectGuess(
             currentState, result,
             { playerId: submittedPlayerId, displayName: submittedDisplayName },
@@ -360,6 +371,7 @@ export function DailyInningGame({
       action: { giveUp: true },
       onSuccess: (response) => {
         if (response.result.kind === 'incorrect') return;
+        competitiveAnchor.current = response.progressionToken;
         setProgressionToken(response.progressionToken);
         setHintBundle(response.hintBundle);
         resolveTerminalResult(response.result, requireReveal(response.reveal), 'give_up');
@@ -397,9 +409,7 @@ export function DailyInningGame({
     }));
   }
   function handleNextPitch(): void {
-    if (pendingAdvance === null) {
-      return;
-    }
+    if (pendingAdvance === null || requestPending) return;
 
     setGameState(currentGameState => ({
       ...currentGameState,
@@ -464,11 +474,13 @@ export function DailyInningGame({
     setProgressionToken(savedGame.progressionToken);
   }
   function handleRevealHint(): void {
+    if (requestPending) return;
     try {
       const nextReveal = revealNextHintFromBundle(
         requireHintBundle(hintBundle),
         atBatState.revealCount,
       );
+      if (competitive) saveCompetitiveHintSafely(puzzle.id, competitiveAnchor.current, nextReveal.revealedCount);
       setProgressionToken(nextReveal.progressionToken);
       setAtBatState(currentState => ({
         ...currentState,
@@ -478,21 +490,8 @@ export function DailyInningGame({
       }));
       setRequestError(null);
     } catch {
-      setRequestError('The next hint is unavailable. Reset today’s game if this continues.');
+      setRequestError('The next hint is unavailable. Try again or check game recovery.');
     }
   }
 }
 
-function requireHintBundle(bundle: DailyHintBundle | null): DailyHintBundle {
-  if (bundle === null) {
-    throw new Error('An active Daily result did not include an authorized hint bundle.');
-  }
-  return bundle;
-}
-
-function requireReveal(reveal: CanonicalRevealViewModel | null): CanonicalRevealViewModel {
-  if (reveal === null) {
-    throw new Error('A terminal Daily result did not include canonical reveal data.');
-  }
-  return reveal;
-}

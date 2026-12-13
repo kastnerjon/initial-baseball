@@ -1,8 +1,10 @@
 import 'server-only';
-import type { DailyPuzzle } from '@initial-baseball/shared';
+import { requiredPrimaryStart, requiredPreparedPrimaryStart } from './forwardPrimaryPolicy';
+import type { DailyRuntimePuzzle } from './dailyRuntimeContracts';
 import { DAILY_PUZZLE_OVERRIDES } from './dailyPuzzleOverrides';
 import { createDailyProgressionTokenCodec } from './dailyProgressionToken';
 import { getDailyProgressionSecret } from './dailyProgressionSecret';
+import { isAuthoritativeOriginalPrimaryReadEnabled } from './originalPrimaryReadAvailability';
 import { createCachedPublicDailyPuzzleSource } from './publicDailyPuzzleCache';
 import { createDailyRuntimeService } from './dailyRuntimeService';
 import {
@@ -15,11 +17,16 @@ import {
   resolveCanonicalPlayerId,
 } from './serverCanonicalData';
 
-type MaterializedPublicDailyPuzzleSource = (date: string) => Promise<DailyPuzzle>;
+type MaterializedPublicDailyPuzzleSource = (date: string) => Promise<DailyRuntimePuzzle>;
 
 let materializedPublicDailyPuzzleSourcePromise: Promise<MaterializedPublicDailyPuzzleSource> | null = null;
 
-const createPuzzle = createCachedPublicDailyPuzzleSource(materializePublicDailyPuzzle);
+const requiredFrom = requiredPrimaryStart();
+const preparedFrom = requiredPreparedPrimaryStart();
+const authoritativePrimaryRead = isAuthoritativeOriginalPrimaryReadEnabled();
+const createPuzzle = authoritativePrimaryRead
+  ? materializePublicDailyPuzzle
+  : createCachedPublicDailyPuzzleSource(materializePublicDailyPuzzle);
 
 const progressionTokens = createDailyProgressionTokenCodec(getDailyProgressionSecret());
 const currentDailyRuntime = createDailyRuntimeService({
@@ -49,7 +56,7 @@ export function getAuthoritativeDailyResultPuzzle(puzzleId: string, puzzleDate: 
   return runtime.getPublicPuzzle(puzzleDate);
 }
 
-async function materializePublicDailyPuzzle(date: string): Promise<DailyPuzzle> {
+async function materializePublicDailyPuzzle(date: string): Promise<DailyRuntimePuzzle> {
   const source = await getMaterializedPublicDailyPuzzleSource();
   return source(date);
 }
@@ -69,6 +76,12 @@ async function buildMaterializedPublicDailyPuzzleSource(): Promise<MaterializedP
     resolveCanonicalPlayerId,
   );
 
+  if (authoritativePrimaryRead) {
+    const [{ createServerSupabaseClient }, { createAuthoritativeOriginalPrimarySource }] = await Promise.all([
+      import('./serverSupabaseClient'), import('./serverAuthoritativeOriginalPrimary'),
+    ]);
+    return createAuthoritativeOriginalPrimarySource(createServerSupabaseClient(), selectCanonicalDailyPlayers, undefined, requiredFrom, preparedFrom);
+  }
   return publicSource.createPublicDailyPuzzleSource({
     repository: await createOptionalPublicDailyRepository(),
     selectDeterministicPlayers: selectCanonicalDailyPlayers,

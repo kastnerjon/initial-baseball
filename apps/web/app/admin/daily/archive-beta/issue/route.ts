@@ -1,3 +1,4 @@
+import { requiredPrimaryStart } from '../../../../forwardPrimaryPolicy';
 import { NextResponse } from 'next/server';
 import {
   DAILY_ADMIN_AUTH_CHALLENGE,
@@ -27,6 +28,8 @@ export async function POST(request: Request): Promise<NextResponse> {
     if (dates.length !== 1 || typeof dates[0] !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(dates[0])) {
       return response('A valid puzzle date is required.', 400);
     }
+    const start = requiredPrimaryStart();
+    if (start !== null && dates[0] >= start) return response('Use the permanent original lineup for this date.', 409);
     const result = await issueActivatedArchiveBetaDaily(dates[0]);
     const destination = new URL('/admin/daily', request.url);
     destination.searchParams.set('betaIssued', result.puzzleDate);

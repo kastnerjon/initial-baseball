@@ -54,6 +54,25 @@ describe('anonymous management verifier storage', () => {
   });
 });
 
+describe('persist immutable whole-lineup strike cap under the approved schema (#529)', () => {
+  it.each([1, 2, 3] as const)('inserts and reads back a cap-%i frozen challenge', async strikeLimit => {
+    const proposed = { ...challenge(2), strikeLimit };
+    const encoded = encodeCustomLineupV2IssuedRow(proposed);
+    expect(encoded.strike_limit).toBe(strikeLimit);
+    const { client, insert } = clientForInsert(encoded);
+    await expect(createSupabaseCustomLineupV2IssuedWriter(client).insertIfAbsent(proposed))
+      .resolves.toEqual({ status: 'inserted', challenge: proposed });
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({ strike_limit: strikeLimit }));
+  });
+  it('keeps all historical callers at three, and rejects invalid metadata', () => {
+    expect(encodeCustomLineupV2IssuedRow(challenge(1))).toMatchObject({ schema_version: 2, strike_limit: 3 });
+    for (const strikeLimit of [0, 4, null, '2', 1.5]) {
+      expect(() => encodeCustomLineupV2IssuedRow({ ...challenge(1), strikeLimit: strikeLimit as 1 | 2 | 3 }))
+        .toThrow('strike limit');
+    }
+  });
+});
+
 describe('verified creator account storage', () => {
   it('binds the private account UUID in the same immutable insert and never reads it back', async () => {
     const issued = challenge(2);

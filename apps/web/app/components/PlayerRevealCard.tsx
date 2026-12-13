@@ -39,8 +39,7 @@ export function PlayerRevealCard({
         </p>
       </div>
       <CareerStatStrip reveal={viewModel} columnOverrides={columns} />
-      <CareerSeasonPeaks reveal={viewModel} />
-      <SeasonStatsDisclosure reveal={viewModel} columnOverrides={columns} />
+      <SeasonStatsDisclosure key={viewModel.playerId} reveal={viewModel} columnOverrides={columns} />
     </section>
   );
 }
@@ -111,7 +110,8 @@ function SeasonStatsDisclosure({
 }): JSX.Element {
   return (
     <details className="player-season-stats">
-      <summary>View season-by-season stats</summary>
+      <summary>Career highs &amp; season-by-season stats</summary>
+      <CareerSeasonPeaks reveal={reveal} />
       {reveal.seasons.length === 0 ? <p>No season stats available.</p> : (
         <SeasonStatTables reveal={reveal} columnOverrides={columnOverrides} />
       )}

@@ -1,0 +1,57 @@
+name: Protected QA original-primary release
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/qa-original-primary-release.yml'
+      - 'scripts/qa-original-primary-release*.mjs'
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/qa-original-primary-release.yml'
+      - 'scripts/qa-original-primary-release*.mjs'
+  workflow_dispatch:
+  schedule:
+    # Pacific midnight falls at 07:00 or 08:00 UTC. Application and runner
+    # independently verify the Pacific calendar, and retries are idempotent.
+    - cron: '0,5,15 7,8 * * *'
+permissions:
+  contents: read
+jobs:
+  contract:
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify transport contracts without credentials or network
+        run: node --test scripts/qa-original-primary-release.test.mjs
+  protected-qa:
+    if: >-
+      github.repository == 'kastnerjon/initial-baseball' &&
+      github.ref == 'refs/heads/main' &&
+      (github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'schedule' && vars.IB_QA_PRIMARY_RELEASE_SCHEDULED == 'true'))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    environment: official-primary-qa-release
+    concurrency:
+      group: protected-qa-original-primary-release
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify runtime before granting the release step its credentials
+        run: node -e 'if (Number(process.versions.node.split(".")[0]) < 22) process.exit(1)'
+      - name: Invoke protected QA release endpoint
+        env:
+          IB_QA_RELEASE_MODE: ${{ github.event_name == 'schedule' && 'scheduled' || 'probe' }}
+          IB_QA_PRIMARY_RELEASE_SCHEDULED: ${{ vars.IB_QA_PRIMARY_RELEASE_SCHEDULED }}
+          IB_QA_RELEASE_ORIGIN: ${{ vars.IB_QA_RELEASE_ORIGIN }}
+          IB_QA_RELEASE_CUTOFF: ${{ vars.IB_QA_RELEASE_CUTOFF }}
+          IB_QA_RELEASE_END: ${{ vars.IB_QA_RELEASE_END }}
+          IB_QA_RELEASE_TOKEN: ${{ secrets.IB_QA_RELEASE_TOKEN }}
+          IB_QA_RELEASE_SHARE_URL: ${{ secrets.IB_QA_RELEASE_SHARE_URL }}
+        run: node scripts/qa-original-primary-release.mjs

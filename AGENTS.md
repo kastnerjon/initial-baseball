@@ -28,6 +28,8 @@ correctness or review independence for velocity.
 
 ## Current product
 
+**Approved November 5 direction.** Implement multiple official Daily editions through the shared Daily game and one Archive. Keep the existing primary and historical IDs compatible. Delivery sequence and release gates are in [the multi-Daily plan](tasks/plans/multiple-official-dailies.md).
+
 Initial Baseball currently presents **Daily Nine** as the only normal/default browser game. **Classic Inning** remains fully implemented as a distinct beta game over the same daily nine-player puzzle, but the web availability setting hides it by default and redirects `/classic` to `/`. Re-enabling that web setting restores the existing Classic route and mode navigation without changing Classic rules, saves, results, comparison infrastructure, or data. The shared lineup is a current choice, not a permanent identity constraint; either game must remain independently removable without corrupting the other game's data.
 
 **Latest owner direction (October 26, 2026):** Official editor-published Daily Nine remains playable without an account. Visitors can build unsaved Custom Lineup drafts without login, but **must authenticate to issue/save/share or manage a newly created Custom Lineup**. At initial Custom launch, friends can play issued Custom puzzles without an account. The ability to later require authentication to start other game modes (while keeping official Daily Nine open) is an explicit *future policy option*, not a current play requirement. Keep play admission distinct from issuance/management authorization and from scoring rules. **Code state (October 26, 2026):** PRs #514–#517 merged the default-OFF creator Auth adapter, atomic account-owned Custom v2 issuance, guest draft preservation and read-only My Creations. The formerly anonymous public creation POST is now account-gated in source, but **neither Auth nor public Custom creation/gameplay is approved for production activation**. The account-owned database migration is verified in isolated QA only, not applied to production. Provider configuration, live Auth/issuance acceptance, physical-device testing and enabled-feature rollback remain release gates. Preserve historic anonymously issued puzzles and their owner-code recovery rights; future claims require separate proof and review. Public Discover, asynchronous Head-to-Head and iOS/Android remain approved future direction, not authorized for activation. See issues #478 (north star), #477 (accounts/ownership), and #441 (community Custom).
@@ -83,6 +85,14 @@ Dependencies must not point upward. In particular:
 - Database clients must not be imported by `engine` or pure Daily logic.
 - UI components must not own baseball rules, player normalization, or puzzle generation.
 - Data generation must not be owned by `apps/web`.
+
+## Production gameplay parity (owner-approved November 12, 2026)
+
+The live primary points-v4 Daily Nine is the default playing-experience contract for additional official editions and guest-play Custom Lineups when the rules match. Reuse its shared gameplay, visible actions, immediate hints, guess/Give Up, save/resume, results and share behavior. Vary source, exact puzzle identity, issuance/ownership permissions, lineup length and score eligibility through bounded adapters. Reusing one React component while adding a slower hint network path is NOT behavioral parity.
+
+**Current-batter hint policy:** As in production Primary Daily, authorize all four hints and their signed reveal-depth checkpoints for the active batter at bootstrap, validated resume or next-at-bat advance. Reveal each locally and immediately without another HTTP request. The owner knowingly accepts inspectable current-batter clues for casual play. Never reveal canonical answer identities, future-batter clues, credentials or other puzzles early. Signed progression and correct-edition competitive provenance (#657) remain mandatory; #656 broader anti-fabrication remains separate.
+
+Before implementing a different network/latency interaction, gameplay flow, persistence behavior or privacy policy, document the user-visible tradeoff and obtain explicit owner approval. A technical security enhancement alone cannot silently override the existing product experience. Gameplay-related PRs must compare the real production source/runtime path, shared code, network and latency differences, primary/secondary/Custom parity tests, and any approved divergence. The required documentation-impact check enforces a written assessment; independent review and real browser tests establish its accuracy.
 
 ## Mandatory architecture check before implementation
 

@@ -61,14 +61,14 @@ describe('Daily Nine Your Nine presentation', () => {
     expect(html).toContain('06–09');
   });
 
-  it('provides a default-expanded, keyboard-operable Your Nine header while keeping the score in its toggle', () => {
+  it('provides a default-collapsed during play, keyboard-operable Your Nine header while keeping the score in its toggle', () => {
     const html = renderToStaticMarkup(<DailyNineYourNine {...props} />);
-    const panelId = html.match(/class="your-nine-header" aria-expanded="true" aria-controls="([^"]+)"/)?.[1];
+    const panelId = html.match(/class="your-nine-header" aria-expanded="false" aria-controls="([^"]+)"/)?.[1];
     expect(panelId).toBeTruthy();
     expect(html).toContain(`id="${panelId}" class="your-nine-body"`);
     expect(html).toContain('<h2 class="your-nine-header-heading"><button');
     expect(html).toContain('<span class="your-nine-heading">Your Nine</span>');
-    expect(html).toContain('class="your-nine-disclosure-icon" aria-hidden="true">−</span>');
+    expect(html).toContain('class="your-nine-disclosure-icon" aria-hidden="true">+</span>');
     expect(html).toContain('6.5');
     expect(html).toContain('4 of 9 completed');
     expect(html).toContain('Reveal players');
@@ -102,7 +102,7 @@ describe('Daily Nine Your Nine presentation', () => {
   it('makes completed rows keyboard-accessible expanders without showing charts by default', () => {
     const html = renderToStaticMarkup(<DailyNineYourNine {...props} />);
     expect((html.match(/class="your-nine-row-toggle"/g) ?? []).length).toBe(4);
-    expect((html.match(/aria-expanded="false"/g) ?? []).length).toBe(4);
+    expect((html.match(/aria-expanded="false"/g) ?? []).length).toBe(5);
     expect(html).toContain('Show score distribution');
     expect(html).toContain('average 1.3 points, 100th percentile');
     expect(html).toContain('average unavailable, percentile unavailable');
@@ -218,5 +218,38 @@ describe('Daily Nine Your Nine presentation', () => {
     expect((html.match(/class="your-nine-row your-nine-row-above"/g) ?? []).length).toBe(9);
     expect(html).not.toContain('NOW BATTING');
     expect(html).not.toContain('Upcoming');
+  });
+});
+
+
+describe('practice-only Your Nine results', () => {
+  it('retains personal at-bat and total scores while hiding all competitive comparison widgets', () => {
+    const html = renderToStaticMarkup(<DailyNineYourNine
+      {...props} practiceOnly comparisons={{}} completedComparison={{ status: 'idle' }}
+    />);
+    expect(html).toContain('6.5');
+    expect(html).toContain('2B');
+    expect(html).toContain('4 PTS');
+    expect(html).toContain('Reveal players');
+    expect(html).not.toContain('AVG');
+    expect(html).not.toContain('Percentile');
+    expect(html).not.toContain('Loading score distribution');
+    expect(html).not.toContain('Show score distribution');
+    expect(html).toContain('your-nine-row-practice');
+    expect(html).toContain('disabled=""');
+    expect(html).not.toContain('Future answer must not appear');
+  });
+
+  it('does not expose any distributions even with a stale pre-expanded row selection', () => {
+    const html = renderToStaticMarkup(<DailyNineYourNineRows
+      {...props} practiceOnly comparisons={{}}
+      initialExpandedAtBat={1} revealPlayers={false}
+    />);
+    expect(html).not.toContain('Loading score distribution');
+    expect(html).not.toContain('At-bat 1 score distribution');
+    expect(html).not.toContain('AVG 1.3');
+    expect(html).not.toContain('Percentile');
+    expect(html).toContain('Practice at-bat 1: BH, 2B, 2 points');
+    expect(html).not.toContain('Bryce Harper');
   });
 });

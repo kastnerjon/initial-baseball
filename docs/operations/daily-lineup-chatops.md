@@ -1,6 +1,55 @@
 # Daily lineup ChatOps
 
+## Named Daily production candidate
+
+Use the same private operator and fixed-origin disposable ticket workflow as primary Dailies. A named command carries `namedAction` and its private inputs. Prepare it with `private.prepare_named_daily_command`, dispatch with `private.dispatch_named_daily_command_production`, and read with `private.read_named_daily_command`. Show the exact review and obtain owner approval for its digest before calling `private.approve_named_daily_command` and dispatching again. Check the authoritative command result and the editorial row before reporting success. On an uncertain response, read back before retrying the same operation.
+
+- `create` accepts the future date, edition key and number, title, and ordered canonical player IDs.
+- `revise` accepts the occurrence ID, expected revision, and a revised title, ordered canonical player IDs, or both. An approved revision of a future scheduled lineup returns it to draft for review.
+- `schedule` and `issue` each bind an occurrence ID and expected revision. Each is its own review and approval. Issued editions keep their immutable lineup and clues.
+
+Hosted QA uses the existing private dispatcher against the isolated batch ingress with `OFFICIAL_DAILY_NAMED_BATCH_QA_ENABLED=true`. The production named flag `OFFICIAL_DAILY_NAMED_BATCH_PRODUCTION_ENABLED` defaults off and requires the exact production database plus the existing draft flag. Issuance also requires the existing issuance flag. Keep this candidate off in production until independent review, CI, hosted QA and explicit production approval of the migration and activation. This candidate changes neither practice access nor competitive scoring.
+
+## Future scheduled primary revision candidate
+
+For an already scheduled future primary governed by the prepared cutoff, pass its current integer `expectedRevision` along with the existing complete ordered roster and `schedule: true` in the private primary batch. Preview and approve the exact current revision, proposed order, and warnings using the existing review digest. A stale revision requires a fresh review. The worker uses the existing primary editorial validator and commits only through `finish_primary_daily_revision`, which verifies the approved roster and expected revision. The scheduled lineup, prepared snapshot and completed batch receipt commit together. The existing no-revision request still schedules only a missing date. No draft window, released edits, new credential, or second transport.
+
+This is a source candidate. Require independent review, CI and isolated hosted QA before separate production migration approval. Do not submit revision requests to an older worker.
+
+## December 4 — primary-only production candidate
+
+Do not use legacy shared-queue transport below for new rosters. The primary ticket worker passed
+isolated hosted scheduling QA in #714. Production admission requires exact Vercel production,
+exact production Supabase URL and exact-true `OFFICIAL_DAILY_PRIMARY_BATCH_PRODUCTION_ENABLED`.
+It always uses `claim_primary_daily_batch_item` and cannot claim secondary work. The fixed
+operator-only `private.dispatch_primary_daily_batch_production(batch)` sends only a disposable ticket
+to the existing public production hostname. All three batch migrations must be reviewed and explicitly
+authorized before production installation. After rollout, privately prepare the exact dates/IDs,
+dispatch and read report, show reviewed roster and warnings, approve its displayed digest via
+`private.approve_primary_daily_schedule`, dispatch again and verify every scheduled record. Never
+recreate or overwrite existing dates. Production secondary, scoring and Archive flags remain OFF.
+A rollback disables the production admission flag; do not delete previously scheduled editorial records.
+Legacy credential retirement is separate and must not precede verified replacement.
+
+## Additional official editions — source-staged, not enabled
+
+Issue #663 tracks the owner's request to manage multiple official Daily editions through ChatGPT. The existing primary-only workflow below is unchanged. The separate edition **server route and editorial service are source-staged**; no additional-edition database/assistant transport is supplied or approved, and this is not evidence of production authorization.
+
+`POST /admin/daily/editions/chatops` requires both edition-editor and edition-ChatOps flags and the existing server-only ChatOps bearer. Its bounded JSON envelopes are `create` with a dated named draft and nine ordered canonical IDs, `lookup` with an exact future date and edition key, `preview` with an exact occurrence UUID, `revise` with that UUID, expected revision and nine ordered canonical IDs, and `schedule` with that UUID, the reviewed revision and explicit confirmation, and **separate `issue`** with the scheduled occurrence UUID, its expected revision and `confirmed: true` after a second explicit owner approval. Create and revise never schedule; schedule never issues. The new `issue` action additionally requires exact-true `OFFICIAL_DAILY_EDITOR_ISSUANCE_ENABLED`; the other private draft actions remain independently gated. The new `issue` action uses the same previously reviewed atomic, server-only immutable issuance service as the restricted admin editor, including exact frozen-publication readback. It returns only the verified `puzzleId` and `created`/`existing` status, never frozen clues. Lookup and preview never write. Mutations return their verified result; only draft operations expose private roster readback. This still has **no approved assistant transport**, and issuance does not authorize public play or scoring. Verify the database-atomic Pacific-date gate in #664 before production release.
+
+**Transport security hold (#666):** The earlier shared-queue `pg_net` proposal and a subsequently explored synchronous SQL HTTP prototype are removed from this PR's final source diff. Neither is approved to carry private future lineup identities or reusable credentials. Production primary Daily still uses the older `pg_net` path and requires a separate, reviewed remediation. Before activating this new endpoint, design a confidential assistant-to-application transport, secure the caller and responses, exercise protected hosted HTTP and lost-response recovery, and implement the database-atomic Pacific-date guard (#664). No future lineups should be sent via the currently unapproved SQL HTTP approaches; do not bypass the authenticated application service with direct table writes.
+
+### Uncertain outcomes — manual recovery until tested
+
+An HTTP or transport timeout does not prove the write failed. Never issue a different draft or advance to scheduling just because a response was lost. For an existing known occurrence, privately `preview` the exact occurrence and compare status, revision, title and ordered canonical IDs with the reviewed request. If a revision or scheduling response was lost and the readback shows the requested state at the expected next revision, it is consistent with success but does not by itself establish which concurrent actor made the change; review the authoritative state before proceeding. If an **issue** response was lost, privately preview the occurrence; when status is `issued`, verify the exact immutable publication identity and original ordered roster through the trusted server-side issuer/readback. Never repeat a write at a guessed revision or silently create a replacement edition. If publication status or exact roster cannot be reconciled, stop and investigate. If the revision is unchanged and the draft is still the expected draft, retry only the same intended operation with that same expected revision. Any other status, revision, roster, missing occurrence or unavailable readback is ambiguous: stop and investigate rather than blindly retrying or scheduling.
+
+Create retries use the existing date/edition uniqueness and exact-draft recovery; do not change input or create a second edition after a timeout. If the occurrence ID is unknown, use private `lookup` with the exact future date and edition key and verify the full returned identity, revision, status and ordered roster. An existing matching draft is consistent with success but does not prove which concurrent request created it; review the state. A missing or conflicting result, unknown outcome, or failed read requires investigation, not a blind mutation. The lookup and this manual recovery sequence still require independent review and hosted timeout/concurrency acceptance.
+
 Status: operational in production; smoke-tested September 16 and exercised for routine owner-supplied future lineups September 17, 2026.
+
+## Primary transport remediation (December 4, source candidate)
+
+Do not send new real rosters or reusable credentials through legacy pg_net. The reviewed secondary ticket transport passed hosted acceptance; the new primary branch reuses its private storage, claim, dispatch and report, with a separate scheduling approval and atomic insert of an exact domain-constructed scheduled record. It only supports missing future primary dates, not same-day corrections, replacement, publication or Archive. Use QA only until separately authorized production rollout and legacy credential retirement; do not write editorial tables directly. See the private batch plan.
 
 ## Goal
 
@@ -44,6 +93,22 @@ The route:
 8. returns the persisted date, puzzle number, status, revision, validation result, and resolved ordered selections.
 
 Published and archived puzzles remain immutable. Replacing a scheduled future lineup returns it to draft before an explicit schedule transition. A normal same-day full-lineup correction is allowed only while the current record is already `scheduled`; it is one optimistic-revision save that preserves scheduled lifecycle metadata. An exceptional owner-authorized current-day fallback reset may instead replace a `draft` with an explicit `schedule: true` request, using the already-read draft revision as its save precondition. The route may then receive the explicit `schedule: true` action as usual, and the workflow treats that already-scheduled current puzzle as an idempotent schedule transition. Because public puzzle identity is derived from the ordered canonical lineup, the corrected lineup receives a new puzzle ID automatically while earlier results remain attached to the old ID. Repository optimistic-revision semantics remain intact.
+
+## Admin lineup visibility
+
+The authenticated primary Daily administration page now shows today's primary nine-player
+lineup, the seven-day future editorial horizon, and 30-day pages of historical primary
+lineups, newest first. Past dates are read-only and have no editing or lifecycle actions.
+History follows the same public-primary selection decision: persisted scheduled/published
+editorial records when applicable, the deterministic fallback for dates without a public
+editorial lineup or before the editorial launch, and frozen editorial selections for
+archived records. The fallback label is a provenance distinction, not a new publication
+or replay mechanism. Historical rows never generate drafts or rewrite results.
+
+The normal admin tables and candidate search labels omit recognizability rank, rank bands
+and raw canonical IDs. These IDs remain internal to the existing authenticated selection
+and validation contracts, including the explicit replacement form. This presentation
+change does not expand admin privileges or expose lineups to public routes.
 
 ## Conversational operating procedure
 
@@ -124,3 +189,118 @@ explicit reset. An owner-approved live reset should therefore be exceptional.
 Verify the ChatOps HTTP response and the authoritative scheduled editorial row's
 exact nine canonical IDs and audit identity, then check the public page after
 cache invalidation. Never report completion based on the `pg_net` dispatch ID alone.
+
+### Source-staged secure ChatGPT MCP secondary publishing (#666; default OFF)
+
+The new stateless Streamable HTTP endpoint is \`POST /api/official-daily/mcp\`, with
+RFC 9728 OAuth resource discovery at \`/.well-known/oauth-protected-resource\`.
+This is the **secondary edition** assistant transport, not the legacy primary
+\`pg_net\` workflow. It replaces neither primary authorization nor primary
+ChatOps. The MCP server invokes the existing editorial application services
+for player search, create, exact private lookup/preview, revision-checked
+nine-player revise, separately confirmed schedule and separately confirmed
+immutable issue. It does not enqueue requests in SQL, directly edit tables,
+or use external destinations chosen by tool arguments.
+
+Deployment defaults to **404**. No feature is available until both
+\`OFFICIAL_DAILY_EDITOR_MCP_ENABLED=true\` and
+\`OFFICIAL_DAILY_EDITOR_DRAFTS_ENABLED=true\` are explicitly present. The
+\`issue_official_daily_draft\` tool additionally requires
+\`OFFICIAL_DAILY_EDITOR_ISSUANCE_ENABLED=true\`; scheduling never issues. The
+MCP transport never enables public competitive play or new starts.
+
+A proposed separately approved QA-only OAuth setup must provide:
+
+- \`OFFICIAL_DAILY_EDITOR_MCP_RESOURCE_URL\` — exact HTTPS resource endpoint
+  \`https://<approved-QA-host>/api/official-daily/mcp\`, with no query/fragment;
+- \`SUPABASE_URL\` — isolated QA Supabase origin, reused by the existing
+  server-only Supabase adapter, **not** a new service-role credential;
+- \`OFFICIAL_DAILY_EDITOR_MCP_CLIENT_ID\` — dedicated approved OAuth 2.1 client,
+  not a primary ChatOps shared token;
+- \`OFFICIAL_DAILY_EDITOR_MCP_USER_ID\` — single explicitly approved UUID of the
+  editorial owner; this is an allowlist, never a claimed request argument;
+- an asymmetric Supabase JWT signing key (ES256/RS256). Verify the OAuth
+  authorization-code/PKCE and consent configuration, supported client
+  registration, and **resource-specific access-token \`aud\`**. Supabase's
+  normal \`aud=authenticated\` does **not** pass this MCP resource verifier.
+  A narrowly scoped OAuth-specific custom access token hook may be required;
+  changing that Auth policy is a separate approval/security review.
+
+Every request must pass exact URL, Host/Origin/Fetch Metadata, HTTPS,
+bearer-JWT signature/JWKS, exact issuer, exact resource audience, \`exp\`/\`iat\`,
+OAuth \`client_id\`, authenticated role and allowlisted \`sub\` **before any
+service-role client is created**. The OAuth metadata is public but contains
+only resource and authorization-server URLs, never credentials. The MCP
+response is private/no-store, text errors are restricted to fixed
+\`invalid\`/\`conflict\`/\`unavailable\` classes, and tool arguments are bounded
+at ingress. The app does not persist JWTs, roster payloads or responses in
+a shared request/response queue; no future-lineup payload goes to GitHub,
+logs, URL queries or CI fixtures. Use synthetic fixture identities for tests.
+
+**Authoring sequence:** privately resolve all nine identities and order;
+create draft; read back the exact occurrence and revision; revise as necessary;
+ask the owner explicitly whether to **schedule** that exact roster/revision;
+perform confirmed schedule; privately read back scheduled state and revised
+revision; ask the owner **separately** whether to **issue** this exact scheduled
+edition; call confirmed issue and verify immutable publication ID. A lost or
+ambiguous response is never permission to advance: use exact private
+lookup/preview, reconcile the immutable publication, and retry only with
+verified original revision/state. Do not manufacture a replacement edition.
+
+**Pre-activation/rollback:** keep all production flags OFF and do not rotate
+the existing nonexportable QA key A. Require final-head independent review,
+CI/Preview, approved isolated-QA OAuth registration and user allowlist, secure
+log/redaction and host-level rate limits, real ChatGPT plugin OAuth consent,
+synthetic hosted create→preview→revise→confirmed schedule→confirmed issue and
+readback with duplicate/stale/timeout/concurrency tests. Roll back the connector
+by disabling the MCP flag without changing gameplay or publication state.
+An already immutable issued edition cannot be "unissued." Existing primary
+\`pg_net\` queue transport still requires separate controlled remediation;
+do not reuse it for secondary unpublished lineups. The genuine Pacific-midnight
+editor lock gate (#664), key rotation and #657 production authorization are
+not waived by an MCP source merge.
+
+
+### QA-only OAuth consent source (main-integrated; default OFF, QA acceptance incomplete)
+
+The dedicated authorization path is GET /oauth/consent?authorization_id=<opaque-id>, with
+a separately gated POST /api/official-daily/oauth/decision. Both are default OFF
+until editor MCP, draft authoring, account sign-in, and the additional exact-true
+OFFICIAL_DAILY_EDITOR_MCP_CONSENT_ENABLED flag are active on the same protected QA host.
+The callback is pinned by OFFICIAL_DAILY_EDITOR_MCP_CALLBACK_URL, an exact registered
+HTTPS ChatGPT redirect URI (no query or fragment). The server verifies the signed-in
+Supabase user matches the single approved editor, re-reads the provider authorization
+details, and checks the exact OAuth client ID, same editor, registered callback,
+authorization ID and bounded identity scopes. Approval and denial are explicit
+same-origin, bounded POSTs, with a second full authorization-details check immediately
+before the Supabase authorize/deny call. Provider redirects may leave the app only
+to the registered exact callback; no arbitrary return-to URLs are accepted.
+
+For a guest, the consent page offers account login in a separate tab, preserving the
+original authorization page for refresh after login. This avoids modifying the Custom
+Lineup login/callback routing or storing authorization requests in a shared queue.
+The consent HTML document loads no remote scripts/assets, uses no-store and an
+origin-only Referrer-Policy so native same-origin Authorize/Deny form submissions
+send a verifiable Origin without leaking the authorization_id query in Referer.
+Successful provider redirects and fixed errors retain no-referrer; the decision
+handler continues rejecting absent, null and cross-origin POST Origin headers,
+with a restrictive CSP. It does not include private future player identities. All errors
+are fixed and sanitized. Real Supabase OAuth client registration, a safe custom JWT
+resource-audience hook, QA-specific login and callback setup, ingress rate limiting,
+and complete ChatGPT authorization-code/PKCE acceptance remain separate owner-approved
+QA operations. Source deployment is not permission to activate issuing or scoring.
+
+### Conversational secondary lineup discovery and naming
+
+The private MCP catalog searches a bounded inclusive range of at most 31 Pacific
+calendar dates, with optional case-insensitive literal title substring, edition
+number and editorial status. Each metadata-only page scans at most 51 rows and
+returns at most 50. Follow the date/edition cursor until null, even when a title
+filter yields an empty page. Never infer uniqueness from a partial page.
+Resolve an unambiguous occurrence and privately preview its current roster and
+revision before editing. Renaming reuses the existing revision-checked draft
+title service; it preserves the occurrence, date, edition key/number and roster,
+never schedules or issues, and refuses scheduled/issued or past/current drafts.
+Published identities remain immutable. Primary Daily continues to use its
+separate existing operational adapter. This source change does not authorize
+production activation or establish hosted connector acceptance.

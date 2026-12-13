@@ -42,6 +42,7 @@ describe('server archive beta Daily issuance composition', () => {
       dependencies: {
         createSupabaseClient,
         createEditorialRepository,
+        verifyCutoff: async (_client, expected) => expected ?? null,
         createIssuedPuzzleRepository,
         resolveCanonicalPlayer: buildPlayer,
         createDailyPitch: createDailyPuzzlePitch,
@@ -81,6 +82,16 @@ describe('server archive beta Daily issuance composition', () => {
     expect(editorialRepository.getByDate).toHaveBeenCalledWith(PUZZLE_DATE);
   });
 
+  it('rejects cutoff mismatch before reading or writing editorial content', async () => {
+    const editorial = editorialRepositoryFor(scheduledEditorial());
+    const issued = new InMemoryArchiveBetaRepository();
+    const base = dependencies(editorial, issued);
+    base.verifyCutoff.mockRejectedValueOnce(new Error('Permanent Daily policy mismatch.'));
+    const service = createServerArchiveBetaDailyIssuanceService({ environment: ENVIRONMENT, dependencies: base });
+    await expect(service.issue({ identity: betaIdentity(PUZZLE_DATE), issuedAt: ISSUED_AT })).rejects.toThrow('policy mismatch');
+    expect(editorial.getByDate).not.toHaveBeenCalled();
+    expect(issued.insertCalls).toBe(0);
+  });
   it('preserves the first issue timestamp on an exact composition retry', async () => {
     const issuedRepository = new InMemoryArchiveBetaRepository();
     const service = createServerArchiveBetaDailyIssuanceService({
@@ -194,6 +205,7 @@ function dependencies(
   return {
     createSupabaseClient: vi.fn(() => client),
     createEditorialRepository: vi.fn(() => editorialRepository),
+    verifyCutoff: vi.fn(async (_client: Pick<SupabaseClient, 'rpc'>, expected?: string | null) => expected ?? null),
     createIssuedPuzzleRepository: vi.fn(() => issuedRepository),
     resolveCanonicalPlayer: vi.fn(buildPlayer),
     createDailyPitch: createDailyPuzzlePitch,

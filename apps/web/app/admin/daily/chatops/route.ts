@@ -40,7 +40,7 @@ export async function POST(request: Request): Promise<NextResponse> {
         puzzleDate: input.puzzleDate,
         action: 'schedule',
         actorId,
-        occurredAt: new Date().toISOString(),
+        occurredAt,
       });
     }
 

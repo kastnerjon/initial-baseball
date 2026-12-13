@@ -6,7 +6,7 @@ import {
 import {
   createDailyCompletedResultClient, getDailyCompletedResultStorageKey,
 } from './dailyCompletedResultClient';
-import { readBrowserCompletedGameHistory } from './browserCompletedGameHistory';
+import { rememberCompletedEdition, rememberOriginalPrimaryReplay, readBrowserCompletedGameHistory } from './browserCompletedGameHistory';
 import { clearSavedDailyGame, getDailyStorageKey } from './dailyLocalStorage';
 import { DEMO_DAILY_PUZZLE } from './mockDailyPuzzle';
 
@@ -140,10 +140,88 @@ describe('read-only completed game history', () => {
     expect([...storage.data]).toEqual(before);
   });
 
+  it('remembers exact original-primary navigation without creating or changing results', () => {
+    const storage = memoryStorage();
+    const value = record();
+    value.submission.puzzleDate = '2026-10-01';
+    value.submission.puzzleId = 'daily-2026-10-01-editorial-12345678';
+    rememberOriginalPrimaryReplay(storage, value.submission.puzzleDate, value.submission.puzzleId);
+    expect(games(storage).games).toEqual([]);
+    put(storage, value);
+    const classic = record(CLASSIC_DAILY_RULESET_VERSION, facts.slice(0, 3).map(f => ({ ...f, outcome: 'K', wrongGuesses: 3, resolution: 'strikeout' })));
+    classic.submission.puzzleDate = value.submission.puzzleDate; classic.submission.puzzleId = value.submission.puzzleId;
+    put(storage, classic);
+    const sibling = record(); sibling.submission.puzzleDate = value.submission.puzzleDate; sibling.submission.puzzleId = 'daily-2026-10-01-editorial-ffffffff';
+    put(storage, sibling);
+    expect(games(storage).games.filter(g => g.originalPrimaryReplay)).toEqual([expect.objectContaining({ puzzleId: value.submission.puzzleId, rulesetVersion: 'points-v4', score: 36 })]);
+    expect(games(storage).unreadableRecords).toBe(0);
+  });
+
   it('distinguishes missing and unavailable browser history', () => {
     expect(readBrowserCompletedGameHistory(null)).toEqual({ status: 'unavailable' });
     expect(games(memoryStorage())).toEqual({ status: 'ready', games: [], unreadableRecords: 0 });
     const unavailable = { get length(): number { throw Error('Denied'); }, key: () => null, getItem: () => null };
     expect(readBrowserCompletedGameHistory(unavailable)).toEqual({ status: 'unavailable' });
   });
+});
+
+it('keeps identical-roster editions separate from submissions and repairs history on reopen', () => {
+  const storage = memoryStorage();
+  put(storage);
+  const save = (suffix: string, title: string, completedAtBats = facts) =>
+    rememberCompletedEdition(storage, title, {
+      puzzle: { ...puzzle, id: 'daily-ed-v1-54c90023-0284-48ab-97a3-0e04f6891d0' + suffix },
+      rulesetVersion: POINTS_V4_DAILY_RULESET_VERSION, completedAtBats,
+    });
+  save('1', 'First');
+  save('2', 'Second');
+  save('3', 'Incomplete', facts.slice(0, 8));
+  save('1', 'First');
+  expect(games(storage).games).toHaveLength(3);
+  expect(games(storage).games.filter(g => g.editionTitle).map(g => g.editionTitle).sort()).toEqual(['First', 'Second']);
+  const first = games(storage).games.find(g => g.editionTitle === 'First')!;
+  expect(first.score).toBe(36);
+  storage.setItem(first.key, '{');
+  expect(games(storage).unreadableRecords).toBe(1);
+  save('1', 'First');
+  expect(games(storage).unreadableRecords).toBe(0);
+  storage.setItem(first.key + '/wrong', storage.getItem(first.key)!);
+  expect(games(storage).unreadableRecords).toBe(1);
+});
+
+it('uses the publication title contract for supplementary Unicode and rejects malformed history titles', () => {
+  const storage = memoryStorage();
+  const title = 'A'.repeat(58) + '⚾' + '🏆';
+  // Two supplementary characters exercise the UTF-16/code-point distinction.
+  const unicodeTitle = 'A'.repeat(58) + '🏆' + '😀';
+  const input = {
+    puzzle: { ...puzzle, id: 'daily-ed-v1-54c90023-0284-48ab-97a3-0e04f6891d04' },
+    rulesetVersion: POINTS_V4_DAILY_RULESET_VERSION, completedAtBats: facts,
+  } as const;
+  rememberCompletedEdition(storage, unicodeTitle, input);
+  expect(games(storage).games[0]?.editionTitle).toBe(unicodeTitle);
+  const key = games(storage).games[0]!.key;
+  const row = JSON.parse(storage.getItem(key)!);
+  for (const malformed of [unicodeTitle + 'A', '<bad>', '  noncanonical  ', 'AB']) {
+    storage.setItem(key, JSON.stringify({ ...row, title: malformed }));
+    expect(games(storage)).toMatchObject({ games: [], unreadableRecords: 1 });
+  }
+  rememberCompletedEdition(storage, title, input);
+  expect(games(storage)).toMatchObject({ games: [{ editionTitle: title }], unreadableRecords: 0 });
+  rememberCompletedEdition(storage, unicodeTitle, input);
+  expect(games(storage)).toMatchObject({ games: [{ editionTitle: unicodeTitle }], unreadableRecords: 0 });
+});
+
+it('retains only the submitted anonymous comparison exclusion; never invents one for editions', () => {
+  const storage = memoryStorage();
+  put(storage);
+  expect(games(storage).games[0]?.comparisonResultId).toBe('first-completion');
+  const pending = { ...record(), status: 'pending' };
+  put(storage, pending);
+  expect(games(storage).games[0]?.comparisonResultId).toBeUndefined();
+  rememberCompletedEdition(storage, 'Extra', {
+    puzzle: { ...puzzle, id: 'daily-ed-v1-54c90023-0284-48ab-97a3-0e04f6891d01' },
+    rulesetVersion: POINTS_V4_DAILY_RULESET_VERSION, completedAtBats: facts,
+  });
+  expect(games(storage).games.find(g => g.editionTitle)?.comparisonResultId).toBeUndefined();
 });

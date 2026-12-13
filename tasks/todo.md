@@ -1,8 +1,218 @@
 # Initial Baseball — Current Work
 
+## One chat workflow for official lineups
+
+- Start with themed Daily create, roster edits, schedule and issuance on the private production ticket workflow. Verify that approving a schedule does not issue it. Require separate approval for issuance and preserve the Pacific-date and revision guards.
+- After a real named Daily completes live acceptance, bring private Custom Lineups into the same conversation flow using their ownership and publication rules. An issued lineup remains immutable.
+
+## Scheduled primary edits from ChatOps
+
+- Extend the existing reviewed primary batch to commit an approved future prepared-lineup revision. Keep the roster and its archive copy atomic, with compare-and-set against the reviewed editorial revision and the existing Pacific date fence.
+- Verify the normal missing-date batch still works. Require independent review and isolated QA for stale approval, exact roster, released-date denial, and retry before authorizing the additive production migration. December 12 substitutions were canceled and are outside this work.
+
+## December 8 — prepared Daily integration candidate (ACTIVE)
+
+- #764 merged as `d6f0fbc25ec83b0fcd3f6ac63fac73e28734f641`, all eight changed blobs equal reviewed HEAD 130095c; exact-head CI 48217203614, 48217360670, 48217628750 SUCCESS, Codex and CodeRabbit no actionable findings, Preview dpl_A3obgsPZbfsVZdeoH5tfGD4dGGG2 READY. No hosted migration/cutoff; verify main and exact production deployment.
+- This application candidate connects the existing editor and approved batch to revision-bound preparation; exact current and historical gameplay uses read-only prepared content under explicit `ORIGINAL_PRIMARY_RELEASE_MODE=prepared` and existing matching cutoff/reader settings. Discover uses scalar metadata projections; legacy paths remain default. Existing future edits return to draft and require Schedule again; neither a dataset deployment nor a scheduler may publish content. Tests and independent review pending; see #657.
+- Next: verify exact-head CI/Preview and review; apply reviewed migration only to isolated QA, pair future cutoff and mode, reapprove a consecutive scheduled horizon through authenticated editor, prove natural two-midnight no-job rollover, exact IDs, clues, results and hosted/mobile parity, compatible rollback. No production migration/cutoff/legacy scheduler retirement until separately authorized. Preserve genuine named production acceptance before private Custom.
+
+## December 8 — owner-approved scheduler-free original Daily (ACTIVE)
+
+- **Primary stream:** prepare the complete original primary on each future schedule/approved edit, then release by Pacific date on read; no midnight preservation write, no scheduler, no new credentials. Owner approved this direction after the architecture review ([decision and baseline](https://github.com/kastnerjon/initial-baseball/issues/657#issuecomment-7538369886)). Supersedes older scheduler/first-play release gates below. No historical reconstruction; preserve all existing identities, scores, beta links and separate named-edition competition gates.
+- **First persistence slice (candidate, NOT deployed):** additive private prepared JSONB on the existing editorial tuple, exact revision/roster and points-v4, database-generated preparation timestamp, reused date lock and deferred clock check, legacy receipt paths blocked only for prepared-policy dates. Existing policy defaults to legacy release mode; no activation. Disposable native PostgreSQL proof extends the existing seal harness. Local PostgreSQL/CLI unavailable; use exact-head CI before independent review and merge. No production or hosted QA writes.
+- **Next:** implement existing authenticated editor/repository and ticket-batch writer atomic snapshot preparation, then coherent read-only Today/replay and metadata-only Discover admission; no game-engine or UI fork. Reuse snapshot validation/materialization, canonical result identity and signed progression. Preserve old mode and explicit legacy receipts. Run hosted QA with a future matching policy and scheduled horizon, prove natural rollover without a job or visits, held-writer/concurrency, exact clues, identity, save/results/leaderboards, hidden answers and mobile parity. Obtain explicit production migration/cutoff/legacy-job retirement approval; first genuine named edition must be accepted live before private Custom. #763 is merged but must stay inactive; no further GitHub secret provisioning. Prior main c329ecb5 passed CI and exact production deployment; see #657 for current evidence.
+
+## December 7 evening — overnight handoff for December 8
+
+- **Goal:** live Official Dailies with full gameplay parity, including first genuine named edition, then private Custom. Owner approved the regular display title `Daily Nine (All Eras)` (#589 comment 7499289974); do not change immutable IDs. Archive is prospective only; no recovery of Dec 6 or earlier, preserve scores and links.
+- **Mets Legends:** READY for date admission in isolated QA, not production. Owner authenticated, scheduled and issued Dec 8 edition 2; revision 2, occurrence `43ef7ea4-c511-48b8-8207-66fe1c1a58e2`, exactly one publication, issued 2026-12-07 23:30:20 UTC. No reissue. See #657 comment 7499516528. After 00:00 PT Dec 8 verify picker/Discover, exact link, independent gameplay, nonzero completion, reload/results and score cohorts. First genuine named edition must also be published and accepted in production before private Custom; a synthetic primary does not satisfy this gate.
+- **Regular Daily:** QA Dec 8 primary scheduled revision 1, nine slots; release cutoff NULL, zero permanent receipts as of 15:40 PT Dec 7. Prior Dec 7 primary/extra completion and persistence, rollback-only scoring and release RPC passed; not proof of natural-midnight release. Main automatic preservation is not ready until #751/#750 review/integration and paired QA cutoff succeed.
+- **Review:** #751 source HEAD `0b63282fa5f7c21eb1cd1b4988c5fb61e4cda1be` passed full CI 47943080615 and 47943826858, matching Preview `dpl_7R5VZoDhS6u6SncC2i29rJzUikKa` READY; CodeRabbit review 6231474306 had one remaining documentation finding (named-edition gate). This docs-only follow-up resolves that finding; verify final-head independent review, CI and Preview anew before merge. Codex exhausted. If independent reviewer unavailable, use separate ChatGPT review/ownership handoff. #750 stays open until corrected main tree can be synced, independently reviewed and verified. Main remains `1fb3477178071b08151518b12cf3c39199ab9d9d` as of checkpoint.
+- **Overnight:** Automation `6b173ff886a88191b705c2742d69f8b1` is active, checks hourly through rollover. Before 00:00 PT/03:00 ET Dec 8, only after reviewed exact protected QA build and isolation verified, coordinate branch-only `ORIGINAL_PRIMARY_REQUIRED_FROM=2026-12-08` and matching isolated QA DB policy per activation spec. Confirm compatible serving domains and rollback, scheduled unmarked horizon and no conflicting receipts. Do not assume Preview has a working scheduled caller; distinguish scheduler evidence from first-play recovery. After boundary, no retroactive cutoff or fabricated receipt. If deadline missed, report HOLD and select a future safe date; continue named edition acceptance independently.
+- **Morning:** check latest #657/#589 comments, exact main/QA head, deployment, QA cutoff, actual immutable receipt and marker timestamp/revision, and Mets publication/eligibility. Verify Dec 7 completed edition replay if available; Dec 8 original-primary historical replay cannot occur until Dec 9 PT. Held-writer natural midnight (#664), concurrent scheduler/first play, full hosted/mobile parity, compatible rollback, and explicit production migration/activation approval remain gates. If these pass, coordinate future production cutoff and first genuine named edition. No production changes authorized; no Custom until live Official acceptance. The separate architecture audit is advisory only; do not start refactoring or parallel implementation.
+
+## December 7 — sole active release stream
+
+- Date heading/selector, Discover and footer/recovery cleanup already merged #747–749. Address #750 review findings on main (bounded optional selector, owned search draft, exact retained results, dated main links), then sync exact reviewed tree to protected QA. Do not reconstruct merged UI.
+- Dec 8 authenticated synthetic primary scheduled; isolated cutoff remains NULL. Prior Dec 7 gameplay persistence/isolation and rollback-only nonzero/rank and release RPC passed. Actual hosted cutoff/rollover, held writer, replay, physical/mobile parity, compatible rollback and explicit production approval remain required. See #657 and #589 latest checkpoints. No Custom until Official is live. Older entries below are historical.
+
+## December 6 — next official delivery slice
+
+- #747 mobile Discover redesign merged; verify main and production smoke (see #589). Resume existing date-heading/selector branch; exact same-date identities, bounded metadata, no score or admission change, normal-primary footer cleanup. Independent review, CI/Preview and physical/hosted acceptance required.
+- No further broad UI polish until Multiple Dailies and private Custom are live. Complete protected authenticated rollover/activation and first genuine named edition before Custom.
+
+## December 6 — mobile Discover priority
+
+- #745 is live; owner requested single-field search, compact sorting/rows and evidence-backed local statuses. Finish review/CI/Preview and actual mobile acceptance of this polish. Continue the existing date-selector/footer branch next (the tested earlier candidate was lost before ref update; reconstruct and retest, do not duplicate). See #589 checkpoint 7467069036.
+- Complete authenticated protected QA automatic publication, compatible rollback, explicit activation and first genuine named edition full gameplay/result parity before private Custom.
+
+## December 6 — next executable integration gates
+
+- #743 automatic publication source integrated and matching main CI/deployment verified; isolated QA migration installed inactive. Complete authenticated editor fixture, matching cutoff, natural Pacific midnight/held-writer and replay/scoring acceptance; compatible rollback and explicit production authorization remain gates. See #589 checkpoint 7465826931.
+- #745 is the sole Discover search/sort PR; resolve review, verify exact final CI/Preview and merge safely, then finish existing date-selector/footer branch without duplicating work. No Custom before Official is live and accepted. See [integration checkpoint](https://github.com/kastnerjon/initial-baseball/issues/589#issuecomment-7466390721).
+
+## December 6 — immediate release work
+
+Implement automatic Pacific release with a database-enforced cutoff, scheduler and first-play recovery, then verify exact receipt, held-writer rollover, retries and cohort parity in isolated QA. Do not pre-lock scheduled lineups. An unsealed elapsed day remains unavailable for replay. Finish shared date navigation, library search/order, footer and genuine named-edition acceptance before Custom. See #589.
+
+## December 6 — current ordered release queue (owner-approved)
+
+Follow [Start Here](../docs/START-HERE.md) and the [December 6 product decisions](../docs/product/daily-inning-blueprint.md#december-6-2026--owner-approved-product-decisions-and-sequential-release-roadmap). This sequence supersedes older queues below.
+
+1. **Active — Official gameplay:** verify merged #740 live deployment and smoke; start official library from December 6, with historical recovery deferred; complete automatic forward original-primary release and first real named edition; finish date-based heading/dropdown, remove legacy footer clutter, and verify shared gameplay, exact-ID results/leaderboards, history and links on hosted/mobile. Prospective permanent original replay is required; retrospective reconstruction is not a release gate. Preserve old scores and disclose gaps. See #589/#657/#478.
+2. **Next — manual private Custom:** reuse staged account/issuer and shared gameplay; change length to 3–9; uniform selectable hints with reviewed score contract; creator exclusion, guest link play, immutable issuance, raw/% score, creator username. Isolated QA, mobile and separate production authorization. Public Custom/Shared with me later and separately gated.
+3. **Deferred — enrichment:** extend existing Lahman/Chadwick canonical pipeline with AllstarFull/AwardsPlayers/AwardsSharePlayers; investigate approved WAR source; season-first coverage and immutable published clue safety. Replace legacy difficulty classification, not live selection until validated.
+4. **Deferred — generation:** programmatic criteria and generate-and-edit/blind paths; safe blind creator participation, objective filters and eventual empirical calibration. Optional natural language, popularity formula TBD.
+5. **Deferred — leagues:** only after earlier phases accepted; private permanent groups, recurring and one-off competitions with configurable lineup schedule/scoring/deadlines. No independent league workstream.
+
+## December 5 ET — exact permanent original-primary links
+
+- Enabled protected QA on #735 passed rendered HTML/RSC and 100 client chunks; see #589 for deployment and acceptance checkpoint. Authenticated editor, rollover and gameplay acceptance remain outstanding.
+- Candidate: Today and replay use one permanent URL for server-verified marked points-v4 primary only, admitted today or past after coherent receipt validation. Archive catalog remains past-only. My Results remembers display-only exact-link availability from admitted pages; never use it for score authority or historical backfill. No new gameplay/DB request, flags or production activation. Require independent final-head review, CI/Preview and protected acceptance before production approval.
+
+## December 5 ET — protected QA enabled build blocked (#589, #657)
+
+#733 independently approved and merged into protected QA at 58c879de, identical tree to main 8631e02. Flags-off deployment READY. Verified isolated database URL, protected Preview scope and service-only reader/seal grants. Dedicated editor credentials and three switches configured only for that QA branch. Enabled redeploy dpl_AVsVdrXrXpQWYEBpzx4Mnr5FVXAq failed because the static hidden-answer check expected a prerendered home.
+
+Review and integrate the build check for request-rendered HTML and RSC, sync reviewed main to QA and verify the enabled build. Keep static and chunk checks. Then exercise authenticated editor preview, stale rejection, explicit seal, retry, natural Pacific rollover and full gameplay parity. No fixture sealed yet. Keep production unchanged and private Custom queued. See #589 for current evidence.
+
+## December 5 — current live-production path
+
+1. #730 integrated, verify main push CI/deployment; #731 exact-main-tree QA sync independent review and CI/Preview. Keep QA-only credentials/flags and protection; actual explicit seal, natural Pacific rollover and player acceptance.
+2. Exact original-primary replay candidate: independently verify source, full CI/Preview, integrate and sync protected QA. No staged/legacy fallback or new result cohort. Resolve historical provenance, Today's permanent share and My Results reopen acceptance; full Daily parity before release.
+3. Prepare production migration/feature activation plan with rollback and explicit owner approval after hosted/physical acceptance. Then private Custom.
+
+## December 5 — finish Multiple Dailies
+
+1. #725 integrated, matching protected QA READY; #726 integrated and main CI SUCCESS. Execute fresh/restored hosted play, comparisons, ranks, history, sharing, recovery and rollover in #657 with existing authenticated access.
+2. Continue #589: #728/#729 independently reviewed, merged, and installed in isolated QA; postconditions and rollback verified. Finish the explicit digest-bound future-primary seal command (independent review, exact CI/Preview, integrate and protected QA acceptance), then exact-cohort Archive replay and protected hosted acceptance. Preserve existing unsealed schedules and correction behavior. Historical provenance and older rules remain separate gates.
+3. Preserve all production gates and full parity. Private Custom follows.
+4. Approved [unified lineup experience](../docs/product/daily-inning-blueprint.md#december-5--approved-unified-lineup-experience): one shared game, single-screen normal play and optional expansion, Today/Discover/Create/My Baseball, one library for public official/community lineups. Plan a coherent shared UX slice at a safe integration boundary, not a competing Daily release stream. Public Custom discovery remains separately gated.
+
+## Active release order — December 4 ET
+
+Follow the acceptance steps at the top of docs/START-HERE.md. Older queues below are historical where inconsistent.
+
+1. Daily first. Review and integrate released edition identity on play. Verify the candidate on isolated QA, including rollback, publication timing and score isolation (#657, #664). Owner requires full gameplay parity. Restore exact-edition comparisons and ranking on play and reload, align history and sharing, and finish permanent primary replay (#589). Production primary scheduling through Dec 16 is confirmed. No production activation without approval.
+2. After observed Daily acceptance, finish private Custom gameplay parity, hosted creator-to-guest acceptance, migration rehearsal and enabled rollback. Obtain separate release approval.
+
+## Active — private named Daily batches (#666)
+
+- [x] Independently review and integrate #712; exact-head and main CI/Preview passed; isolated QA batch migration installed and rollback fixture passed.
+- [x] #713 integrated; hosted QA full 15-edition conversational preparation and issuance passed, exact per-edition readback, retry dispatch zero; protection restored.
+- [ ] Production primary-only admission: review/CI/Preview and isolated QA of scoped claim, then separately authorized production migrations and flag; schedule the owner's confirmed private dates. Retire legacy bearer and temporary QA credential after acceptance.
+- [ ] Plan coordinated primary and Archive migration before production approval. Keep scoring off.
+- Older MCP milestones below are paused. Follow the December batch checkpoint first.
+
+## Mandatory ChatGPT publication transport — #663 / #666
+
+- [x] #701 default-OFF OAuth consent source independently reviewed and merged main `75c1c350`, CI and source deployment READY; review of #702 subsequently exposed native form Origin=null under no-referrer HTML policy. No OAuth feature enabled.
+- [ ] Integrate a separately reviewed main fix: origin-only consent HTML referrer policy with native Chromium/WebKit Authorize/Deny regression, strict null-Origin rejection and no-referrer on provider redirects. Then refresh paused #702 to **exact corrected main-tree parity** and require new independent review/CI/READY QA Preview before merge. No account/issuer settings changed.
+- [ ] Register one isolated-QA Supabase OAuth 2.1 client, verify asymmetrically signed access JWTs, implement narrow audience hook with rollback, enable QA-only creator auth/consent on reviewed host, and verify PKCE/refresh/rejection/recovery. Never enable production publishing.
+
+- [x] #696 independently reviewed and merged: private separately confirmed immutable `issue` action in existing secondary ChatOps. #698 independently reviewed and merged precise four-file sync to protected named QA, matching main Git tree and READY QA deployment.
+- [ ] Source-stage/review a remote Streamable HTTP MCP server using existing editorial lifecycle, separate editor OAuth identity and issuer/audience/client verification, explicit schedule and issue, and no shared SQL HTTP queue. **Source candidate is not a connected plugin or feature activation.**
+- [ ] After review/CI/Preview, obtain QA-only authorization for Supabase OAuth configuration and narrowly scoped custom `aud` claim, deploy metadata, install connector explicitly, and complete protected synthetic end-to-end publishing, recovery and concurrency QA. Production remains OFF. Preserve existing primary `pg_net` until separately reviewed controlled remediation.
+
+
+## Controlled production scoring path — #657 (source only; production OFF)
+
+- [x] Share one scored-play gate across the secondary Archive, chooser, shared Daily destination and competitive POST; independent review and main integration #691 passed exact-head CI and matching READY Preview. Production feature flag remains unset.
+- [x] Independently review, merge and verify production default-OFF source #691. Main push CI and production deployment passed; live secondary routes and competitive POST returned 404, and POST issued no cookie.
+- [x] Safely sync protected isolated QA to exact main source via independently reviewed #692, verify matching branch READY Preview and isolated QA Archive; physical iPhone Safari passed on prior QA build. **Android physical browser waived by owner for initial release, not passed.**
+- [ ] Source-only reversible ingress: add an independent exact-true production **new starts** switch, OFF by default, without shutting down existing signed scorecard reads/resolutions. Require final-head review/CI/Preview before merge; **do not set production flags, keys or issue editions.**
+- [ ] After any verified source integration, finish natural Pacific-midnight held editorial writer and recoverable active A→B→A isolated-QA signing rehearsal if safely achievable; owner sign-off required for production activation.
+- [x] Owner-approved seven additive Official Daily production migrations installed and schema/security/empty-state audited. Preserve source filename → production migration-version mapping in #657 comment #7073662821; do not blindly reapply those files.
+
+## Competitive Daily browser recovery gate (QA-only, November 21)
+
+- [x] **WebKit CI hardening:** Run the same isolated competitive Daily signed-progression/response-loss/Web Lock recovery fixture in Chromium **and WebKit** during normal CI. No hosted Supabase, user cookies, production flags or release activation. This protects the shared Daily game against engine-specific recovery regressions; it is **not** physical iPhone Safari/Android acceptance. Latest hosted acceptance evidence: [#657 checkpoint](https://github.com/kastnerjon/initial-baseball/issues/657#issuecomment-7068682113).
+- [ ] Remaining release acceptance: actual physical iPhone Safari and Android Chrome, natural Pacific-midnight held editorial lock in hosted isolated QA, full A→B→A rotation with recoverable QA secret, and explicit production rollout approval. Previous local production-shaped migrations passed selected install and rollback; production stays OFF.
+
+## Primary delivery — exact-edition competitive provenance (#657)
+
+- [x] Merge signed game progression and transactional nine-at-bat plus summary persistence (#677, #678). Isolated PostgreSQL passed concurrent retry, sibling separation, partial-write rollback and fractional scoring.
+- [x] Merge the default-OFF competitive HTTP route (#679) after final-commit review, matching Preview and exact-head CI; main push CI and production build verified at merge `aff8aa236`. No public activation.
+- [x] Merge #681's shared Daily Nine competitive UI, cookie transport and authoritative active/completed scorecard restoration after final-head source review, CI and matching Preview. Hosted Chromium verifies two exact-ID siblings, independent results, two-tab ownership, reload and response loss; production remains OFF.
+- [x] #682 merged signed-winner-bound wrong-guess display restoration. #683 merged released-archive scored first starts and unlimited original-attempt resume/readback, with exact-head CI, independent review and isolated QA evidence. Production secondary competition remains OFF.
+- [ ] Complete #657 hosted release acceptance: Archive index-to-link scored journey, real Pacific rollover with held November 19 attempt and new November 20 sibling editions, completed scorecard readback and two identical rosters. Physical iPhone Safari and Android Chrome are not yet verified.
+- [ ] Reconcile persistent isolated-QA future-date editorial guard drift; rehearse signing-key rotation/revocation and selected production-shaped migration/rollback. Obtain separate owner production approval before enabling secondary competition; public score/rank/compare gates remain closed.
+
+## Private multi-edition ChatOps (#663, #665 merged)
+
+- [ ] #665 default-OFF application-only source merged after independent review; complete protected hosted auth, concurrency, response-loss and readback acceptance. No additional-edition transport is approved: #666 private confidentiality design and #664 real atomic Pacific-midnight database acceptance are mandatory before activation. Existing primary transport remains unchanged. Secondary competition OFF pending #657 and separate #656.
+
+## Production-parity correction — approved November 12
+
+- [ ] **Official Daily release acceptance:** #588 is merged with immediate current-batter hints and practice navigation. Verify real hosted Pacific midnight rollover and physical Android Chrome before release; rehearse applicable production migrations and rollback, and obtain explicit release authorization. Keep all secondary competition OFF pending #657; #656 remains separate.
+- [ ] Require production gameplay parity evidence for later Custom friend play and future puzzle sources. Separate issuance and score policies may differ; owner approval is required for any user-visible latency, control, save or flow divergence.
+
+
+- [ ] **Private ChatGPT lineup management (#663):** extend the existing primary-only private ChatOps workflow to additional official editions, with private ordered lineup review, exact occurrence/revision checks, explicit scheduling, safe timeout readback and no direct assistant writes to editorial tables.
+- [ ] **Editorial midnight correctness (#664):** #667 guard migration source merged but SQL not installed; real two-session Pacific-midnight SQLSTATE 23514 lock-wait, issued idempotence and rollback/installation rehearsal plus explicit owner authorization remain.
+
+- [ ] **Historical primary Daily identity verifier (#592 merged):** private source integrated. #589 archival lineage, accepted-result cohort separation, playable original replay/clue proof and physical/hosted release gates remain outstanding. Do not expose unverified primary Archive links or rewrite old results.
+
+- [ ] **Custom guest completion (#632):** source-merged after independent review, CI and Preview. Protected hosted Auth/SQL, real races and recovery, physical devices, production migration and explicit release approval remain separately gated.
+
+## Current source integration — November 10
+
+- [ ] **Daily Chromium QA suite (consolidated #645):** preserve both genuine signed incorrect/correct guess gameplay and the separate synthetic same-date official edition localStorage/Web Locks isolation acceptance. Run both in native CI Chromium at mobile and desktop widths. Synthetic edition persistence checks do **not** prove hosted A3 score admission or physical Safari/Android acceptance; keep all new edition flags OFF pending release review.
+- [ ] Complete hosted isolated-QA verified-account My Creations pagination, account-switch and empty-page acceptance, and physical-device checks. #654 is merged with eight mounted Chromium cases; main push CI `42936744355` passed and matching production deployment is READY. Auth/Custom production activation remains OFF and requires explicit release approval.
+- [ ] Resolve the final in-scope documentation findings and complete independent final-head review before integrating #606 unified official Archive. Exact-head CI `42945583941` passed and Vercel Preview is READY. No Archive flag, production migration or competition activation is authorized.
+
+## Engineering workflow — native default-OFF smoke pilot (November 8)
+
+- [ ] Consolidate the three local default-OFF Daily browser QA milestones #628/#634/#635 as one reviewable #635 source change on current main, without losing #633 disabled Custom identity GET/POST guards: first signed hint → browser save → reload/authorized hint replay → second hint; signed first terminal give-up → next-at-bat reload; remaining eight signed terminal transitions → final nine-row points scorecard → completed-game reload. Require **new exact-head** CI with native Chromium, READY Preview and independent reviews before merge. This verifies real Chromium local Daily progression, not real guesses, hosted competitive scoring, Auth, secondary editions or physical phones.
+- [ ] After a successful pilot, compare CI runtime and false-failure rate. Keep the browser gate if it catches real route regressions without significant overhead; otherwise optimize its placement rather than weakening isolation. See `docs/engineering/default-off-browser-qa.md`.
+
+
+## Security #531 — legacy signed browser QA environment cutover
+
+- [ ] Configure GitHub Environment `qa-custom-signed-browser` with **main-only** deployment restrictions and isolated-QA-only secret `QA_CUSTOM_SIGNED_BROWSER_SUPABASE_SERVICE_ROLE_KEY`. Verify a successful trusted-main Chromium signed-guest run and rejected untrusted-branch invocation before deleting the legacy repository-wide `CUSTOM_V2_QA_SUPABASE_SERVICE_ROLE_KEY`. Source uses the existing localhost admin-fixture route, not obsolete anonymous Create. Consider QA-key rotation after cutover; no production secrets or migrations.
+
+## Archive beta operational investigation (#615)
+
+- [ ] Preserve accepted October 16 Daily #173 results and original `daily-2026-10-16` identity. Production has no matching editorial row or disposable Archive beta #13; do not fabricate an editorial puzzle. Source-stage bounded 503 diagnostic logging separately, then verify real production event classification and archival-history policy before any remediation.
+
+## Official Daily editions — approved November 5
+
+- [ ] Independently review combined private editor #614 from current main: one-slot future draft replace under revision CAS, restricted 25-result canonical candidate name search, contextual slot picker returning to explicit review form, Basic/first-party/default-OFF gate, all-nine clue-ready uniqueness, stale-tab protection, 1 KiB strict forms, no issuance/public score mutation. Obtain exact-head CI, READY Preview, protected hosted QA/physical device acceptance. Old #612/#613 remain review references only if combined PR lands.
+- [ ] Complete release acceptance for merged unified official Archive #606: published primary metadata placeholder puzzleId:null (not falsely playable), exact-ID numbered secondary metadata unlinked until exact-ID enabled hosted acceptance, arbitrary same-date edition keyset, no hidden answer/score writes, original Archive beta retained with errors sanitized and four default-OFF flags. Require protected hosted 120+-edition browser acceptance (121-edition rollback-only DB fixture passed), physical responsive Safari/Android and controlled release approval. Primary source issue #589 and A3 signed result admission #566 remain separate blockers.
+
+- [ ] Complete isolated hosted signed-playback, hidden-answer bundle verification and physical Safari/Android acceptance for the merged, default-OFF exact-ID secondary practice source (#608). Preserve private progression, current-batter four-hint local reveal, per-edition saves and personal-only results; competitive secondary score admission stays denied until #657.
+
+- [ ] A1: issuance identity, frozen nine-player content, service-only persistence and restricted editor action.
+- [ ] A2–A4: exact-ID play and hint privacy, result isolation, share links, one Archive and device QA.
+
+- [ ] **A3 signed score release gate — issue #566:** all reserved official daily-ed-* IDs now fail closed for browser collection and both server scoring submissions. Implement and independently verify exact-ID, ruleset, attempt and live-purpose binding before enabling scoring, especially for identical-roster editions; keep delayed legitimate live writes and historical primary results compatible.
+
+- [ ] B: arbitrary-count editor workflow and primary selection. Complete independent review of the private draft preview API (#599) and read-only review page (#600), then link them to the date-scoped catalog/workbench (#574/#575). Require an explicit nine-player review/confirm plus current occurrence ID/revision before scheduling via the already-existing CAS endpoint; no one-click schedule from an unread catalog row. Run account-provider QA alongside Daily development. [Sequence and rollout](plans/multiple-official-dailies.md).
+
+## Custom #528 — secure completion display identity (source policy staged)
+
+- [ ] Review signed private readback adapter #626 after SQL #625. Verify exact challenge/browser cookie and creator-marker boundary, malformed provider rows, named UTF-16 text, Anonymous nullness, default-OFF gate and final-head CI/Preview. No public GET or production enablement without isolated SQL QA and device acceptance.
+
+- [ ] Review private display readback SQL #625 after writer #620. Verify exact-browser, N-row and summary/awarded-point parity, creator exclusion, Anonymous null and least-privilege readback via transaction-rollback isolated QA. No production migration or public API is authorized.
+
+- [ ] Preserve the main native Chromium default-OFF smoke gate for Custom completion-name GET/POST (identity flag forced false even when inherited true). This only verifies HTTP 404 without secrets; it is not signed browser acceptance or migration readiness.
+- [ ] Source checkpoint: #620 immutable first-admitted Custom v2 name/Anonymous write SQL, #623 signed write port, #625 private SQL readback, #626 signed read port, and #629 default-OFF guarded HTTP transport. Confirm final exact-head CI/Preview and independent reviews, then isolated QA rollback rehearsal before any production migration. HTTP is still source-only; front-end UX, nickname linkage, rate/abuse, device QA and explicit release authorization remain undone.
+- [ ] Stage a separate service-role-only first-write-wins name/privacy projection bound to the server-admitted Custom v2 submission (never to a caller-chosen submission ID). Use the portable `parseCompletionDisplayName` boundary, but retain the verified attempt-cookie/creator-exclusion and independent nickname authorization. This remains incomplete until reviewed additive QA-only database migration, endpoint and UI tests, real Safari QA and explicit release authorization.
+
+
+## Custom #529 — remaining variable-strike integration and release gates
+
+- [ ] Run isolated hosted QA of the source-wired, default-OFF creator 1/2/3 selector. Confirm its visibility follows only the trusted issuance-readiness flag; verify the old two-field/three-strike path when OFF and secure account-only 1/2/3 issuance when ON. Do not set production flags or trust client rule/owner identifiers.
+- [ ] Revalidate previously issued 1/2/3-strike Custom challenges in isolated hosted QA after disabling new variable-strike issuance, including refresh, creator exclusion and historical three-strike compatibility.
+- [ ] Complete isolated hosted QA for 1/2/3 strikes and 1–10 players: verified issuance, creator and friend play, hints, strikeouts, exact Give Up guesses, nine/ten-batter completion after three outs, refresh, lost-response retries, cross-tab CAS, noncompetitive owner exclusion, and authoritative stored results.
+- [ ] Verify per-challenge comparisons remain keyed to immutable issued puzzle ID/cap; cross-challenge public leaderboards must stratify by strike limit, ruleset and roster length before launch.
+- [ ] Complete real mobile Safari/Android acceptance, production-clone migration rehearsal, rollback/monitoring review and **explicit production release authorization**. Production Custom/Auth/variable-strike flags remain OFF, with creator/strike migrations unapplied; QA-only migration rehearsal is not production parity.
+
 Remaining tasks only; completed verification and production evidence are recorded in `docs/START-HERE.md`. Both production Custom flags remain OFF.
 
 ## 1. Account-gated Custom creation before private-sharing launch (October 26 decision)
+
+- [ ] Observe first restricted-environment scheduled/manual GitHub Actions **QA Custom account browser regression** on trusted main and establish reliable pass/fail. **One-time authorized setup required:** create GitHub Environment `qa-custom-account`, restrict deployments to `main`, set only its `QA_CUSTOM_ACCOUNT_SUPABASE_SERVICE_ROLE_KEY` secret from the isolated QA project. The workflow uses this Environment secret rather than the existing repository-wide QA secret, plus a public QA publishable key; never runs on PR changes or touches production. After confirmed green, schedule reduces repetitive human QA, including late guest-to-creator sign-in and sticky exclusion, but does not replace real OAuth/hosted ingress/iOS/Android. The new late-owner test must not be marked verified before its first isolated-QA execution. See `.github/workflows/custom-account-browser-qa.yml`.
 
 **Release still gated:** production Custom/Auth flags remain OFF and the account-owner/creator-marker migrations are not applied in production. Completed source milestones are recorded in `docs/START-HERE.md`.
 
@@ -11,7 +221,7 @@ Remaining tasks only; completed verification and production evidence are recorde
 - [x] Implement account-gated create POST, ordered guest draft builder, bounded same-tab draft restoration across login and guest friend-play preservation (#516). Hosted guest preview/user journey still requires QA.
 - [x] Implement first read-only My Creations endpoint/page scoped to the verified account, returning only safe puzzle identity/title/issuance date (#517).
 - [ ] Finish isolated-QA Auth provider/redirect/email templates and real Google, Apple and email OTP session QA, including refresh/sign-out, provider identity continuity, and iPhone/Android browser behavior. QA branch-scoped site URL and publishable key are configured, but `CREATOR_AUTH_ENABLED=false` remains explicit until safe provider setup/acceptance. Keep production flags OFF.
-- [ ] Rehearse production-target account-owner schema/migration, catalog/grant verification, prior-history parity and rollback before any production DDL. The QA repair did not touch production.
+- [ ] Complete a production-matched migration replay on an isolated clone, hosted-QA cross-session creator/admission concurrency acceptance, and a reviewed production-specific rollback plan before any production DDL. PR #526 adds a real two-connection PostgreSQL CI race regression using the exact creator migration sources on disposable structural fixtures; it verifies both lock orders with live `pg_stat_activity.wait_event_type='Lock'` evidence, but is not production-clone parity or hosted QA acceptance.
 - [ ] **P1 hosted account-owner exclusion QA:** with real Auth sessions and isolated-QA schema, verify owner on another device/lost issuance response, pre-login guest attempt followed by sign-in and sign-out, different-account friend, tampered/expired session, atomic refusal, and safe cookie refresh on failed responses.
 - [ ] **P1 provider identity policy:** real hosted Google/Apple/email OTP + Apple relay/same-email QA, refresh and account-switch tests. Explicit original-provider recovery limits unless separately proved linking exists; never merge accounts from email matches.
 - [ ] Validate hosted unsaved **preview** behavior and persistence across authenticating in the same tab, as well as single-owner atomic issuance → My Creations readback → unlisted guest play. Verify lost response, retries, cookies, account deletion and parallel openings against isolated QA.
@@ -20,6 +230,7 @@ Remaining tasks only; completed verification and production evidence are recorde
 - [ ] Define a reversible **per-mode server play-admission policy**, initially guest-allowed for Custom and always guest-allowed for official Daily Nine. Any activation of other-mode authentication gates is a future owner decision, not authorized now; test in-progress guest attempts and rollback.
 - [ ] Reassess private Custom launch QA and enabled-feature rollback under authenticated creation/guest play. Never treat historical anonymous QA issuance evidence as authenticated creator acceptance.
 
+
 ## 2. Remaining private Custom Lineups release gates
 
 - [ ] Verify signed creator-to-friend gameplay through the *deployed* protected QA origin; GitHub Actions signed Chromium evidence runs against a local Next server, not the live Vercel ingress. Do not treat GET smoke as this acceptance.
@@ -27,11 +238,11 @@ Remaining tasks only; completed verification and production evidence are recorde
 - [ ] Complete creator and friend gameplay on actual iPhone Safari and Android Chrome using the protected isolated-QA link: player search, hints, navigation, sharing, owner-code separation, scoring, results, refresh and usability. Chromium tests do not count as physical-device acceptance.
 - [ ] After the authenticated creator, guest friend-play and other gates pass, run the controlled production Custom flag rollout. Verify issuance, gameplay/scoring, completion admission, database integrity, runtime errors and a new enabled-feature rollback path. The disabled-feature rollback drill does not prove rollback safety after Custom is enabled. Preserve both flags OFF until the rollout criteria are met.
 
-## 3. Next product milestone — shared Custom gameplay and completion design
+## 3. Next product milestone — shared Lineup Play gameplay and completion design
 
-- [ ] Review one shared Private/Unlisted and future Public Custom gameplay/completion journey in four contexts (guest friend, authenticated nonowner, creator preview, future Discover entrant). Review the complete Create → owner preview → share → independent friend play → results journey with the product owner. Agree on a design direction before substantial visual implementation. Refine screen hierarchy, labels, buttons, navigation, loading/errors, results, accessibility, responsive mobile layouts, typography, color and brand consistency while preserving gameplay, scoring and privacy contracts. Prior HTML/branding concepts were exploratory, not approved specifications.
+- [ ] Review one shared Private/Unlisted and future Public Custom gameplay/completion journey in four contexts (guest friend, authenticated nonowner, creator preview, future Discover entrant). Review the complete Create → owner preview → share → independent friend play → results journey with the product owner. Apply the December 5 approved design direction and agree on exact layouts before substantial visual implementation. Refine screen hierarchy, labels, buttons, navigation, loading/errors, results, accessibility, responsive mobile layouts, typography, color and brand consistency while preserving gameplay, scoring and privacy contracts. Prior HTML/branding concepts were exploratory, not approved specifications.
 
-- [ ] Before broad repeated-play expansion: measure per-puzzle cookie growth/eviction and reopened progress in real browsers; consider bounded credentials only after stress evidence, preserving legacy challenge-cookie precedence. Add keyset pagination before claiming My Creations is a complete lifetime archive.
+- [ ] Before broad repeated-play expansion: measure per-puzzle cookie growth/eviction and reopened progress in real browsers; consider bounded credentials only after stress evidence, preserving legacy challenge-cookie precedence. Verify lifetime archive completeness for My Creations after the source-integrated #654 keyset pagination; hosted account-switch/empty-page and device acceptance remain outstanding.
 
 ## 4. Later roadmap
 
@@ -53,4 +264,26 @@ These gates are separate from Custom Lineups Phase 1. Keep them active until eac
 
 ## Independent security follow-up (not a Custom launch gate)
 
-- [ ] Resume staged RLS helper EXECUTE hardening in draft PR #494 only after matched hosted Supabase staging verifies event-trigger and DDL behavior. Never apply the migration to production on local-only evidence.
+- [ ] **Production RLS helper EXECUTE hardening (#481):** PR #494 source-merged after independent final-head review, CI and isolated rollback-only hosted rehearsal. The rehearsal verified API-role revocation and postgres-owned DDL auto-RLS, with a baseline non-owner limitation; production remains unchanged. Before applying, obtain explicit production DDL authorization, recheck helper and trigger, and follow the rollout and postflight plan.
+
+## Official Daily publication storage
+
+- [ ] Rehearse the additive official_daily_publications migration on an isolated production-shaped Daily database after review. The migration file and disposable PostgreSQL test alone do not enable publication. Verify service-only append/read privileges, same-date identical rosters, collision handling and old-reader compatibility before connecting the restricted admin writer. Preserve the existing primary and numbered archive.
+
+## Official Daily exact-ID gameplay: frozen materializer (staged)
+
+- [ ] Integrate the private exact-ID reader with the shared frozen-clue DailyPuzzle materializer under explicit server admission and date checks. This source-only adapter does not create public gameplay.
+- [ ] Prevent early release of canonical answers or future-batter hints through secondary edition bootstrap, resume, next-pitch and hint-bundle endpoints. The active batter's four-hint signed bundle must match production gameplay as described in the #588 parity correction. Preserve existing primary behavior and verify edition-bound progression.
+- [ ] Verify edition-scoped progression, scores, share links, browser persistence and historical/archived practice before enabling public routes.
+
+## Official Daily edition browser-save separation (staged)
+
+- [ ] After public exact-ID gameplay is wired, exercise two same-date edition tabs plus the legacy primary: hints, wrong guesses, local saves, refresh, reset and switching must not read or delete another edition's state.
+- [ ] Confirm the shared completed-result/at-bat journal stays scoped to immutable puzzle ID and ruleset; enforce authoritative per-edition score and first-attempt admission before rollout.
+
+## Official Daily secondary-editorial transaction (source staged)
+
+- [ ] Verify the source-staged `official_daily_editorial_drafts` table and atomic `issue_official_daily_editorial_draft` function against isolated QA. Retain the completed rollback-only rehearsal evidence; no production migration without explicit release approval.
+- [ ] Integrate the default-OFF, authenticated secondary draft administration from #560 with the reviewed private issuer (#561) and exact-ID publication readback; preserve existing primary issuance, editorial revision checks and immutable retries. Public gameplay, competitive result admission and release still require their separate gates.
+
+- [ ] #678 atomic official Daily completed-result writer: verify the passing final-step atomic CAS+results rollback fixture and finish two-session race fixtures, verify exact score authority through trusted caller, isolated QA, final-head independent review and CI/Preview; draft only, secondary scoring OFF.

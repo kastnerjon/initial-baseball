@@ -7,7 +7,9 @@ import {
 } from '../customLineupV2BrowserTransport';
 import { createDailyGameplayRequestController } from '../dailyGameplayRequestController';
 import { CustomLineupScorecard } from './CustomLineupScorecard';
+import { CustomLineupCompletionDisplay } from './CustomLineupCompletionDisplay';
 import { CustomLineupTerminalPanel } from './CustomLineupTerminalPanel';
+import { ConfirmGiveUp } from '../components/ConfirmGiveUp';
 
 type Candidate = { playerId: string; displayName: string };
 function isCandidate(value: unknown): value is Candidate {
@@ -30,15 +32,18 @@ type Terminal = Extract<CustomLineupV2BrowserResolution, { kind: 'terminal' }>;
 /** Server-authoritative, same-browser Custom v2 game. A refresh reopens the
  * durable first attempt; local state is display-only and never authoritative.
  */
-export function CustomLineupGame({ puzzleId, displayTitle = null }: {
-  puzzleId: string; displayTitle?: string | null;
+export function CustomLineupGame({
+  puzzleId, displayTitle = null, completionDisplayEnabled = false,
+}: {
+  puzzleId: string; displayTitle?: string | null; completionDisplayEnabled?: boolean;
 }): JSX.Element {
   // A different puzzle is a different browser request/state lifetime.
-  return <CustomLineupGameSession key={puzzleId} puzzleId={puzzleId} displayTitle={displayTitle} />;
+  return <CustomLineupGameSession key={puzzleId} puzzleId={puzzleId}
+    displayTitle={displayTitle} completionDisplayEnabled={completionDisplayEnabled} />;
 }
 
-function CustomLineupGameSession({ puzzleId, displayTitle }: {
-  puzzleId: string; displayTitle: string | null;
+function CustomLineupGameSession({ puzzleId, displayTitle, completionDisplayEnabled }: {
+  puzzleId: string; displayTitle: string | null; completionDisplayEnabled: boolean;
 }): JSX.Element {
   const client = useMemo(() => createCustomLineupV2BrowserTransport(), []);
   // Reuse Daily's synchronous single-flight/generation fence, not React's async busy flag.
@@ -231,6 +236,8 @@ function CustomLineupGameSession({ puzzleId, displayTitle }: {
                   className="custom-lineup-secondary" onClick={() => { void submitCompletion(); }}>
                   Retry saving result
                 </button> : null}
+                {completionDisplayEnabled && admission === 'saved'
+                  ? <CustomLineupCompletionDisplay puzzleId={puzzleId} /> : null}
               </section>
             ) : terminal !== null ? (
               <CustomLineupTerminalPanel terminal={terminal} error={error}
@@ -240,7 +247,7 @@ function CustomLineupGameSession({ puzzleId, displayTitle }: {
                 <div className="custom-lineup-active-heading">
                   <span className="custom-lineup-kicker">At bat {currentPitch} of {pitches.length}</span>
                   <span className="custom-lineup-strikes" aria-live="polite">
-                    {game.attemptProgress.strikeCount} / 3 strikes
+                    {game.attemptProgress.strikeCount} / {game.strikeLimit} {game.strikeLimit === 1 ? 'strike' : 'strikes'}
                   </span>
                 </div>
                 <div className="custom-lineup-big-initials" aria-label={'Player initials '+pitches[facts.length]?.initials}>
@@ -292,8 +299,12 @@ function CustomLineupGameSession({ puzzleId, displayTitle }: {
                     <button type="button" className="custom-lineup-secondary"
                       disabled={busy || game.hintBundle.revealedCount === 4}
                       onClick={() => { void revealHint(); }}>Reveal clue</button>
-                    <button type="button" className="custom-lineup-quiet" disabled={busy}
-                      onClick={() => { void resolve({ giveUp: true }); }}>Give up</button>
+                    <ConfirmGiveUp
+                      key={`${currentPitch}:${game.progressionToken}:${selected?.playerId ?? ''}:${query}`}
+                      className="custom-lineup-quiet"
+                      disabled={busy}
+                      onConfirm={() => { void resolve({ giveUp: true }); }}
+                    />
                   </div>
                 </form>
                 {error ? <p className="custom-lineup-error" role="alert">{error}</p> : null}

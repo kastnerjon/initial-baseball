@@ -1,9 +1,9 @@
 import type { JSX } from 'react';
-import { isDailyPointsRulesetVersion, POINTS_V4_DAILY_RULESET_VERSION, type DailyCompletedAtBat, type DailyPublicPuzzle, type DailyShareResult } from '@initial-baseball/shared';
+import { isDailyPointsRulesetVersion, POINTS_V4_DAILY_RULESET_VERSION, type DailyShareResult } from '@initial-baseball/shared';
 import { PitchResultList } from './PitchResultList';
 import { DailyShareCard } from './DailyShareCard';
-import { DailyNineLeaderboard } from './DailyNineLeaderboard';
-import type { DailyScorecardAnswers, DailyScorecardPoints } from '../dailyScorecard';
+import { DailyNineLeaderboard, type DailyNineLeaderboardProps } from './DailyNineLeaderboard';
+import { formatDailyScorecardPoints, type DailyScorecardAnswers, type DailyScorecardPoints } from '../dailyScorecard';
 import type { DailyNineCompletedComparisonState } from '../useDailyNineCompletedComparison';
 import type { DailyNineScorecardComparisons } from '../useDailyNineScorecardComparisons';
 import { createDailyNineScorecardShareText } from '../dailyNineScorecardComparisonPresentation';
@@ -23,11 +23,8 @@ type GameCompleteViewProps = {
   atBatComparisons?: DailyNineScorecardComparisons;
   inningScoreboard?: InningScoreboardProps;
   onResetToday?: () => void;
-  leaderboard?: {
-    puzzle: Pick<DailyPublicPuzzle, 'id' | 'puzzleDate' | 'puzzleNumber'>;
-    completedAtBats: DailyCompletedAtBat[];
-    attemptId: string | null;
-  } | undefined;
+  practiceOnly?: boolean;
+  leaderboard?: DailyNineLeaderboardProps | undefined;
 };
 
 export function GameCompleteView({
@@ -40,10 +37,11 @@ export function GameCompleteView({
   inningScoreboard,
   onResetToday,
   leaderboard,
+  practiceOnly = false,
 }: GameCompleteViewProps): JSX.Element {
   const isPointsGame = isDailyPointsRulesetVersion(shareResult.rulesetVersion);
   const performanceLayout = isYourNineEnabled(shareResult.rulesetVersion);
-  const shareCardText = isPointsGame
+  const shareCardText = isPointsGame && !practiceOnly
     ? createDailyNineScorecardShareText(
         shareText,
         shareResult.points.points,
@@ -55,21 +53,28 @@ export function GameCompleteView({
       )
     : shareText;
 
+  const scoreSummary = practiceOnly
+    ? <section className="completed-comparison" aria-label="Practice final score">
+        <span>Final Score</span>
+        <strong>{formatDailyScorecardPoints(shareResult.points.points)} PTS</strong>
+      </section>
+    : <DailyNineCompletedComparison points={shareResult.points.points}
+        state={comparison} currentPointsV4={performanceLayout} />;
+
   return (
     <div className="game-shell">
       {performanceLayout ? (
         <ResultsDisclosure title="Summary">
           <section className="complete-card complete-card-daily">
             <h2>{'Daily #' + shareResult.puzzleNumber}</h2>
-            <DailyNineCompletedComparison points={shareResult.points.points}
-              state={comparison} currentPointsV4 />
+            {scoreSummary}
           </section>
         </ResultsDisclosure>
       ) : (
         <section className={isPointsGame ? 'complete-card complete-card-daily' : 'complete-card'}>
           <h2>{isPointsGame ? 'Daily #' + shareResult.puzzleNumber : 'Game Complete'}</h2>
           {isPointsGame ? (
-            <DailyNineCompletedComparison points={shareResult.points.points} state={comparison} />
+            scoreSummary
           ) : (
             <ScoreLine summary={shareResult.summary} />
           )}
@@ -77,6 +82,7 @@ export function GameCompleteView({
       )}
       {!performanceLayout && inningScoreboard !== undefined ? <InningScoreboard {...inningScoreboard} /> : null}
       <PitchResultList
+        practiceOnly={practiceOnly}
         answers={scorecardAnswers}
         {...(performanceLayout ? {
           performanceLayout,
@@ -93,12 +99,12 @@ export function GameCompleteView({
         title={isPointsGame ? 'Scoreboard' : 'At-bat Results'}
         emptyLabel="No at-bat results were recorded."
       />
-      {leaderboard === undefined ? null : (
+      {leaderboard === undefined || practiceOnly ? null : (
         <ResultsDisclosure title="Top 10">
-          <DailyNineLeaderboard {...leaderboard} showHeading={false} />
+          <DailyNineLeaderboard key={leaderboard.puzzle.id} {...leaderboard} showHeading={false} />
         </ResultsDisclosure>
       )}
-      {shareResult.rulesetVersion === POINTS_V4_DAILY_RULESET_VERSION ? (
+      {shareResult.rulesetVersion === POINTS_V4_DAILY_RULESET_VERSION && !practiceOnly ? (
         <DailyNineScoreDistributionCharts
           points={atBatPoints} comparisons={atBatComparisons}
           completedComparison={comparison}
@@ -107,14 +113,39 @@ export function GameCompleteView({
       ) : null}
       <DailyShareCard shareText={shareCardText} />
       {onResetToday !== undefined ? (
-        <button
-          type="button"
-          className="reset-local-result-button"
-          onClick={onResetToday}
-        >
-          Reset today's local result
-        </button>
+        <DailyLocalRecovery onReset={onResetToday} />
       ) : null}
+    </div>
+  );
+}
+
+export function DailyLocalRecovery({ onReset }: { onReset: () => void }): JSX.Element {
+  return (
+    <details>
+      <summary>Game recovery</summary>
+      <p>Resetting clears this lineup’s saved progress on this device.</p>
+      <button type="button" className="reset-local-result-button" onClick={onReset}>
+        Reset local game
+      </button>
+    </details>
+  );
+}
+
+export function DailyActiveHintsRecovery({ pending, error, onReset }: {
+  pending: boolean;
+  error: string | null;
+  onReset: () => void;
+}): JSX.Element {
+  return (
+    <div className="game-shell">
+      <section className="at-bat-card" aria-live="polite">
+        <p>{pending ? 'Restoring today’s at-bat…' : error ?? 'The saved at-bat could not be restored.'}</p>
+        {!pending && (
+          <button type="button" className="button-secondary" onClick={onReset}>
+            Reset today’s game
+          </button>
+        )}
+      </section>
     </div>
   );
 }

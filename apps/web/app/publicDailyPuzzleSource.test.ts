@@ -1,3 +1,7 @@
+import {
+  captureOriginalPrimary, matchesOriginalPrimaryEvidence, restoreOriginalPrimary,
+} from './serverOriginalPrimarySnapshot';
+
 import { baseballPlayers, dailyEligiblePlayers } from '@initial-baseball/baseball-data';
 import { validateDailyAtBatResult } from '@initial-baseball/engine';
 import {
@@ -166,5 +170,126 @@ describe('public Daily puzzle source editorial candidates', () => {
         },
       }).ok).toBe(true);
     }
+  });
+});
+
+describe('original primary evidence', () => {
+  it('round trips the live identity and clues and rejects changed Teams even with identical order', async () => {
+    const puzzle = await buildSource(published).source(date);
+    const row = captureOriginalPrimary(puzzle, 'points-v4');
+    const { clueSnapshot, ...cohort } = row;
+    expect(restoreOriginalPrimary(row, cohort)).toEqual(puzzle);
+    expect(matchesOriginalPrimaryEvidence(row, cohort, puzzle)).toBe(true);
+    puzzle.pitches[0]!.hints.teams = 'changed';
+    expect(matchesOriginalPrimaryEvidence(row, cohort, puzzle)).toBe(false);
+    expect(restoreOriginalPrimary(row, cohort).pitches[0]!.hints.teams).not.toBe('changed');
+    expect(clueSnapshot.pitches).toHaveLength(9);
+  });
+  it('refuses other same-date IDs, beta, rule drift and malformed clues without leaking values', async () => {
+    const puzzle = await buildSource(scheduled).source(date);
+    const row = captureOriginalPrimary(puzzle, 'points-v4');
+    const { clueSnapshot, ...cohort } = row;
+    for (const change of [{ puzzleId: 'archive-beta-v1' }, { puzzleId: puzzle.id + '1' },
+      { puzzleNumber: 1 }, { rulesetVersion: 'points-v3' }, { puzzleDate: '2026-07-25' }]) {
+      expect(() => restoreOriginalPrimary(row, { ...cohort, ...change })).toThrow('could not be verified');
+      expect(matchesOriginalPrimaryEvidence(row, { ...cohort, ...change }, puzzle)).toBe(false);
+    }
+    const bad = structuredClone(clueSnapshot);
+    Object.assign(bad.pitches[0]!, { canonicalPlayerId: 'secret' });
+    expect(() => restoreOriginalPrimary({ ...row, clueSnapshot: bad }, cohort))
+      .toThrow(/^Original Daily snapshot could not be verified\.$/);
+  });
+});
+
+describe('private forward primary writer', () => {
+  function buildStore() {
+    let saved: Record<string, unknown> | null = null;
+    let failRead = false;
+    let loseReply = false;
+    let denyInsert = false;
+    let attempts = 0;
+    const table = {
+      select: () => ({ eq: (_column: string, _date: string) => ({ maybeSingle: async () => {
+        if (failRead) throw new Error('secret');
+        return { data: structuredClone(saved), error: null };
+      } }) }),
+      insert: (row: Record<string, unknown>) => ({ select: () => ({ single: async () => {
+        attempts++;
+        if (denyInsert || saved) return { data: null, error: { code: '22023' } };
+        saved = { ...structuredClone(row), issued_at: '2026-07-24T06:59:59Z' };
+        if (loseReply) throw new Error('secret');
+        return { data: structuredClone(saved), error: null };
+      } }) }),
+    };
+    return {
+      client: { from: () => table } as unknown as Parameters<
+        typeof import('./serverOriginalPrimaryStore').storeOriginalPrimary>[0],
+      attempts: () => attempts,
+      deny: () => { denyInsert = true; },
+      lose: () => { loseReply = true; },
+      fail: () => { failRead = true; },
+      corrupt: (fields: Record<string, unknown>) => { saved = { ...saved, ...fields }; },
+    };
+  }
+
+  it('reads the original receipt before the insert guard and rejects a changed revision or clues', async () => {
+    const { readOriginalPrimary, storeOriginalPrimary } = await import('./serverOriginalPrimaryStore');
+    const puzzle = await buildSource(scheduled).source(date);
+    const db = buildStore();
+    expect(await readOriginalPrimary(db.client, date)).toBeNull();
+    const issue = () => storeOriginalPrimary(db.client, puzzle, 'points-v4', 1);
+    expect(await issue()).toBe('created');
+    const stored = await readOriginalPrimary(db.client, date);
+    expect(stored).toMatchObject({ ...captureOriginalPrimary(puzzle, 'points-v4'), editorialRevision: 1 });
+    // The original insert would now be denied (midnight or changed editorial revision).
+    db.deny();
+    expect(await issue()).toBe('existing');
+    expect(await storeOriginalPrimary(db.client, puzzle, 'points-v4', 2)).toBe('conflict');
+    puzzle.pitches[0]!.hints.teams = 'different';
+    expect(await issue()).toBe('conflict');
+    expect(db.attempts()).toBe(1);
+    expect(await readOriginalPrimary(db.client, date)).toEqual(stored);
+  });
+
+  it('reconciles a committed but lost response without a second insert', async () => {
+    const { storeOriginalPrimary } = await import('./serverOriginalPrimaryStore');
+    const db = buildStore();
+    const puzzle = await buildSource(scheduled).source(date);
+    db.lose();
+    expect(await storeOriginalPrimary(db.client, puzzle, 'points-v4', 1)).toBe('existing');
+    expect(db.attempts()).toBe(1);
+  });
+
+  it('fails closed on an absent receipt after rejection or an unavailable pre-read', async () => {
+    const { storeOriginalPrimary } = await import('./serverOriginalPrimaryStore');
+    const puzzle = await buildSource(scheduled).source(date);
+    const db = buildStore();
+    db.deny();
+    const issue = () => storeOriginalPrimary(db.client, puzzle, 'points-v4', 1);
+    await expect(issue()).rejects.toThrow(/^Unable to verify original Daily issuance\.$/);
+    db.fail();
+    await expect(issue()).rejects.toThrow(/^Unable to verify original Daily issuance\.$/);
+    expect(db.attempts()).toBe(1);
+  });
+
+  it.each([
+    { issued_at: '2026-07-24T07:00:00Z' },
+    { issued_at: 'not a date' },
+    { puzzle_date: '2026-07-25' },
+    { puzzle_id: 'archive-beta' },
+    { puzzle_number: 0 },
+    { ruleset_version: 'points-v3' },
+    { editorial_revision: -1 },
+    { clue_snapshot: { secret: 'invalid' } },
+  ])('rejects corrupt stored receipt fields: %j', async (fields) => {
+    const { readOriginalPrimary, storeOriginalPrimary } = await import('./serverOriginalPrimaryStore');
+    const puzzle = await buildSource(scheduled).source(date);
+    const db = buildStore();
+    await storeOriginalPrimary(db.client, puzzle, 'points-v4', 1);
+    db.corrupt(fields);
+    await expect(readOriginalPrimary(db.client, date)).rejects.toThrow(/^Unable to verify original Daily issuance\.$/);
+    await expect(storeOriginalPrimary(db.client, puzzle, 'points-v4', 1))
+      .rejects.toThrow(/^Unable to verify original Daily issuance\.$/);
+    expect(db.attempts()).toBe(1);
   });
 });
