@@ -32,21 +32,9 @@ vi.mock('../../../components/DailyHowToDialog', () => ({
   DailyHowToDialog: () => React.createElement('div', { 'data-testid': 'how-to' }),
 }));
 
-vi.mock('../../../serverOfficialDailyEditionChoice', () => ({
+vi.mock('../../../serverOfficialDailyEditionChoice', async importOriginal => ({
+  ...await importOriginal<typeof import('../../../serverOfficialDailyEditionChoice')>(),
   isOfficialDailyEditionChooserVisible: vi.fn(() => false),
-  isOfficialDailyEditionPracticeVisible: () => [
-    'OFFICIAL_DAILY_EDITION_PRACTICE_UI_ENABLED',
-    'OFFICIAL_DAILY_EDITION_HTTP_ENABLED',
-    'OFFICIAL_DAILY_EDITION_PRIVATE_RUNTIME_ENABLED',
-  ].every(flag => process.env[flag] === 'true'),
-  isOfficialDailyEditionCompetitiveForPuzzle: () =>
-    process.env.OFFICIAL_DAILY_EDITION_COMPETITIVE_HTTP_ENABLED === 'true'
-    && ['OFFICIAL_DAILY_EDITION_PRACTICE_UI_ENABLED',
-      'OFFICIAL_DAILY_EDITION_HTTP_ENABLED',
-      'OFFICIAL_DAILY_EDITION_PRIVATE_RUNTIME_ENABLED'].every(flag => process.env[flag] === 'true')
-    && ((process.env.VERCEL_ENV === 'preview' && process.env.OFFICIAL_DAILY_COMPETITIVE_UI_QA === 'true')
-      || (process.env.VERCEL_ENV === 'production'
-        && process.env.OFFICIAL_DAILY_COMPETITIVE_PRODUCTION_ENABLED === 'true')),
   readCurrentOfficialDailyEditionChoice: mocked.readChoice,
 }));
 
@@ -120,9 +108,15 @@ describe('default-OFF exact-ID official Daily practice page', () => {
     expect(renderToStaticMarkup(await OfficialDailyPracticePage(input()))).toContain('shared-daily-game');
     expect(mocked.createRuntime).toHaveBeenCalledOnce();
     vi.stubEnv('OFFICIAL_DAILY_COMPETITIVE_PRODUCTION_ENABLED', 'true');
+    expect(renderToStaticMarkup(await OfficialDailyPracticePage(input()))).toContain('shared-daily-game');
+    expect(mocked.createRuntime).toHaveBeenCalledTimes(2);
+    vi.stubEnv('OFFICIAL_DAILY_COMPETITIVE_PRODUCTION_PUZZLE_IDS', ID);
     const launched = renderToStaticMarkup(await OfficialDailyPracticePage(input()));
     expect(launched).toContain('Opening your scorecard');
-    expect(mocked.createRuntime).toHaveBeenCalledOnce();
+    expect(mocked.createRuntime).toHaveBeenCalledTimes(2);
+    vi.stubEnv('OFFICIAL_DAILY_COMPETITIVE_PRODUCTION_PUZZLE_IDS', 'daily-ed-v1-2a65c93c-3f36-4f4b-853f-92e85bb81648');
+    expect(renderToStaticMarkup(await OfficialDailyPracticePage(input()))).toContain('shared-daily-game');
+    expect(mocked.createRuntime).toHaveBeenCalledTimes(3);
   });
   it('refuses unpublished links before opening a scorecard or practice runtime', async () => {
     enable();
