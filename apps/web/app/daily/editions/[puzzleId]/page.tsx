@@ -7,7 +7,7 @@ import { DailyRuntimeRequestError } from '../../../dailyRuntimeService';
 import { validateOfficialDailyEditionBootstrap } from '../../../officialDailyEditionHttpTransport';
 import { createServerOfficialDailyEditionRuntime } from '../../../serverOfficialDailyEditionRuntime';
 import {
-  isOfficialDailyEditionCompetitiveVisible,
+  isOfficialDailyEditionCompetitiveForPuzzle,
   isOfficialDailyEditionPracticeVisible,
 } from '../../../serverOfficialDailyEditionChoice';
 import { CompetitiveDailyGame } from '../../../components/CompetitiveDailyGame';
@@ -49,7 +49,7 @@ export default async function OfficialDailyPracticePage({
   const title = await readReleasedOfficialDailyTitle(createServerSupabaseClient(), puzzleId, date);
   if (title === null) notFound();
 
-  const competitive = isOfficialDailyEditionCompetitiveVisible();
+  const competitive = isOfficialDailyEditionCompetitiveForPuzzle(puzzleId);
   let bootstrap = null;
   if (!competitive) {
     try {

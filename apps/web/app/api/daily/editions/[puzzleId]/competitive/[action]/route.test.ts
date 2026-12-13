@@ -54,6 +54,8 @@ describe('official Daily competitive POST', () => {
     expect((await post('bootstrap', DATE)).status).toBe(404);
     vi.stubEnv('OFFICIAL_DAILY_COMPETITIVE_PRODUCTION_ENABLED', 'true');
     vi.stubEnv('OFFICIAL_DAILY_COMPETITIVE_NEW_STARTS_ENABLED', 'true');
+    expect((await post('bootstrap', DATE)).status).toBe(404);
+    vi.stubEnv('OFFICIAL_DAILY_COMPETITIVE_PRODUCTION_PUZZLE_IDS', ID);
     expect((await post('bootstrap', DATE)).status).toBe(428);
     for (const gate of ['OFFICIAL_DAILY_EDITION_PRACTICE_UI_ENABLED',
       'OFFICIAL_DAILY_EDITION_HTTP_ENABLED',
@@ -77,6 +79,7 @@ describe('official Daily competitive POST', () => {
   it('closes only production first starts while preserving existing bootstrap, scorecard and progression', async () => {
     vi.stubEnv('VERCEL_ENV', 'production');
     vi.stubEnv('OFFICIAL_DAILY_COMPETITIVE_PRODUCTION_ENABLED', 'true');
+    vi.stubEnv('OFFICIAL_DAILY_COMPETITIVE_PRODUCTION_PUZZLE_IDS', ID);
     const credential = createOfficialDailyAttemptBrowserCredential(SECRET);
     const cookie = credential.issue(ID, ORIGIN).setCookie.split(';')[0]!;
 

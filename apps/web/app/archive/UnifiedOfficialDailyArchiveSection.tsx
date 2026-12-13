@@ -16,7 +16,7 @@ export function UnifiedOfficialDailyArchiveSection({ page, practiceAvailable, co
 }: {
   page: UnifiedArchivePage;
   practiceAvailable: boolean;
-  competitiveAvailable: boolean;
+  competitiveAvailable: boolean | ((puzzleId: string) => boolean);
   today?: string | null;
   current?: OfficialDailyEditionChoicePage | null;
   officialUnavailable?: boolean;
@@ -24,12 +24,14 @@ export function UnifiedOfficialDailyArchiveSection({ page, practiceAvailable, co
   discoverFilter?: DiscoverFilter;
 }): JSX.Element {
   const rows: OfficialDiscoverRow[] = [];
-  const editionStatus = competitiveAvailable ? 'Scored play' : 'Practice · no competitive score';
+  const editionStatus = (puzzleId: string) =>
+    (typeof competitiveAvailable === 'function' ? competitiveAvailable(puzzleId) : competitiveAvailable)
+      ? 'Scored play' : 'Practice · no competitive score';
   if (today !== null) {
     rows.push({ date: today, title: MAIN_LINEUP_TITLE, href: datedMainPath(today), status: 'Play / resume' });
     if (practiceAvailable && current?.puzzleDate === today) {
       for (const edition of current.editions) rows.push({
-        date: today, title: edition.title, href: editionPath(edition.puzzleId, today), status: editionStatus,
+        date: today, title: edition.title, href: editionPath(edition.puzzleId, today), status: editionStatus(edition.puzzleId),
         identity: { puzzleId: edition.puzzleId, puzzleDate: today, puzzleNumber: edition.puzzleNumber },
       });
     }
@@ -45,7 +47,7 @@ export function UnifiedOfficialDailyArchiveSection({ page, practiceAvailable, co
           identity: { puzzleId: entry.puzzleId, puzzleDate: entry.puzzleDate, puzzleNumber: entry.puzzleNumber } });
       } else if (entry.kind === 'official-secondary' && practiceAvailable) {
         rows.push({ date: entry.puzzleDate, title: entry.title,
-          href: editionPath(entry.puzzleId, entry.puzzleDate), status: editionStatus,
+          href: editionPath(entry.puzzleId, entry.puzzleDate), status: editionStatus(entry.puzzleId),
           identity: { puzzleId: entry.puzzleId, puzzleDate: entry.puzzleDate, puzzleNumber: entry.puzzleNumber } });
       } else { unavailable = true; }
     }

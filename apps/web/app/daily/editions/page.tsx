@@ -3,7 +3,7 @@ import { datedMainPath } from '../../officialMainNavigation';
 import { notFound } from 'next/navigation';
 import { isOfficialDailyArchiveVisible } from '../../serverOfficialDailyArchiveSection';
 import {
-  isOfficialDailyEditionChooserVisible, isOfficialDailyEditionCompetitiveVisible,
+  isOfficialDailyEditionChooserVisible, isOfficialDailyEditionCompetitiveForPuzzle,
   readCurrentOfficialDailyEditionChoice,
 } from '../../serverOfficialDailyEditionChoice';
 import type { OfficialDailyEditionChoicePage } from '../../serverOfficialDailyEditionChoice';
@@ -22,7 +22,6 @@ type PageProps = {
 /** Read-only edition choice: the original Daily remains primary; scored admission is separately gated. */
 export default async function OfficialDailyEditionChoicePage({ searchParams }: PageProps): Promise<JSX.Element> {
   if (!isOfficialDailyEditionChooserVisible()) notFound();
-  const competitiveAvailable = isOfficialDailyEditionCompetitiveVisible();
   let page: OfficialDailyEditionChoicePage | null = null;
   let unavailable = false;
   try {
@@ -55,7 +54,7 @@ export default async function OfficialDailyEditionChoicePage({ searchParams }: P
                 {page.editions.map(edition => (
                   <li key={edition.puzzleId}>
                     <a className="lineup-card" href={`/daily/editions/${encodeURIComponent(edition.puzzleId)}?date=${encodeURIComponent(page.puzzleDate)}`}>
-                      <span><strong>{edition.title}</strong><span className="lineup-description">{competitiveAvailable ? 'Scored play' : 'Practice · no competitive score'}</span></span>
+                      <span><strong>{edition.title}</strong><span className="lineup-description">{isOfficialDailyEditionCompetitiveForPuzzle(edition.puzzleId) ? 'Scored play' : 'Practice · no competitive score'}</span></span>
                       <span className="lineup-action">Play / resume <span aria-hidden="true">→</span></span>
                     </a>
                   </li>

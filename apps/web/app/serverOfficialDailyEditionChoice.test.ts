@@ -12,7 +12,7 @@ vi.mock('./serverSupabaseClient', () => ({ createServerSupabaseClient: mocked.cl
 import {
   isOfficialDailyEditionChooserVisible, isOfficialDailyEditionPracticeVisible,
   isOfficialDailyEditionCompetitivePreviewVisible, isOfficialDailyEditionCompetitiveVisible,
-  readCurrentOfficialDailyEditionChoice,
+  readCurrentOfficialDailyEditionChoice, isOfficialDailyEditionCompetitiveForPuzzle,
 } from './serverOfficialDailyEditionChoice';
 import { isOfficialDailyArchiveVisible } from './serverOfficialDailyArchiveSection';
 
@@ -187,4 +187,22 @@ describe('default-off official Daily edition chooser', () => {
     expect(mocked.client).not.toHaveBeenCalled();
     expect(mocked.catalog).not.toHaveBeenCalled();
   });
+});
+
+
+it('admits only approved production puzzle IDs and preserves isolated Preview behavior', () => {
+  const approved = 'daily-ed-v1-907f33db-c38f-43c3-8e6b-a3aaf19bbd08';
+  const older = 'daily-ed-v1-d682677f-2f33-4245-b35f-b4bfa86b3b98';
+  const env = { ...ON, VERCEL_ENV: 'production', OFFICIAL_DAILY_COMPETITIVE_PRODUCTION_ENABLED: 'true',
+    OFFICIAL_DAILY_EDITION_COMPETITIVE_HTTP_ENABLED: 'true' };
+  expect(isOfficialDailyEditionCompetitiveForPuzzle(approved, env)).toBe(false);
+  const enabled = { ...env, OFFICIAL_DAILY_COMPETITIVE_PRODUCTION_PUZZLE_IDS: approved };
+  expect(isOfficialDailyEditionCompetitiveForPuzzle(approved, enabled)).toBe(true);
+  expect(isOfficialDailyEditionCompetitiveForPuzzle(older, enabled)).toBe(false);
+  expect(isOfficialDailyEditionCompetitiveForPuzzle(approved, {
+    ...enabled, OFFICIAL_DAILY_COMPETITIVE_PRODUCTION_PUZZLE_IDS: approved + ',misspelled',
+  })).toBe(false);
+  expect(isOfficialDailyEditionCompetitiveForPuzzle(older, {
+    ...enabled, VERCEL_ENV: 'preview', OFFICIAL_DAILY_COMPETITIVE_UI_QA: 'true',
+  })).toBe(true);
 });

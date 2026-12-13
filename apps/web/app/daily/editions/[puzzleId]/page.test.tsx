@@ -39,7 +39,7 @@ vi.mock('../../../serverOfficialDailyEditionChoice', () => ({
     'OFFICIAL_DAILY_EDITION_HTTP_ENABLED',
     'OFFICIAL_DAILY_EDITION_PRIVATE_RUNTIME_ENABLED',
   ].every(flag => process.env[flag] === 'true'),
-  isOfficialDailyEditionCompetitiveVisible: () =>
+  isOfficialDailyEditionCompetitiveForPuzzle: () =>
     process.env.OFFICIAL_DAILY_EDITION_COMPETITIVE_HTTP_ENABLED === 'true'
     && ['OFFICIAL_DAILY_EDITION_PRACTICE_UI_ENABLED',
       'OFFICIAL_DAILY_EDITION_HTTP_ENABLED',
