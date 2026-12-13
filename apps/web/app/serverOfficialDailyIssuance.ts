@@ -8,6 +8,8 @@ import {
   type OfficialDailyPublicationInput,
 } from '@initial-baseball/daily';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { isDailyNineComparisonReadApiEnabled } from './dailyNineComparisonHttp';
+import { isOfficialDailyEditionCompetitiveForPuzzle } from './serverOfficialDailyEditionChoice';
 import { prepareServerOfficialDailyPublication } from './materializePermanentDailyIssuedClueSnapshot';
 import {
   readPrivateOfficialDailyPublication,
@@ -124,6 +126,15 @@ export async function issuePrivateOfficialDaily(
         throw new OfficialDailyIssueError('conflict');
       }
       return { status: 'existing', puzzleId };
+    }
+
+    // New production editions must begin with the complete ranked experience.
+    // An already-issued puzzle can still be read back while new starts are paused.
+    if (process.env.VERCEL_ENV === 'production' &&
+      (!isOfficialDailyEditionCompetitiveForPuzzle(puzzleId) ||
+        process.env.OFFICIAL_DAILY_COMPETITIVE_NEW_STARTS_ENABLED !== 'true' ||
+        !isDailyNineComparisonReadApiEnabled())) {
+      throw new OfficialDailyIssueError('conflict');
     }
 
     const input: OfficialDailyPublicationInput = {
