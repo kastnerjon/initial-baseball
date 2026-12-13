@@ -3,16 +3,16 @@ import { createOfficialDailyAttemptBrowserCredential, isOfficialDailyBrowserPuzz
 import { parseBody, readBoundedJson, respond } from '../../../../../../officialDailyEditionRequest';
 import { createServerOfficialDailyCompetitiveGame } from '../../../../../../serverOfficialDailyCompetitiveGame';
 import { readOfficialDailyCompetitiveSigningKeys } from '../../../../../../officialDailyCompetitiveSigningKeys';
-import { isOfficialDailyEditionCompetitiveVisible } from '../../../../../../serverOfficialDailyEditionChoice';
+import { isOfficialDailyEditionCompetitiveForPuzzle } from '../../../../../../serverOfficialDailyEditionChoice';
 
 export const dynamic = 'force-dynamic';
 type Context = { params: Promise<{ puzzleId: string; action: string }> };
 
 export async function POST(request: Request, context: Context) {
-  if (!isOfficialDailyEditionCompetitiveVisible()) {
+  const { puzzleId, action } = await context.params;
+  if (!isOfficialDailyEditionCompetitiveForPuzzle(puzzleId)) {
     return respond({ error: 'not_found' }, 404);
   }
-  const { puzzleId, action } = await context.params;
   if (!isOfficialDailyBrowserPuzzleId(puzzleId) ||
       (action !== 'bootstrap' && action !== 'scorecard' && action !== 'hints' && action !== 'resolve')) {
     return respond({ error: 'not_found' }, 404);

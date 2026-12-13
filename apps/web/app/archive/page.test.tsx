@@ -6,7 +6,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }), use
 vi.mock('../serverArchiveBetaRuntime', () => ({ listAvailableArchiveBetaPuzzles: mocked.beta }));
 vi.mock('../serverOfficialDailyArchiveSection', () => ({ isOfficialDailyArchiveVisible: mocked.visible }));
 vi.mock('../serverOfficialDailyEditionChoice', () => ({
-  isOfficialDailyEditionPracticeVisible: mocked.practice, isOfficialDailyEditionCompetitiveVisible: mocked.competitive,
+  isOfficialDailyEditionPracticeVisible: mocked.practice, isOfficialDailyEditionCompetitiveForPuzzle: mocked.competitive,
 }));
 vi.mock('../getPacificDailyDateString', () => ({ getPacificDailyDateString: () => '2026-12-07' }));
 vi.mock('../serverUnifiedOfficialDailyArchiveSection', () => ({ readPrivateOfficialDiscover: mocked.archive }));

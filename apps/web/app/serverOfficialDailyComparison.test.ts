@@ -12,7 +12,7 @@ vi.mock('./serverSupabaseClient', () => ({
 }));
 vi.mock('./serverOfficialDailyEditionCatalog', () => ({ readReleasedOfficialDailyTitle: mocks.title }));
 vi.mock('./supabaseOfficialDailyAttemptReservationStore', () => ({ createSupabaseOfficialDailyAttemptReservationStore: mocks.store }));
-vi.mock('./serverOfficialDailyEditionChoice', () => ({ isOfficialDailyEditionCompetitiveVisible: mocks.visible }));
+vi.mock('./serverOfficialDailyEditionChoice', () => ({ isOfficialDailyEditionCompetitiveForPuzzle: mocks.visible }));
 vi.mock('./officialDailyCompetitiveSigningKeys', () => ({
   readOfficialDailyCompetitiveSigningKeys: () => ({ active: 'synthetic-test-secret-12345678901234567890', legacy: [] }),
 }));

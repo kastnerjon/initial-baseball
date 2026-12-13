@@ -1,7 +1,7 @@
 import { createPermanentDailyIssuedClueSnapshot } from '@initial-baseball/daily';
 import { DEFAULT_DAILY_HINT_CONFIG } from '@initial-baseball/shared';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 vi.mock('./materializePermanentDailyIssuedClueSnapshot', () => ({
@@ -58,6 +58,36 @@ beforeEach(() => {
     title: 'Modern', rulesetVersion: 'points-v4', clueSnapshot: snapshot,
   });
   vi.mocked(readPrivateOfficialDailyPublication).mockResolvedValue(frozen);
+});
+
+afterEach(() => vi.unstubAllEnvs());
+
+it('blocks new production publication unless the exact edition is ranked with comparisons enabled', async () => {
+  const db = database();
+  vi.stubEnv('VERCEL_ENV', 'production');
+  await expect(issuePrivateOfficialDaily(db.client, occurrenceId, 1)).rejects.toMatchObject({ kind: 'conflict' });
+  expect(db.rpc).not.toHaveBeenCalled();
+  const flags = [
+    'OFFICIAL_DAILY_EDITION_PRACTICE_UI_ENABLED',
+    'OFFICIAL_DAILY_EDITION_HTTP_ENABLED',
+    'OFFICIAL_DAILY_EDITION_PRIVATE_RUNTIME_ENABLED',
+    'OFFICIAL_DAILY_EDITION_COMPETITIVE_HTTP_ENABLED',
+    'OFFICIAL_DAILY_COMPETITIVE_PRODUCTION_ENABLED',
+    'OFFICIAL_DAILY_COMPETITIVE_NEW_STARTS_ENABLED',
+  ];
+  for (const flag of flags) vi.stubEnv(flag, 'true');
+  await expect(issuePrivateOfficialDaily(db.client, occurrenceId, 1)).rejects.toMatchObject({ kind: 'conflict' });
+  vi.stubEnv('OFFICIAL_DAILY_COMPETITIVE_PRODUCTION_PUZZLE_IDS', puzzleId);
+  vi.stubEnv('DAILY_NINE_COMPARISON_READS_DISABLED', 'true');
+  await expect(issuePrivateOfficialDaily(db.client, occurrenceId, 1)).rejects.toMatchObject({ kind: 'conflict' });
+  expect(db.rpc).not.toHaveBeenCalled();
+  vi.stubEnv('DAILY_NINE_COMPARISON_READS_DISABLED', 'false');
+  await expect(issuePrivateOfficialDaily(db.client, occurrenceId, 1)).resolves.toEqual({ status: 'created', puzzleId });
+
+  vi.stubEnv('OFFICIAL_DAILY_COMPETITIVE_NEW_STARTS_ENABLED', 'false');
+  const issued = database({ ...editorial, status: 'issued' });
+  await expect(issuePrivateOfficialDaily(issued.client, occurrenceId, 1)).resolves.toEqual({ status: 'existing', puzzleId });
+  expect(issued.rpc).not.toHaveBeenCalled();
 });
 
 describe('private atomic secondary Daily issuance', () => {

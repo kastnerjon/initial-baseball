@@ -1,5 +1,11 @@
 # Initial Baseball — Current Work
 
+## First ranked themed Daily
+
+- Owner approved ranked play and leaderboard for the next fresh named edition. Enable competitive production and new starts only with an explicit comma-separated `OFFICIAL_DAILY_COMPETITIVE_PRODUCTION_PUZZLE_IDS` list of reviewed immutable editions. Missing or malformed lists leave named editions in practice. Apply the same selection to gameplay, comparisons, opt-in rankings and Discover, preserving the separate Preview gates.
+- The shared production issuer refuses new themed publications until the exact edition is ranked, comparisons are available and new scored starts are open. Already-issued readback remains available. Keep the previously released practice edition outside the list. Verify exact-head CI, independent review, isolated hosted acceptance, and production activation and rollback. Roll back new starts first while preserving the list and read access for existing signed attempts.
+
+
 ## One chat workflow for official lineups
 
 - Start with themed Daily create, roster edits, schedule and issuance on the private production ticket workflow. Verify that approving a schedule does not issue it. Require separate approval for issuance and preserve the Pacific-date and revision guards.
