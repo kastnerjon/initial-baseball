@@ -1,5 +1,23 @@
 # Daily lineup ChatOps
 
+## Editing official lineups from chat
+
+The owner's normal interface is chat. Primary scheduling and scheduled revision, and named creation, revision, scheduling and issuance use the established private operator and the appropriate ticket worker. The [production primary revision](https://github.com/kastnerjon/initial-baseball/issues/666#issuecomment-7612608040) and [Home Run Kings issuance](https://github.com/kastnerjon/initial-baseball/issues/657#issuecomment-7686409153) established that path. Browser admin remains a fallback with separate authentication.
+
+1. Identify environment, Pacific date, and primary or exact named edition. Verify the worker's serving deployment, database binding and operation flag. For isolated QA, check that the fixture is prepared and eligible before deploying a build that renders Today.
+2. Read the authoritative status, revision and existing command receipt. Resolve ambiguous player identities privately. Prepare the exact change through the established operator. Keep ordered player IDs, hidden clues and credentials out of GitHub and the shared HTTP queue.
+3. Bind any required approval to the actual review digest, operation, revision and environment. Reuse existing approval for that exact review across chats. Present changes before asking again. A named schedule and immutable issuance have distinct approvals. The current issuer freezes a named lineup at issuance, even if its public date is in the future.
+4. Dispatch the same command and reconcile private status and authoritative state. An HTTP acknowledgment alone cannot establish completion. For missing delivery or an expired lease, verify the environment, deadline, latest revision and receipt before retrying the original command. On a tool safety or approval denial, record the stated reason and follow the applicable restriction.
+5. Distinguish hosting protection, database authentication, worker mismatch, missing prepared fixture, stale revision and completed command with a lost response. If a decision or access grant is still required, identify the exact blocked action and reason. A browser login failure alone cannot establish that the operator workflow is unavailable.
+
+## Durable isolated QA ticket delivery
+
+The owner approved implementation of [durable QA editor recovery](https://github.com/kastnerjon/initial-baseball/issues/666#issuecomment-7717280230). Reuse the dedicated QA ticket worker with a fixed destination and exact QA database binding. Keep the full QA app and admin protected. Verify route inventory, ticket expiry and single use, exact approval, retry reconciliation and authoritative readback. Preserve the existing production operator path.
+
+Review the ticket-only access policy and exact worker identity before opening the fixed destination. Never send reusable credentials or private roster inputs through the shared queue. If the endpoint requires machine authentication at the network boundary, use an approved narrow service identity. Verify rejection and rollback, then exercise create, revise, schedule and separate issue from fresh sessions on different days across a redeploy. This acceptance must require zero admin sign-ins or per-run protection exceptions. A temporary exception is valid only for its approved scope. Persistent access policy and production activation still require their applicable approvals.
+
+Pre-release named swaps remain a separate lifecycle change. Keep the latest approved future revision editable until the agreed Pacific release boundary. At release, freeze exact identity, clues and results. Verify concurrent release and edit, stale approval, recovery and Discover readback before expanding to player-owned drafts.
+
 ## Ranked eligibility rollout candidate
 
 New named publications record ranked eligibility in the same transaction that freezes their lineup. The existing approval and ticket workflow continues to issue the exact reviewed revision. After cutover, gameplay, comparisons, leaderboard, chooser and Discover read eligibility for the immutable puzzle ID. Publication needs no per-edition settings.

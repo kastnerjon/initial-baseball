@@ -26,6 +26,14 @@ security, architectural decision or execution limits. Avoid unnecessary
 coordination, repeated failed operations and ceremonial PRs; never trade away
 correctness or review independence for velocity.
 
+## Official lineup editing from chat
+
+Use the [private editorial ticket runbook](docs/operations/daily-lineup-chatops.md#editing-official-lineups-from-chat) for routine official lineup work. Identify the environment and exact dated edition, read its current revision, and use the established operator connection. A new chat or failed browser login does not invalidate existing approval or require the owner to operate the admin UI.
+
+Carry applicable approval forward for the exact action, environment and reviewed revision. Request a decision only for a changed review, unresolved material content choice, separate issuance approval, or access policy or production change that still requires authorization. Verify the result through the private receipt and authoritative editorial readback. Recover uncertain delivery against the original command before creating another.
+
+The admin UI is a fallback. Diagnose and record specific environment, worker, policy or delivery failures. Keep QA and production separate and preserve live puzzles, clues, scores and independent release gates.
+
 ## Current product
 
 **Approved November 5 direction.** Implement multiple official Daily editions through the shared Daily game and one Archive. Keep the existing primary and historical IDs compatible. Delivery sequence and release gates are in [the multi-Daily plan](tasks/plans/multiple-official-dailies.md).

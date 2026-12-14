@@ -13,8 +13,10 @@
 
 ## One chat workflow for official lineups
 
-- Start with themed Daily create, roster edits, schedule and issuance on the private production ticket workflow. Verify that approving a schedule does not issue it. Require separate approval for issuance and preserve the Pacific-date and revision guards.
-- After a real named Daily completes live acceptance, bring private Custom Lineups into the same conversation flow using their ownership and publication rules. An issued lineup remains immutable.
+- Routine owner lookup, create, edit, schedule and issue use the [private editorial ticket runbook](../docs/operations/daily-lineup-chatops.md#editing-official-lineups-from-chat). Carry forward exact current approval. Verify the receipt and authoritative result. Schedule and immutable issue have distinct approvals.
+- Owner approved durable QA access as the next bounded editor improvement. After the immediate ranked QA check, verify a fixed route-only QA destination and its scoped access policy with independent review and hosted repeat acceptance across a redeploy. Preserve separate approval for access policy changes and production activation. See [#666](https://github.com/kastnerjon/initial-baseball/issues/666#issuecomment-7717280230).
+- Follow with pre-release named edits and, at its approved milestone, adopt applicable draft and publication behavior for private Custom with its own ownership and visibility rules.
+
 
 ## Pre-release named lineup edits
 
