@@ -1,7 +1,7 @@
 import { validateIssuedDailyCalendarDate } from '@initial-baseball/daily/official-edition-identity';
 import { createOfficialDailyAttemptBrowserCredential, isOfficialDailyBrowserPuzzleId } from '../../../../../customNineAttemptBrowserCredential';
 import { readOfficialDailyCompetitiveSigningKeys } from '../../../../../officialDailyCompetitiveSigningKeys';
-import { isOfficialDailyEditionCompetitiveForPuzzle } from '../../../../../serverOfficialDailyEditionChoice';
+import { isOfficialDailyCompetitiveRequestEnabled } from '../../../../../serverOfficialDailyEditionChoice';
 import { getPacificDailyDateString } from '../../../../../getPacificDailyDateString';
 import { readDailyResultJsonBody } from '../../../../../dailyResultRequestBody';
 
@@ -24,7 +24,7 @@ export async function POST(request: Request, context: Context) {
 
 async function handle(request: Request, context: Context, submit: boolean) {
   const { puzzleId } = await context.params;
-  if (!isOfficialDailyEditionCompetitiveForPuzzle(puzzleId)) return notFound();
+  if (!isOfficialDailyCompetitiveRequestEnabled(puzzleId)) return notFound();
   if (!isOfficialDailyBrowserPuzzleId(puzzleId)) return notFound();
   const url = new URL(request.url);
   if (url.protocol !== 'https:' || (submit && request.headers.get('origin') !== url.origin)) {

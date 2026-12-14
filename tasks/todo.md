@@ -1,5 +1,10 @@
 # Initial Baseball — Current Work
 
+## Issuance-bound ranked eligibility
+
+- Home Run Kings was issued before its December 14 Pacific release. Verify a live ranked completion, exact-edition comparisons, leaderboard and Discover before production activation of the permanent path.
+- Stage the publication mode, deploy compatible readers, explicitly classify the existing publication IDs, and activate the ranked issuer as described in the [ChatOps runbook](../docs/operations/daily-lineup-chatops.md#ranked-eligibility-rollout-candidate). Verify isolated hosted QA with two successive ranked publications and unchanged deployment settings. Require independent final-head review, CI, Preview and separate production approval. Private Custom follows ranked acceptance and durable parity.
+
 ## First ranked themed Daily
 
 - Owner approved ranked play and leaderboard for the next fresh named edition. Enable competitive production and new starts only with an explicit comma-separated `OFFICIAL_DAILY_COMPETITIVE_PRODUCTION_PUZZLE_IDS` list of reviewed immutable editions. Missing or malformed lists leave named editions in practice. Apply the same selection to gameplay, comparisons, opt-in rankings and Discover, preserving the separate Preview gates.
@@ -10,6 +15,10 @@
 
 - Start with themed Daily create, roster edits, schedule and issuance on the private production ticket workflow. Verify that approving a schedule does not issue it. Require separate approval for issuance and preserve the Pacific-date and revision guards.
 - After a real named Daily completes live acceptance, bring private Custom Lineups into the same conversation flow using their ownership and publication rules. An issued lineup remains immutable.
+
+## Pre-release named lineup edits
+
+- Allow an approved roster revision until the named lineup first becomes publicly playable. The current issuer freezes the reviewed roster before that date, so a pre-issued lineup cannot yet be swapped. Design the schedule and publication transition around the Pacific date and the latest approved revision. Keep the original public identity, clues and scores immutable once the lineup becomes playable. Cover a late approved swap, a stale approval, simultaneous edit and release, and Discover replay.
 
 ## Scheduled primary edits from ChatOps
 

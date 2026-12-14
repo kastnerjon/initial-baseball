@@ -2,8 +2,10 @@ import 'server-only';
 import { isOfficialDailyOccurrenceId } from '@initial-baseball/daily/official-edition-identity';
 import {
   listPrivateOfficialDailyEditionsByDate, OfficialDailyCatalogError,
+  type OfficialDailyCatalogEdition,
 } from './serverOfficialDailyEditionCatalog';
 import { createServerSupabaseClient } from './serverSupabaseClient';
+import { isIssuanceBoundCompetitionEnabled } from './officialDailyCompetitionMode';
 import { getPacificDailyDateString } from './getPacificDailyDateString';
 
 export type OfficialDailyEditionChoicePage = Awaited<ReturnType<typeof listPrivateOfficialDailyEditionsByDate>>;
@@ -47,6 +49,26 @@ export function isOfficialDailyEditionCompetitiveForPuzzle(puzzleId: string, env
   const ids = env.OFFICIAL_DAILY_COMPETITIVE_PRODUCTION_PUZZLE_IDS?.split(',').map(id => id.trim());
   return ids?.every(id => id.startsWith(prefix) && isOfficialDailyOccurrenceId(id.slice(prefix.length))) === true
     && ids.includes(puzzleId);
+}
+
+export function getOfficialDailyEditionPlayMode(
+  edition: Pick<OfficialDailyCatalogEdition, 'puzzleId' | 'competitionMode'>,
+  env: Environment = process.env,
+): 'ranked' | 'practice' | 'unavailable' {
+  if (!isIssuanceBoundCompetitionEnabled(env)) {
+    return isOfficialDailyEditionCompetitiveForPuzzle(edition.puzzleId, env) ? 'ranked' : 'practice';
+  }
+  if (edition.competitionMode === 'legacy-practice') return 'practice';
+  return edition.competitionMode === 'ranked' && isOfficialDailyEditionCompetitiveVisible(env)
+    ? 'ranked' : 'unavailable';
+}
+
+export function isOfficialDailyCompetitiveRequestEnabled(
+  puzzleId: string, env: Environment = process.env,
+): boolean {
+  return isIssuanceBoundCompetitionEnabled(env)
+    ? isOfficialDailyEditionCompetitiveVisible(env)
+    : isOfficialDailyEditionCompetitiveForPuzzle(puzzleId, env);
 }
 
 export function isOfficialDailyEditionChooserVisible(env: Environment = process.env): boolean {

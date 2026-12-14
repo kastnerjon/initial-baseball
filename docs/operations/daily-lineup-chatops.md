@@ -1,5 +1,13 @@
 # Daily lineup ChatOps
 
+## Ranked eligibility rollout candidate
+
+New named publications record ranked eligibility in the same transaction that freezes their lineup. The existing approval and ticket workflow continues to issue the exact reviewed revision. After cutover, gameplay, comparisons, leaderboard, chooser and Discover read eligibility for the immutable puzzle ID. Publication needs no per-edition settings.
+
+Install the additive migration first in isolated QA. Before activating, pause new named issuance and wait for all admitted issuance commands to finish before taking the final inventory. Reconcile an explicit classification for every existing publication by immutable ID. Apply the reviewed classifications without modifying clues, IDs or results. In production this preserves Mets Legends as practice and Home Run Kings as ranked, subject to the verified release inventory. Confirm there are no publications with a NULL competition mode before switching readers. Verify the compatible deployment with `OFFICIAL_DAILY_ISSUANCE_BOUND_COMPETITION_ENABLED=true` and the global competitive settings. Apply the activation migration separately after the compatible readers are serving. It rejects incomplete classification and closes the legacy writer before granting access to the ranked writer. Resume issuance after readback and verify two newly issued editions without editing deployment settings.
+
+For rollback, pause issuance and set `OFFICIAL_DAILY_COMPETITIVE_NEW_STARTS_ENABLED=false` to pause first starts in both production and isolated Preview. Retain a deployment that reads stored modes so existing games and results stay accessible. Any deployment that relies on the old per-edition list is unsuitable once a new ranked ID is published. Require separate production migration and activation approval.
+
 ## Named Daily production candidate
 
 Use the same private operator and fixed-origin disposable ticket workflow as primary Dailies. A named command carries `namedAction` and its private inputs. Prepare it with `private.prepare_named_daily_command`, dispatch with `private.dispatch_named_daily_command_production`, and read with `private.read_named_daily_command`. Show the exact review and obtain owner approval for its digest before calling `private.approve_named_daily_command` and dispatching again. Check the authoritative command result and the editorial row before reporting success. On an uncertain response, read back before retrying the same operation.

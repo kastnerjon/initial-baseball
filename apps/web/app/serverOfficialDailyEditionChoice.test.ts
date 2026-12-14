@@ -13,6 +13,7 @@ import {
   isOfficialDailyEditionChooserVisible, isOfficialDailyEditionPracticeVisible,
   isOfficialDailyEditionCompetitivePreviewVisible, isOfficialDailyEditionCompetitiveVisible,
   readCurrentOfficialDailyEditionChoice, isOfficialDailyEditionCompetitiveForPuzzle,
+  getOfficialDailyEditionPlayMode, isOfficialDailyCompetitiveRequestEnabled,
 } from './serverOfficialDailyEditionChoice';
 import { isOfficialDailyArchiveVisible } from './serverOfficialDailyArchiveSection';
 
@@ -205,4 +206,24 @@ it('admits only approved production puzzle IDs and preserves isolated Preview be
   expect(isOfficialDailyEditionCompetitiveForPuzzle(older, {
     ...enabled, VERCEL_ENV: 'preview', OFFICIAL_DAILY_COMPETITIVE_UI_QA: 'true',
   })).toBe(true);
+});
+
+it('uses stored eligibility after cutover without an edition allowlist or practice fallback', () => {
+  const env = {
+    ...ON, VERCEL_ENV: 'production',
+    OFFICIAL_DAILY_COMPETITIVE_PRODUCTION_ENABLED: 'true',
+    OFFICIAL_DAILY_EDITION_COMPETITIVE_HTTP_ENABLED: 'true',
+    OFFICIAL_DAILY_ISSUANCE_BOUND_COMPETITION_ENABLED: 'true',
+  };
+  const first = { puzzleId: 'daily-ed-v1-907f33db-c38f-43c3-8e6b-a3aaf19bbd08', competitionMode: 'ranked' as const };
+  const second = { ...first, puzzleId: 'daily-ed-v1-6077ee21-9370-4cf3-aa21-74c50b485591' };
+  for (const edition of [first, second]) {
+    expect(isOfficialDailyCompetitiveRequestEnabled(edition.puzzleId, env)).toBe(true);
+    expect(getOfficialDailyEditionPlayMode(edition, env)).toBe('ranked');
+  }
+  expect(getOfficialDailyEditionPlayMode({ ...first, competitionMode: 'legacy-practice' }, env)).toBe('practice');
+  expect(getOfficialDailyEditionPlayMode({ puzzleId: first.puzzleId }, env)).toBe('unavailable');
+  expect(getOfficialDailyEditionPlayMode(first, {
+    ...env, OFFICIAL_DAILY_COMPETITIVE_PRODUCTION_ENABLED: 'false',
+  })).toBe('unavailable');
 });

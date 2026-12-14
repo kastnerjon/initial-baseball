@@ -12,7 +12,7 @@ vi.mock('../../serverOfficialDailyArchiveSection', () => ({
 }));
 vi.mock('../../serverOfficialDailyEditionChoice', () => ({
   isOfficialDailyEditionChooserVisible: mocked.enabled,
-  isOfficialDailyEditionCompetitiveForPuzzle: mocked.competitiveVisible,
+  getOfficialDailyEditionPlayMode: () => mocked.competitiveVisible() ? 'ranked' : 'practice',
   readCurrentOfficialDailyEditionChoice: mocked.read,
 }));
 import ChoicePage, { metadata } from './page';

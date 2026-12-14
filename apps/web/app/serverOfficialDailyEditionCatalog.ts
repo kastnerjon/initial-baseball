@@ -11,6 +11,7 @@ import {
   POINTS_V4_DAILY_RULESET_VERSION,
 } from '@initial-baseball/shared';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { isIssuanceBoundCompetitionEnabled, type OfficialDailyCompetitionMode } from './officialDailyCompetitionMode';
 import { getPacificDailyDateString } from './getPacificDailyDateString';
 import { compareDiscoverSlots, discoverTitlePattern, OFFICIAL_DISCOVER_START,
   type DiscoverCatalogFilter } from './officialDiscoverQuery';
@@ -18,6 +19,7 @@ import { compareDiscoverSlots, discoverTitlePattern, OFFICIAL_DISCOVER_START,
 const TABLE = 'official_daily_publications';
 // Never select clue_snapshot or other answer-bearing columns for discovery.
 const COLUMNS = 'puzzle_id,puzzle_date,puzzle_number,edition_key,edition_number,title,schema_version,ruleset_version';
+const COMPETITION_COLUMNS = `${COLUMNS},competition_mode` as const;
 const PREFIX = 'daily-ed-v1-';
 const DEFAULT_PAGE_SIZE = 50;
 const MAX_PAGE_SIZE = 100;
@@ -29,6 +31,7 @@ export type OfficialDailyCatalogEdition = Readonly<{
   editionNumber: number;
   editionKey: string;
   title: string;
+  competitionMode?: OfficialDailyCompetitionMode;
 }>;
 
 export type OfficialDailyCatalogPage = Readonly<{
@@ -75,7 +78,7 @@ function parseQuery(query: CatalogQuery): Required<Pick<CatalogQuery, 'puzzleDat
 
 /** Reject malformed, cross-date, or answer-bearing publication metadata. */
 function parseRow(
-  value: unknown, expectedDate: string, purpose: 'discovery' | 'exact-link',
+  value: unknown, expectedDate: string, purpose: 'discovery' | 'exact-link', includeMode: boolean,
 ): OfficialDailyCatalogEdition {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
     throw new OfficialDailyCatalogError('unavailable');
@@ -97,6 +100,10 @@ function parseRow(
       || row.ruleset_version !== POINTS_V4_DAILY_RULESET_VERSION) {
     throw new OfficialDailyCatalogError('unavailable');
   }
+  const mode = row.competition_mode;
+  if (includeMode && mode !== 'legacy-practice' && mode !== 'ranked') {
+    throw new OfficialDailyCatalogError('unavailable');
+  }
   const parsedTitle = parseCustomLineupTitle(title);
   if (!parsedTitle.ok) {
     throw new OfficialDailyCatalogError('unavailable');
@@ -108,6 +115,7 @@ function parseRow(
     editionNumber: row.edition_number,
     editionKey: row.edition_key,
     title,
+    ...(includeMode && (mode === 'legacy-practice' || mode === 'ranked') ? { competitionMode: mode } : {}),
   };
 }
 
@@ -135,7 +143,8 @@ export async function listPrivateOfficialDailyEditionsByDate(
 
   try {
     const after = query.afterEditionNumber;
-    let builder = client.from(TABLE).select(COLUMNS)
+    const includeMode = isIssuanceBoundCompetitionEnabled();
+    let builder = client.from(TABLE).select<string, Record<string, unknown>>(includeMode ? COMPETITION_COLUMNS : COLUMNS)
       .eq('puzzle_date', query.puzzleDate)
       // Edition 1 is reserved for legacy primary Daily, never secondary discovery.
       .gte('edition_number', 2)
@@ -146,7 +155,7 @@ export async function listPrivateOfficialDailyEditionsByDate(
     if (error !== null || !Array.isArray(data) || data.length > query.pageSize + 1) {
       throw new OfficialDailyCatalogError('unavailable');
     }
-    const editions = data.map(row => parseRow(row, query.puzzleDate, 'discovery'));
+    const editions = data.map(row => parseRow(row, query.puzzleDate, 'discovery', includeMode));
     let last = after ?? 0;
     for (const edition of editions) {
       if (edition.editionNumber <= last) throw new OfficialDailyCatalogError('unavailable');
@@ -189,7 +198,8 @@ export async function listPrivateOfficialDailyArchivePage(
   }
   try {
     const ascending = discover?.order === 'oldest';
-    const source = client.from(TABLE).select(COLUMNS);
+    const includeMode = isIssuanceBoundCompetitionEnabled();
+    const source = client.from(TABLE).select<string, Record<string, unknown>>(includeMode ? COMPETITION_COLUMNS : COLUMNS);
     let query = (discover?.includeToday ? source.lte('puzzle_date', today) : source.lt('puzzle_date', today))
       // Historical QA may retain edition-one publications with signed attempts.
       // Filter them at storage before lookahead/cursors; never rewrite their IDs.
@@ -216,7 +226,7 @@ export async function listPrivateOfficialDailyArchivePage(
         throw new OfficialDailyCatalogError('unavailable');
       }
       validateIssuedDailyCalendarDate(row.puzzle_date);
-      const edition = parseRow(row, row.puzzle_date, 'discovery');
+      const edition = parseRow(row, row.puzzle_date, 'discovery', includeMode);
       if (previous && compareDiscoverSlots(edition, previous, discover?.order ?? 'newest') <= 0) {
         throw new OfficialDailyCatalogError('unavailable');
       }
@@ -233,21 +243,36 @@ export async function listPrivateOfficialDailyArchivePage(
   }
 }
 
-/** Resolve a shared link independently of chooser pagination. Never trust a URL title. */
-export async function readReleasedOfficialDailyTitle(
-  client: SupabaseClient, puzzleId: string, puzzleDate: string, now = new Date(),
-): Promise<string | null> {
-  parseQuery({ puzzleDate });
+/** Resolve an exact released edition independently of chooser pagination. */
+export async function readReleasedOfficialDailyEdition(
+  client: SupabaseClient, puzzleId: string, puzzleDate?: string, now = new Date(),
+): Promise<OfficialDailyCatalogEdition | null> {
+  if (puzzleDate !== undefined) parseQuery({ puzzleDate });
+  const today = getPacificDailyDateString(now);
   if (!puzzleId.startsWith(PREFIX) || !isOfficialDailyOccurrenceId(puzzleId.slice(PREFIX.length))
-      || puzzleDate > getPacificDailyDateString(now)) return null;
+      || (puzzleDate !== undefined && puzzleDate > today)) return null;
   try {
-    const { data, error } = await client.from(TABLE).select(COLUMNS)
-      .eq('puzzle_id', puzzleId).eq('puzzle_date', puzzleDate).limit(1);
-    if (error || !Array.isArray(data)) throw new OfficialDailyCatalogError('unavailable');
+    const includeMode = isIssuanceBoundCompetitionEnabled();
+    const query = client.from(TABLE).select<string, Record<string, unknown>>(includeMode ? COMPETITION_COLUMNS : COLUMNS)
+      .eq('puzzle_id', puzzleId);
+    const { data, error } = await (puzzleDate === undefined
+      ? query.lte('puzzle_date', today)
+      : query.eq('puzzle_date', puzzleDate)).limit(1);
+    if (error || !Array.isArray(data) || data.length > 1) throw new OfficialDailyCatalogError('unavailable');
     if (data.length === 0) return null;
-    const edition = parseRow(data[0], puzzleDate, 'exact-link');
-    return edition.puzzleId === puzzleId ? edition.title : null;
+    const storedDate: unknown = data[0]?.puzzle_date;
+    if (typeof storedDate !== 'string') throw new OfficialDailyCatalogError('unavailable');
+    validateIssuedDailyCalendarDate(storedDate);
+    if (storedDate > today) return null;
+    const edition = parseRow(data[0], puzzleDate ?? storedDate, 'exact-link', includeMode);
+    return edition.puzzleId === puzzleId ? edition : null;
   } catch {
     throw new OfficialDailyCatalogError('unavailable');
   }
+}
+
+export async function readReleasedOfficialDailyTitle(
+  client: SupabaseClient, puzzleId: string, puzzleDate: string, now = new Date(),
+): Promise<string | null> {
+  return (await readReleasedOfficialDailyEdition(client, puzzleId, puzzleDate, now))?.title ?? null;
 }

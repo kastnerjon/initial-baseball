@@ -1,5 +1,5 @@
 import React, { type JSX } from 'react';
-import { readReleasedOfficialDailyTitle } from '../../../serverOfficialDailyEditionCatalog';
+import { readReleasedOfficialDailyEdition } from '../../../serverOfficialDailyEditionCatalog';
 import { createServerSupabaseClient } from '../../../serverSupabaseClient';
 import { notFound } from 'next/navigation';
 import { isOfficialDailyOccurrenceId, validateIssuedDailyCalendarDate } from '@initial-baseball/daily/official-edition-identity';
@@ -7,7 +7,7 @@ import { DailyRuntimeRequestError } from '../../../dailyRuntimeService';
 import { validateOfficialDailyEditionBootstrap } from '../../../officialDailyEditionHttpTransport';
 import { createServerOfficialDailyEditionRuntime } from '../../../serverOfficialDailyEditionRuntime';
 import {
-  isOfficialDailyEditionCompetitiveForPuzzle,
+  getOfficialDailyEditionPlayMode,
   isOfficialDailyEditionPracticeVisible,
 } from '../../../serverOfficialDailyEditionChoice';
 import { CompetitiveDailyGame } from '../../../components/CompetitiveDailyGame';
@@ -46,10 +46,12 @@ export default async function OfficialDailyPracticePage({
   const date = query.date;
   try { validateIssuedDailyCalendarDate(date); } catch { notFound(); }
 
-  const title = await readReleasedOfficialDailyTitle(createServerSupabaseClient(), puzzleId, date);
-  if (title === null) notFound();
-
-  const competitive = isOfficialDailyEditionCompetitiveForPuzzle(puzzleId);
+  const edition = await readReleasedOfficialDailyEdition(createServerSupabaseClient(), puzzleId, date);
+  if (edition === null) notFound();
+  const playMode = getOfficialDailyEditionPlayMode(edition);
+  if (playMode === 'unavailable') notFound();
+  const { title } = edition;
+  const competitive = playMode === 'ranked';
   let bootstrap = null;
   if (!competitive) {
     try {
