@@ -377,7 +377,8 @@ export async function replaceOfficialDailyEditorialDraftRoster(
     }
     const parsed = parseOfficialDailyDraftInput({ puzzleDate: draft.puzzle_date, editionKey: draft.edition_key,
       editionNumber: draft.edition_number, title: replacementTitle ?? draft.title, canonicalPlayerIds }, now);
-    if (draft.title === parsed.title && isDeepStrictEqual(draft.selections, parsed.selections)) {
+    if (draft.status === 'draft' && draft.title === parsed.title
+        && isDeepStrictEqual(draft.selections, parsed.selections)) {
       return { status: 'existing' as const, occurrenceId, revision: expectedRevision };
     }
     try {
