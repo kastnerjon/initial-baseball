@@ -4,13 +4,15 @@ import { createOfficialDailyAttemptBrowserCredential } from './customNineAttempt
 
 vi.mock('server-only', () => ({}));
 const mocks = vi.hoisted(() => ({
-  title: vi.fn(), store: vi.fn(), reserve: vi.fn(), visible: vi.fn(),
+  title: vi.fn(), edition: vi.fn(), store: vi.fn(), reserve: vi.fn(), visible: vi.fn(),
   find: vi.fn(), insert: vi.fn(), read: vi.fn(),
 }));
 vi.mock('./serverSupabaseClient', () => ({ createServerSupabaseClient: () => ({}) }));
-vi.mock('./serverOfficialDailyEditionCatalog', () => ({ readReleasedOfficialDailyTitle: mocks.title }));
+vi.mock('./serverOfficialDailyEditionCatalog', () => ({
+  readReleasedOfficialDailyTitle: mocks.title, readReleasedOfficialDailyEdition: mocks.edition,
+}));
 vi.mock('./supabaseOfficialDailyAttemptReservationStore', () => ({ createSupabaseOfficialDailyAttemptReservationStore: mocks.store }));
-vi.mock('./serverOfficialDailyEditionChoice', () => ({ isOfficialDailyEditionCompetitiveVisible: mocks.visible }));
+vi.mock('./serverOfficialDailyEditionChoice', () => ({ isOfficialDailyCompetitiveRequestEnabled: mocks.visible }));
 vi.mock('./officialDailyCompetitiveSigningKeys', () => ({
   readOfficialDailyCompetitiveSigningKeys: () => ({
     active: 'synthetic-test-secret-12345678901234567890', legacy: ['synthetic-legacy-secret-12345678901234567890'],
@@ -56,6 +58,20 @@ describe('official Daily leaderboard exact-edition authority', () => {
     mocks.find.mockResolvedValue(null);
     mocks.insert.mockResolvedValue('created');
     mocks.read.mockResolvedValue([]);
+  });
+
+  it('requires stored ranked eligibility before reading results after cutover', async () => {
+    vi.stubEnv('OFFICIAL_DAILY_ISSUANCE_BOUND_COMPETITION_ENABLED', 'true');
+    try {
+      mocks.edition.mockResolvedValueOnce({ competitionMode: 'legacy-practice' });
+      expect((await read(A, cookie(A))).status).not.toBe(200);
+      expect(mocks.store).not.toHaveBeenCalled();
+      mocks.edition.mockResolvedValueOnce({ competitionMode: 'ranked' });
+      expect((await read(A, cookie(A))).status).toBe(200);
+      expect(mocks.title).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('shows active players only their exact cohort and cannot name an unfinished attempt', async () => {

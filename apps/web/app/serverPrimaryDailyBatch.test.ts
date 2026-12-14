@@ -66,3 +66,30 @@ it('binds the prepared payload digest to the approved batch and commits it atomi
     p_record:expect.objectContaining(fields),
   }));
 });
+
+it('reviews and commits a prepared replacement at the exact scheduled revision', async () => {
+  const request = { ...requested, expectedRevision: 3 };
+  const target = {
+    id: 'daily-' + requested.puzzleDate + '-v1', puzzleDate: requested.puzzleDate,
+    puzzleNumber: 100, status: 'scheduled', revision: 3, version: 1,
+  };
+  mock.getByDate.mockResolvedValue(target);
+  const prepared = { prepared_snapshot: { editorialRevision: 4 } };
+  mock.prepare.mockResolvedValue(prepared);
+  await processPrimaryDailyNotification(db, { lease: 'review', requested: request, reviewed: null }, false);
+  expect(mock.rpc).toHaveBeenCalledTimes(1);
+  const reviewed = mock.rpc.mock.calls[0]![1].p_preview;
+  expect(reviewed).toMatchObject({ expectedRevision: 3, recordId: target.id });
+  mock.getByDate.mockResolvedValueOnce({ ...target, revision: 4 });
+  await expect(processPrimaryDailyNotification(db, {
+    lease: 'schedule', requested: request, reviewed,
+  }, true)).rejects.toThrow('Scheduled primary revision changed');
+  await expect(processPrimaryDailyNotification(db, {
+    lease: 'schedule', requested: request, reviewed: { ...reviewed, expectedRevision: 2 },
+  }, true)).rejects.toThrow('Primary approval changed');
+  expect(mock.rpc).toHaveBeenCalledTimes(1);
+  await processPrimaryDailyNotification(db, { lease: 'schedule', requested: request, reviewed }, true);
+  expect(mock.rpc).toHaveBeenLastCalledWith('finish_primary_daily_revision', expect.objectContaining({
+    p_record: expect.objectContaining({ id: target.id, revision: 4, status: 'scheduled', ...prepared }),
+  }));
+});

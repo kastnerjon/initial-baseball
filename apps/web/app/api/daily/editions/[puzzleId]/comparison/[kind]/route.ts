@@ -6,17 +6,17 @@ import {
 } from '../../../../../../dailyNineComparisonHttp';
 import { DailyNineComparisonRequestError } from '../../../../../../dailyNineComparisonReadService';
 import { readOfficialDailyCompetitiveSigningKeys } from '../../../../../../officialDailyCompetitiveSigningKeys';
-import { isOfficialDailyEditionCompetitiveVisible } from '../../../../../../serverOfficialDailyEditionChoice';
+import { isOfficialDailyCompetitiveRequestEnabled } from '../../../../../../serverOfficialDailyEditionChoice';
 import { getPacificDailyDateString } from '../../../../../../getPacificDailyDateString';
 
 export const dynamic = 'force-dynamic';
 type Context = { params: Promise<{ puzzleId: string; kind: string }> };
 
 export async function GET(request: Request, context: Context) {
-  if (!isDailyNineComparisonReadApiEnabled() || !isOfficialDailyEditionCompetitiveVisible()) {
+  const { puzzleId, kind } = await context.params;
+  if (!isDailyNineComparisonReadApiEnabled() || !isOfficialDailyCompetitiveRequestEnabled(puzzleId)) {
     return dailyNineComparisonDisabledResponse();
   }
-  const { puzzleId, kind } = await context.params;
   if (!isOfficialDailyBrowserPuzzleId(puzzleId) || (kind !== 'at-bat' && kind !== 'completed')) {
     return dailyNineComparisonDisabledResponse();
   }

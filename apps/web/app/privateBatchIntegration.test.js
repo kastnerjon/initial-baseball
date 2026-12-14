@@ -5,6 +5,7 @@ import { dailyEligiblePlayers } from '@initial-baseball/baseball-data';
 import { rankPlayersByRecognizability, createCanonicalDailyLineupCandidates } from '@initial-baseball/daily';
 import { resolveCanonicalPlayerId } from './serverCanonicalData';
 import { processDailyNotification } from './serverDailyBatch';
+import { processNamedDailyCommand } from './serverNamedDailyCommand';
 import { createOfficialDailyEditorialDraft, renameOfficialDailyEditorialDraft } from './serverOfficialDailyEditorialDrafts';
 import * as canonicalLookup from './canonicalDailyPlayerLookup';
 vi.mock('server-only', () => ({}));
@@ -22,7 +23,7 @@ it.skipIf(!process.env.DAILY_TEST_PGLITE_ROOT)(
     for (const f of fs
       .readdirSync('../../supabase/migrations')
       .sort()
-      .filter((f) => /^(20261105221000|20261105233000|20261115192342|20261204010000)/.test(f)))
+      .filter((f) => /^(20260721143000|20260923021950|20260925012000|20260929155000|20261013160000|20261105221000|20261105233000|20261115192342|20261204010000|20261204175000)/.test(f)))
       await pg.exec(fs.readFileSync('../../supabase/migrations/' + f, 'utf8'));
     async function q(sql, args = []) {
       return (await pg.query(sql, args)).rows;
@@ -197,6 +198,55 @@ it.skipIf(!process.env.DAILY_TEST_PGLITE_ROOT)(
     });
     expect((await q('select status,revision,created_by from official_daily_editorial_drafts where edition_key=$1', ['foreign-editor']))[0])
       .toMatchObject({ status: 'draft', revision: 0, created_by: 'other-editor' });
+    await pg.exec(fs.readFileSync('../../supabase/migrations/20261211170000_named_daily_production_chatops.sql', 'utf8'));
+    async function named(namedAction, inputs, accept = () => {}) {
+      const command = (await q('select private.prepare_named_daily_command($1) id', [
+        JSON.stringify({ namedAction, ...inputs }),
+      ]))[0].id;
+      const read = async () => (await q('select private.read_named_daily_command($1) state', [command]))[0].state;
+      async function deliverNamed() {
+        expect((await q('select private.dispatch_named_daily_command_production($1) sent', [command]))[0].sent)
+          .toBe(true);
+        const [{ body }] = await q('delete from net.sent returning body');
+        expect(Object.keys(body)).toEqual(['ticket']);
+        expect(await processNamedDailyCommand(db, body.ticket, true)).toBe(true);
+      }
+      await deliverNamed();
+      const state = await read();
+      expect(state.result).toBeNull();
+      expect(state.review.action).toBe(namedAction);
+      accept(state.review);
+      await q('select private.approve_named_daily_command($1,$2)', [command, state.reviewDigest]);
+      await deliverNamed();
+      return (await read()).result;
+    }
+
+    const namedDraft = { ...items[0], editionNumber: 18, editionKey: 'named-command' };
+    const created = await named('create', namedDraft, review => {
+      expect(review.selections.map(slot => slot.canonicalPlayerId)).toEqual(ids);
+    });
+    const occurrenceId = created.occurrenceId;
+    expect(created).toMatchObject({ status: 'created', revision: 0 });
+    expect(await named('schedule', { occurrenceId, expectedRevision: 0 }))
+      .toMatchObject({ status: 'scheduled', revision: 1 });
+    expect((await q('select puzzle_id from official_daily_publications')).length).toBe(15);
+
+    const revisedRoster = [...ids].reverse();
+    expect(await named('revise', {
+      occurrenceId, expectedRevision: 1, title: 'Revised named fixture', canonicalPlayerIds: revisedRoster,
+    }, review => expect(review.current).toMatchObject({ status: 'scheduled', revision: 1 })))
+      .toMatchObject({ status: 'updated', revision: 2 });
+    expect((await q('select status,title from official_daily_editorial_drafts where occurrence_id=$1', [occurrenceId]))[0])
+      .toEqual({ status: 'draft', title: 'Revised named fixture' });
+
+    expect(await named('schedule', { occurrenceId, expectedRevision: 2 }))
+      .toMatchObject({ status: 'scheduled', revision: 3 });
+    const puzzleId = 'daily-ed-v1-' + occurrenceId;
+    expect(await named('issue', { occurrenceId, expectedRevision: 3 }))
+      .toEqual({ status: 'created', puzzleId });
+    const [frozen] = await q('select title,clue_snapshot from official_daily_publications where puzzle_id=$1', [puzzleId]);
+    expect(frozen.title).toBe('Revised named fixture');
+    expect(frozen.clue_snapshot.pitches.map(pitch => pitch.canonicalPlayerId)).toEqual(revisedRoster);
     await pg.close();
   },
   120000,
@@ -232,4 +282,91 @@ it.skipIf(!process.env.DAILY_TEST_PGLITE_ROOT)(
       expect(sent[0].timeout_ms).toBe(30000);
     } finally { await pg.close(); }
   }, 120000,
+);
+
+it.skipIf(!process.env.DAILY_TEST_PGLITE_ROOT)(
+  'stages ranked issuance without enabling it or rewriting historical publications',
+  async () => {
+    const { PGlite } = createRequire(process.env.DAILY_TEST_PGLITE_ROOT + '/package.json')(
+      '@electric-sql/pglite',
+    );
+    const pg = new PGlite();
+    const apply = (name) => pg.exec(fs.readFileSync('../../supabase/migrations/' + name, 'utf8'));
+    const pitches = Array.from({ length: 9 }, (_, index) => ({
+      pitchNumber: index + 1, canonicalPlayerId: 'fixture-' + index,
+    }));
+    const snapshot = { schemaVersion: 1, hintLayout: [1, 2, 3, 4], pitches };
+    const selections = pitches.map(({ pitchNumber, canonicalPlayerId }) => ({
+      slot: pitchNumber, canonicalPlayerId,
+    }));
+    const id = (edition) => '00000000-0000-4000-8000-00000000000' + edition;
+    const puzzleId = (edition) => 'daily-ed-v1-' + id(edition);
+    async function issue(edition, { version = 2, revision = 1, clues = snapshot } = {}) {
+      const issuer = version === 2 ? 'issue_official_daily_editorial_draft_v2' : 'issue_official_daily_editorial_draft';
+      return (await pg.query('select * from public.' + issuer + '($1, $2, $3)', [
+        id(edition), revision, JSON.stringify(clues),
+      ])).rows[0];
+    }
+
+    try {
+      await pg.exec('create role anon; create role authenticated; create role service_role bypassrls');
+      await apply('20261105221000_create_official_daily_publications.sql');
+      await apply('20261105233000_create_official_daily_editorial_drafts.sql');
+      for (const edition of [2, 3, 4, 5, 6]) {
+        await pg.query(`insert into public.official_daily_editorial_drafts
+          (occurrence_id, puzzle_date, puzzle_number, edition_key, edition_number, title, selections, created_by, updated_by)
+          values ($1, $2, 100, $3, $4, 'Fixture', $5, 'test', 'test')`,
+        [id(edition), edition === 6 ? '2000-01-01' : '2099-01-01',
+          'fixture-' + edition, edition, JSON.stringify(selections)]);
+        await pg.query(`update public.official_daily_editorial_drafts set status = 'scheduled', revision = 1
+          where occurrence_id = $1`, [id(edition)]);
+      }
+
+      await apply('20261115192342_guard_official_daily_editorial_future_date.sql');
+      await apply('20261214090000_stage_official_daily_competition_mode.sql');
+      await pg.exec('set role service_role');
+      expect(await issue(2, { version: 1 })).toEqual({ status: 'created', puzzle_id: puzzleId(2) });
+      await pg.exec('reset role');
+      const permissions = await pg.query(`select
+        has_function_privilege(role, 'public.issue_official_daily_editorial_draft_v2(uuid,integer,jsonb)', 'EXECUTE') as allowed
+        from unnest(array['anon', 'authenticated', 'service_role']) as roles(role)`);
+      expect(permissions.rows.map(({ allowed }) => allowed)).toEqual([false, false, false]);
+
+      const activate = '20261214090100_activate_official_daily_competition_mode.sql';
+      await expect(apply(activate)).rejects.toMatchObject({ code: '23502' });
+      await pg.exec('rollback');
+      await pg.query(`update public.official_daily_publications set competition_mode = 'legacy-practice'
+        where puzzle_id = $1`, [puzzleId(2)]);
+      await apply(activate);
+      const granted = await pg.query(`select
+        has_function_privilege('service_role', 'public.issue_official_daily_editorial_draft(uuid,integer,jsonb)', 'EXECUTE') as previous,
+        has_function_privilege('service_role', 'public.issue_official_daily_editorial_draft_v2(uuid,integer,jsonb)', 'EXECUTE') as ranked`);
+      expect(granted.rows).toEqual([{ previous: false, ranked: true }]);
+      await expect(issue(3, { version: 1 })).rejects.toMatchObject({ code: '23502' });
+      expect(await issue(3, { revision: 0 })).toEqual({ status: 'conflict', puzzle_id: null });
+      expect(await issue(3, { clues: { ...snapshot, pitches: [...pitches].reverse() } }))
+        .toEqual({ status: 'conflict', puzzle_id: null });
+      expect(await issue(6)).toEqual({ status: 'conflict', puzzle_id: null });
+
+      await pg.exec('set role service_role');
+      expect(await issue(2)).toEqual({ status: 'existing', puzzle_id: puzzleId(2) });
+      expect(await issue(3)).toEqual({ status: 'created', puzzle_id: puzzleId(3) });
+      expect(await issue(3)).toEqual({ status: 'existing', puzzle_id: puzzleId(3) });
+      expect(await issue(4)).toEqual({ status: 'created', puzzle_id: puzzleId(4) });
+      await pg.exec('reset role');
+      await expect(pg.query(`update public.official_daily_publications set competition_mode = 'invalid'
+        where puzzle_id = $1`, [puzzleId(2)])).rejects.toMatchObject({ code: '23514' });
+      const publications = await pg.query(`select puzzle_id, competition_mode, clue_snapshot
+        from public.official_daily_publications order by puzzle_id`);
+      expect(publications.rows).toEqual([
+        { puzzle_id: puzzleId(2), competition_mode: 'legacy-practice', clue_snapshot: snapshot },
+        { puzzle_id: puzzleId(3), competition_mode: 'ranked', clue_snapshot: snapshot },
+        { puzzle_id: puzzleId(4), competition_mode: 'ranked', clue_snapshot: snapshot },
+      ]);
+      const expired = await pg.query('select status from public.official_daily_editorial_drafts where occurrence_id = $1', [id(6)]);
+      expect(expired.rows).toEqual([{ status: 'scheduled' }]);
+    } finally {
+      await pg.close();
+    }
+  }, 30000,
 );

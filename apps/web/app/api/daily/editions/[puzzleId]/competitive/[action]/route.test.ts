@@ -3,6 +3,13 @@ import { POST } from './route';
 import { createServerOfficialDailyCompetitiveGame } from '../../../../../../serverOfficialDailyCompetitiveGame';
 import { createOfficialDailyAttemptBrowserCredential } from '../../../../../../customNineAttemptBrowserCredential';
 vi.mock('server-only', () => ({}));
+const publication = vi.hoisted(() => ({ read: vi.fn(), client: vi.fn() }));
+vi.mock('../../../../../../serverOfficialDailyEditionCatalog', () => ({
+  readReleasedOfficialDailyEdition: publication.read,
+}));
+vi.mock('../../../../../../serverSupabaseClient', () => ({
+  createServerSupabaseClient: publication.client,
+}));
 vi.mock('../../../../../../serverOfficialDailyCompetitiveGame', () => ({ createServerOfficialDailyCompetitiveGame: vi.fn() }));
 
 const ID = 'daily-ed-v1-11111111-1111-4111-8111-111111111111';
@@ -54,6 +61,8 @@ describe('official Daily competitive POST', () => {
     expect((await post('bootstrap', DATE)).status).toBe(404);
     vi.stubEnv('OFFICIAL_DAILY_COMPETITIVE_PRODUCTION_ENABLED', 'true');
     vi.stubEnv('OFFICIAL_DAILY_COMPETITIVE_NEW_STARTS_ENABLED', 'true');
+    expect((await post('bootstrap', DATE)).status).toBe(404);
+    vi.stubEnv('OFFICIAL_DAILY_COMPETITIVE_PRODUCTION_PUZZLE_IDS', ID);
     expect((await post('bootstrap', DATE)).status).toBe(428);
     for (const gate of ['OFFICIAL_DAILY_EDITION_PRACTICE_UI_ENABLED',
       'OFFICIAL_DAILY_EDITION_HTTP_ENABLED',
@@ -77,6 +86,7 @@ describe('official Daily competitive POST', () => {
   it('closes only production first starts while preserving existing bootstrap, scorecard and progression', async () => {
     vi.stubEnv('VERCEL_ENV', 'production');
     vi.stubEnv('OFFICIAL_DAILY_COMPETITIVE_PRODUCTION_ENABLED', 'true');
+    vi.stubEnv('OFFICIAL_DAILY_COMPETITIVE_PRODUCTION_PUZZLE_IDS', ID);
     const credential = createOfficialDailyAttemptBrowserCredential(SECRET);
     const cookie = credential.issue(ID, ORIGIN).setCookie.split(';')[0]!;
 
@@ -109,6 +119,17 @@ describe('official Daily competitive POST', () => {
     expect((await post('bootstrap', DATE, cookie)).status).toBe(404);
     expect((await post('scorecard', DATE, cookie)).status).toBe(404);
     expect((await post('resolve', { progressionToken: 'signed-bootstrap', giveUp: true }, cookie)).status).toBe(404);
+  });
+
+  it('can pause new starts in Preview while keeping an existing attempt', async () => {
+    const credential = createOfficialDailyAttemptBrowserCredential(SECRET);
+    const cookie = credential.issue(ID, ORIGIN).setCookie.split(';')[0]!;
+    vi.stubEnv('OFFICIAL_DAILY_COMPETITIVE_NEW_STARTS_ENABLED', 'false');
+    const denied = await post('bootstrap', DATE);
+    expect(denied.status).toBe(404);
+    expect(denied.headers.get('set-cookie')).toBeNull();
+    expect((await post('bootstrap', DATE, cookie)).status).toBe(200);
+    expect(vi.mocked(createServerOfficialDailyCompetitiveGame).mock.lastCall?.[3]).toBe('existing');
   });
 
   it('confirms an edition-bound cookie before reserving, then uses existing-only ownership for actions', async () => {
@@ -191,4 +212,20 @@ describe('official Daily competitive POST', () => {
     expect((await post('bootstrap', DATE)).status).toBe(503);
     expect(createServerOfficialDailyCompetitiveGame).not.toHaveBeenCalled();
   });
+});
+
+it('admits successive stored ranked IDs and rejects practice before issuing a cookie', async () => {
+  vi.stubEnv('OFFICIAL_DAILY_ISSUANCE_BOUND_COMPETITION_ENABLED', 'true');
+  publication.client.mockReturnValue({});
+  publication.read.mockResolvedValue({ competitionMode: 'ranked' });
+  expect((await post('bootstrap', DATE, '', ID)).status).toBe(428);
+  expect((await post('bootstrap', DATE, '', SIBLING)).status).toBe(428);
+  expect(publication.read).toHaveBeenCalledWith({}, ID, DATE.date);
+  expect(publication.read).toHaveBeenCalledWith({}, SIBLING, DATE.date);
+
+  publication.read.mockResolvedValueOnce({ competitionMode: 'legacy-practice' });
+  expect((await post('bootstrap', DATE)).status).toBe(404);
+  publication.read.mockRejectedValueOnce(new Error('invalid edition metadata'));
+  expect((await post('bootstrap', DATE)).status).toBe(503);
+  expect(createServerOfficialDailyCompetitiveGame).not.toHaveBeenCalled();
 });

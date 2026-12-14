@@ -1,5 +1,29 @@
 # Daily lineup ChatOps
 
+## Ranked eligibility rollout candidate
+
+New named publications record ranked eligibility in the same transaction that freezes their lineup. The existing approval and ticket workflow continues to issue the exact reviewed revision. After cutover, gameplay, comparisons, leaderboard, chooser and Discover read eligibility for the immutable puzzle ID. Publication needs no per-edition settings.
+
+Install the additive migration first in isolated QA. Before activating, pause new named issuance and wait for all admitted issuance commands to finish before taking the final inventory. Reconcile an explicit classification for every existing publication by immutable ID. Apply the reviewed classifications without modifying clues, IDs or results. In production this preserves Mets Legends as practice and Home Run Kings as ranked, subject to the verified release inventory. Confirm there are no publications with a NULL competition mode before switching readers. Verify the compatible deployment with `OFFICIAL_DAILY_ISSUANCE_BOUND_COMPETITION_ENABLED=true` and the global competitive settings. Apply the activation migration separately after the compatible readers are serving. It rejects incomplete classification and closes the legacy writer before granting access to the ranked writer. Resume issuance after readback and verify two newly issued editions without editing deployment settings.
+
+For rollback, pause issuance and set `OFFICIAL_DAILY_COMPETITIVE_NEW_STARTS_ENABLED=false` to pause first starts in both production and isolated Preview. Retain a deployment that reads stored modes so existing games and results stay accessible. Any deployment that relies on the old per-edition list is unsuitable once a new ranked ID is published. Require separate production migration and activation approval.
+
+## Named Daily production candidate
+
+Use the same private operator and fixed-origin disposable ticket workflow as primary Dailies. A named command carries `namedAction` and its private inputs. Prepare it with `private.prepare_named_daily_command`, dispatch with `private.dispatch_named_daily_command_production`, and read with `private.read_named_daily_command`. Show the exact review and obtain owner approval for its digest before calling `private.approve_named_daily_command` and dispatching again. Check the authoritative command result and the editorial row before reporting success. On an uncertain response, read back before retrying the same operation.
+
+- `create` accepts the future date, edition key and number, title, and ordered canonical player IDs.
+- `revise` accepts the occurrence ID, expected revision, and a revised title, ordered canonical player IDs, or both. An approved revision of a future scheduled lineup returns it to draft for review.
+- `schedule` and `issue` each bind an occurrence ID and expected revision. Each is its own review and approval. Issued editions keep their immutable lineup and clues.
+
+Hosted QA uses the existing private dispatcher against the isolated batch ingress with `OFFICIAL_DAILY_NAMED_BATCH_QA_ENABLED=true`. The production named flag `OFFICIAL_DAILY_NAMED_BATCH_PRODUCTION_ENABLED` defaults off and requires the exact production database plus the existing draft flag. Issuance also requires the existing issuance flag. Keep this candidate off in production until independent review, CI, hosted QA and explicit production approval of the migration and activation. This candidate changes neither practice access nor competitive scoring.
+
+## Future scheduled primary revision candidate
+
+For an already scheduled future primary governed by the prepared cutoff, pass its current integer `expectedRevision` along with the existing complete ordered roster and `schedule: true` in the private primary batch. Preview and approve the exact current revision, proposed order, and warnings using the existing review digest. A stale revision requires a fresh review. The worker uses the existing primary editorial validator and commits only through `finish_primary_daily_revision`, which verifies the approved roster and expected revision. The scheduled lineup, prepared snapshot and completed batch receipt commit together. The existing no-revision request still schedules only a missing date. No draft window, released edits, new credential, or second transport.
+
+This is a source candidate. Require independent review, CI and isolated hosted QA before separate production migration approval. Do not submit revision requests to an older worker.
+
 ## December 4 — primary-only production candidate
 
 Do not use legacy shared-queue transport below for new rosters. The primary ticket worker passed
