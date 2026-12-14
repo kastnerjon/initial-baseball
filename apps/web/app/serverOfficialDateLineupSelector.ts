@@ -1,7 +1,7 @@
 import 'server-only';
 import { getDailyPuzzleNumber, validateIssuedDailyCalendarDate } from '@initial-baseball/daily';
 import { getPacificDailyDateString } from './getPacificDailyDateString';
-import { isOfficialDailyEditionChooserVisible, readCurrentOfficialDailyEditionChoice } from './serverOfficialDailyEditionChoice';
+import { getOfficialDailyEditionPlayMode, isOfficialDailyEditionChooserVisible, readCurrentOfficialDailyEditionChoice } from './serverOfficialDailyEditionChoice';
 import { isOfficialDailyArchiveVisible } from './serverOfficialDailyArchiveSection';
 import { readPrivateOfficialDiscover } from './serverUnifiedOfficialDailyArchiveSection';
 import { discoverPath, MAIN_LINEUP_TITLE, OFFICIAL_DISCOVER_START } from './officialDiscoverQuery';
@@ -55,7 +55,7 @@ async function readSelector(date: string, options: Options & { signal: AbortSign
       if (!page || page.puzzleDate !== date || page.editions.some(e => e.puzzleDate !== date)) return null;
       const choices: OfficialDateLineupChoice[] = [{ kind: 'main', puzzleId: null,
         puzzleNumber: getDailyPuzzleNumber(date), title: MAIN_LINEUP_TITLE, href: datedMainPath(date) },
-        ...page.editions.map(named)];
+        ...page.editions.filter(edition => getOfficialDailyEditionPlayMode(edition, options.environment) !== 'unavailable').map(named)];
       const moreHref = page.nextCursor === null ? null : archive && date >= OFFICIAL_DISCOVER_START
         ? discoverPath({ order: 'newest', date }, { puzzleDate: date, editionNumber: page.nextCursor })
         : '/daily/editions?afterEdition=' + page.nextCursor + '&cursorDate=' + encodeURIComponent(date);
@@ -73,7 +73,8 @@ async function readSelector(date: string, options: Options & { signal: AbortSign
         if (entry.kind === 'sealed-primary') choices.push({ kind: 'main', puzzleId: entry.puzzleId,
           puzzleNumber: entry.puzzleNumber, title: MAIN_LINEUP_TITLE,
           href: originalPrimaryReplayPath(date, entry.puzzleId) });
-        else if (entry.kind === 'official-secondary') choices.push(named(entry));
+        else if (entry.kind === 'official-secondary'
+          && getOfficialDailyEditionPlayMode(entry, options.environment) !== 'unavailable') choices.push(named(entry));
       }
     }
     return { puzzleDate: date, choices,

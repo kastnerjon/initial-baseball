@@ -121,6 +121,17 @@ describe('official Daily competitive POST', () => {
     expect((await post('resolve', { progressionToken: 'signed-bootstrap', giveUp: true }, cookie)).status).toBe(404);
   });
 
+  it('can pause new starts in Preview while keeping an existing attempt', async () => {
+    const credential = createOfficialDailyAttemptBrowserCredential(SECRET);
+    const cookie = credential.issue(ID, ORIGIN).setCookie.split(';')[0]!;
+    vi.stubEnv('OFFICIAL_DAILY_COMPETITIVE_NEW_STARTS_ENABLED', 'false');
+    const denied = await post('bootstrap', DATE);
+    expect(denied.status).toBe(404);
+    expect(denied.headers.get('set-cookie')).toBeNull();
+    expect((await post('bootstrap', DATE, cookie)).status).toBe(200);
+    expect(vi.mocked(createServerOfficialDailyCompetitiveGame).mock.lastCall?.[3]).toBe('existing');
+  });
+
   it('confirms an edition-bound cookie before reserving, then uses existing-only ownership for actions', async () => {
     const first = await post('bootstrap', DATE);
     expect(first.status).toBe(428);

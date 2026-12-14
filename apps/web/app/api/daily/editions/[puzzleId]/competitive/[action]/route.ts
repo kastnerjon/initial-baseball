@@ -50,11 +50,11 @@ export async function POST(request: Request, context: Context) {
     const { active, legacy } = readOfficialDailyCompetitiveSigningKeys();
     const credentials = createOfficialDailyAttemptBrowserCredential(active, legacy);
     // Closing new starts must not strand signed in-progress games or scorecards.
-    // Preview QA keeps existing behavior; production first-start admission
-    // requires a separate exact-true switch even while scored reads remain on.
-    const newStartsAllowed = process.env.VERCEL_ENV === 'preview' ||
-      (process.env.VERCEL_ENV === 'production' &&
-        process.env.OFFICIAL_DAILY_COMPETITIVE_NEW_STARTS_ENABLED === 'true');
+    // Preview defaults to open first starts so existing QA deployments keep working.
+    const newStartsSetting = process.env.OFFICIAL_DAILY_COMPETITIVE_NEW_STARTS_ENABLED;
+    const newStartsAllowed = process.env.VERCEL_ENV === 'preview'
+      ? newStartsSetting !== 'false'
+      : process.env.VERCEL_ENV === 'production' && newStartsSetting === 'true';
     const identity = credentials.inspect(request.headers.get('cookie'), puzzleId, request.url);
     if (identity.kind === 'absent' && action === 'bootstrap') {
       // Wait for the browser to return the cookie before allocating its first attempt.

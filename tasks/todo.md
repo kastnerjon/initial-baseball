@@ -16,6 +16,10 @@
 - Start with themed Daily create, roster edits, schedule and issuance on the private production ticket workflow. Verify that approving a schedule does not issue it. Require separate approval for issuance and preserve the Pacific-date and revision guards.
 - After a real named Daily completes live acceptance, bring private Custom Lineups into the same conversation flow using their ownership and publication rules. An issued lineup remains immutable.
 
+## Pre-release named lineup edits
+
+- Allow an approved roster revision until the named lineup first becomes publicly playable. The current issuer freezes the reviewed roster before that date, so a pre-issued lineup cannot yet be swapped. Design the schedule and publication transition around the Pacific date and the latest approved revision. Keep the original public identity, clues and scores immutable once the lineup becomes playable. Cover a late approved swap, a stale approval, simultaneous edit and release, and Discover replay.
+
 ## Scheduled primary edits from ChatOps
 
 - Extend the existing reviewed primary batch to commit an approved future prepared-lineup revision. Keep the roster and its archive copy atomic, with compare-and-set against the reviewed editorial revision and the existing Pacific date fence.

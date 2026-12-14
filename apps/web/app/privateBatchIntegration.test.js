@@ -309,7 +309,7 @@ it.skipIf(!process.env.DAILY_TEST_PGLITE_ROOT)(
     }
 
     try {
-      await pg.exec('create role anon; create role authenticated; create role service_role');
+      await pg.exec('create role anon; create role authenticated; create role service_role bypassrls');
       await apply('20261105221000_create_official_daily_publications.sql');
       await apply('20261105233000_create_official_daily_editorial_drafts.sql');
       for (const edition of [2, 3, 4, 5, 6]) {
@@ -324,7 +324,9 @@ it.skipIf(!process.env.DAILY_TEST_PGLITE_ROOT)(
 
       await apply('20261115192342_guard_official_daily_editorial_future_date.sql');
       await apply('20261214090000_stage_official_daily_competition_mode.sql');
+      await pg.exec('set role service_role');
       expect(await issue(2, { version: 1 })).toEqual({ status: 'created', puzzle_id: puzzleId(2) });
+      await pg.exec('reset role');
       const permissions = await pg.query(`select
         has_function_privilege(role, 'public.issue_official_daily_editorial_draft_v2(uuid,integer,jsonb)', 'EXECUTE') as allowed
         from unnest(array['anon', 'authenticated', 'service_role']) as roles(role)`);
@@ -346,10 +348,12 @@ it.skipIf(!process.env.DAILY_TEST_PGLITE_ROOT)(
         .toEqual({ status: 'conflict', puzzle_id: null });
       expect(await issue(6)).toEqual({ status: 'conflict', puzzle_id: null });
 
+      await pg.exec('set role service_role');
       expect(await issue(2)).toEqual({ status: 'existing', puzzle_id: puzzleId(2) });
       expect(await issue(3)).toEqual({ status: 'created', puzzle_id: puzzleId(3) });
       expect(await issue(3)).toEqual({ status: 'existing', puzzle_id: puzzleId(3) });
       expect(await issue(4)).toEqual({ status: 'created', puzzle_id: puzzleId(4) });
+      await pg.exec('reset role');
       await expect(pg.query(`update public.official_daily_publications set competition_mode = 'invalid'
         where puzzle_id = $1`, [puzzleId(2)])).rejects.toMatchObject({ code: '23514' });
       const publications = await pg.query(`select puzzle_id, competition_mode, clue_snapshot
