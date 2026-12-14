@@ -14,7 +14,7 @@ import { getCanonicalDailyPlayer } from './canonicalDailyPlayerLookup';
 import {
   createOfficialDailyEditorialDraft, findOfficialDailyEditorialDraftForRecovery, OfficialDailyDraftError,
   parseOfficialDailyDraftInput, readOfficialDailyEditorialDraftPreview,
-  scheduleOfficialDailyEditorialDraft,
+  replaceOfficialDailyEditorialDraftRoster, scheduleOfficialDailyEditorialDraft,
 } from './serverOfficialDailyEditorialDrafts';
 
 const NOW = new Date('2026-11-05T20:00:00Z');
@@ -34,7 +34,7 @@ const saved = {
 function fakeDb(row: Record<string, unknown> | null = saved) {
   const read = { eq: vi.fn().mockReturnThis(), maybeSingle: vi.fn(async () => ({ data: row, error: null as { message: string } | null })) };
   const write = { select: vi.fn().mockReturnThis(), single: vi.fn(async () => ({ data: row, error: null })) };
-  const updateQuery = { eq: vi.fn().mockReturnThis(), select: vi.fn().mockReturnThis(),
+  const updateQuery = { eq: vi.fn().mockReturnThis(), gt: vi.fn().mockReturnThis(), select: vi.fn().mockReturnThis(),
     maybeSingle: vi.fn(async () => ({ data: row === null ? null : { ...row, status: 'scheduled', revision: 1 }, error: null })) };
   const from = vi.fn(() => ({
     insert: vi.fn(() => write), select: vi.fn(() => read),
@@ -127,6 +127,29 @@ describe('official Daily editorial drafts', () => {
     expect(await scheduleOfficialDailyEditorialDraft(db.client, ID, 0, 'editor', NOW))
       .toEqual({ status: 'existing', occurrenceId: ID, revision: 1 });
     expect(prepareServerOfficialDailyPublication).not.toHaveBeenCalled();
+    expect(db.updateQuery.select).not.toHaveBeenCalled();
+  });
+
+  it('returns an unchanged scheduled revision to draft using its status and revision', async () => {
+    const db = fakeDb({ ...saved, status: 'scheduled', revision: 1 });
+    db.updateQuery.maybeSingle.mockResolvedValueOnce({
+      data: { ...saved, revision: 2 }, error: null,
+    });
+
+    await expect(replaceOfficialDailyEditorialDraftRoster(
+      db.client, ID, 1, players, 'editor', NOW, () => NOW, 'scheduled',
+    )).resolves.toEqual({ status: 'updated', occurrenceId: ID, revision: 2 });
+    expect(db.updateQuery.eq).toHaveBeenCalledWith('status', 'scheduled');
+    expect(db.updateQuery.eq).toHaveBeenCalledWith('revision', 1);
+    expect(db.updateQuery.gt).toHaveBeenCalledWith('puzzle_date', '2026-11-05');
+  });
+
+  it('leaves an unchanged unscheduled draft at its current revision', async () => {
+    const db = fakeDb();
+
+    await expect(replaceOfficialDailyEditorialDraftRoster(
+      db.client, ID, 0, players, 'editor', NOW, () => NOW,
+    )).resolves.toEqual({ status: 'existing', occurrenceId: ID, revision: 0 });
     expect(db.updateQuery.select).not.toHaveBeenCalled();
   });
 
