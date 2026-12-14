@@ -11,10 +11,12 @@ import {
 import { parseCustomLineupTitle, POINTS_V4_DAILY_RULESET_VERSION } from '@initial-baseball/shared';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+import type { OfficialDailyCompetitionMode } from './officialDailyCompetitionMode';
 import { getPacificDailyDateString } from './getPacificDailyDateString';
 
 const TABLE = 'official_daily_publications';
 const COLUMNS = 'puzzle_id,puzzle_date,puzzle_number,edition_key,edition_number,title,schema_version,ruleset_version,clue_snapshot';
+const COMPETITION_COLUMNS = `${COLUMNS},competition_mode` as const;
 const PUZZLE_PREFIX = 'daily-ed-v1-';
 
 export type PrivateOfficialDailyPublication = Readonly<{
@@ -26,6 +28,7 @@ export type PrivateOfficialDailyPublication = Readonly<{
   title: string;
   rulesetVersion: typeof POINTS_V4_DAILY_RULESET_VERSION;
   clueSnapshot: PermanentDailyIssuedClueSnapshot;
+  competitionMode?: OfficialDailyCompetitionMode;
 }>;
 
 /**
@@ -38,19 +41,20 @@ export async function readPrivateOfficialDailyPublication(
   client: SupabaseClient,
   puzzleId: string,
   releasedAsOf?: Date,
+  includeCompetitionMode = false,
 ): Promise<PrivateOfficialDailyPublication | null> {
   if (typeof puzzleId !== 'string' || !puzzleId.startsWith(PUZZLE_PREFIX)
       || !isOfficialDailyOccurrenceId(puzzleId.slice(PUZZLE_PREFIX.length))) return null;
 
   try {
     const latestDate = releasedAsOf === undefined ? undefined : getPacificDailyDateString(releasedAsOf);
-    let query = client.from(TABLE).select(COLUMNS).eq('puzzle_id', puzzleId);
+    let query = client.from(TABLE).select<string, Record<string, unknown>>(includeCompetitionMode ? COMPETITION_COLUMNS : COLUMNS).eq('puzzle_id', puzzleId);
     if (latestDate !== undefined) query = query.lte('puzzle_date', latestDate);
     const { data, error } = await query.maybeSingle();
     if (error !== null) throw new Error('Read failed.');
     if (data === null) return null;
 
-    const row = data as Record<string, unknown>;
+    const row = data;
     const date = row.puzzle_date;
     if (row.puzzle_id !== puzzleId || typeof date !== 'string') {
       throw new Error('Invalid identity.');
@@ -69,6 +73,10 @@ export async function readPrivateOfficialDailyPublication(
     const parsedTitle = parseCustomLineupTitle(title);
     if (!parsedTitle.ok || parsedTitle.title !== title) throw new Error('Invalid title.');
 
+    const mode = row.competition_mode;
+    if (includeCompetitionMode && mode !== 'ranked' && mode !== 'legacy-practice') {
+      throw new Error('Invalid competition mode.');
+    }
     const clueSnapshot = clonePermanentDailyIssuedClueSnapshot(
       row.clue_snapshot as PermanentDailyIssuedClueSnapshot,
     );
@@ -81,6 +89,7 @@ export async function readPrivateOfficialDailyPublication(
       title,
       rulesetVersion: POINTS_V4_DAILY_RULESET_VERSION,
       clueSnapshot,
+      ...(includeCompetitionMode && (mode === 'ranked' || mode === 'legacy-practice') ? { competitionMode: mode } : {}),
     };
   } catch {
     // Never expose PostgREST details, future canonical IDs, or unrevealed hints.

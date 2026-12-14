@@ -5,8 +5,9 @@ import { createOfficialDailyAttemptReservationService } from './officialDailyAtt
 import { createSupabaseOfficialDailyAttemptReservationStore } from './supabaseOfficialDailyAttemptReservationStore';
 import { createSupabaseDailyNineLeaderboardRepository } from './supabaseDailyNineLeaderboardRepository';
 import { formatLeaderboard, type DailyNineLeaderboardView, type LeaderboardIdentity } from './dailyNineLeaderboardService';
+import { isIssuanceBoundCompetitionEnabled } from './officialDailyCompetitionMode';
 import { createServerSupabaseClient } from './serverSupabaseClient';
-import { readReleasedOfficialDailyTitle } from './serverOfficialDailyEditionCatalog';
+import { readReleasedOfficialDailyEdition, readReleasedOfficialDailyTitle } from './serverOfficialDailyEditionCatalog';
 
 type Request = { puzzleId: string; puzzleDate: string; browserKey: string }
   & ({ kind: 'read' } | { kind: 'submit'; displayName: unknown });
@@ -21,7 +22,10 @@ export async function readOrNameOfficialDailyLeaderboard(request: Request): Prom
   const { puzzleId, puzzleDate, browserKey } = request;
   const db = createServerSupabaseClient();
   const now = new Date();
-  if (await readReleasedOfficialDailyTitle(db, puzzleId, puzzleDate, now) === null) {
+  const eligible = isIssuanceBoundCompetitionEnabled()
+    ? (await readReleasedOfficialDailyEdition(db, puzzleId, puzzleDate, now))?.competitionMode === 'ranked'
+    : await readReleasedOfficialDailyTitle(db, puzzleId, puzzleDate, now) !== null;
+  if (!eligible) {
     return { ok: false, error: 'not_eligible' };
   }
   const identity: LeaderboardIdentity = {

@@ -109,5 +109,42 @@ export async function testPreparedPrimary({q,session}) {
   assert.deepEqual(inspect(),saved);
   assert.equal(service("select revision from public.daily_editorial_puzzles where puzzle_date='"+date+"'"),'1');
   assert.equal(q("select count(*) from public.original_primary_snapshots where puzzle_date='"+date+"'"),'0');
+  // Revision approval is valid only for the exact still-current scheduled row.
+  const lease=q('select gen_random_uuid()');
+  const batch=q('select gen_random_uuid()');
+  const expectedRevision=1;
+  const selections=roster.map(selection=>({...selection,source:'manual'}));
+  const revised={
+    id:'daily-'+date+'-v1', puzzle_date:date, puzzle_number:number, status:'scheduled',
+    revision:2, selections, updated_at:new Date().toISOString(), updated_by:'chatops:assistant',
+    prepared_snapshot:snapshot(2),
+  };
+  const request={puzzleDate:date,expectedRevision,schedule:true,canonicalPlayerIds:roster.map(s=>s.canonicalPlayerId)};
+  const reviewed={puzzleDate:date,puzzleNumber:number,recordId:revised.id,expectedRevision,selections,
+    preparedDigest:'a'.repeat(64)};
+  q("insert into private.daily_batch_items(batch,position,kind,requested,reviewed,lease,lease_until) values ('"
+    +batch+"',1,'primary',"+json(request)+","+json(reviewed)+",'"+lease+"',clock_timestamp()+interval '2 minutes')");
+  const finish=value=>"select public.finish_primary_daily_revision('"+lease+"',"+json(value)+")";
+  assert.equal(service(finish(revised)),'f');
+  q("select private.approve_primary_daily_schedule('"+batch+"',private.daily_batch_report('"+batch+"')->>'reviewDigest')");
+  deny(finish({...revised,revision:3}),'Primary revision approval mismatch');
+  deny(finish({...revised,prepared_snapshot:null}),'Primary revision approval mismatch');
+  deny(finish({...revised,selections:changed}),'Primary revision approval mismatch');
+  assert.equal(inspect().editorialRevision,1);
+  assert.equal(service(finish(revised)),'t');
+  assert.deepEqual(inspect().clueSnapshot,snapshot(2).clueSnapshot);
+  assert.equal(inspect().editorialRevision,2);
+  assert.equal(q("select primary_record_id from private.daily_batch_items where batch='"+batch+"'"),revised.id);
+  assert.equal(service(finish(revised)),'f');
+  assert.equal(q("select has_function_privilege('anon','public.finish_primary_daily_revision(uuid,jsonb)','execute')"
+    +" or has_function_privilege('authenticated','public.finish_primary_daily_revision(uuid,jsonb)','execute')"),'f');
+  const staleLease=q('select gen_random_uuid()');
+  const staleBatch=q('select gen_random_uuid()');
+  q("insert into private.daily_batch_items(batch,position,kind,requested,reviewed,lease,lease_until) values ('"
+    +staleBatch+"',1,'primary',"+json(request)+","+json(reviewed)+",'"+staleLease+"',clock_timestamp()+interval '2 minutes')");
+  q("select private.approve_primary_daily_schedule('"+staleBatch+"',private.daily_batch_report('"+staleBatch+"')->>'reviewDigest')");
+  deny(finish(revised).replace(lease,staleLease),'Scheduled primary revision changed');
+  assert.equal(inspect().editorialRevision,2);
+  assert.equal(q("select primary_record_id from private.daily_batch_items where batch='"+staleBatch+"'"),'');
   console.log('Prepared primary native proof PASS: ACL, policy, exact revision/roster, old writers, no release receipt, zero-write cutovers and deferred boundary.');
 }

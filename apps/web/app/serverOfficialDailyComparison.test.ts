@@ -3,16 +3,18 @@ import { createOfficialDailyAttemptBrowserCredential } from './customNineAttempt
 
 vi.mock('server-only', () => ({}));
 const mocks = vi.hoisted(() => ({
-  title: vi.fn(), store: vi.fn(), insertOrRead: vi.fn(), rpc: vi.fn(),
+  title: vi.fn(), edition: vi.fn(), store: vi.fn(), insertOrRead: vi.fn(), rpc: vi.fn(),
   visible: vi.fn(),
 }));
 vi.mock('./serverSupabaseClient', () => ({
   createServerSupabaseClient: () => ({ rpc: mocks.rpc }),
   ServerSupabaseConfigurationError: class extends Error {},
 }));
-vi.mock('./serverOfficialDailyEditionCatalog', () => ({ readReleasedOfficialDailyTitle: mocks.title }));
+vi.mock('./serverOfficialDailyEditionCatalog', () => ({
+  readReleasedOfficialDailyTitle: mocks.title, readReleasedOfficialDailyEdition: mocks.edition,
+}));
 vi.mock('./supabaseOfficialDailyAttemptReservationStore', () => ({ createSupabaseOfficialDailyAttemptReservationStore: mocks.store }));
-vi.mock('./serverOfficialDailyEditionChoice', () => ({ isOfficialDailyEditionCompetitiveVisible: mocks.visible }));
+vi.mock('./serverOfficialDailyEditionChoice', () => ({ isOfficialDailyCompetitiveRequestEnabled: mocks.visible }));
 vi.mock('./officialDailyCompetitiveSigningKeys', () => ({
   readOfficialDailyCompetitiveSigningKeys: () => ({ active: 'synthetic-test-secret-12345678901234567890', legacy: [] }),
 }));
@@ -42,6 +44,20 @@ describe('official Daily comparison authority', () => {
       ...candidate, attemptId: candidate.puzzleId === A ? attemptA : attemptB,
     }));
     mocks.rpc.mockResolvedValue({ data: [], error: null });
+  });
+
+  it('requires stored ranked eligibility before reading results after cutover', async () => {
+    vi.stubEnv('OFFICIAL_DAILY_ISSUANCE_BOUND_COMPETITION_ENABLED', 'true');
+    try {
+      mocks.edition.mockResolvedValueOnce({ competitionMode: 'legacy-practice' });
+      expect((await read(A, 'completed', cookie(A))).status).not.toBe(200);
+      expect(mocks.store).not.toHaveBeenCalled();
+      mocks.edition.mockResolvedValueOnce({ competitionMode: 'ranked' });
+      expect((await read(A, 'completed', cookie(A))).status).toBe(200);
+      expect(mocks.title).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 
   it('uses exact same-date sibling cohorts and the correct self-exclusion namespace', async () => {

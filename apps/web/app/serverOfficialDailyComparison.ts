@@ -4,8 +4,9 @@ import { DAILY_NINE_COMPARISON_API_SCHEMA_VERSION, POINTS_V4_DAILY_RULESET_VERSI
 import { createOfficialDailyAttemptReservationService } from './officialDailyAttemptReservation';
 import { createSupabaseOfficialDailyAttemptReservationStore } from './supabaseOfficialDailyAttemptReservationStore';
 import { createSupabaseDailyNineComparisonRepository } from './supabaseDailyNineComparisonRepository';
+import { isIssuanceBoundCompetitionEnabled } from './officialDailyCompetitionMode';
 import { createServerSupabaseClient } from './serverSupabaseClient';
-import { readReleasedOfficialDailyTitle } from './serverOfficialDailyEditionCatalog';
+import { readReleasedOfficialDailyEdition, readReleasedOfficialDailyTitle } from './serverOfficialDailyEditionCatalog';
 import { DailyNineComparisonRequestError } from './dailyNineComparisonReadService';
 
 type Request = {
@@ -20,7 +21,10 @@ export async function readOfficialDailyComparison(request: Request) {
   const { puzzleId, puzzleDate, browserKey } = request;
   const db = createServerSupabaseClient();
   const now = new Date();
-  if (await readReleasedOfficialDailyTitle(db, puzzleId, puzzleDate, now) === null) {
+  const eligible = isIssuanceBoundCompetitionEnabled()
+    ? (await readReleasedOfficialDailyEdition(db, puzzleId, puzzleDate, now))?.competitionMode === 'ranked'
+    : await readReleasedOfficialDailyTitle(db, puzzleId, puzzleDate, now) !== null;
+  if (!eligible) {
     throw new DailyNineComparisonRequestError('invalid_puzzle', 'Official Daily unavailable.');
   }
   const rulesetVersion = POINTS_V4_DAILY_RULESET_VERSION;

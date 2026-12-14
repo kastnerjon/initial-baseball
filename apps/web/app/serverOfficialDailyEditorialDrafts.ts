@@ -355,11 +355,13 @@ export async function findOfficialDailyEditorialDraftForRecovery(
   }
 }
 
-/** Atomically replace the ordered roster of a future unscheduled draft. */
+/** Edit a future roster or title. A reviewed scheduled revision returns to draft. */
 export async function replaceOfficialDailyEditorialDraftRoster(
   client: SupabaseClient, occurrenceId: string, expectedRevision: number,
   canonicalPlayerIds: unknown, actorId: string, now: Date = new Date(),
   writeClock: () => Date = () => new Date(),
+  expectedStatus: 'draft' | 'scheduled' = 'draft',
+  replacementTitle?: string,
 ) {
   if (typeof occurrenceId !== 'string' || !UUID.test(occurrenceId)
       || !Number.isSafeInteger(expectedRevision) || expectedRevision < 0 || expectedRevision >= 2147483647
@@ -369,26 +371,27 @@ export async function replaceOfficialDailyEditorialDraftRoster(
     if (found.error !== null) unavailable();
     if (found.data === null) throw new OfficialDailyDraftError('conflict');
     const draft = readDraft(found.data);
-    if (draft.occurrence_id !== occurrenceId || draft.status !== 'draft'
+    if (draft.occurrence_id !== occurrenceId || draft.status !== expectedStatus
         || draft.revision !== expectedRevision || draft.puzzle_date <= getPacificDailyDateString(now)) {
       throw new OfficialDailyDraftError('conflict');
     }
     const parsed = parseOfficialDailyDraftInput({ puzzleDate: draft.puzzle_date, editionKey: draft.edition_key,
-      editionNumber: draft.edition_number, title: draft.title, canonicalPlayerIds }, now);
-    if (isDeepStrictEqual(draft.selections, parsed.selections)) {
+      editionNumber: draft.edition_number, title: replacementTitle ?? draft.title, canonicalPlayerIds }, now);
+    if (draft.title === parsed.title && isDeepStrictEqual(draft.selections, parsed.selections)) {
       return { status: 'existing' as const, occurrenceId, revision: expectedRevision };
     }
     try {
       prepareServerOfficialDailyPublication({ occurrenceId, editionKey: draft.edition_key,
-        editionNumber: draft.edition_number, title: draft.title,
+        editionNumber: draft.edition_number, title: parsed.title,
         editorial: { puzzleDate: draft.puzzle_date, puzzleNumber: draft.puzzle_number,
           status: 'scheduled', selections: parsed.selections } });
     } catch { invalid(); }
     const writeTime = writeClock();
     if (!Number.isFinite(writeTime.getTime())) unavailable();
-    const updated = await client.from(TABLE).update({ selections: parsed.selections,
+    const updated = await client.from(TABLE).update({ ...(expectedStatus === 'scheduled' ? { status: 'draft' } : {}),
+      ...(replacementTitle === undefined ? {} : { title: parsed.title }), selections: parsed.selections,
       revision: expectedRevision + 1, updated_by: actorId, updated_at: now.toISOString() })
-      .eq('occurrence_id', occurrenceId).eq('status', 'draft').eq('revision', expectedRevision)
+      .eq('occurrence_id', occurrenceId).eq('status', expectedStatus).eq('revision', expectedRevision)
       .gt('puzzle_date', getPacificDailyDateString(writeTime)).select(COLUMNS).maybeSingle();
     if (updated.error !== null) unavailable();
     if (updated.data === null) throw new OfficialDailyDraftError('conflict');
@@ -396,7 +399,7 @@ export async function replaceOfficialDailyEditorialDraftRoster(
     if (saved.occurrence_id !== occurrenceId || saved.status !== 'draft'
         || saved.revision !== expectedRevision + 1 || saved.puzzle_date !== draft.puzzle_date
         || saved.puzzle_number !== draft.puzzle_number || saved.edition_key !== draft.edition_key
-        || saved.edition_number !== draft.edition_number || saved.title !== draft.title
+        || saved.edition_number !== draft.edition_number || saved.title !== parsed.title
         || saved.created_by !== draft.created_by || !isDeepStrictEqual(saved.selections, parsed.selections)) unavailable();
     return { status: 'updated' as const, occurrenceId, revision: saved.revision };
   } catch (error) {
