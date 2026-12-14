@@ -1,3 +1,4 @@
+import type { OfficialDailyCompetitionMode } from './officialDailyCompetitionMode';
 import 'server-only';
 import {
   getDailyPuzzleNumber, isOfficialDailyOccurrenceId, validateIssuedDailyCalendarDate,
@@ -26,7 +27,7 @@ export type UnifiedArchiveEntry =
   | Readonly<{ kind: 'sealed-primary'; puzzleDate: string; puzzleNumber: number;
       editionNumber: 1; title: 'Puzzle 1'; puzzleId: string }>
   | Readonly<{ kind: 'official-secondary'; puzzleDate: string; puzzleNumber: number;
-      editionNumber: number; title: string; puzzleId: string }>;
+      editionNumber: number; title: string; puzzleId: string; competitionMode?: OfficialDailyCompetitionMode }>;
 export type UnifiedArchivePage = Readonly<{
   dates: readonly Readonly<{ puzzleDate: string; editions: readonly UnifiedArchiveEntry[] }>[];
   nextCursor: UnifiedArchiveCursor | null;
@@ -133,7 +134,8 @@ export async function mergePrivateOfficialDailyArchive(
         if (edition.puzzleDate !== group.puzzleDate) throw new UnifiedDailyArchiveError('unavailable');
         entries.push({ kind: 'official-secondary', puzzleDate: edition.puzzleDate,
           puzzleNumber: edition.puzzleNumber, editionNumber: edition.editionNumber,
-          title: edition.title, puzzleId: edition.puzzleId });
+          title: edition.title, puzzleId: edition.puzzleId,
+          ...(edition.competitionMode === undefined ? {} : { competitionMode: edition.competitionMode }) });
       }
     }
     if (entries.length > limit * 2) throw new UnifiedDailyArchiveError('unavailable');

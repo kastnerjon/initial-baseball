@@ -2,10 +2,12 @@ import React, { type JSX } from 'react';
 import { datedMainPath } from '../officialMainNavigation';
 import { originalPrimaryReplayPath } from '../originalPrimaryReplayIdentity';
 import type { UnifiedArchivePage } from '../unifiedOfficialDailyArchiveMerge';
+import type { OfficialDailyCatalogEdition } from '../serverOfficialDailyEditionCatalog';
 import type { OfficialDailyEditionChoicePage } from '../serverOfficialDailyEditionChoice';
 import { discoverPath, MAIN_LINEUP_TITLE, type DiscoverFilter } from '../officialDiscoverQuery';
 
 import { OfficialDiscoverRows, type OfficialDiscoverRow } from './OfficialDiscoverRows';
+type EditionEligibility = Pick<OfficialDailyCatalogEdition, 'puzzleId' | 'competitionMode'>;
 function editionPath(id: string, date: string) {
   return `/daily/editions/${encodeURIComponent(id)}?date=${encodeURIComponent(date)}`;
 }
@@ -16,7 +18,7 @@ export function UnifiedOfficialDailyArchiveSection({ page, practiceAvailable, co
 }: {
   page: UnifiedArchivePage;
   practiceAvailable: boolean;
-  competitiveAvailable: boolean | ((puzzleId: string) => boolean);
+  competitiveAvailable: boolean | ((edition: EditionEligibility) => 'ranked' | 'practice' | 'unavailable');
   today?: string | null;
   current?: OfficialDailyEditionChoicePage | null;
   officialUnavailable?: boolean;
@@ -24,19 +26,27 @@ export function UnifiedOfficialDailyArchiveSection({ page, practiceAvailable, co
   discoverFilter?: DiscoverFilter;
 }): JSX.Element {
   const rows: OfficialDiscoverRow[] = [];
-  const editionStatus = (puzzleId: string) =>
-    (typeof competitiveAvailable === 'function' ? competitiveAvailable(puzzleId) : competitiveAvailable)
-      ? 'Scored play' : 'Practice · no competitive score';
+  const editionStatus = (edition: EditionEligibility) => {
+    const mode = typeof competitiveAvailable === 'function' ? competitiveAvailable(edition)
+      : competitiveAvailable ? 'ranked' : 'practice';
+    if (mode === 'unavailable') return null;
+    return mode === 'ranked' ? 'Scored play' : 'Practice · no competitive score';
+  };
+  let unavailable = false;
   if (today !== null) {
     rows.push({ date: today, title: MAIN_LINEUP_TITLE, href: datedMainPath(today), status: 'Play / resume' });
     if (practiceAvailable && current?.puzzleDate === today) {
-      for (const edition of current.editions) rows.push({
-        date: today, title: edition.title, href: editionPath(edition.puzzleId, today), status: editionStatus(edition.puzzleId),
-        identity: { puzzleId: edition.puzzleId, puzzleDate: today, puzzleNumber: edition.puzzleNumber },
-      });
+      for (const edition of current.editions) {
+        const status = editionStatus(edition);
+        if (status === null) {
+          unavailable = true;
+          continue;
+        }
+        rows.push({ date: today, title: edition.title, href: editionPath(edition.puzzleId, today), status,
+          identity: { puzzleId: edition.puzzleId, puzzleDate: today, puzzleNumber: edition.puzzleNumber } });
+      }
     }
   }
-  let unavailable = false;
   for (const group of page.dates) {
     for (const entry of group.editions) {
       if (entry.kind === 'current-primary') {
@@ -46,8 +56,13 @@ export function UnifiedOfficialDailyArchiveSection({ page, practiceAvailable, co
           href: originalPrimaryReplayPath(entry.puzzleDate, entry.puzzleId), status: 'Play / resume',
           identity: { puzzleId: entry.puzzleId, puzzleDate: entry.puzzleDate, puzzleNumber: entry.puzzleNumber } });
       } else if (entry.kind === 'official-secondary' && practiceAvailable) {
+        const status = editionStatus(entry);
+        if (status === null) {
+          unavailable = true;
+          continue;
+        }
         rows.push({ date: entry.puzzleDate, title: entry.title,
-          href: editionPath(entry.puzzleId, entry.puzzleDate), status: editionStatus(entry.puzzleId),
+          href: editionPath(entry.puzzleId, entry.puzzleDate), status,
           identity: { puzzleId: entry.puzzleId, puzzleDate: entry.puzzleDate, puzzleNumber: entry.puzzleNumber } });
       } else { unavailable = true; }
     }

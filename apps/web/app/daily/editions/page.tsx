@@ -3,7 +3,7 @@ import { datedMainPath } from '../../officialMainNavigation';
 import { notFound } from 'next/navigation';
 import { isOfficialDailyArchiveVisible } from '../../serverOfficialDailyArchiveSection';
 import {
-  isOfficialDailyEditionChooserVisible, isOfficialDailyEditionCompetitiveForPuzzle,
+  isOfficialDailyEditionChooserVisible, getOfficialDailyEditionPlayMode,
   readCurrentOfficialDailyEditionChoice,
 } from '../../serverOfficialDailyEditionChoice';
 import type { OfficialDailyEditionChoicePage } from '../../serverOfficialDailyEditionChoice';
@@ -51,14 +51,18 @@ export default async function OfficialDailyEditionChoicePage({ searchParams }: P
             <h2>More lineups</h2>
             {page.editions.length === 0 ? <p className="library-empty">No additional lineups today. Explore past lineups below.</p> : (
               <ul className="lineup-list">
-                {page.editions.map(edition => (
-                  <li key={edition.puzzleId}>
-                    <a className="lineup-card" href={`/daily/editions/${encodeURIComponent(edition.puzzleId)}?date=${encodeURIComponent(page.puzzleDate)}`}>
-                      <span><strong>{edition.title}</strong><span className="lineup-description">{isOfficialDailyEditionCompetitiveForPuzzle(edition.puzzleId) ? 'Scored play' : 'Practice · no competitive score'}</span></span>
-                      <span className="lineup-action">Play / resume <span aria-hidden="true">→</span></span>
-                    </a>
-                  </li>
-                ))}
+                {page.editions.map(edition => {
+                  const mode = getOfficialDailyEditionPlayMode(edition);
+                  if (mode === 'unavailable') return <li key={edition.puzzleId}>{edition.title} · Temporarily unavailable</li>;
+                  return (
+                    <li key={edition.puzzleId}>
+                      <a className="lineup-card" href={`/daily/editions/${encodeURIComponent(edition.puzzleId)}?date=${encodeURIComponent(page.puzzleDate)}`}>
+                        <span><strong>{edition.title}</strong><span className="lineup-description">{mode === 'ranked' ? 'Scored play' : 'Practice · no competitive score'}</span></span>
+                        <span className="lineup-action">Play / resume <span aria-hidden="true">→</span></span>
+                      </a>
+                    </li>
+                  );
+                })}
               </ul>
             )}
             {page.nextCursor === null ? null : (

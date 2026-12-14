@@ -3,6 +3,13 @@ import { POST } from './route';
 import { createServerOfficialDailyCompetitiveGame } from '../../../../../../serverOfficialDailyCompetitiveGame';
 import { createOfficialDailyAttemptBrowserCredential } from '../../../../../../customNineAttemptBrowserCredential';
 vi.mock('server-only', () => ({}));
+const publication = vi.hoisted(() => ({ read: vi.fn(), client: vi.fn() }));
+vi.mock('../../../../../../serverOfficialDailyEditionCatalog', () => ({
+  readReleasedOfficialDailyEdition: publication.read,
+}));
+vi.mock('../../../../../../serverSupabaseClient', () => ({
+  createServerSupabaseClient: publication.client,
+}));
 vi.mock('../../../../../../serverOfficialDailyCompetitiveGame', () => ({ createServerOfficialDailyCompetitiveGame: vi.fn() }));
 
 const ID = 'daily-ed-v1-11111111-1111-4111-8111-111111111111';
@@ -194,4 +201,20 @@ describe('official Daily competitive POST', () => {
     expect((await post('bootstrap', DATE)).status).toBe(503);
     expect(createServerOfficialDailyCompetitiveGame).not.toHaveBeenCalled();
   });
+});
+
+it('admits successive stored ranked IDs and rejects practice before issuing a cookie', async () => {
+  vi.stubEnv('OFFICIAL_DAILY_ISSUANCE_BOUND_COMPETITION_ENABLED', 'true');
+  publication.client.mockReturnValue({});
+  publication.read.mockResolvedValue({ competitionMode: 'ranked' });
+  expect((await post('bootstrap', DATE, '', ID)).status).toBe(428);
+  expect((await post('bootstrap', DATE, '', SIBLING)).status).toBe(428);
+  expect(publication.read).toHaveBeenCalledWith({}, ID, DATE.date);
+  expect(publication.read).toHaveBeenCalledWith({}, SIBLING, DATE.date);
+
+  publication.read.mockResolvedValueOnce({ competitionMode: 'legacy-practice' });
+  expect((await post('bootstrap', DATE)).status).toBe(404);
+  publication.read.mockRejectedValueOnce(new Error('invalid edition metadata'));
+  expect((await post('bootstrap', DATE)).status).toBe(503);
+  expect(createServerOfficialDailyCompetitiveGame).not.toHaveBeenCalled();
 });

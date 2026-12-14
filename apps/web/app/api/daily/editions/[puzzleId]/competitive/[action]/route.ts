@@ -1,16 +1,19 @@
+import { isIssuanceBoundCompetitionEnabled } from '../../../../../../officialDailyCompetitionMode';
+import { readReleasedOfficialDailyEdition } from '../../../../../../serverOfficialDailyEditionCatalog';
+import { createServerSupabaseClient } from '../../../../../../serverSupabaseClient';
 import { validateIssuedDailyCalendarDate } from '@initial-baseball/daily/official-edition-identity';
 import { createOfficialDailyAttemptBrowserCredential, isOfficialDailyBrowserPuzzleId } from '../../../../../../customNineAttemptBrowserCredential';
 import { parseBody, readBoundedJson, respond } from '../../../../../../officialDailyEditionRequest';
 import { createServerOfficialDailyCompetitiveGame } from '../../../../../../serverOfficialDailyCompetitiveGame';
 import { readOfficialDailyCompetitiveSigningKeys } from '../../../../../../officialDailyCompetitiveSigningKeys';
-import { isOfficialDailyEditionCompetitiveForPuzzle } from '../../../../../../serverOfficialDailyEditionChoice';
+import { isOfficialDailyCompetitiveRequestEnabled } from '../../../../../../serverOfficialDailyEditionChoice';
 
 export const dynamic = 'force-dynamic';
 type Context = { params: Promise<{ puzzleId: string; action: string }> };
 
 export async function POST(request: Request, context: Context) {
   const { puzzleId, action } = await context.params;
-  if (!isOfficialDailyEditionCompetitiveForPuzzle(puzzleId)) {
+  if (!isOfficialDailyCompetitiveRequestEnabled(puzzleId)) {
     return respond({ error: 'not_found' }, 404);
   }
   if (!isOfficialDailyBrowserPuzzleId(puzzleId) ||
@@ -40,6 +43,10 @@ export async function POST(request: Request, context: Context) {
   } catch { return respond({ error: 'invalid_request' }, 400); }
 
   try {
+    if (isIssuanceBoundCompetitionEnabled()) {
+      const edition = await readReleasedOfficialDailyEdition(createServerSupabaseClient(), puzzleId, date);
+      if (edition?.competitionMode !== 'ranked') return respond({ error: 'not_found' }, 404);
+    }
     const { active, legacy } = readOfficialDailyCompetitiveSigningKeys();
     const credentials = createOfficialDailyAttemptBrowserCredential(active, legacy);
     // Closing new starts must not strand signed in-progress games or scorecards.

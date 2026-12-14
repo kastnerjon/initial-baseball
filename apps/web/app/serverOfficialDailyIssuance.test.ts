@@ -105,7 +105,7 @@ describe('private atomic secondary Daily issuance', () => {
       p_occurrence_id: occurrenceId, p_expected_revision: 1,
       p_clue_snapshot: snapshot,
     });
-    expect(readPrivateOfficialDailyPublication).toHaveBeenCalledWith(db.client, puzzleId);
+    expect(readPrivateOfficialDailyPublication).toHaveBeenCalledWith(db.client, puzzleId, undefined, false);
   });
 
   it('retries an issued draft using frozen clues without rematerialization', async () => {
@@ -185,4 +185,28 @@ describe('private atomic secondary Daily issuance', () => {
       expect((error as OfficialDailyIssueError).kind).toBe('unavailable');
     }
   });
+});
+
+it('issues through the ranked RPC and verifies its frozen eligibility after cutover', async () => {
+  const db = database();
+  vi.stubEnv('VERCEL_ENV', 'production');
+  for (const flag of [
+    'OFFICIAL_DAILY_ISSUANCE_BOUND_COMPETITION_ENABLED',
+    'OFFICIAL_DAILY_EDITION_PRACTICE_UI_ENABLED',
+    'OFFICIAL_DAILY_EDITION_HTTP_ENABLED',
+    'OFFICIAL_DAILY_EDITION_PRIVATE_RUNTIME_ENABLED',
+    'OFFICIAL_DAILY_EDITION_COMPETITIVE_HTTP_ENABLED',
+    'OFFICIAL_DAILY_COMPETITIVE_PRODUCTION_ENABLED',
+    'OFFICIAL_DAILY_COMPETITIVE_NEW_STARTS_ENABLED',
+  ]) vi.stubEnv(flag, 'true');
+  vi.stubEnv('OFFICIAL_DAILY_COMPETITIVE_PRODUCTION_PUZZLE_IDS', '');
+  vi.stubEnv('DAILY_NINE_COMPARISON_READS_DISABLED', 'false');
+
+  vi.mocked(readPrivateOfficialDailyPublication).mockResolvedValueOnce({ ...frozen, competitionMode: 'ranked' });
+  await expect(issuePrivateOfficialDaily(db.client, occurrenceId, 1)).resolves.toEqual({ status: 'created', puzzleId });
+  expect(db.rpc).toHaveBeenCalledWith('issue_official_daily_editorial_draft_v2', expect.objectContaining({
+    p_occurrence_id: occurrenceId, p_expected_revision: 1,
+  }));
+  vi.mocked(readPrivateOfficialDailyPublication).mockResolvedValueOnce({ ...frozen, competitionMode: 'legacy-practice' });
+  await expect(issuePrivateOfficialDaily(db.client, occurrenceId, 1)).rejects.toMatchObject({ kind: 'unavailable' });
 });

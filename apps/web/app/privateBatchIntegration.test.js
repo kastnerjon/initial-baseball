@@ -330,10 +330,16 @@ it.skipIf(!process.env.DAILY_TEST_PGLITE_ROOT)(
         from unnest(array['anon', 'authenticated', 'service_role']) as roles(role)`);
       expect(permissions.rows.map(({ allowed }) => allowed)).toEqual([false, false, false]);
 
-      // Rehearse the constraint against the real v1 and v2 SQL in this disposable database.
+      const activate = '20261214090100_activate_official_daily_competition_mode.sql';
+      await expect(apply(activate)).rejects.toMatchObject({ code: '23502' });
+      await pg.exec('rollback');
       await pg.query(`update public.official_daily_publications set competition_mode = 'legacy-practice'
         where puzzle_id = $1`, [puzzleId(2)]);
-      await pg.exec('alter table public.official_daily_publications alter column competition_mode set not null');
+      await apply(activate);
+      const granted = await pg.query(`select
+        has_function_privilege('service_role', 'public.issue_official_daily_editorial_draft(uuid,integer,jsonb)', 'EXECUTE') as previous,
+        has_function_privilege('service_role', 'public.issue_official_daily_editorial_draft_v2(uuid,integer,jsonb)', 'EXECUTE') as ranked`);
+      expect(granted.rows).toEqual([{ previous: false, ranked: true }]);
       await expect(issue(3, { version: 1 })).rejects.toMatchObject({ code: '23502' });
       expect(await issue(3, { revision: 0 })).toEqual({ status: 'conflict', puzzle_id: null });
       expect(await issue(3, { clues: { ...snapshot, pitches: [...pitches].reverse() } }))

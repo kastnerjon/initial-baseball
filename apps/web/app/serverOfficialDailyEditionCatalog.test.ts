@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 
 import {
-  readReleasedOfficialDailyTitle,
+  readReleasedOfficialDailyTitle, readReleasedOfficialDailyEdition,
   listPrivateOfficialDailyEditionsByDate,
   listPrivateOfficialDailyArchivePage,
   OfficialDailyCatalogError,
@@ -337,4 +337,28 @@ it('filters the entire released Discover catalog before oldest-first keyset look
   expect(db.query.order).toHaveBeenCalledWith('puzzle_date', { ascending: true });
   expect(db.query.or).toHaveBeenCalledWith('puzzle_date.gt.2026-12-06,and(puzzle_date.eq.2026-12-06,edition_number.gt.2)');
   expect(db.query.limit).toHaveBeenCalledWith(2);
+});
+
+it('reads competition mode from scalar metadata and rejects missing or unknown mode after cutover', async () => {
+  vi.stubEnv('OFFICIAL_DAILY_ISSUANCE_BOUND_COMPETITION_ENABLED', 'true');
+  try {
+    const ranked = { ...edition(2), competition_mode: 'ranked' };
+    const practice = { ...edition(3), competition_mode: 'legacy-practice' };
+    const db = database([ranked, practice]);
+    const choice = await listPrivateOfficialDailyEditionsByDate(db.client, { puzzleDate: DATE }, NOW);
+    expect(choice.editions.map(entry => entry.competitionMode)).toEqual(['ranked', 'legacy-practice']);
+    expect(db.query.select.mock.calls[0]?.[0]).toContain('competition_mode');
+    expect(db.query.select.mock.calls[0]?.[0]).not.toContain('clue_snapshot');
+    const exact = database([ranked]);
+    expect(await readReleasedOfficialDailyEdition(exact.client, ranked.puzzle_id, undefined, NOW))
+      .toMatchObject({ competitionMode: 'ranked', puzzleId: ranked.puzzle_id });
+    expect(exact.query.lte).toHaveBeenCalledWith('puzzle_date', '2026-11-07');
+    for (const competition_mode of [undefined, null, 'invalid']) {
+      const invalid = database([{ ...ranked, competition_mode }]);
+      await expect(readReleasedOfficialDailyEdition(invalid.client, ranked.puzzle_id, DATE, NOW))
+        .rejects.toMatchObject({ kind: 'unavailable' });
+    }
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });

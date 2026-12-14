@@ -9,7 +9,8 @@ import {
 } from '@initial-baseball/daily';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { isDailyNineComparisonReadApiEnabled } from './dailyNineComparisonHttp';
-import { isOfficialDailyEditionCompetitiveForPuzzle } from './serverOfficialDailyEditionChoice';
+import { isIssuanceBoundCompetitionEnabled } from './officialDailyCompetitionMode';
+import { isOfficialDailyCompetitiveRequestEnabled } from './serverOfficialDailyEditionChoice';
 import { prepareServerOfficialDailyPublication } from './materializePermanentDailyIssuedClueSnapshot';
 import {
   readPrivateOfficialDailyPublication,
@@ -119,9 +120,10 @@ export async function issuePrivateOfficialDaily(
     if (draft.revision !== expectedRevision) throw new OfficialDailyIssueError('conflict');
 
     const puzzleId = 'daily-ed-v1-' + occurrenceId;
+    const issuanceBound = isIssuanceBoundCompetitionEnabled();
     if (draft.status === 'issued') {
       // Existing frozen clues are authoritative even if baseball data later changes.
-      const existing = await readPrivateOfficialDailyPublication(client, puzzleId);
+      const existing = await readPrivateOfficialDailyPublication(client, puzzleId, undefined, issuanceBound);
       if (!matchesFrozenPublication(draft, existing)) {
         throw new OfficialDailyIssueError('conflict');
       }
@@ -131,7 +133,7 @@ export async function issuePrivateOfficialDaily(
     // New production editions must begin with the complete ranked experience.
     // An already-issued puzzle can still be read back while new starts are paused.
     if (process.env.VERCEL_ENV === 'production' &&
-      (!isOfficialDailyEditionCompetitiveForPuzzle(puzzleId) ||
+      (!isOfficialDailyCompetitiveRequestEnabled(puzzleId) ||
         process.env.OFFICIAL_DAILY_COMPETITIVE_NEW_STARTS_ENABLED !== 'true' ||
         !isDailyNineComparisonReadApiEnabled())) {
       throw new OfficialDailyIssueError('conflict');
@@ -152,7 +154,8 @@ export async function issuePrivateOfficialDaily(
       throw new OfficialDailyIssueError('conflict');
     }
 
-    const result = await client.rpc('issue_official_daily_editorial_draft', {
+    const issuer = issuanceBound ? 'issue_official_daily_editorial_draft_v2' : 'issue_official_daily_editorial_draft';
+    const result = await client.rpc(issuer, {
       p_occurrence_id: occurrenceId,
       p_expected_revision: expectedRevision,
       p_clue_snapshot: prepared.clueSnapshot,
@@ -170,8 +173,9 @@ export async function issuePrivateOfficialDaily(
       throw new OfficialDailyIssueError('unavailable');
     }
     // Verify the frozen record itself, not merely the RPC's metadata.
-    const frozen = await readPrivateOfficialDailyPublication(client, puzzleId);
+    const frozen = await readPrivateOfficialDailyPublication(client, puzzleId, undefined, issuanceBound);
     if (!matchesFrozenPublication(draft, frozen)
+        || (issuanceBound && row.status === 'created' && frozen.competitionMode !== 'ranked')
         || !isDeepStrictEqual(frozen.clueSnapshot, prepared.clueSnapshot)) {
       throw new OfficialDailyIssueError('unavailable');
     }

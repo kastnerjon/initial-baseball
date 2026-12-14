@@ -14,7 +14,7 @@ const mocked = vi.hoisted(() => ({
 vi.mock('server-only', () => ({}));
 vi.mock('../../../serverOfficialDateLineupSelector', () => ({ readOfficialDateLineupSelector: mocked.selector }));
 vi.mock('../../../serverSupabaseClient', () => ({ createServerSupabaseClient: () => ({}) }));
-vi.mock('../../../serverOfficialDailyEditionCatalog', () => ({ readReleasedOfficialDailyTitle: mocked.title }));
+vi.mock('../../../serverOfficialDailyEditionCatalog', () => ({ readReleasedOfficialDailyEdition: mocked.title }));
 vi.mock('next/navigation', () => ({ notFound: mocked.notFound }));
 vi.mock('../../../serverOfficialDailyEditionRuntime', () => ({
   createServerOfficialDailyEditionRuntime: mocked.createRuntime,
@@ -83,7 +83,7 @@ function safeBootstrap(puzzleId = ID, date = DATE) {
 beforeEach(() => {
   vi.unstubAllEnvs();
   vi.clearAllMocks();
-  mocked.title.mockResolvedValue('October Classics');
+  mocked.title.mockResolvedValue({ puzzleId: ID, title: 'October Classics' });
   mocked.selector.mockResolvedValue(null);
   vi.mocked(isOfficialDailyEditionChooserVisible).mockReturnValue(false);
   mocked.createRuntime.mockReturnValue({

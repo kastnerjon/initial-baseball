@@ -6,7 +6,7 @@ import {
 } from '../../../../../../dailyNineComparisonHttp';
 import { DailyNineComparisonRequestError } from '../../../../../../dailyNineComparisonReadService';
 import { readOfficialDailyCompetitiveSigningKeys } from '../../../../../../officialDailyCompetitiveSigningKeys';
-import { isOfficialDailyEditionCompetitiveForPuzzle } from '../../../../../../serverOfficialDailyEditionChoice';
+import { isOfficialDailyCompetitiveRequestEnabled } from '../../../../../../serverOfficialDailyEditionChoice';
 import { getPacificDailyDateString } from '../../../../../../getPacificDailyDateString';
 
 export const dynamic = 'force-dynamic';
@@ -14,7 +14,7 @@ type Context = { params: Promise<{ puzzleId: string; kind: string }> };
 
 export async function GET(request: Request, context: Context) {
   const { puzzleId, kind } = await context.params;
-  if (!isDailyNineComparisonReadApiEnabled() || !isOfficialDailyEditionCompetitiveForPuzzle(puzzleId)) {
+  if (!isDailyNineComparisonReadApiEnabled() || !isOfficialDailyCompetitiveRequestEnabled(puzzleId)) {
     return dailyNineComparisonDisabledResponse();
   }
   if (!isOfficialDailyBrowserPuzzleId(puzzleId) || (kind !== 'at-bat' && kind !== 'completed')) {
