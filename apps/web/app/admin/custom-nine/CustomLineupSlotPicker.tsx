@@ -6,6 +6,8 @@ import {
   type ChosenCustomNinePlayer, type CustomLineupSlots,
 } from './customNineCreatorSelection';
 
+const PLAYER_SEARCH_DEBOUNCE_MS = 80;
+
 type Candidate = {
   playerId: string;
   displayName: string;
@@ -47,9 +49,9 @@ export function CustomLineupSlotPicker({ slots, setSlots, editable }: {
       return;
     }
     const controller = new AbortController();
+    setBusy(true);
     const timer = setTimeout(() => {
-      setBusy(true);
-      void fetch('/api/players/search?q=' + encodeURIComponent(trimmed), {
+      void fetch('/api/players/search?context=lineup&q=' + encodeURIComponent(trimmed), {
         credentials: 'same-origin', signal: controller.signal,
       }).then(async response => {
         if (!response.ok) throw new Error('search unavailable');
@@ -64,7 +66,7 @@ export function CustomLineupSlotPicker({ slots, setSlots, editable }: {
       }).finally(() => {
         if (!controller.signal.aborted) setBusy(false);
       });
-    }, 180);
+    }, PLAYER_SEARCH_DEBOUNCE_MS);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [query, editing, editable]);
 
