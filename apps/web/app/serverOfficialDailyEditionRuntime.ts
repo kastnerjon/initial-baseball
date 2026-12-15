@@ -10,6 +10,7 @@ import {
   DailyRuntimeRequestError,
 } from './dailyRuntimeService';
 import { getCanonicalRuntime } from './serverCanonicalData';
+import { isIssuanceBoundCompetitionEnabled } from './officialDailyCompetitionMode';
 import { readReleasedOfficialDailyPuzzle } from './serverReleasedOfficialDailyPuzzle';
 import { createServerSupabaseClient } from './serverSupabaseClient';
 
@@ -50,12 +51,14 @@ export function createServerOfficialDailyEditionRuntime(
   }
 
   const client = (dependencies.createClient ?? createServerSupabaseClient)();
+  const readReleasedPuzzle = dependencies.readReleasedPuzzle ?? ((db, id, now) =>
+    readReleasedOfficialDailyPuzzle(db, id, now,
+      isIssuanceBoundCompetitionEnabled(environment) ? 'legacy-practice' : undefined));
   return createExactIdDailyRuntimeService({
     puzzleId,
     canonicalRuntime: (dependencies.canonicalRuntime ?? getCanonicalRuntime)(),
     progressionTokens: (dependencies.progressionTokens
       ?? (() => createDailyProgressionTokenCodec(getDailyProgressionSecret())))(),
-    readEligiblePuzzle: id => (dependencies.readReleasedPuzzle
-      ?? readReleasedOfficialDailyPuzzle)(client, id, (dependencies.now ?? (() => new Date()))()),
+    readEligiblePuzzle: id => readReleasedPuzzle(client, id, (dependencies.now ?? (() => new Date()))()),
   });
 }

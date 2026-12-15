@@ -283,3 +283,90 @@ it.skipIf(!process.env.DAILY_TEST_PGLITE_ROOT)(
     } finally { await pg.close(); }
   }, 120000,
 );
+
+it.skipIf(!process.env.DAILY_TEST_PGLITE_ROOT)(
+  'stages ranked issuance without enabling it or rewriting historical publications',
+  async () => {
+    const { PGlite } = createRequire(process.env.DAILY_TEST_PGLITE_ROOT + '/package.json')(
+      '@electric-sql/pglite',
+    );
+    const pg = new PGlite();
+    const apply = (name) => pg.exec(fs.readFileSync('../../supabase/migrations/' + name, 'utf8'));
+    const pitches = Array.from({ length: 9 }, (_, index) => ({
+      pitchNumber: index + 1, canonicalPlayerId: 'fixture-' + index,
+    }));
+    const snapshot = { schemaVersion: 1, hintLayout: [1, 2, 3, 4], pitches };
+    const selections = pitches.map(({ pitchNumber, canonicalPlayerId }) => ({
+      slot: pitchNumber, canonicalPlayerId,
+    }));
+    const id = (edition) => '00000000-0000-4000-8000-00000000000' + edition;
+    const puzzleId = (edition) => 'daily-ed-v1-' + id(edition);
+    async function issue(edition, { version = 2, revision = 1, clues = snapshot } = {}) {
+      const issuer = version === 2 ? 'issue_official_daily_editorial_draft_v2' : 'issue_official_daily_editorial_draft';
+      return (await pg.query('select * from public.' + issuer + '($1, $2, $3)', [
+        id(edition), revision, JSON.stringify(clues),
+      ])).rows[0];
+    }
+
+    try {
+      await pg.exec('create role anon; create role authenticated; create role service_role bypassrls');
+      await apply('20261105221000_create_official_daily_publications.sql');
+      await apply('20261105233000_create_official_daily_editorial_drafts.sql');
+      for (const edition of [2, 3, 4, 5, 6]) {
+        await pg.query(`insert into public.official_daily_editorial_drafts
+          (occurrence_id, puzzle_date, puzzle_number, edition_key, edition_number, title, selections, created_by, updated_by)
+          values ($1, $2, 100, $3, $4, 'Fixture', $5, 'test', 'test')`,
+        [id(edition), edition === 6 ? '2000-01-01' : '2099-01-01',
+          'fixture-' + edition, edition, JSON.stringify(selections)]);
+        await pg.query(`update public.official_daily_editorial_drafts set status = 'scheduled', revision = 1
+          where occurrence_id = $1`, [id(edition)]);
+      }
+
+      await apply('20261115192342_guard_official_daily_editorial_future_date.sql');
+      await apply('20261214090000_stage_official_daily_competition_mode.sql');
+      await pg.exec('set role service_role');
+      expect(await issue(2, { version: 1 })).toEqual({ status: 'created', puzzle_id: puzzleId(2) });
+      await pg.exec('reset role');
+      const permissions = await pg.query(`select
+        has_function_privilege(role, 'public.issue_official_daily_editorial_draft_v2(uuid,integer,jsonb)', 'EXECUTE') as allowed
+        from unnest(array['anon', 'authenticated', 'service_role']) as roles(role)`);
+      expect(permissions.rows.map(({ allowed }) => allowed)).toEqual([false, false, false]);
+
+      const activate = '20261214090100_activate_official_daily_competition_mode.sql';
+      await expect(apply(activate)).rejects.toMatchObject({ code: '23502' });
+      await pg.exec('rollback');
+      await pg.query(`update public.official_daily_publications set competition_mode = 'legacy-practice'
+        where puzzle_id = $1`, [puzzleId(2)]);
+      await apply(activate);
+      const granted = await pg.query(`select
+        has_function_privilege('service_role', 'public.issue_official_daily_editorial_draft(uuid,integer,jsonb)', 'EXECUTE') as previous,
+        has_function_privilege('service_role', 'public.issue_official_daily_editorial_draft_v2(uuid,integer,jsonb)', 'EXECUTE') as ranked`);
+      expect(granted.rows).toEqual([{ previous: false, ranked: true }]);
+      await expect(issue(3, { version: 1 })).rejects.toMatchObject({ code: '23502' });
+      expect(await issue(3, { revision: 0 })).toEqual({ status: 'conflict', puzzle_id: null });
+      expect(await issue(3, { clues: { ...snapshot, pitches: [...pitches].reverse() } }))
+        .toEqual({ status: 'conflict', puzzle_id: null });
+      expect(await issue(6)).toEqual({ status: 'conflict', puzzle_id: null });
+
+      await pg.exec('set role service_role');
+      expect(await issue(2)).toEqual({ status: 'existing', puzzle_id: puzzleId(2) });
+      expect(await issue(3)).toEqual({ status: 'created', puzzle_id: puzzleId(3) });
+      expect(await issue(3)).toEqual({ status: 'existing', puzzle_id: puzzleId(3) });
+      expect(await issue(4)).toEqual({ status: 'created', puzzle_id: puzzleId(4) });
+      await pg.exec('reset role');
+      await expect(pg.query(`update public.official_daily_publications set competition_mode = 'invalid'
+        where puzzle_id = $1`, [puzzleId(2)])).rejects.toMatchObject({ code: '23514' });
+      const publications = await pg.query(`select puzzle_id, competition_mode, clue_snapshot
+        from public.official_daily_publications order by puzzle_id`);
+      expect(publications.rows).toEqual([
+        { puzzle_id: puzzleId(2), competition_mode: 'legacy-practice', clue_snapshot: snapshot },
+        { puzzle_id: puzzleId(3), competition_mode: 'ranked', clue_snapshot: snapshot },
+        { puzzle_id: puzzleId(4), competition_mode: 'ranked', clue_snapshot: snapshot },
+      ]);
+      const expired = await pg.query('select status from public.official_daily_editorial_drafts where occurrence_id = $1', [id(6)]);
+      expect(expired.rows).toEqual([{ status: 'scheduled' }]);
+    } finally {
+      await pg.close();
+    }
+  }, 30000,
+);

@@ -1,7 +1,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
 const m = vi.hoisted(() => ({ current: vi.fn(), past: vi.fn(), chooser: vi.fn(), archive: vi.fn() }));
-vi.mock('./serverOfficialDailyEditionChoice', () => ({
+vi.mock('./serverOfficialDailyEditionChoice', async (importOriginal) => ({
+  ...await importOriginal<typeof import('./serverOfficialDailyEditionChoice')>(),
   isOfficialDailyEditionChooserVisible: m.chooser, readCurrentOfficialDailyEditionChoice: m.current,
 }));
 vi.mock('./serverOfficialDailyArchiveSection', () => ({ isOfficialDailyArchiveVisible: m.archive }));
@@ -50,6 +51,22 @@ describe('bounded same-day selector', () => {
       { kind: 'legacy-primary', puzzleDate: past, puzzleId: null, puzzleNumber: 224, editionNumber: 1 },
     ] }], nextCursor: null });
     expect((await readOfficialDateLineupSelector(past, { now: NOW }))?.choices).toEqual([]);
+  });
+  it('keeps legacy practice links and hides unavailable ranked links on both dates', async () => {
+    const available = 'daily-ed-v1-11111111-1111-4111-8111-111111111111';
+    const editions = (date: string) => [
+      { ...named(date), competitionMode: 'ranked' },
+      { ...named(date), puzzleId: available, editionNumber: 3, competitionMode: 'legacy-practice' },
+    ];
+    m.current.mockResolvedValue({ puzzleDate: today, editions: editions(today), nextCursor: null });
+    m.past.mockResolvedValue({ dates: [{ puzzleDate: past,
+      editions: editions(past).map(edition => ({ ...edition, kind: 'official-secondary' })) }],
+      nextCursor: null });
+    const environment = { OFFICIAL_DAILY_ISSUANCE_BOUND_COMPETITION_ENABLED: 'true' };
+    expect((await readOfficialDateLineupSelector(today, { now: NOW, environment }))?.choices.map(x => x.puzzleId))
+      .toEqual([null, available]);
+    expect((await readOfficialDateLineupSelector(past, { now: NOW, environment }))?.choices.map(x => x.puzzleId))
+      .toEqual([available]);
   });
   it('fails closed for cross-date metadata or provider failure without breaking the game', async () => {
     m.current.mockResolvedValue({ puzzleDate: past, editions: [], nextCursor: null });

@@ -31,7 +31,7 @@ export type PlayerSearchCandidate = {
 };
 
 type PlayerSearchMatch = {
-  matchSourcePriority: 0 | 1 | 2;
+  matchSourcePriority: number;
   matchPriority: 0 | 1;
   bestIndex: number;
 };
@@ -52,14 +52,16 @@ export function searchPlayers(query: string, players: Player[]): PlayerSearchRes
 export function searchCanonicalPlayers(
   query: string,
   players: readonly PlayerSearchCandidate[],
+  options?: { preferExactNames?: boolean },
 ): PlayerSearchResult[] {
-  return searchPlayerCandidates(query, players, false);
+  return searchPlayerCandidates(query, players, false, options?.preferExactNames === true);
 }
 
 function searchPlayerCandidates(
   query: string,
   players: readonly PlayerSearchCandidate[],
   collapseSameVisibleName: boolean,
+  preferExactNames = false,
 ): PlayerSearchResult[] {
   const normalizedQuery = normalizeGuess(query);
 
@@ -79,6 +81,7 @@ function searchPlayerCandidates(
       acceptedPlayerIdsByVisibleName,
       playerCountsByVisibleName,
       collapseSameVisibleName,
+      preferExactNames,
     ))
     .filter((result): result is RankedPlayerSearchResult => result !== null)
     .sort(compareRankedResults);
@@ -93,13 +96,14 @@ function rankPlayerSearchResult(
   acceptedPlayerIdsByVisibleName: Map<string, string[]>,
   playerCountsByVisibleName: Map<string, number>,
   collapseSameVisibleName: boolean,
+  preferExactNames: boolean,
 ): RankedPlayerSearchResult | null {
   const fullName = player.fullName ?? player.displayName;
   const bestMatch = getBestSearchMatch(query, [
     { field: player.displayName, matchSourcePriority: 0 },
     { field: fullName, matchSourcePriority: 1 },
     ...player.aliases.map((alias) => ({ field: alias, matchSourcePriority: 2 as const })),
-  ]);
+  ], preferExactNames);
 
   if (bestMatch === null) {
     return null;
@@ -137,8 +141,9 @@ function getBestSearchMatch(
   query: string,
   searchableFields: readonly {
     field: string;
-    matchSourcePriority: PlayerSearchMatch['matchSourcePriority'];
+    matchSourcePriority: 0 | 1 | 2;
   }[],
+  preferExactNames: boolean,
 ): PlayerSearchMatch | null {
   let bestMatch: PlayerSearchMatch | null = null;
 
@@ -159,7 +164,10 @@ function getBestSearchMatch(
     }
 
     const match: PlayerSearchMatch = {
-      matchSourcePriority,
+      // Put exact display names, full names and aliases ahead of loose matches.
+      matchSourcePriority: preferExactNames && normalizedField !== query
+        ? matchSourcePriority + 3
+        : matchSourcePriority,
       matchPriority: bestIndex === 0 ? 0 : 1,
       bestIndex,
     };

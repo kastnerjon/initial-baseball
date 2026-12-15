@@ -8,10 +8,15 @@ import { getCanonicalSearchCandidates } from '../../../serverCanonicalData';
 const MAX_CANONICAL_SEARCH_QUERY_LENGTH = 100;
 
 export function GET(request: Request): NextResponse {
-  const query = new URL(request.url).searchParams.get('q')?.trim() ?? '';
+  const { searchParams } = new URL(request.url);
+  const query = searchParams.get('q')?.trim() ?? '';
   if (query.length === 0 || query.length > MAX_CANONICAL_SEARCH_QUERY_LENGTH) {
     return NextResponse.json({ results: [] });
   }
 
-  return NextResponse.json({ results: searchCanonicalPlayers(query, getCanonicalSearchCandidates()) });
+  const candidates = getCanonicalSearchCandidates();
+  const results = searchParams.get('context') === 'lineup'
+    ? searchCanonicalPlayers(query, candidates, { preferExactNames: true })
+    : searchCanonicalPlayers(query, candidates);
+  return NextResponse.json({ results });
 }
