@@ -2,7 +2,7 @@ import React, { type JSX } from 'react';
 import { listAvailableArchiveBetaPuzzles } from '../serverArchiveBetaRuntime';
 import { isOfficialDailyArchiveVisible } from '../serverOfficialDailyArchiveSection';
 import {
-  isOfficialDailyEditionCompetitiveVisible, isOfficialDailyEditionPracticeVisible,
+  getOfficialDailyEditionPlayMode, isOfficialDailyEditionPracticeVisible,
 } from '../serverOfficialDailyEditionChoice';
 import { getPacificDailyDateString } from '../getPacificDailyDateString';
 import { readPrivateOfficialDiscover } from '../serverUnifiedOfficialDailyArchiveSection';
@@ -54,7 +54,7 @@ export default async function ArchivePage({ searchParams }: ArchivePageProps): P
         {!invalid && <UnifiedOfficialDailyArchiveSection
           page={official ?? { dates: [], nextCursor: null }}
           practiceAvailable={isOfficialDailyEditionPracticeVisible()}
-          competitiveAvailable={isOfficialDailyEditionCompetitiveVisible()}
+          competitiveAvailable={getOfficialDailyEditionPlayMode}
           today={unavailable && firstPage && discoverMainMatches(filter, today) ? today : null}
           officialUnavailable={unavailable}
           discoverFilter={filter}

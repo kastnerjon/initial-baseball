@@ -9,7 +9,7 @@ import CreateLineupPage from './page';
 
 afterEach(() => vi.unstubAllEnvs());
 
-describe('default-off no-sign-in Custom creation screen', () => {
+describe('default-off Custom creation screen', () => {
   it('stays unavailable unless both public issuance and v2 gameplay flags are enabled', () => {
     vi.stubEnv('CUSTOM_LINEUP_PUBLIC_CREATION_ENABLED', '');
     vi.stubEnv('CUSTOM_LINEUP_V2_GAMEPLAY_TRANSPORT_ENABLED', 'true');
@@ -27,11 +27,13 @@ describe('default-off no-sign-in Custom creation screen', () => {
     expect(html).toContain('Create a Lineup');
     expect(html).toContain('href="/"');
     expect(html).toContain('Back to Daily Nine');
-    expect(html).toContain('Name your puzzle');
-    expect(html).toContain('Puzzle name (3–60 characters)');
-    expect(html).toContain('0 / 9 chosen');
-    expect(html).toContain('Search each spot');
-    expect(html).toContain('Create challenge');
+    expect(html).toContain('Lineup name');
+    expect(html).toContain('0 of 9');
+    expect(html).toContain('Batting order');
+    expect(html).toContain('aria-label="Find a player"');
+    expect((html.match(/type="search"/g) ?? []).length).toBe(1);
+    expect(html.indexOf('Find a player')).toBeLessThan(html.indexOf('Lineup name'));
+    expect(html).toContain('Save &amp; share');
     expect(html).toContain('disabled=""');
     expect(html).toContain('No account required');
     expect(html).not.toContain('/admin/daily');

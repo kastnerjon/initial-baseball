@@ -1,18 +1,21 @@
+import { isIssuanceBoundCompetitionEnabled } from '../../../../../../officialDailyCompetitionMode';
+import { readReleasedOfficialDailyEdition } from '../../../../../../serverOfficialDailyEditionCatalog';
+import { createServerSupabaseClient } from '../../../../../../serverSupabaseClient';
 import { validateIssuedDailyCalendarDate } from '@initial-baseball/daily/official-edition-identity';
 import { createOfficialDailyAttemptBrowserCredential, isOfficialDailyBrowserPuzzleId } from '../../../../../../customNineAttemptBrowserCredential';
 import { parseBody, readBoundedJson, respond } from '../../../../../../officialDailyEditionRequest';
 import { createServerOfficialDailyCompetitiveGame } from '../../../../../../serverOfficialDailyCompetitiveGame';
 import { readOfficialDailyCompetitiveSigningKeys } from '../../../../../../officialDailyCompetitiveSigningKeys';
-import { isOfficialDailyEditionCompetitiveVisible } from '../../../../../../serverOfficialDailyEditionChoice';
+import { isOfficialDailyCompetitiveRequestEnabled } from '../../../../../../serverOfficialDailyEditionChoice';
 
 export const dynamic = 'force-dynamic';
 type Context = { params: Promise<{ puzzleId: string; action: string }> };
 
 export async function POST(request: Request, context: Context) {
-  if (!isOfficialDailyEditionCompetitiveVisible()) {
+  const { puzzleId, action } = await context.params;
+  if (!isOfficialDailyCompetitiveRequestEnabled(puzzleId)) {
     return respond({ error: 'not_found' }, 404);
   }
-  const { puzzleId, action } = await context.params;
   if (!isOfficialDailyBrowserPuzzleId(puzzleId) ||
       (action !== 'bootstrap' && action !== 'scorecard' && action !== 'hints' && action !== 'resolve')) {
     return respond({ error: 'not_found' }, 404);
@@ -40,14 +43,18 @@ export async function POST(request: Request, context: Context) {
   } catch { return respond({ error: 'invalid_request' }, 400); }
 
   try {
+    if (isIssuanceBoundCompetitionEnabled()) {
+      const edition = await readReleasedOfficialDailyEdition(createServerSupabaseClient(), puzzleId, date);
+      if (edition?.competitionMode !== 'ranked') return respond({ error: 'not_found' }, 404);
+    }
     const { active, legacy } = readOfficialDailyCompetitiveSigningKeys();
     const credentials = createOfficialDailyAttemptBrowserCredential(active, legacy);
     // Closing new starts must not strand signed in-progress games or scorecards.
-    // Preview QA keeps existing behavior; production first-start admission
-    // requires a separate exact-true switch even while scored reads remain on.
-    const newStartsAllowed = process.env.VERCEL_ENV === 'preview' ||
-      (process.env.VERCEL_ENV === 'production' &&
-        process.env.OFFICIAL_DAILY_COMPETITIVE_NEW_STARTS_ENABLED === 'true');
+    // Preview defaults to open first starts so existing QA deployments keep working.
+    const newStartsSetting = process.env.OFFICIAL_DAILY_COMPETITIVE_NEW_STARTS_ENABLED;
+    const newStartsAllowed = process.env.VERCEL_ENV === 'preview'
+      ? newStartsSetting !== 'false'
+      : process.env.VERCEL_ENV === 'production' && newStartsSetting === 'true';
     const identity = credentials.inspect(request.headers.get('cookie'), puzzleId, request.url);
     if (identity.kind === 'absent' && action === 'bootstrap') {
       // Wait for the browser to return the cookie before allocating its first attempt.
