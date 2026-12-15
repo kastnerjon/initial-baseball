@@ -74,3 +74,58 @@
   .custom-lineup-swap { padding: 7px 6px; }
   .custom-lineup-swap span { display: none; }
 }
+
+.custom-lineup-search-first { gap: 14px; }
+.custom-lineup-search-first .custom-lineup-slot-search > input { padding: 10px 12px; }
+.custom-lineup-search-first .custom-lineup-slot-search li button {
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 12px;
+}
+.custom-lineup-search-first .custom-lineup-slot-search li button > :not(small) { grid-column: 1; }
+.custom-lineup-search-first .custom-lineup-slot-search li small {
+  grid-column: 2;
+  grid-row: 1 / span 3;
+  align-self: center;
+  color: var(--clubhouse-deep);
+  font-weight: 700;
+}
+.custom-lineup-player-actions { min-width: 44px; }
+.custom-lineup-player-actions summary {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  font-size: 22px;
+  list-style: none;
+}
+.custom-lineup-player-actions summary::-webkit-details-marker { display: none; }
+.custom-lineup-player-actions button, .custom-lineup-player-actions select {
+  min-height: 44px;
+  padding: 5px 9px;
+  border: 1px solid var(--line);
+  border-radius: 5px;
+  background: white;
+  color: var(--clubhouse-deep);
+  font: inherit;
+}
+.custom-lineup-player-actions[open] {
+  display: grid;
+  gap: 4px;
+  max-width: 115px;
+  font-size: 13px;
+}
+.custom-lineup-player-actions label { display: grid; gap: 3px; }
+.custom-lineup-name { display: grid; gap: 6px; }
+.custom-lineup-name label { font-weight: 700; }
+.custom-lineup-name input {
+  width: 100%;
+  min-height: 44px;
+  min-width: 0;
+  box-sizing: border-box;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: white;
+  font: inherit;
+}
+.custom-lineup-name p { margin: 0; }

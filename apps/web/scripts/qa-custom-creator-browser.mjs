@@ -87,10 +87,8 @@ function respond(route, data) {
   });
 }
 
-async function choose(page, slot, player) {
-  await page.getByRole('button', { name: 'Choose player for slot ' + slot, exact: true }).click();
-  await page.getByRole('searchbox', { name: 'Search player for slot ' + slot, exact: true })
-    .fill(player.displayName);
+async function choose(page, player) {
+  await page.getByRole('searchbox', { name: 'Find a player' }).fill(player.displayName);
   const item = page.locator('.custom-lineup-slot-search li button')
     .filter({ hasText: player.displayName }).first();
   await item.waitFor();
@@ -110,6 +108,7 @@ async function run() {
   let immutableConflictOnce = false;
   let malformedSuccessOnce = false;
   let disconnectedOnce = false;
+  let signInOnce = false;
   const browserErrors = [];
   try {
     server = await serveLocally(await reservePort());
@@ -122,7 +121,9 @@ async function run() {
     });
     page.on('pageerror', error => browserErrors.push(error.message));
     await page.route('**/api/players/search?*', route => {
-      const q = new URL(route.request().url()).searchParams.get('q')?.toLowerCase() ?? '';
+      const params = new URL(route.request().url()).searchParams;
+      assert.equal(params.get('context'), 'lineup');
+      const q = params.get('q')?.toLowerCase() ?? '';
       return respond(route, { results: candidates.filter(p => p.displayName.toLowerCase().includes(q)) });
     });
     await page.route('**/api/custom-lineup/create', route => {
@@ -133,7 +134,7 @@ async function run() {
       assert.equal(new Set(body.canonicalPlayerIds).size, body.canonicalPlayerIds.length);
       const expected = candidates.slice(0, body.canonicalPlayerIds.length).map(p => p.playerId);
       if (expected.length > 1) {
-        [expected[0], expected[expected.length - 1]] = [expected[expected.length - 1], expected[0]];
+        expected.unshift(expected.pop());
       }
       assert.deepEqual(body.canonicalPlayerIds, expected, 'Incorrect issued batting order');
       if (body.canonicalPlayerIds.length === 1 && !rateLimitedOnce) {
@@ -174,52 +175,60 @@ async function run() {
         // Browser sees an unavailable transport; no server response is delivered.
         return route.abort('failed');
       }
+      if (body.canonicalPlayerIds.length === 9 && !signInOnce) {
+        signInOnce = true;
+        return route.fulfill({ status: 401, contentType: 'application/json',
+          body: JSON.stringify({ error: 'sign_in_required' }) });
+      }
       issued++;
       return route.fulfill({
         status: 201, contentType: 'application/json',
         headers: { 'cache-control': 'private, no-store' },
-        body: JSON.stringify({ puzzleId, ownerCapability: ownerCode }),
+        body: JSON.stringify({ puzzleId }),
       });
     });
 
     for (let n = 1; n <= 10; n++) {
       const response = await page.goto(server.url + '/create', { waitUntil: 'networkidle' });
       assert.equal(response.status(), 200);
-      assert.equal(await page.locator('.custom-lineup-slots > li').count(), 9);
+      assert.equal(await page.locator('.custom-lineup-slots > li').count(), 1);
       assert.equal(await page.locator('#custom-lineup-length').inputValue(), '9');
-      assert.equal(await page.getByRole('button', { name: 'Create challenge' }).isDisabled(), true);
+      assert.equal(await page.getByRole('button', { name: 'Save & share' }).isDisabled(), true);
       await page.locator('#custom-lineup-length').selectOption(String(n));
       await page.locator('#custom-lineup-puzzle-title').fill('Browser QA ' + n);
-      if (n === 1) {
-        const slot = page.getByRole('button', { name: 'Choose player for slot 1', exact: true });
-        await slot.focus();
-        await page.keyboard.press('Enter');
-        await page.getByRole('searchbox', { name: 'Search player for slot 1', exact: true }).waitFor();
-        await page.keyboard.press('Escape');
-        assert.equal(await page.getByRole('searchbox', {
-          name: 'Search player for slot 1', exact: true,
-        }).count(), 0);
-      }
+      const search = page.getByRole('searchbox', { name: 'Find a player' });
       for (let i = 0; i < n; i++) {
-        await choose(page, i + 1, candidates[i]);
+        await choose(page, candidates[i]);
+        if (i < n - 1) {
+          assert.equal(await search.inputValue(), '');
+          assert.equal(await search.evaluate(input => input === document.activeElement), true);
+        }
         if (i === 0 && n > 1) {
-          await page.getByRole('button', { name: 'Choose player for slot 2', exact: true }).click();
-          await page.getByRole('searchbox', { name: 'Search player for slot 2', exact: true })
-            .fill(candidates[0].displayName);
+          await search.fill(candidates[0].displayName);
           const duplicate = page.locator('.custom-lineup-slot-search li button')
             .filter({ hasText: candidates[0].displayName }).first();
           await duplicate.waitFor();
           assert.equal(await duplicate.isDisabled(), true, 'Duplicate player not blocked');
-          await page.getByRole('button', { name: 'Cancel', exact: true }).click();
         }
       }
+      if (n === 3) {
+        await page.getByLabel('Actions for slot 2: ' + candidates[1].displayName).click();
+        await page.getByRole('button', { name: 'Replace', exact: true }).click();
+        await choose(page, candidates[9]);
+        await page.getByLabel('Actions for slot 2: ' + candidates[9].displayName).click();
+        await page.getByRole('button', { name: 'Replace', exact: true }).click();
+        await choose(page, candidates[1]);
+        await page.getByLabel('Actions for slot 3: ' + candidates[2].displayName).click();
+        await page.getByRole('button', { name: 'Remove', exact: true }).click();
+        await choose(page, candidates[2]);
+      }
       if (n > 1) {
-        await page.getByRole('button', { name: 'Swap ' + candidates[0].displayName + ' from slot 1' }).click();
-        await page.getByRole('button', { name: 'Swap slot 1 with slot ' + n }).click();
+        await page.getByLabel('Actions for slot ' + n + ': ' + candidates[n - 1].displayName).click();
+        await page.getByLabel('Move player in slot ' + n).selectOption('0');
         assert.ok((await page.locator('.custom-lineup-slots > li').first().innerText())
           .includes(candidates[n - 1].displayName));
       }
-      assert.equal(await page.getByRole('button', { name: 'Create challenge' }).isEnabled(), true);
+      assert.equal(await page.getByRole('button', { name: 'Save & share' }).isEnabled(), true);
       for (const width of widths) {
         await page.setViewportSize({ width, height: 844 });
         const size = await page.evaluate(() => ({
@@ -230,11 +239,11 @@ async function run() {
           'Overflow at N=' + n + ', width=' + width + ': ' + JSON.stringify(size));
       }
       if (n === 1) {
-        await page.getByRole('button', { name: 'Create challenge' }).click();
+        await page.getByRole('button', { name: 'Save & share' }).click();
         const limitError = page.locator('.custom-nine-create-action [role="alert"]');
         await limitError.waitFor();
         assert.match(await limitError.innerText(), /creation limit/i);
-        assert.equal(await page.getByRole('button', { name: 'Create challenge' }).isEnabled(), true);
+        assert.equal(await page.getByRole('button', { name: 'Save & share' }).isEnabled(), true);
         assert.equal(await page.getByText('Challenge issued.').count(), 0);
         assert.equal(await page.getByText(ownerCode, { exact: true }).count(), 0);
         assert.ok((await page.locator('.custom-lineup-slots > li').first().innerText())
@@ -242,14 +251,14 @@ async function run() {
       }
       if (n === 2 || n === 3 || n === 4) {
         const attemptsBefore = attempted;
-        await page.getByRole('button', { name: 'Create challenge' }).click();
+        await page.getByRole('button', { name: 'Save & share' }).click();
         const warning = page.locator('.custom-nine-create-action [role="alert"]');
         await warning.waitFor();
         assert.match(await warning.innerText(), /could not confirm whether your lineup was created/i);
-        assert.match(await warning.innerText(), /retrying creates a separate challenge/i);
+        assert.match(await warning.innerText(), /a retry may create a second challenge/i);
         assert.equal(attempted, attemptsBefore + 1,
           'Ambiguous issuance must not trigger an automatic duplicate request');
-        assert.equal(await page.getByRole('button', { name: 'Create challenge' }).isEnabled(), true);
+        assert.equal(await page.getByRole('button', { name: 'Save & share' }).isEnabled(), true);
         assert.equal(await page.getByText('Challenge issued.').count(), 0);
         assert.ok((await page.locator('.custom-lineup-slots > li').first().innerText())
           .includes(candidates[n - 1].displayName),
@@ -259,25 +268,33 @@ async function run() {
       }
       if (n === 5) {
         const attemptsBefore = attempted;
-        await page.getByRole('button', { name: 'Create challenge' }).click();
+        await page.getByRole('button', { name: 'Save & share' }).click();
         const rejection = page.locator('.custom-nine-create-action [role="alert"]');
         await rejection.waitFor();
         assert.match(await rejection.innerText(), /challenge could not be issued/i);
         assert.doesNotMatch(await rejection.innerText(), /could not confirm whether/i);
         assert.equal(attempted, attemptsBefore + 1,
           'Definitive immutable conflict must not automatically retry');
-        assert.equal(await page.getByRole('button', { name: 'Create challenge' }).isEnabled(), true);
+        assert.equal(await page.getByRole('button', { name: 'Save & share' }).isEnabled(), true);
         assert.equal(await page.getByText(ownerCode, { exact: true }).count(), 0);
         assert.ok((await page.locator('.custom-lineup-slots > li').first().innerText())
           .includes(candidates[n - 1].displayName), '409 rejection erased the draft');
       }
-      await page.getByRole('button', { name: 'Create challenge' }).click();
+      if (n === 9) {
+        await page.getByRole('button', { name: 'Save & share' }).click();
+        await page.getByRole('link', { name: 'Sign in to save this lineup' }).waitFor();
+        await page.reload({ waitUntil: 'networkidle' });
+        assert.equal(await page.locator('#custom-lineup-puzzle-title').inputValue(), 'Browser QA 9');
+        assert.ok((await page.locator('.custom-lineup-slots > li').first().innerText())
+          .includes(candidates[8].displayName), 'Sign-in gate erased the ordered draft');
+      }
+      await page.getByRole('button', { name: 'Save & share' }).click();
       await page.getByText('Challenge issued.').waitFor();
-      assert.equal(await page.getByRole('button', { name: 'Create challenge' }).isDisabled(), true);
+      assert.equal(await page.getByRole('button', { name: 'Save & share' }).isDisabled(), true);
       const links = await page.locator('a[href]').evaluateAll(nodes => nodes.map(n => n.getAttribute('href')));
       assert.ok(links.some(h => h?.includes('/custom/' + puzzleId)), 'Friend URL missing');
       assert.ok(links.every(h => !h?.includes(ownerCode)), 'Owner code leaked in friend URL');
-      assert.ok(await page.getByText(ownerCode, { exact: true }).count(), 'Owner code not displayed separately');
+      assert.equal(await page.getByText(ownerCode, { exact: true }).count(), 0, 'Owner code must not be displayed');
       const shareUrl = await page.locator('#custom-lineup-share-url').inputValue();
       assert.equal(new URL(shareUrl).pathname, '/custom/' + puzzleId);
       assert.ok(!shareUrl.includes(ownerCode), 'Private owner code leaked into friend share input');
@@ -290,16 +307,17 @@ async function run() {
         assert.ok(size.scroll <= size.client + 1,
           'Post-issuance overflow at N=' + n + ', width=' + width + ': ' + JSON.stringify(size));
       }
-      console.log('PASS ' + n + ' slots: pre/post-issue six-width layout, search, swap and owner isolation');
+      console.log('PASS ' + n + ' slots: pre/post-issue six-width layout, search, move and owner isolation');
     }
     assert.equal(issued, 10);
-    assert.equal(attempted, 15,
-      '429, 409, 503, unreadable 201 and failed fetch must allow deliberate retries without draft loss');
+    assert.equal(attempted, 16,
+      'Auth, rate limits, conflicts and ambiguous results must preserve manual retry');
     assert.equal(unavailableOnce, true);
     assert.equal(immutableConflictOnce, true);
     assert.equal(malformedSuccessOnce, true);
     assert.equal(disconnectedOnce, true);
     assert.equal(rateLimitedOnce, true);
+    assert.equal(signInOnce, true);
     assert.deepEqual(browserErrors, []);
     console.log('PASS all 1–10, definitive 409, 429 retry and ambiguous 503/unreadable-201/failed-fetch manual retry: local mocked browser acceptance only');
   } finally {
