@@ -124,7 +124,7 @@ async function run() {
       const params = new URL(route.request().url()).searchParams;
       assert.equal(params.get('context'), 'lineup');
       const q = params.get('q')?.toLowerCase() ?? '';
-      return respond(route, { results: candidates.filter(p => p.displayName.toLowerCase().includes(q)) });
+      return respond(route, { results: q === 'many' ? candidates : candidates.filter(p => p.displayName.toLowerCase().includes(q)) });
     });
     await page.route('**/api/custom-lineup/create', route => {
       attempted++;
@@ -197,6 +197,16 @@ async function run() {
       await page.locator('#custom-lineup-length').selectOption(String(n));
       await page.locator('#custom-lineup-puzzle-title').fill('Browser QA ' + n);
       const search = page.getByRole('searchbox', { name: 'Find a player' });
+      if (n === 1) {
+        await page.setViewportSize({ width: 390, height: 844 });
+        await search.fill('many');
+        const matches = page.getByRole('list', { name: 'Matching players' });
+        await matches.waitFor();
+        assert.equal(await matches.getByRole('listitem').count(), 10);
+        assert.equal(await matches.evaluate(list => list.scrollHeight > list.clientHeight), true);
+        assert.ok((await page.getByRole('heading', { name: 'Batting order' }).boundingBox()).y < 844,
+          'A long result list pushed the batting order below the mobile viewport');
+      }
       for (let i = 0; i < n; i++) {
         await choose(page, candidates[i]);
         if (i < n - 1) {
