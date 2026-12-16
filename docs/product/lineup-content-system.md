@@ -11,7 +11,7 @@ The editor may assign era-themed titles or a mixed roster to any official occurr
 
 This policy supersedes legacy counting-stat recognizability ranks, slot rank bands, and rank-derived eligibility judgments for **editorial curation of new primary Standard Daily proposals**. It is approved product direction, not a claim that the existing runtime generator or validator has been migrated. Keep existing live selection, validation and publication behavior until a reviewed replacement is implemented; existing legacy warnings are compatibility diagnostics, not a competing editorial score. Do not change historical puzzles, issued clues, scoring, or the broad searchable player universe. Named/custom recipes may differ.
 
-### Recognizability score v1 (0–100)
+### Recognizability score v1 (0–100; December 16 final calibration)
 
 For a player with complete, validated inputs:
 
@@ -41,10 +41,10 @@ Voting share means fraction of the maximum possible voting points for that award
 
 The five-year performance component P is the sum of:
 - 7.5 per All-Star season, maximum 22.5;
-- 3.75 per WAR in the best individual season in the window, maximum 15 (floor zero);
+- 1.875 per WAR in the best individual season in the window, maximum 15 at 8 WAR (floor zero; owner-approved December 16).
 - 7.5 if the player finished top five in MVP or Cy Young voting at least once within the window, otherwise zero (not cumulative).
 
-Main decade is the decade with the most regular-season games played, not most WAR. Aggregate appearances without double-counting team stints or two-way appearances. If a decade tie or missing season evidence prevents a unique classification, flag for editorial resolution; do not silently infer it. For the 2020s use the 2021–2025 five-year window for this version; for the 2000s/2010s use the strongest consecutive five-year window within the main decade (proposed deterministic implementation: maximize P, report the selected window and resolve ties reproducibly). For 1990s and earlier the bonus is zero. Do not automatically roll the 2020s window forward without a versioned editorial decision.
+Main decade is the decade with the most regular-season games played, not most WAR. Aggregate appearances without double-counting team stints or two-way appearances. If a decade tie or missing season evidence prevents a unique classification, flag for editorial resolution; do not silently infer it. For the 2020s use the 2021–2025 five-year window for this version; for the 2000s/2010s use the strongest consecutive five-year window within the main decade (proposed deterministic implementation: maximize P, report the selected window and resolve ties reproducibly). For 1990s and earlier the bonus is zero. Do not automatically roll the 2020s window forward without a versioned editorial decision. Retain five consecutive years and the existing within-decade rule for this version; cross-decade windows and WAR5C/WAR7C are research alternatives, not adopted rules. Do not substitute JAWS WAR7 (seven best seasons, not necessarily consecutive).
 
 | Main decade | m |
 |---|---:|
@@ -72,6 +72,10 @@ Retain full precision for ordering and averages, display one decimal for editori
 - Generally exclude pre-1970 main-decade non-Hall of Famers; generally exclude pre-1960 main-decade players even if inducted, except exceptionally recognizable icons explicitly approved by the owner. Preserve owner judgment over edge cases.
 - Prefer descending recognizability; lower scores at the end. Targets are rough editorial averages, not acceptance cutoffs. Scores below 20 trigger review and suggested alternatives, not a hard minimum. The owner may retain a lower-scoring player or choose a different ordering/roster. Do not change the formula merely to hit a target.
 - Present all nine players, scores/components, main decades, Hall of Fame status, repeat checks, exception reasons and actual mean versus target for owner review. A recommendation does not authorize scheduling or issuance. Use the private editorial workflow for actual dates/rosters; never expose future answers in public GitHub issues, branches, fixtures or logs.
+
+### Reusing the recipe for the next batch
+
+For a request such as “make December 27 onward lineups,” read this section first; use Pacific calendar dates, enumerate requested dates, retrieve actual prior primary rosters over each date's rolling 90-day interval and all intervening proposed or scheduled lineups. Resolve canonical identities, apply the weekly quota and Hall of Fame constraints, compute the versioned score using validated facts or disclose provisional inputs, order by score, flag below-20 and other editorial exceptions, and show all proposed lineups privately for owner review. Replace recent repeats with comparable eligible players rather than treating repeat warnings as permission. Keep owner-approved low-score inclusions scoped to their particular lineup. Use the existing private ChatOps review/digest/schedule workflow and verify authoritative exact-order readback for every date. Do not replace already scheduled lineups without a revision-checked request. Do not invent missing rosters or statistics. The existing legacy rank warnings are advisory for this editorial recipe, not a reason to revert to legacy ranking. Compare actual player solve rates, completion/give-up rates and score distributions by date, slot and sample size before recalibrating; never infer recognizability from small samples alone.
 
 ### Data and implementation contract
 
