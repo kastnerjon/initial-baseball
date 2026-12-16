@@ -1,11 +1,83 @@
 # Lineup Content System
 
 Status: Approved product and architecture direction; not yet implemented  
-Last updated: 2026-11-05
+Last updated: 2026-12-16
 
 ## Official edition curation
 
 The editor may assign era-themed titles or a mixed roster to any official occurrence. Overlap, including identical ordered rosters across occurrences, is valid. Era describes content; the editor retains control of each slot.
+
+## Standard Daily editorial recipe — owner-approved December 16, 2026
+
+This policy supersedes legacy counting-stat recognizability ranks, slot rank bands, and rank-derived eligibility judgments for **editorial curation of new primary Standard Daily proposals**. It is approved product direction, not a claim that the existing runtime generator or validator has been migrated. Keep existing live selection, validation and publication behavior until a reviewed replacement is implemented; existing legacy warnings are compatibility diagnostics, not a competing editorial score. Do not change historical puzzles, issued clues, scoring, or the broad searchable player universe. Named/custom recipes may differ.
+
+### Recognizability score v1 (0–100)
+
+For a player with complete, validated inputs:
+
+```text
+score = min(100, A + W + V + m * (R + P))
+```
+
+Use the following point curves; interpolate linearly between breakpoints for continuous inputs. Cap at the terminal value. For negative career WAR use the zero breakpoint (provisional implementation convention; verify with tests). All-Star counts are integer selections; count distinct All-Star seasons in the peak component.
+
+| Career All-Star selections | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10+ |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| A | 0 | 1 | 3 | 8 | 14 | 21 | 29 | 35 | 40 | 43 | 45 |
+
+| Career WAR | 0 | 20 | 40 | 60 | 80 | 100+ |
+|---|---:|---:|---:|---:|---:|---:|
+| W | 0 | 3 | 9 | 19 | 35 | 45 |
+
+| Career combined MVP/Cy Young voting shares | 0 | 0.5 | 2 | 3 | 4 | 5+ |
+|---|---:|---:|---:|---:|---:|---:|
+| V | 0 | 0.5 | 5 | 9 | 14 | 20 |
+
+Voting share means fraction of the maximum possible voting points for that award/year, summed over eligible award seasons; it is not vote count or awards won. Preserve source and coverage. Do not use Hall of Fame voting, Rookie of the Year, or other awards in V.
+
+| Career WAR | 0 | 25 | 40 | 60 | 80+ |
+|---|---:|---:|---:|---:|---:|
+| R (before multiplier) | 0 | 12 | 9 | 4 | 0 |
+
+The five-year performance component P is the sum of:
+- 7.5 per All-Star season, maximum 22.5;
+- 3.75 per WAR in the best individual season in the window, maximum 15 (floor zero);
+- 7.5 if the player finished top five in MVP or Cy Young voting at least once within the window, otherwise zero (not cumulative).
+
+Main decade is the decade with the most regular-season games played, not most WAR. Aggregate appearances without double-counting team stints or two-way appearances. If a decade tie or missing season evidence prevents a unique classification, flag for editorial resolution; do not silently infer it. For the 2020s use the 2021–2025 five-year window for this version; for the 2000s/2010s use the strongest consecutive five-year window within the main decade (proposed deterministic implementation: maximize P, report the selected window and resolve ties reproducibly). For 1990s and earlier the bonus is zero. Do not automatically roll the 2020s window forward without a versioned editorial decision.
+
+| Main decade | m |
+|---|---:|
+| 2020s | 1.00 |
+| 2010s | 0.75 |
+| 2000s | 0.50 |
+| 1990s and earlier | 0.00 |
+
+Retain full precision for ordering and averages, display one decimal for editorial reports. The final cap is 100, not normalization by the theoretical maximum. Hall of Fame status is a roster constraint, not an additional score bonus.
+
+### Weekly recipe and editorial approval
+
+| Pacific calendar day | Featured main decade | Approximate mean score | Minimum Hall of Famers |
+|---|---|---:|---:|
+| Monday | 1970s | 60 | 2 |
+| Tuesday | 1980s | 60 | 2 |
+| Wednesday | 1990s | 55 | 1 |
+| Thursday | 2000s | 55 | 1 |
+| Friday | 2010s | 50 | 1 |
+| Saturday | 2020s | 50 | 1 |
+| Sunday | All eras | 45 | 1 |
+
+- Nine distinct canonical, reveal-ready players. At least four players have the featured main decade Monday–Saturday; Sunday has no featured-decade minimum. Prefer varied teams, positions, and eras rather than imposing new numerical quotas.
+- Keep the 90-day repeat restriction for primary Daily selections; check actual prior rosters and proposed future dates, using canonical IDs. Report any explicitly approved exception; never silently relax.
+- Generally exclude pre-1970 main-decade non-Hall of Famers; generally exclude pre-1960 main-decade players even if inducted, except exceptionally recognizable icons explicitly approved by the owner. Preserve owner judgment over edge cases.
+- Prefer descending recognizability; lower scores at the end. Targets are rough editorial averages, not acceptance cutoffs. Scores below 20 trigger review and suggested alternatives, not a hard minimum. The owner may retain a lower-scoring player or choose a different ordering/roster. Do not change the formula merely to hit a target.
+- Present all nine players, scores/components, main decades, Hall of Fame status, repeat checks, exception reasons and actual mean versus target for owner review. A recommendation does not authorize scheduling or issuance. Use the private editorial workflow for actual dates/rosters; never expose future answers in public GitHub issues, branches, fixtures or logs.
+
+### Data and implementation contract
+
+The canonical pipeline presently lacks approved complete WAR, All-Star and voting enrichment. Join approved, pinned inputs by canonical/source IDs; use one explicit WAR methodology (proposed bWAR, subject to source/licensing and coverage review), never a generic unsourced WAR or a mixture of methodologies. Import AllstarFull/AwardsPlayers/AwardsSharePlayers or equivalent approved sources with historical coverage and source provenance. Distinguish unavailable from verified zero. Do not fabricate numeric scores or substitute old ranks; incomplete inputs must be identified, with provisional externally sourced calculations explicitly labeled and checked. Retain season-level WAR, selections, award shares and finishes, career rollups, main-decade evidence, HOF status, snapshot version, computed components and editorial overrides. Score generation belongs in the canonical baseball-data pipeline; recipe validation/selection belongs in packages/daily. No live external API or scraping in gameplay. Preserve canonical identity, private answer handling and immutable published snapshots.
+
+Future implementation acceptance (#46): deterministic versioned score fixtures at every breakpoint, interpolation/caps, missing-data cases, season windows, main-decade ties, multi-stint/two-way aggregation, awards share reconciliation, repeat/decade/HOF validation and owner overrides; review real sample distributions and compare to observed solve rates before replacing live selection. The old rank system is not a second editorial criterion. Keep this deferred implementation behind current official release gates; no production changes authorized by this policy.
 
 ## Purpose
 
