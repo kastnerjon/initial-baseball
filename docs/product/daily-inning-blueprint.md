@@ -7,6 +7,10 @@ For dates on or after the configured cutoff while prepared mode is active, every
 Status: Living product source of truth  
 Last updated: 2026-12-06
 
+## December 16 — first-visit Daily Nine instructions
+
+Open the existing Daily Nine How to play dialog automatically on the first browser visit for that tutorial/ruleset family. Points-v4 primary, named and historical replay share one versioned browser-local marker, independent of puzzle identity or date. Manual access remains available; no new account, server write, progress or scoring contract. If browser storage is unavailable, suppress repeated automatic display within the same document after a successful display; persistence across document reloads is best effort. Preserve legacy Classic behavior. [Featured lineup product contract #783](https://github.com/kastnerjon/initial-baseball/issues/783).
+
 ## December 16 — compact ranked Discover table
 
 Owner-approved presentation: date, lineup, completed plays, average score, difficulty, personal result and percentile; compact centered single-line rows in the existing cream/forest palette. Completed plays and average use the exact points-v4 edition cohort (including all completed results, not just named leaderboard entries); a single completion is sufficient. No scores or unavailable aggregates show N/A for the average/difficulty. Hard is below 12, Medium is 12 to below 25, Easy is 25 or higher. Personal score and Resume are exact browser-history/save hints, not gameplay or score authority; percentile reuses the existing peer comparison and is unavailable without verified comparison data. Hide practice-only editions from the enabled ranked Discover list, preserving their publications, history and direct URLs. Date sort and search remain global, while other clickable headers sort the current page with explicit scope when pagination applies; global non-date sorting is a follow-up if needed. On narrow screens, scroll the table within its own region rather than shrinking the text further. No gameplay, issuance, score or permission change.
