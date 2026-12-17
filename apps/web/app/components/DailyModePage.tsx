@@ -12,6 +12,7 @@ import { isAuthoritativeOriginalPrimaryReadEnabled } from '../originalPrimaryRea
 import { dailyRuntime } from '../serverCanonicalRuntime';
 import { getDailyHowToContent } from '../dailyHowTo';
 import { DailyHowToDialog } from './DailyHowToDialog';
+import { FeaturedLineupIdentity } from './FeaturedLineupNavigation';
 import { DailyInningGame } from './DailyInningGame';
 import { DailyModeNavigation } from './DailyModeNavigation';
 import { DailyFooter } from './DailyFooter';
@@ -65,6 +66,7 @@ export async function DailyModePage({ rulesetVersion, requestedDate }: DailyMode
 
   return (
     <main className="page-shell">
+      {mode.path === '/' && <FeaturedLineupIdentity kind="today" puzzleId={id} puzzleDate={puzzleDate} path="/" />}
       <section className="daily-card">
 
         <DailyModeNavigation

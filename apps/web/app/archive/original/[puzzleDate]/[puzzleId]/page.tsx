@@ -6,6 +6,7 @@ import { originalPrimaryReplayPath } from '../../../../originalPrimaryReplayIden
 import { DailyInningGame } from '../../../../components/DailyInningGame';
 import { OriginalPrimaryReplayHistoryMarker } from '../../../../components/OriginalPrimaryReplayHistoryMarker';
 import { DailyHowToDialog } from '../../../../components/DailyHowToDialog';
+import { FeaturedLineupIdentity } from '../../../../components/FeaturedLineupNavigation';
 import { OfficialDateHeading } from '../../../../components/OfficialDateHeading';
 import { readOfficialDateLineupSelector } from '../../../../serverOfficialDateLineupSelector';
 import { getDailyHowToContent } from '../../../../dailyHowTo';
@@ -32,6 +33,7 @@ export default async function OriginalPrimaryReplayPage({ params }: {
 
   return (
     <main className="page-shell">
+      <FeaturedLineupIdentity kind="original-primary" puzzleId={puzzleId} puzzleDate={puzzleDate} path={originalPrimaryReplayPath(puzzleDate, puzzleId)} />
       <section className="daily-card">
         <OriginalPrimaryReplayHistoryMarker puzzleDate={puzzleDate} puzzleId={puzzleId} />
         <DailyInningGame header={header} key={puzzleId} puzzle={bootstrap.puzzle} rulesetVersion={bootstrap.rulesetVersion}

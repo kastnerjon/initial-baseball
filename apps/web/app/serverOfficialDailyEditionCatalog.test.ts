@@ -34,6 +34,7 @@ type Stored = ReturnType<typeof edition> & Record<string, unknown>;
 function database(rows: unknown[], error: unknown = null) {
   const query = {
     select: vi.fn().mockReturnThis(),
+    abortSignal: vi.fn().mockReturnThis(),
     eq: vi.fn().mockReturnThis(),
     lt: vi.fn().mockReturnThis(),
     lte: vi.fn().mockReturnThis(), filter: vi.fn().mockReturnThis(),
@@ -361,4 +362,12 @@ it('reads competition mode from scalar metadata and rejects missing or unknown m
   } finally {
     vi.unstubAllEnvs();
   }
+});
+
+it('propagates a caller deadline through exact-edition metadata reads', async () => {
+  const row = edition(2);
+  const db = database([row]);
+  const controller = new AbortController();
+  await readReleasedOfficialDailyEdition(db.client, row.puzzle_id, DATE, NOW, controller.signal);
+  expect(db.query.abortSignal).toHaveBeenCalledWith(controller.signal);
 });

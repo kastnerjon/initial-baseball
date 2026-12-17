@@ -1,6 +1,8 @@
 import type { JSX } from 'react';
 import type { Metadata } from 'next';
 import { PlayerNavigation } from './components/PlayerNavigation';
+import { FeaturedLineupIdentityProvider } from './components/FeaturedLineupNavigation';
+import { isFeaturedLineupTickerEnabled } from './featuredLineup';
 import { isOfficialDailyEditionChooserVisible } from './serverOfficialDailyEditionChoice';
 import { isOfficialDailyArchiveVisible } from './serverOfficialDailyArchiveSection';
 import { isCustomLineupV2GameplayTransportEnabled } from './serverCustomLineupV2GameplayHttp';
@@ -26,15 +28,20 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }): JSX.Element {
+  const featuredAvailable = isFeaturedLineupTickerEnabled();
+  const content = <>
+    <PlayerNavigation
+      chooserAvailable={isOfficialDailyEditionChooserVisible()}
+      archiveAvailable={isOfficialDailyArchiveVisible()}
+      createAvailable={process.env.CUSTOM_LINEUP_PUBLIC_CREATION_ENABLED === 'true' && isCustomLineupV2GameplayTransportEnabled()}
+      featuredAvailable={featuredAvailable}
+    />
+    {children}
+  </>;
   return (
     <html lang="en">
       <body>
-        <PlayerNavigation
-          chooserAvailable={isOfficialDailyEditionChooserVisible()}
-          archiveAvailable={isOfficialDailyArchiveVisible()}
-          createAvailable={process.env.CUSTOM_LINEUP_PUBLIC_CREATION_ENABLED === 'true' && isCustomLineupV2GameplayTransportEnabled()}
-        />
-        {children}
+        {featuredAvailable ? <FeaturedLineupIdentityProvider>{content}</FeaturedLineupIdentityProvider> : content}
       </body>
     </html>
   );

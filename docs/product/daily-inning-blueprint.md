@@ -7,6 +7,10 @@ For dates on or after the configured cutoff while prepared mode is active, every
 Status: Living product source of truth  
 Last updated: 2026-12-06
 
+## December 16 — curated featured lineups
+
+Inside the existing green player navigation, Daily Nine permanently links to today's primary at `/`. Optional ordered featured tiles use canonical links to released named official editions or verified historical original primaries; show honest Practice labels. Selected indication uses admitted exact game identity, not URL alone. The metadata-only `/api/featured-lineups` reader is independently bounded and cancellable; loading or failure never blocks gameplay. No answer, score, result or player history data in the projection. The read-only slice defaults OFF until the separate private singleton/CAS editor, one-time initialization, isolated hosted acceptance and production activation are approved. No automatic rotation of extras; no public or private Custom exposure. Preserve #657 genuine ranked acceptance. [Revised #783 specification](https://github.com/kastnerjon/initial-baseball/issues/783).
+
 ## December 16 — first-visit Daily Nine instructions
 
 Open the existing Daily Nine How to play dialog automatically on the first browser visit for that tutorial/ruleset family. Points-v4 primary, named and historical replay share one versioned browser-local marker, independent of puzzle identity or date. Manual access remains available; no new account, server write, progress or scoring contract. If browser storage is unavailable, suppress repeated automatic display within the same document after a successful display; persistence across document reloads is best effort. Preserve legacy Classic behavior. [Featured lineup product contract #783](https://github.com/kastnerjon/initial-baseball/issues/783).
