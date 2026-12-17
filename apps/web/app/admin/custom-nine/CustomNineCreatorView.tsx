@@ -231,18 +231,21 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
     }
   }
 
+  const openSlots = slots.filter(player => player === null).length;
+
   return (
     <main className="custom-nine-creator">
       <header>
-        <p className="eyebrow">{isPublic ? 'Make your own challenge' : 'Authorized operations · ' + (isV2 ? 'Custom Lineup v2' : 'Staged Custom Nine')}</p>
+        {!isPublic ? (
+          <p className="eyebrow">Authorized operations · {isV2 ? 'Custom Lineup v2' : 'Staged Custom Nine'}</p>
+        ) : null}
         <h1>{isPublic ? 'Create a Lineup' : isV2 ? 'Create a Custom Lineup' : 'Create a Custom Nine'}</h1>
         <p>{isPublic
-          ? 'Name your challenge and choose 1–10 baseball players. Draft without signing in; sign in to save and share it.'
+          ? 'Build your batting order. Sign in when you’re ready to save and share.'
           : isV2
           ? 'Choose 1–10 different canonical players in batting order. Players and clues are frozen when issued.'
           : 'Select exactly nine different canonical players in batting order. Players and their clues are frozen when you issue the challenge.'}</p>
         {isPublic ? <>
-          <p>Your issued lineup is unlisted: only friends with your link can play it.</p>
           <p><a href="/">Back to Daily Nine</a></p>
         </> : <>
           <p><a href="/admin/daily">Back to Daily administration</a></p>
@@ -251,22 +254,6 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
           </a></p>
         </>}
       </header>
-      {isPublic ? (
-        <section className="custom-nine-creator-card" aria-labelledby="custom-lineup-title-heading">
-          <h2 id="custom-lineup-title-heading">Name your puzzle</h2>
-          <label htmlFor="custom-lineup-puzzle-title">Puzzle name (3–60 characters)</label>
-          <input id="custom-lineup-puzzle-title" type="text"
-            autoComplete="off" maxLength={60} value={title} disabled={!draftEditable}
-            placeholder="e.g. 1998 Yankees Legends"
-            onChange={event => {
-              if ('value' in event.target && typeof event.target.value === 'string') {
-                setTitle(event.target.value);
-              }
-            }} />
-          {title.length > 0 && !titleValid
-            ? <p role="status">Use a name of 3–60 visible characters.</p> : null}
-        </section>
-      ) : null}
       {isPublic && variableStrikesAvailable ? (
         <section className="custom-nine-creator-card" aria-labelledby="custom-lineup-strike-heading">
           <h2 id="custom-lineup-strike-heading">Game rules</h2>
@@ -286,12 +273,13 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
           <p>The same strike limit applies to every at-bat in your issued lineup.</p>
         </section>
       ) : null}
-      <section className="custom-nine-creator-card" aria-labelledby="custom-nine-lineup-heading">
-        <div className="custom-nine-creator-heading">
+      <section className="custom-nine-creator-card" aria-label={isPublic ? 'Build your lineup' : undefined}
+        aria-labelledby={isPublic ? undefined : 'custom-nine-lineup-heading'}>
+        {!isPublic ? <div className="custom-nine-creator-heading">
           <h2 id="custom-nine-lineup-heading">Your lineup</h2>
           <span>{isV2 ? slots.filter(Boolean).length : players.length} / {isV2 ? slots.length : maximumPlayers} chosen</span>
-        </div>
-        {isV2 ? <CustomLineupSlotPicker slots={slots} setSlots={setSlots} editable={draftEditable} /> : <>
+        </div> : null}
+        {isV2 ? <CustomLineupSlotPicker slots={slots} setSlots={setSlots} editable={draftEditable} searchFirst={isPublic} /> : <>
         <ol className="custom-nine-creator-players">
           {Array.from({ length: displayedSlots }, (_, index) => {
             const player = players[index];
@@ -348,12 +336,30 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
           ) : null}
         </div>
         </>}
+        {isPublic ? (
+          <div className="custom-lineup-name">
+            <label htmlFor="custom-lineup-puzzle-title">Lineup name</label>
+            <input id="custom-lineup-puzzle-title" type="text"
+              autoComplete="off" maxLength={60} value={title} disabled={!draftEditable}
+              placeholder="e.g. 1998 Yankees Legends"
+              onChange={event => {
+                if ('value' in event.target && typeof event.target.value === 'string') {
+                  setTitle(event.target.value);
+                }
+              }} />
+            {title.length > 0 && !titleValid
+              ? <p role="status">Use a name of 3–60 visible characters.</p> : null}
+          </div>
+        ) : null}
         <div className="custom-nine-create-action">
           <button type="button" disabled={!validSelection || !draftEditable || (isPublic && !titleValid)}
             onClick={() => { void issue(); }}>
-            {issuing ? 'Creating challenge…' : isPublic ? 'Create challenge' : 'Issue immutable challenge'}
+            {issuing ? (isPublic ? 'Saving lineup…' : 'Creating challenge…') : isPublic ? 'Save & share' : 'Issue immutable challenge'}
           </button>
-          <p>{isPublic ? 'Friends can play your exact lineup from the share link. No account required.' : 'Admin-only staging. Issuing does not activate public competitive participation.'}</p>
+          {isPublic && createdId === null && !validSelection ? (
+            <p>Fill {openSlots} more {openSlots === 1 ? 'spot' : 'spots'} to continue.</p>
+          ) : null}
+          <p>{isPublic ? 'Friends can play from your link. No account required.' : 'Admin-only staging. Issuing does not activate public competitive participation.'}</p>
           {issueError !== null ? <p role="alert">{issueError}</p> : null}
           {isPublic && needsSignIn && createdId === null
             ? <p><a href="/account">Sign in to save this lineup</a></p> : null}

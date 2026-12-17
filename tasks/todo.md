@@ -1,5 +1,11 @@
 # Initial Baseball — Current Work
 
+## December 17 — current verified release priorities
+
+- Primary #657: stored ranked eligibility cutover is live; first genuine post-cutover edition issued, await its real public release and genuine results/cohort acceptance; second genuine approved edition follows. Preserve production score/history and no synthetic play.
+- Secondary #783: #785 default-OFF navigation merged/verified; #786 private CAS editor and actual-admission preflight candidate under review. Finish exact final-head review/CI/Preview, integration and isolated hosted QA before separate production migration and activation approval. Follow [Start Here](../docs/START-HERE.md) and the [latest #783 issue checkpoint](https://github.com/kastnerjon/initial-baseball/issues/783). Initial extra Appreciated Mets only after genuine public admission; no fallback or automatic promotion. #781 documentation only; no Custom expansion until #657 accepted.
+
+
 ## Issuance-bound ranked eligibility
 
 - Home Run Kings was issued before its December 14 Pacific release. Verify a live ranked completion, exact-edition comparisons, leaderboard and Discover before production activation of the permanent path.
@@ -13,8 +19,10 @@
 
 ## One chat workflow for official lineups
 
-- Start with themed Daily create, roster edits, schedule and issuance on the private production ticket workflow. Verify that approving a schedule does not issue it. Require separate approval for issuance and preserve the Pacific-date and revision guards.
-- After a real named Daily completes live acceptance, bring private Custom Lineups into the same conversation flow using their ownership and publication rules. An issued lineup remains immutable.
+- Routine owner lookup, create, edit, schedule and issue use the [private editorial ticket runbook](../docs/operations/daily-lineup-chatops.md#editing-official-lineups-from-chat). Carry forward exact current approval. Verify the receipt and authoritative result. Schedule and immutable issue have distinct approvals.
+- Owner approved durable QA access as the next bounded editor improvement. After the immediate ranked QA check, verify a fixed route-only QA destination and its scoped access policy with independent review and hosted repeat acceptance across a redeploy. Preserve separate approval for access policy changes and production activation. See [#666](https://github.com/kastnerjon/initial-baseball/issues/666#issuecomment-7717280230).
+- Follow with pre-release named edits and, at its approved milestone, adopt applicable draft and publication behavior for private Custom with its own ownership and visibility rules.
+
 
 ## Pre-release named lineup edits
 

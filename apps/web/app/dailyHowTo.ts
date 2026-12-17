@@ -18,6 +18,8 @@ export type DailyHowToContent = {
   scoringRows?: { when: string; result: string; points: string }[];
   strikes?: { heading: string; rules: string[] };
   footerLabel?: string;
+  /** Version the browser tutorial independently of puzzle identity. */
+  tutorialKey?: string;
 };
 
 export function getDailyHowToContent(
@@ -39,6 +41,7 @@ export function getDailyHowToContent(
   if (rulesetVersion === POINTS_V3_DAILY_RULESET_VERSION) {
     return {
       title: 'How to play Daily Nine',
+      tutorialKey: 'daily-nine-points-v3-v1',
       intro: 'Guess each player from their initials. Reveal up to four hints when you need them.',
       steps: [
         'Each at-bat starts at 7 points.',
@@ -53,6 +56,7 @@ export function getDailyHowToContent(
   if (rulesetVersion === POINTS_V4_DAILY_RULESET_VERSION) {
     return {
       title: 'How to play Daily Nine',
+      tutorialKey: 'daily-nine-points-v4-v1',
       intro: 'Guess 9 baseball players using their initials and up to 4 hints.',
       lead: 'The fewer hints you use, the more points you score.',
       steps: [],

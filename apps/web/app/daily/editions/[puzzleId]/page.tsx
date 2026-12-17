@@ -1,5 +1,6 @@
 import React, { type JSX } from 'react';
 import { readReleasedOfficialDailyEdition } from '../../../serverOfficialDailyEditionCatalog';
+import { isIssuanceBoundCompetitionEnabled } from '../../../officialDailyCompetitionMode';
 import { createServerSupabaseClient } from '../../../serverSupabaseClient';
 import { notFound } from 'next/navigation';
 import { isOfficialDailyOccurrenceId, validateIssuedDailyCalendarDate } from '@initial-baseball/daily/official-edition-identity';
@@ -13,6 +14,7 @@ import {
 import { CompetitiveDailyGame } from '../../../components/CompetitiveDailyGame';
 import { DailyInningGame } from '../../../components/DailyInningGame';
 import { DailyHowToDialog } from '../../../components/DailyHowToDialog';
+import { FeaturedLineupIdentity } from '../../../components/FeaturedLineupNavigation';
 import { OfficialDateHeading } from '../../../components/OfficialDateHeading';
 import { readOfficialDateLineupSelector } from '../../../serverOfficialDateLineupSelector';
 import { getDailyHowToContent } from '../../../dailyHowTo';
@@ -74,8 +76,17 @@ export default async function OfficialDailyPracticePage({
     />,
   };
 
+  // A private operator can verify the admitted exact public destination from
+  // server-rendered HTML without hydration, a new lookup endpoint or credentials.
+  const featuredAdmission = isIssuanceBoundCompetitionEnabled() && edition.editionNumber >= 2
+    && edition.puzzleId === puzzleId && edition.puzzleDate === date;
   return (
-    <main className="page-shell">
+    <main className="page-shell"
+      data-featured-admission={featuredAdmission ? 'named' : undefined}
+      data-featured-puzzle-id={featuredAdmission ? puzzleId : undefined}
+      data-featured-puzzle-date={featuredAdmission ? date : undefined}
+      data-featured-play-mode={featuredAdmission ? playMode : undefined}>
+      <FeaturedLineupIdentity kind="named" puzzleId={puzzleId} puzzleDate={date} path={'/daily/editions/' + puzzleId} />
       <section className="daily-card">
         {bootstrap === null ? <CompetitiveDailyGame header={header} title={title} key={puzzleId + date} puzzleId={puzzleId} date={date} />
           : <DailyInningGame header={header} key={bootstrap.puzzle.id}

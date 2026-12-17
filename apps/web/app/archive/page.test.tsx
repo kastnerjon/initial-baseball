@@ -10,6 +10,7 @@ vi.mock('../serverOfficialDailyEditionChoice', () => ({
 }));
 vi.mock('../getPacificDailyDateString', () => ({ getPacificDailyDateString: () => '2026-12-07' }));
 vi.mock('../serverUnifiedOfficialDailyArchiveSection', () => ({ readPrivateOfficialDiscover: mocked.archive }));
+vi.mock('./serverDiscoverMetrics', () => ({ readDiscoverMetrics: vi.fn(async () => ({ byPuzzleId: {} })) }));
 vi.mock('./ArchiveLocalResults', () => ({ ArchiveLocalResults: () => React.createElement('div', { 'data-testid': 'beta-results' }) }));
 import ArchivePage from './page';
 const ID = 'daily-ed-v1-907f33db-c38f-43c3-8e6b-a3aaf19bbd08';
