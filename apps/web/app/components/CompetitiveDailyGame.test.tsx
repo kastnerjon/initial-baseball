@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   complete: vi.fn(),
   scorecardComparison: vi.fn(),
   finalComparison: vi.fn(),
+  formatShare: vi.fn((_result: unknown, title?: string) => title ?? 'share'),
 }));
 vi.mock('../officialDailyCompetitiveHttpTransport', () => ({
   createOfficialDailyCompetitiveHttpTransport: () => ({
@@ -37,7 +38,7 @@ vi.mock('./DailyInningGame', () => ({
 vi.mock('../dailyCompletedShareResult', () => ({ createCompletedDailyShareResult: () => ({}) }));
 vi.mock('@initial-baseball/engine', async importOriginal => ({
   ...await importOriginal<typeof import('@initial-baseball/engine')>(),
-  formatDailyShareText: () => 'share',
+  formatDailyShareText: mocks.formatShare,
 }));
 vi.mock('../useDailyNineCompletedComparison', () => ({
   createDailyNineCompletedComparisonInput: (input: unknown) => input,
@@ -83,6 +84,7 @@ beforeEach(() => {
   mocks.bootstrap.mockReset();
   mocks.complete.mockClear();
   mocks.finalComparison.mockClear();
+  mocks.formatShare.mockClear();
   mocks.scorecardComparison.mockClear();
   mocks.lock.mockReset().mockImplementation((_key: string, _signal: AbortSignal,
     callback: () => Promise<void>) => {
@@ -125,6 +127,8 @@ describe('competitive Daily authoritative response-loss recovery', () => {
     expect(mocks.scorecardComparison).toHaveBeenCalledWith(expect.objectContaining({
       puzzle, enabled: true, excludedResultId: null, completedPitchNumbers: [1, 2, 3, 4, 5, 6, 7, 8, 9],
     }));
+    expect(mocks.formatShare).toHaveBeenCalledWith(expect.any(Object), 'Night game');
+    expect(mocks.complete.mock.lastCall?.[0]).toHaveProperty('shareText', 'Night game');
     expect(mocks.complete.mock.lastCall?.[0]).not.toHaveProperty('practiceOnly', true);
     expect(mocks.complete.mock.lastCall?.[0]).toHaveProperty('leaderboard', { puzzle, officialEdition: true });
     expect(mocks.bootstrap).not.toHaveBeenCalled();

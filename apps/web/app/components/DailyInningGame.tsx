@@ -204,7 +204,7 @@ export function DailyInningGame({
         practiceOnly={editionPractice}
         scorecardAnswers={scorecardAnswers}
         shareResult={shareResult}
-        shareText={`${archive ? 'Archive beta\n' : ''}${formatDailyShareText(shareResult)}`}
+        shareText={`${archive ? 'Archive beta\n' : ''}${formatDailyShareText(shareResult, editionTitle)}`}
         comparison={completedComparison.state}
         atBatPoints={scorecardPoints}
         atBatComparisons={scorecardComparisons.comparisons}

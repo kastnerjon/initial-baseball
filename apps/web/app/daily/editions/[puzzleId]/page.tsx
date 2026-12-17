@@ -94,6 +94,7 @@ export default async function OfficialDailyPracticePage({
           initialProgressionToken={bootstrap.progressionToken}
           initialHintBundle={bootstrap.hintBundle}
           archivePath={`/daily/editions/${puzzleId}?date=${date}`}
+          editionTitle={title}
           officialEditionPractice
         />}
       </section>

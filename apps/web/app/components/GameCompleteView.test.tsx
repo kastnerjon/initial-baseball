@@ -2,6 +2,7 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { DailyShareResult } from '@initial-baseball/shared';
+import { formatDailyShareText } from '@initial-baseball/engine';
 import { GameCompleteView } from './GameCompleteView';
 
 (globalThis as Record<string, unknown>).React = React;
@@ -47,6 +48,22 @@ describe('Completed scorecard section order', () => {
 });
 
 describe('GameCompleteView comparison', () => {
+  it('keeps the named edition title through scorecard comparison formatting and copying', () => {
+    const namedResult: DailyShareResult = {
+      ...shareResult, rulesetVersion: 'points-v4', puzzleNumber: 235,
+      points: { points: 4, maximumPoints: 36, atBatsCompleted: 9, totalAtBats: 9, completed: true },
+      url: 'https://example.test/daily/editions/daily-ed-v1-907f33db-c38f-43c3-8e6b-a3aaf19bbd08?date=2026-12-17',
+    };
+    const namedText = formatDailyShareText(namedResult, 'Appreciated Mets');
+    const html = renderToStaticMarkup(<GameCompleteView shareResult={namedResult} shareText={namedText}
+      comparison={{ status: 'success', ownPoints: 4, completedGameCount: 3,
+        averageTotalPoints: 2, strictLowerFinishRate: 1, inclusiveFinishPercentile: 1 }}
+      atBatPoints={{ 1: 4 }} />);
+    expect(html).toContain('Appreciated Mets\nby Initial Baseball');
+    expect(html).toContain('4 PTS • AVG 2.0 • 100th Percentile');
+    expect(html).toContain(namedResult.url);
+    expect(html).not.toContain('Daily Nine #235');
+  });
   it('shows small daily number and exactly three stat cards without Game Complete', () => {
     const html = render({ status: 'loading', ownPoints: 41 });
     expect(html).toContain('Daily #146');
