@@ -5,7 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { captureOriginalPrimary } from './serverOriginalPrimarySnapshot';
 import { prepareOriginalPrimaryFields } from './serverPreparedPrimary';
 import { decodeDailyPuzzleRow } from './supabaseDailyPuzzleRowCodec';
-import { createAuthoritativeOriginalPrimarySource, readMarkedOriginalPrimary } from './serverAuthoritativeOriginalPrimary';
+import { createAuthoritativeOriginalPrimarySource, readMarkedOriginalPrimary, readCurrentFrozenPrimaryIdentity } from './serverAuthoritativeOriginalPrimary';
 import { isAuthoritativeOriginalPrimaryReadEnabled } from './originalPrimaryReadAvailability';
 import { loadCurrentDailyBootstrap } from './currentDailyBootstrap';
 import type { DailyBootstrap } from './dailyRuntimeContracts';
@@ -299,4 +299,18 @@ it('prepares the exact proposed editorial revision and clears preparation for a 
     .toEqual({ prepared_snapshot: null });
   expect(await prepareOriginalPrimaryFields(record, {}, () => date)).toEqual({});
   await expect(prepareOriginalPrimaryFields(record, env, () => date)).rejects.toThrow();
+});
+
+it('Discover identity never triggers release or returns unfrozen primary metadata', async () => {
+  const { rpc } = fixture(response(), date);
+  const client = { rpc } as unknown as Pick<SupabaseClient, 'rpc'>;
+  expect(await readCurrentFrozenPrimaryIdentity(client, date, undefined, () => date, date, null)).toBeNull();
+  expect(rpc).toHaveBeenCalledTimes(1);
+  expect(rpc).toHaveBeenCalledWith('read_authoritative_original_primary', { p_date: date });
+  const { data, live } = await sealedResponse();
+  rpc.mockResolvedValueOnce({ data: { ...data, required_from: date, prepared_from: null }, error: null });
+  expect(await readCurrentFrozenPrimaryIdentity(client, date, undefined, () => date, date, null)).toEqual({
+    puzzleId: live.id, puzzleDate: date, puzzleNumber: getDailyPuzzleNumber(date),
+  });
+  expect(rpc).toHaveBeenCalledTimes(2);
 });

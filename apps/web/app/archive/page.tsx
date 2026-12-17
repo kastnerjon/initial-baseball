@@ -10,6 +10,7 @@ import { discoverMainMatches, discoverPath, parseDiscoverFilter, type DiscoverFi
 import type { UnifiedArchivePage } from '../unifiedOfficialDailyArchiveMerge';
 import { ArchiveLocalResults } from './ArchiveLocalResults';
 import { DiscoverSearchControls } from './DiscoverSearchControls';
+import { readDiscoverMetrics } from './serverDiscoverMetrics';
 import { UnifiedOfficialDailyArchiveSection } from './UnifiedOfficialDailyArchiveSection';
 
 export const dynamic = 'force-dynamic';
@@ -42,6 +43,7 @@ export default async function ArchivePage({ searchParams }: ArchivePageProps): P
     unavailable = !invalid;
     console.error('official-daily-archive-read-failed', { kind });
   }
+  const metrics = official === null ? undefined : await readDiscoverMetrics(official);
   return (
     <main className="page-shell">
       <section className="daily-card player-library official-discover">
@@ -58,6 +60,8 @@ export default async function ArchivePage({ searchParams }: ArchivePageProps): P
           today={unavailable && firstPage && discoverMainMatches(filter, today) ? today : null}
           officialUnavailable={unavailable}
           discoverFilter={filter}
+          metrics={metrics}
+          paginated={!firstPage}
         />}
         {!firstPage && <p><a href={discoverPath(filter)}>Back to first page</a></p>}
       </section>
