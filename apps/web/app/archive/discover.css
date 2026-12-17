@@ -18,12 +18,37 @@
   flex: 0 0 44px; height: 44px; padding: 0; cursor: pointer; }
 .discover-active-date button { border: 1px solid var(--line); border-radius: 5px; background: var(--paper-light);
   color: var(--clubhouse-deep); min-height: 44px; padding: 4px 8px; font: 500 12px system-ui; }
-.official-discover .scorebook-list { --scorebook-row-height: 3rem; }
-.official-discover .scorebook-archive-grid { grid-template-columns: 2.6rem minmax(0,1fr) 4.25rem 10px; gap: 7px; padding-inline: 10px; }
-.official-discover .scorebook-row .scorebook-date { font-size: 13px; }
-.official-discover .scorebook-row .scorebook-status { font-size: 12px; }
-@media (max-width: 360px) {
-  .official-discover .scorebook-archive-grid { grid-template-columns: 2.35rem minmax(0,1fr) 3.6rem 8px; gap: 5px; padding-inline: 6px; }
-  .official-discover .scorebook-row .scorebook-status { font-size: 11px; }
-}
+/* Keep the seven columns aligned, with a contained scroll surface at phone widths. */
+.official-discover.player-library { max-width: 980px; }
+.discover-table-scroll { width: 100%; max-width: 100%; min-width: 0; overflow-x: auto; margin-bottom: 12px; }
+.discover-table-scroll:focus-visible { outline: 2px solid var(--clubhouse); outline-offset: 2px; }
+.discover-score-table { width: 100%; min-width: 620px; border-collapse: collapse; table-layout: auto;
+  color: var(--clubhouse-deep); font: 500 12px/1.25 var(--body-font, system-ui); font-variant-numeric: tabular-nums; }
+.discover-score-table th, .discover-score-table td { text-align: center; white-space: nowrap; padding: 3px 7px; }
+.discover-score-table th { background: var(--clubhouse-deep); color: var(--paper-light); font-size: 10px;
+  font-weight: 700; text-transform: uppercase; }
+.discover-score-table th a, .discover-score-table th button { display: inline-flex; align-items: center;
+  justify-content: center; gap: 3px; padding: 0; min-height: 30px; border: 0; background: none;
+  color: inherit; font: inherit; text-transform: inherit; text-decoration: none; cursor: pointer; }
+.discover-score-table th span { opacity: .75; }
+.discover-score-table td { height: 36px; border-bottom: 1px solid var(--line-soft); }
+.discover-score-table tr:nth-child(odd) td { background: #e9ede3; }
+.discover-score-table tr:nth-child(even) td { background: var(--paper); }
+.discover-score-table td:first-child { color: var(--ink-soft); }
+.discover-score-table a { color: inherit; }
+.discover-lineup-title, .discover-result-link { display: inline-flex; align-items: center; justify-content: center;
+  min-height: 32px; text-decoration: none; font-weight: 600; }
+.discover-result-link[data-result="resume"] { background: var(--clubhouse-deep); color: var(--paper-light); padding: 0 10px; border-radius: 5px; min-height: 26px; }
+.discover-lineup-title:hover, .discover-result-link:hover { text-decoration: underline; }
+.discover-score-table a:focus-visible, .discover-score-table button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
+.discover-difficulty { display: inline-block; font-weight: 600; padding: 2px 8px; border-radius: 10px; }
+.discover-difficulty[data-difficulty="Easy"] { color: #275c36; background: #dce9d3; }
+.discover-difficulty[data-difficulty="Medium"] { color: #79560d; background: #f1e1b8; }
+.discover-difficulty[data-difficulty="Hard"] { color: #8f302d; background: #efd1c9; }
+.discover-sort-note { font-size: 12px; color: var(--ink-soft); margin: 0 0 6px; }
 .discover-reset { display: inline-flex; min-height: 44px; align-items: center; }
+@media (max-width: 660px) {
+  .discover-score-table th, .discover-score-table td { padding-inline: 5px; }
+  .discover-score-table th a, .discover-score-table th button,
+  .discover-lineup-title, .discover-result-link { min-height: 40px; }
+}

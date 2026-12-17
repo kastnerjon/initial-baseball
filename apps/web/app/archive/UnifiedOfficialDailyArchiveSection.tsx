@@ -6,6 +6,7 @@ import type { OfficialDailyCatalogEdition } from '../serverOfficialDailyEditionC
 import type { OfficialDailyEditionChoicePage } from '../serverOfficialDailyEditionChoice';
 import { discoverPath, MAIN_LINEUP_TITLE, type DiscoverFilter } from '../officialDiscoverQuery';
 
+import type { DiscoverMetricsPage } from './discoverTableModel';
 import { OfficialDiscoverRows, type OfficialDiscoverRow } from './OfficialDiscoverRows';
 type EditionEligibility = Pick<OfficialDailyCatalogEdition, 'puzzleId' | 'competitionMode'>;
 function editionPath(id: string, date: string) {
@@ -14,7 +15,7 @@ function editionPath(id: string, date: string) {
 
 /** One library of playable exact official occurrences, never beta copies. */
 export function UnifiedOfficialDailyArchiveSection({ page, practiceAvailable, competitiveAvailable,
-  today = null, current = null, officialUnavailable = false, currentUnavailable = false, discoverFilter,
+  today = null, current = null, officialUnavailable = false, currentUnavailable = false, discoverFilter, metrics,
 }: {
   page: UnifiedArchivePage;
   practiceAvailable: boolean;
@@ -24,6 +25,7 @@ export function UnifiedOfficialDailyArchiveSection({ page, practiceAvailable, co
   officialUnavailable?: boolean;
   currentUnavailable?: boolean;
   discoverFilter?: DiscoverFilter;
+  metrics?: DiscoverMetricsPage | undefined;
 }): JSX.Element {
   const rows: OfficialDiscoverRow[] = [];
   const editionStatus = (edition: EditionEligibility) => {
@@ -50,7 +52,8 @@ export function UnifiedOfficialDailyArchiveSection({ page, practiceAvailable, co
   for (const group of page.dates) {
     for (const entry of group.editions) {
       if (entry.kind === 'current-primary') {
-        rows.push({ date: entry.puzzleDate, title: entry.title, href: datedMainPath(entry.puzzleDate), status: 'Play / resume' });
+        rows.push({ date: entry.puzzleDate, title: entry.title, href: datedMainPath(entry.puzzleDate), status: 'Play / resume',
+          ...(metrics?.currentIdentity ? { identity: metrics.currentIdentity } : {}) });
       } else if (entry.kind === 'sealed-primary') {
         rows.push({ date: entry.puzzleDate, title: MAIN_LINEUP_TITLE,
           href: originalPrimaryReplayPath(entry.puzzleDate, entry.puzzleId), status: 'Play / resume',
@@ -67,12 +70,16 @@ export function UnifiedOfficialDailyArchiveSection({ page, practiceAvailable, co
       } else { unavailable = true; }
     }
   }
+  // Discover is the ranked library; keep legacy practice direct links and history intact.
+  const visibleRows = discoverFilter === undefined ? rows : rows.filter(row => row.status !== 'Practice · no competitive score');
   return <section className="official-library" aria-label="Official lineups">
-    {rows.length > 0 ? <>
-      <div className="scorebook-header scorebook-archive-grid" aria-hidden="true">
+    {visibleRows.length > 0 ? <>
+      {discoverFilter === undefined && <div className="scorebook-header scorebook-archive-grid" aria-hidden="true">
         <span>Date</span><span>Lineup</span><span>Status</span><span />
-      </div>
-      <OfficialDiscoverRows rows={rows} compact={discoverFilter !== undefined} />
+      </div>}
+      <OfficialDiscoverRows rows={visibleRows} compact={discoverFilter !== undefined} metrics={metrics?.byPuzzleId}
+        dateOrder={discoverFilter?.order} dateSortHref={discoverFilter ? discoverPath({ ...discoverFilter, order: discoverFilter.order === 'newest' ? 'oldest' : 'newest' }) : undefined}
+        hasMore={page.nextCursor !== null} />
     </> : !officialUnavailable && <p className="library-note">{discoverFilter ? 'No matching playable lineups.' : 'No playable lineups on this page.'}</p>}
     {currentUnavailable && <p role="status" className="library-note">More of today’s lineups are temporarily unavailable.</p>}
     {today !== null && current?.puzzleDate === today && current.nextCursor !== null &&
