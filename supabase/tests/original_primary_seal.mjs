@@ -200,5 +200,40 @@ try {
   await testPreparedPrimary({q,session});
   file(new URL('migrations/20261211170000_named_daily_production_chatops.sql',root));
   file(new URL('tests/named_daily_production_chatops.sql',root));
+  file(new URL('migrations/20261214090000_stage_official_daily_competition_mode.sql',root));
+  file(new URL('migrations/20261217051035_featured_lineup_selection.sql',root));
+  file(new URL('tests/featured_lineup_selection.sql',root));
+  assert.equal(q("set role service_role; select singleton,targets from public.featured_lineup_selection"), '');
+  for (const operation of [
+    'select revision from public.featured_lineup_selection',
+    'select updated_by from public.featured_lineup_selection',
+    'update public.featured_lineup_selection set targets=\'[]\'',
+    'delete from public.featured_lineup_selection',
+    'select private.read_featured_lineup_selection()',
+    "select private.replace_featured_lineup_selection(0,'[]','{}')",
+  ]) denied(operation,'permission denied');
+  for (const role of ['anon','authenticated']) {
+    assert.throws(()=>q('set role '+role+'; select targets from public.featured_lineup_selection'),
+      e=>e.stderr?.toString().includes('permission denied'));
+    assert.throws(()=>q('set role '+role+'; select private.read_featured_lineup_selection()'),
+      e=>e.stderr?.toString().includes('permission denied'));
+  }
+  const policy = JSON.stringify({namedVisible:true,rankedVisible:true,originalVisible:true,requiredFrom:null,preparedFrom:null});
+  const featuredInit = "select private.replace_featured_lineup_selection(0,'[]'::jsonb,'"+policy+"'::jsonb)";
+  const first = session('featured-first-editor'), second = session('featured-stale-editor');
+  try {
+    const winner = JSON.parse(await first.run('begin; '+featuredInit+';'));
+    assert.equal(winner.status,'updated');
+    assert.equal(winner.selection.revision,1);
+    const loser = second.run(featuredInit+';');
+    await waitBlocked('featured-stale-editor');
+    await first.run('commit;');
+    const conflict = JSON.parse(await loser);
+    assert.equal(conflict.status,'conflict');
+    assert.deepEqual(conflict.selection,winner.selection);
+    assert.deepEqual(JSON.parse(q('select private.read_featured_lineup_selection()')),winner.selection);
+  } finally { first.close(); second.close(); }
+  console.log('Featured selection proof PASS: actual migration, whole-list validation, ordered CAS, one-time default, marked/prepared identity, grants and concurrent initialization.');
+
 } finally { for(const child of children)if(child.exitCode===null)child.kill(); }
 console.log('Original primary seal proof PASS: permissions, legacy compatibility, immutability, rollback, two race orders, stale RR and identical retry.');
