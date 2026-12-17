@@ -61,6 +61,7 @@ export default async function ArchivePage({ searchParams }: ArchivePageProps): P
           officialUnavailable={unavailable}
           discoverFilter={filter}
           metrics={metrics}
+          paginated={!firstPage}
         />}
         {!firstPage && <p><a href={discoverPath(filter)}>Back to first page</a></p>}
       </section>

@@ -15,7 +15,7 @@ function editionPath(id: string, date: string) {
 
 /** One library of playable exact official occurrences, never beta copies. */
 export function UnifiedOfficialDailyArchiveSection({ page, practiceAvailable, competitiveAvailable,
-  today = null, current = null, officialUnavailable = false, currentUnavailable = false, discoverFilter, metrics,
+  today = null, current = null, officialUnavailable = false, currentUnavailable = false, discoverFilter, metrics, paginated = false,
 }: {
   page: UnifiedArchivePage;
   practiceAvailable: boolean;
@@ -26,6 +26,7 @@ export function UnifiedOfficialDailyArchiveSection({ page, practiceAvailable, co
   currentUnavailable?: boolean;
   discoverFilter?: DiscoverFilter;
   metrics?: DiscoverMetricsPage | undefined;
+  paginated?: boolean;
 }): JSX.Element {
   const rows: OfficialDiscoverRow[] = [];
   const editionStatus = (edition: EditionEligibility) => {
@@ -79,7 +80,7 @@ export function UnifiedOfficialDailyArchiveSection({ page, practiceAvailable, co
       </div>}
       <OfficialDiscoverRows rows={visibleRows} compact={discoverFilter !== undefined} metrics={metrics?.byPuzzleId}
         dateOrder={discoverFilter?.order} dateSortHref={discoverFilter ? discoverPath({ ...discoverFilter, order: discoverFilter.order === 'newest' ? 'oldest' : 'newest' }) : undefined}
-        hasMore={page.nextCursor !== null} />
+        hasMore={paginated || page.nextCursor !== null} />
     </> : !officialUnavailable && <p className="library-note">{discoverFilter ? 'No matching playable lineups.' : 'No playable lineups on this page.'}</p>}
     {currentUnavailable && <p role="status" className="library-note">More of today’s lineups are temporarily unavailable.</p>}
     {today !== null && current?.puzzleDate === today && current.nextCursor !== null &&

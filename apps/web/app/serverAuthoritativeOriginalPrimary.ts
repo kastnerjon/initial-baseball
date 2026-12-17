@@ -23,10 +23,11 @@ const object = (value: unknown): Record<string, unknown> => {
 };
 type Client = Pick<SupabaseClient, 'rpc'>;
 
-async function readCoherent(client: Client, date: string, today: () => string) {
+async function readCoherent(client: Client, date: string, today: () => string, signal?: AbortSignal) {
   validateIssuedDailyCalendarDate(date);
   if (date > today()) throw unavailable();
-  const { data, error } = await client.rpc('read_authoritative_original_primary', { p_date: date });
+  const request = client.rpc('read_authoritative_original_primary', { p_date: date });
+  const { data, error } = await (signal ? request.abortSignal(signal) : request);
   if (error) throw unavailable();
   const response = object(data);
   const observed = response.observed_at;
@@ -178,4 +179,21 @@ export async function readMarkedOriginalPrimary(
     const puzzle = restoreMarked(date, state);
     return puzzle.id === puzzleId ? puzzle : null;
   } catch { throw unavailable(); }
+}
+
+/** Optional Discover metadata only. Unlike the gameplay source, never release,
+ * synthesize, or regenerate a primary. Return only the verified frozen identity. */
+export async function readCurrentFrozenPrimaryIdentity(
+  client: Client, date: string, signal?: AbortSignal,
+  today: () => string = getPacificDailyDateString,
+  requiredFrom: string | null = requiredPrimaryStart(),
+  preparedFrom: string | null = requiredPreparedPrimaryStart(),
+): Promise<{ puzzleId: string; puzzleDate: string; puzzleNumber: number } | null> {
+  if (date !== today() || signal?.aborted) return null;
+  const state = await readCoherent(client, date, today, signal);
+  requireReadablePolicy(state, requiredFrom, preparedFrom, today());
+  if (date !== today() || state.observedDate !== date || signal?.aborted) return null;
+  const prepared = preparedPuzzle(date, state);
+  const puzzle = prepared ?? (state.marked && state.record?.status !== 'archived' ? restoreMarked(date, state) : null);
+  return puzzle ? { puzzleId: puzzle.id, puzzleDate: puzzle.puzzleDate, puzzleNumber: puzzle.puzzleNumber } : null;
 }

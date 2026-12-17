@@ -5,28 +5,32 @@ import { createServerSupabaseClient } from '../serverSupabaseClient';
 import type { UnifiedArchivePage } from '../unifiedOfficialDailyArchiveMerge';
 import { getOfficialDailyEditionPlayMode } from '../serverOfficialDailyEditionChoice';
 import { isDailyNineComparisonReadApiEnabled } from '../dailyNineComparisonHttp';
+import { isAuthoritativeOriginalPrimaryReadEnabled } from '../originalPrimaryReadAvailability';
+import { readCurrentFrozenPrimaryIdentity } from '../serverAuthoritativeOriginalPrimary';
 import type { ExactSavedProgressIdentity } from './browserArchiveSavedProgress';
 import type { DiscoverMetrics, DiscoverMetricsPage } from './discoverTableModel';
 
+const OPTIONAL_READ_LIMIT = 6;
+const OPTIONAL_READ_MS = 2500;
+// Shared across concurrent Discover renders in this server instance. No queued
+// optional reads under saturation; gameplay reads do not acquire these slots.
+let activeReads = 0;
+async function optionalRead<T>(signal: AbortSignal, read: () => Promise<T>): Promise<T | undefined> {
+  if (signal.aborted || activeReads >= OPTIONAL_READ_LIMIT) return undefined;
+  activeReads++;
+  try { return await read(); }
+  catch { return undefined; }
+  finally { activeReads--; }
+}
+
 /** Only already-admitted exact-ID rows, using existing completed-result aggregates.
- * Never send bucket distributions, result identifiers, clues or other player records.
- * Optional stats must not stop navigation if the database is unavailable. */
+ * Never initiate primary issuance or send bucket distributions, result identifiers,
+ * clues or other player records. All optional provider reads share one deadline. */
 export async function readDiscoverMetrics(page: UnifiedArchivePage): Promise<DiscoverMetricsPage> {
   const entries = page.dates.flatMap(group => group.editions);
   let currentIdentity: ExactSavedProgressIdentity | undefined;
   const identities: ExactSavedProgressIdentity[] = [];
   const current = entries.find(e => e.kind === 'current-primary');
-  if (current) {
-    try {
-      // Read the same public puzzle identity as Today without issuing a game token.
-      const { dailyRuntime } = await import('../serverCanonicalRuntime');
-      const puzzle = await dailyRuntime.getPublicPuzzle(current.puzzleDate);
-      if (puzzle.puzzleDate === current.puzzleDate && puzzle.puzzleNumber === current.puzzleNumber) {
-        currentIdentity = { puzzleId: puzzle.id, puzzleDate: puzzle.puzzleDate, puzzleNumber: puzzle.puzzleNumber };
-        identities.push(currentIdentity);
-      }
-    } catch { /* navigation still works without optional identity */ }
-  }
   for (const entry of entries) {
     if (entry.kind === 'sealed-primary' || (entry.kind === 'official-secondary' && getOfficialDailyEditionPlayMode(entry) === 'ranked')) {
       identities.push({ puzzleId: entry.puzzleId, puzzleDate: entry.puzzleDate, puzzleNumber: entry.puzzleNumber });
@@ -34,23 +38,39 @@ export async function readDiscoverMetrics(page: UnifiedArchivePage): Promise<Dis
   }
   const byPuzzleId: Record<string, DiscoverMetrics> = Object.create(null);
   const output = () => ({ ...(currentIdentity ? { currentIdentity } : {}), byPuzzleId: { ...byPuzzleId } });
-  if (!identities.length || !isDailyNineComparisonReadApiEnabled()) return output();
+  const aggregateEnabled = isDailyNineComparisonReadApiEnabled();
+  const readCurrent = current !== undefined && isAuthoritativeOriginalPrimaryReadEnabled();
+  if (!readCurrent && (!aggregateEnabled || !identities.length)) return output();
+
+  const controller = new AbortController();
+  const { signal } = controller;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<void>(resolve => {
+    timer = setTimeout(() => { controller.abort(); resolve(); }, OPTIONAL_READ_MS);
+  });
   try {
-    const service = createDailyNineComparisonService(createSupabaseDailyNineComparisonRepository(createServerSupabaseClient()));
-    let next = 0, expired = false;
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const deadline = new Promise<void>(resolve => { timer = setTimeout(() => { expired = true; resolve(); }, 2500); });
-    try {
-      await Promise.race([deadline, Promise.all(Array.from({ length: Math.min(6, identities.length) }, async () => {
-        while (!expired && next < identities.length) {
-          const id = identities[next++]!;
-          try {
-            const result = await service.getCompletedGames({ ...id, rulesetVersion: 'points-v4' });
-            if (!expired) byPuzzleId[id.puzzleId] = { plays: result.completedGameCount, average: result.averageTotalPoints };
-          } catch { /* N/A, not a fabricated zero */ }
-        }
-      }))]);
-    } finally { expired = true; if (timer !== undefined) clearTimeout(timer); }
-  } catch { /* unavailable aggregate service */ }
+    const db = createServerSupabaseClient();
+    const service = aggregateEnabled
+      ? createDailyNineComparisonService(createSupabaseDailyNineComparisonRepository(db, { signal })) : null;
+    async function aggregate(id: ExactSavedProgressIdentity) {
+      if (!service) return;
+      const result = await optionalRead(signal, () => service.getCompletedGames({ ...id, rulesetVersion: 'points-v4' }));
+      if (!signal.aborted && result) byPuzzleId[id.puzzleId] = { plays: result.completedGameCount, average: result.averageTotalPoints };
+    }
+    const currentTask = async () => {
+      if (!current || !readCurrent) return;
+      const identity = await optionalRead(signal, () => readCurrentFrozenPrimaryIdentity(db, current.puzzleDate, signal));
+      if (signal.aborted || !identity || identity.puzzleDate !== current.puzzleDate
+        || identity.puzzleNumber !== current.puzzleNumber) return;
+      currentIdentity = identity;
+      await aggregate(identity);
+    };
+    let next = 0;
+    const workers = service ? Array.from({ length: Math.min(readCurrent ? OPTIONAL_READ_LIMIT - 1 : OPTIONAL_READ_LIMIT, identities.length) }, async () => {
+      while (!signal.aborted && next < identities.length) await aggregate(identities[next++]!);
+    }) : [];
+    await Promise.race([deadline, Promise.all([currentTask(), ...workers])]);
+  } catch { /* unavailable aggregate service; navigation remains usable */ }
+  finally { controller.abort(); if (timer !== undefined) clearTimeout(timer); }
   return output();
 }
