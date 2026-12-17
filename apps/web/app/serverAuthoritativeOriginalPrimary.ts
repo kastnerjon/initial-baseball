@@ -164,11 +164,13 @@ export async function readMarkedOriginalPrimary(
   today: () => string = getPacificDailyDateString,
   requiredFrom: string | null = requiredPrimaryStart(),
   preparedFrom: string | null = requiredPreparedPrimaryStart(),
+  signal?: AbortSignal,
 ): Promise<DailyPuzzle | null> {
   try {
     validateIssuedDailyCalendarDate(date);
-    if (date > today() || !isOriginalPrimaryPuzzleId(date, puzzleId)) return null;
-    const state = await readCoherent(client, date, today);
+    if (date > today() || signal?.aborted || !isOriginalPrimaryPuzzleId(date, puzzleId)) return null;
+    const state = await readCoherent(client, date, today, signal);
+    if (signal?.aborted) return null;
     requireReadablePolicy(state, requiredFrom, preparedFrom, today());
     if (date > state.observedDate || date > today()) return null;
     const prepared = preparedPuzzle(date, state);

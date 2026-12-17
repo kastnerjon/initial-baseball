@@ -13,6 +13,7 @@ import {
 import { CompetitiveDailyGame } from '../../../components/CompetitiveDailyGame';
 import { DailyInningGame } from '../../../components/DailyInningGame';
 import { DailyHowToDialog } from '../../../components/DailyHowToDialog';
+import { FeaturedLineupIdentity } from '../../../components/FeaturedLineupNavigation';
 import { OfficialDateHeading } from '../../../components/OfficialDateHeading';
 import { readOfficialDateLineupSelector } from '../../../serverOfficialDateLineupSelector';
 import { getDailyHowToContent } from '../../../dailyHowTo';
@@ -76,6 +77,7 @@ export default async function OfficialDailyPracticePage({
 
   return (
     <main className="page-shell">
+      <FeaturedLineupIdentity kind="named" puzzleId={puzzleId} puzzleDate={date} path={'/daily/editions/' + puzzleId} />
       <section className="daily-card">
         {bootstrap === null ? <CompetitiveDailyGame header={header} title={title} key={puzzleId + date} puzzleId={puzzleId} date={date} />
           : <DailyInningGame header={header} key={bootstrap.puzzle.id}

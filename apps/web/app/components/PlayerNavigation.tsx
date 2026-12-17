@@ -2,11 +2,12 @@
 
 import { usePathname } from 'next/navigation';
 import type { JSX } from 'react';
+import { FeaturedLineupStrip } from './FeaturedLineupNavigation';
 
-type Props = { chooserAvailable: boolean; archiveAvailable: boolean; createAvailable: boolean };
+type Props = { chooserAvailable: boolean; archiveAvailable: boolean; createAvailable: boolean; featuredAvailable?: boolean };
 
 /** Only public player routes; admin, auth and private challenge URLs stay untouched. */
-export function PlayerNavigation({ chooserAvailable, archiveAvailable, createAvailable }: Props): JSX.Element | null {
+export function PlayerNavigation({ chooserAvailable, archiveAvailable, createAvailable, featuredAvailable = false }: Props): JSX.Element | null {
   const path = usePathname();
   if (!path || !(path === '/' || path === '/classic' || path === '/results'
       || path === '/archive' || path.startsWith('/archive/')
@@ -16,8 +17,9 @@ export function PlayerNavigation({ chooserAvailable, archiveAvailable, createAva
   const archive = path === '/archive' || path.startsWith('/archive/');
   return (
     <nav className="player-navigation" aria-label="Main navigation">
-      <div className="player-navigation-inner">
+      <div className={featuredAvailable ? "player-navigation-inner player-navigation-featured" : "player-navigation-inner"}>
         <a className="player-navigation-brand" href="/" aria-label="Initial Baseball home">IB</a>
+        {featuredAvailable ? <FeaturedLineupStrip path={path} /> : null}
         {!archiveAvailable && <a href={chooserAvailable ? '/daily/editions' : '/'} aria-current={today ? 'location' : undefined}>Today</a>}
         <a href="/archive" aria-current={archive ? 'location' : undefined}>{archiveAvailable ? 'Discover' : 'Archive'}</a>
         {createAvailable ? <a href="/create" aria-current={path === '/create' ? 'page' : undefined}>Create</a> : null}

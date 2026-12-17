@@ -245,7 +245,7 @@ export async function listPrivateOfficialDailyArchivePage(
 
 /** Resolve an exact released edition independently of chooser pagination. */
 export async function readReleasedOfficialDailyEdition(
-  client: SupabaseClient, puzzleId: string, puzzleDate?: string, now = new Date(),
+  client: SupabaseClient, puzzleId: string, puzzleDate?: string, now = new Date(), signal?: AbortSignal,
 ): Promise<OfficialDailyCatalogEdition | null> {
   if (puzzleDate !== undefined) parseQuery({ puzzleDate });
   const today = getPacificDailyDateString(now);
@@ -255,9 +255,8 @@ export async function readReleasedOfficialDailyEdition(
     const includeMode = isIssuanceBoundCompetitionEnabled();
     const query = client.from(TABLE).select<string, Record<string, unknown>>(includeMode ? COMPETITION_COLUMNS : COLUMNS)
       .eq('puzzle_id', puzzleId);
-    const { data, error } = await (puzzleDate === undefined
-      ? query.lte('puzzle_date', today)
-      : query.eq('puzzle_date', puzzleDate)).limit(1);
+    const exact = puzzleDate === undefined ? query.lte('puzzle_date', today) : query.eq('puzzle_date', puzzleDate);
+    const { data, error } = await (signal ? exact.abortSignal(signal) : exact).limit(1);
     if (error || !Array.isArray(data) || data.length > 1) throw new OfficialDailyCatalogError('unavailable');
     if (data.length === 0) return null;
     const storedDate: unknown = data[0]?.puzzle_date;
