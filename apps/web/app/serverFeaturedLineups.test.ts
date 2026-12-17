@@ -27,11 +27,11 @@ const edition = (ref: FeaturedLineupReference, competitionMode: 'ranked' | 'lega
 });
 function setup(refs: FeaturedLineupReference[]) {
   const createClient = vi.fn(() => ({} as SupabaseClient));
-  const readSelection = vi.fn(async () => refs);
+  const readSelection = vi.fn(async (): Promise<{ refs: FeaturedLineupReference[]; rejected: number } | null> => ({ refs, rejected: 0 }));
   const readNamed = vi.fn(async (_: SupabaseClient, id: string, d?: string) =>
     edition(refs.find(r => r.puzzleId === id && r.puzzleDate === d)!));
   const readOriginal = vi.fn(async () => ({ id: primary.puzzleId, puzzleDate: primary.puzzleDate } as never));
-  return { environment, now: () => NOW, createClient, readSelection, readNamed, readOriginal };
+  return { environment, now: () => NOW, createClient, readSelection, readNamed, readOriginal, observe: vi.fn() };
 }
 
 describe('optional featured metadata', () => {
@@ -41,6 +41,14 @@ describe('optional featured metadata', () => {
     expect(o.createClient).not.toHaveBeenCalled();
     expect(await readFeaturedLineups(o)).toEqual([]);
     expect(o.readNamed).not.toHaveBeenCalled();
+    expect(o.observe).toHaveBeenLastCalledWith(expect.objectContaining({ selection: 'configured', configured: 0, providerFailures: 0 }));
+    o.readSelection.mockResolvedValueOnce(null);
+    expect(await readFeaturedLineups(o)).toEqual([]);
+    expect(o.observe).toHaveBeenLastCalledWith(expect.objectContaining({ selection: 'uninitialized' }));
+    o.readSelection.mockRejectedValueOnce(new Error('PRIVATE_PROVIDER_MESSAGE'));
+    expect(await readFeaturedLineups(o)).toEqual([]);
+    expect(o.observe).toHaveBeenLastCalledWith(expect.objectContaining({ selection: 'unavailable', providerFailures: 1 }));
+    expect(JSON.stringify(o.observe.mock.calls)).not.toContain('PRIVATE_PROVIDER_MESSAGE');
   });
 
   it('reuses exact admission, omits future/current replay, and preserves good targets after a failed one', async () => {
@@ -57,6 +65,8 @@ describe('optional featured metadata', () => {
     expect(JSON.stringify(tiles)).not.toContain('hidden');
     expect(o.readNamed).not.toHaveBeenCalledWith(expect.anything(), named(3).puzzleId, expect.anything(), expect.anything(), expect.anything());
     expect(o.readOriginal).toHaveBeenCalledTimes(1);
+    expect(o.observe).toHaveBeenLastCalledWith(expect.objectContaining({ selection: 'configured', configured: 6, resolved: 3, omitted: 2, providerFailures: 1 }));
+    expect(JSON.stringify(o.observe.mock.calls)).not.toContain(named(2).puzzleId);
   });
 
   it('never downgrades stored ranked editions and rejects mismatched IDs or reserved edition one', async () => {
@@ -66,6 +76,13 @@ describe('optional featured metadata', () => {
       : id === named(3).puzzleId ? { ...edition(named(3), 'legacy-practice'), editionNumber: 1 }
       : edition(named(2), 'legacy-practice'));
     expect((await readFeaturedLineups({ ...o, environment: { ...environment, OFFICIAL_DAILY_COMPETITIVE_PRODUCTION_ENABLED: 'false' } })).map(t => t.puzzleId)).toEqual([named(2).puzzleId]);
+  });
+
+  it('does not resolve named targets through the legacy competition reader', async () => {
+    const o = setup([named(1), primary]);
+    const tiles = await readFeaturedLineups({ ...o, environment: { ...environment, OFFICIAL_DAILY_ISSUANCE_BOUND_COMPETITION_ENABLED: 'false' } });
+    expect(tiles.map(t => t.puzzleId)).toEqual([primary.puzzleId]);
+    expect(o.readNamed).not.toHaveBeenCalled();
   });
 
   it('aborts actual provider work at deadline, retaining independently verified tiles', async () => {
@@ -82,6 +99,7 @@ describe('optional featured metadata', () => {
       await vi.advanceTimersByTimeAsync(1200);
       expect((await pending).map(t => t.puzzleId)).toEqual([named(2).puzzleId]);
       expect(observed?.aborted).toBe(true);
+      expect(o.observe).toHaveBeenLastCalledWith(expect.objectContaining({ timedOut: true, resolved: 1 }));
     } finally { vi.useRealTimers(); }
   });
 

@@ -219,19 +219,50 @@ try {
       e=>e.stderr?.toString().includes('permission denied'));
   }
   const policy = JSON.stringify({namedVisible:true,rankedVisible:true,originalVisible:true,requiredFrom:null,preparedFrom:null});
-  const featuredInit = "select private.replace_featured_lineup_selection(0,'[]'::jsonb,'"+policy+"'::jsonb)";
+  const featureDate = q("select ((clock_timestamp() at time zone 'America/Los_Angeles')::date-30)::text");
+  const featureIds = ['daily-ed-v1-12345678-1234-4234-8234-123456789011','daily-ed-v1-12345678-1234-4234-8234-123456789012'];
+  for (const [i, puzzleId] of featureIds.entries()) {
+    q("insert into public.official_daily_publications(puzzle_id,puzzle_date,puzzle_number,edition_key,edition_number,title,schema_version,ruleset_version,clue_snapshot,competition_mode) values ('"+puzzleId+"','"+featureDate+"',92000,'feature-race-"+i+"',"+(i+2)+",'Synthetic race',1,'points-v4','"+clues+"','legacy-practice')");
+  }
+  const featureRefs = featureIds.map(puzzleId => ({kind:'named',puzzleId,puzzleDate:featureDate}));
+  const replace = (revision,targets) => "select private.replace_featured_lineup_selection("+revision+",'"+JSON.stringify(targets)+"'::jsonb,'"+policy+"'::jsonb);";
+  const featuredInit = replace(0,[]);
   const first = session('featured-first-editor'), second = session('featured-stale-editor');
   try {
-    const winner = JSON.parse(await first.run('begin; '+featuredInit+';'));
+    const proposal = JSON.parse(q("select private.preview_featured_lineup_default('"+policy+"'::jsonb)"));
+    assert.deepEqual(proposal.targets,[featureRefs[1]]);
+    const winner = JSON.parse(await first.run('begin; '+featuredInit));
     assert.equal(winner.status,'updated');
     assert.equal(winner.selection.revision,1);
-    const loser = second.run(featuredInit+';');
+    // Manual intentional empty wins against a stale different default proposal.
+    const loser = second.run(replace(0,proposal.targets));
     await waitBlocked('featured-stale-editor');
     await first.run('commit;');
     const conflict = JSON.parse(await loser);
     assert.equal(conflict.status,'conflict');
     assert.deepEqual(conflict.selection,winner.selection);
     assert.deepEqual(JSON.parse(q('select private.read_featured_lineup_selection()')),winner.selection);
+
+    // Different concurrent replacements at an existing revision cannot overwrite.
+    const changed = JSON.parse(await first.run('begin; '+replace(1,featureRefs)));
+    assert.equal(changed.selection.revision,2);
+    const stale = second.run(replace(1,[featureRefs[1]]));
+    await waitBlocked('featured-stale-editor');
+    await first.run('commit;');
+    assert.deepEqual(JSON.parse(await stale),{status:'conflict',selection:changed.selection});
+    assert.deepEqual(JSON.parse(q(replace(1,featureRefs))),{status:'conflict',selection:changed.selection});
+    assert.deepEqual(JSON.parse(q(replace(2,featureRefs))),{status:'existing',selection:changed.selection});
+    assert.deepEqual(JSON.parse(q('select private.read_featured_lineup_selection()')),changed.selection);
+
+    // A rolled-back contender must not consume a revision or alter the audit.
+    await first.run('begin; '+replace(2,[...featureRefs].reverse()));
+    const afterRollback = second.run(replace(2,[featureRefs[0]]));
+    await waitBlocked('featured-stale-editor');
+    await first.run('rollback;');
+    const final = JSON.parse(await afterRollback);
+    assert.equal(final.status,'updated'); assert.equal(final.selection.revision,3);
+    assert.deepEqual(final.selection.targets,[featureRefs[0]]);
+    assert.deepEqual(JSON.parse(q('select private.read_featured_lineup_selection()')),final.selection);
   } finally { first.close(); second.close(); }
   console.log('Featured selection proof PASS: actual migration, whole-list validation, ordered CAS, one-time default, marked/prepared identity, grants and concurrent initialization.');
 
