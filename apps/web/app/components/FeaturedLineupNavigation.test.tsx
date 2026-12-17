@@ -19,11 +19,11 @@ function response(tiles: FeaturedLineupTile[] = [tile]) {
   return new Response(JSON.stringify({ tiles }));
 }
 function selected() { return [...host.querySelectorAll('.featured-lineup-strip [aria-current]')].map(node => node.getAttribute('href')); }
-function render(path: string, identity?: React.ReactNode, enabled = true) {
+function render(path: string, identity?: React.ReactNode, enabled = true, createAvailable = false, archiveAvailable = true, chooserAvailable = true) {
   state.path = path;
   return act(async () => {
     root.render(<FeaturedLineupIdentityProvider>
-      <PlayerNavigation chooserAvailable archiveAvailable createAvailable={false} featuredAvailable={enabled} />
+      <PlayerNavigation chooserAvailable={chooserAvailable} archiveAvailable={archiveAvailable} createAvailable={createAvailable} featuredAvailable={enabled} />
       {identity}
     </FeaturedLineupIdentityProvider>);
   });
@@ -87,6 +87,19 @@ describe('optional featured navigation', () => {
     expect(host.textContent).toBe('');
     await act(async () => { await vi.advanceTimersByTimeAsync(1000); window.dispatchEvent(new Event('focus')); });
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('preserves Create navigation without featuring it and avoids duplicate primary links when chooser is disabled', async () => {
+    await render('/create', undefined, true, true);
+    expect(host.textContent).toContain('Create');
+    expect(host.querySelector('.featured-lineup-strip')).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+    fetchMock.mockResolvedValueOnce(response([]));
+    await render('/', undefined, true, false, false, false);
+    expect(host.textContent).toContain('Daily Nine');
+    expect(host.textContent).not.toContain('Today');
+    await render('/', undefined, false, false, false, false);
+    expect(host.textContent).toContain('Today');
   });
 
   it('keeps the legacy navigation and makes no request with the feature disabled', async () => {

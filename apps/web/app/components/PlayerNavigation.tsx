@@ -13,14 +13,15 @@ export function PlayerNavigation({ chooserAvailable, archiveAvailable, createAva
       || path === '/archive' || path.startsWith('/archive/')
       || path === '/daily/editions' || path.startsWith('/daily/editions/')
       || (createAvailable && path === '/create'))) return null;
+  const featuredOnRoute = featuredAvailable && path !== '/create';
   const today = path === '/' || path === '/classic' || path === '/daily/editions';
   const archive = path === '/archive' || path.startsWith('/archive/');
   return (
     <nav className="player-navigation" aria-label="Main navigation">
-      <div className={featuredAvailable ? "player-navigation-inner player-navigation-featured" : "player-navigation-inner"}>
+      <div className={featuredOnRoute ? "player-navigation-inner player-navigation-featured" : "player-navigation-inner"}>
         <a className="player-navigation-brand" href="/" aria-label="Initial Baseball home">IB</a>
-        {featuredAvailable ? <FeaturedLineupStrip path={path} /> : null}
-        {!archiveAvailable && <a href={chooserAvailable ? '/daily/editions' : '/'} aria-current={today ? 'location' : undefined}>Today</a>}
+        {featuredOnRoute ? <FeaturedLineupStrip path={path} /> : null}
+        {!archiveAvailable && (!featuredOnRoute || chooserAvailable) && <a href={chooserAvailable ? '/daily/editions' : '/'} aria-current={today ? 'location' : undefined}>Today</a>}
         <a href="/archive" aria-current={archive ? 'location' : undefined}>{archiveAvailable ? 'Discover' : 'Archive'}</a>
         {createAvailable ? <a href="/create" aria-current={path === '/create' ? 'page' : undefined}>Create</a> : null}
         <a href="/results" aria-current={path === '/results' ? 'page' : undefined}>My Baseball</a>
