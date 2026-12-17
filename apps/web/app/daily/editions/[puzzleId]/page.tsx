@@ -1,5 +1,6 @@
 import React, { type JSX } from 'react';
 import { readReleasedOfficialDailyEdition } from '../../../serverOfficialDailyEditionCatalog';
+import { isIssuanceBoundCompetitionEnabled } from '../../../officialDailyCompetitionMode';
 import { createServerSupabaseClient } from '../../../serverSupabaseClient';
 import { notFound } from 'next/navigation';
 import { isOfficialDailyOccurrenceId, validateIssuedDailyCalendarDate } from '@initial-baseball/daily/official-edition-identity';
@@ -75,8 +76,16 @@ export default async function OfficialDailyPracticePage({
     />,
   };
 
+  // A private operator can verify the admitted exact public destination from
+  // server-rendered HTML without hydration, a new lookup endpoint or credentials.
+  const featuredAdmission = isIssuanceBoundCompetitionEnabled() && edition.editionNumber >= 2
+    && edition.puzzleId === puzzleId && edition.puzzleDate === date;
   return (
-    <main className="page-shell">
+    <main className="page-shell"
+      data-featured-admission={featuredAdmission ? 'named' : undefined}
+      data-featured-puzzle-id={featuredAdmission ? puzzleId : undefined}
+      data-featured-puzzle-date={featuredAdmission ? date : undefined}
+      data-featured-play-mode={featuredAdmission ? playMode : undefined}>
       <FeaturedLineupIdentity kind="named" puzzleId={puzzleId} puzzleDate={date} path={'/daily/editions/' + puzzleId} />
       <section className="daily-card">
         {bootstrap === null ? <CompetitiveDailyGame header={header} title={title} key={puzzleId + date} puzzleId={puzzleId} date={date} />

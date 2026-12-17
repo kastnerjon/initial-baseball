@@ -56,6 +56,7 @@ describe('optional featured navigation', () => {
     expect(selected()).toEqual([tile.href]);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/featured-lineups');
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ credentials: 'same-origin', cache: 'no-store' });
   });
 
   it('aborts a stale route request and never applies its result on a new route', async () => {

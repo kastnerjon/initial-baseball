@@ -118,6 +118,28 @@ describe('default-OFF exact-ID official Daily practice page', () => {
     expect(renderToStaticMarkup(await OfficialDailyPracticePage(input()))).toContain('shared-daily-game');
     expect(mocked.createRuntime).toHaveBeenCalledTimes(3);
   });
+  it('provides exact server-rendered operator admission only for released bound-mode themed editions', async () => {
+    enable();
+    vi.stubEnv('VERCEL_ENV', 'production');
+    vi.stubEnv('OFFICIAL_DAILY_ISSUANCE_BOUND_COMPETITION_ENABLED', 'true');
+    vi.stubEnv('OFFICIAL_DAILY_EDITION_COMPETITIVE_HTTP_ENABLED', 'true');
+    vi.stubEnv('OFFICIAL_DAILY_COMPETITIVE_PRODUCTION_ENABLED', 'true');
+    const edition = { puzzleId: ID, puzzleDate: DATE, title: 'October Classics', editionNumber: 2, competitionMode: 'ranked' };
+    mocked.title.mockResolvedValue(edition);
+    const ranked = renderToStaticMarkup(await OfficialDailyPracticePage(input()));
+    expect(ranked).toContain(`data-featured-admission="named" data-featured-puzzle-id="${ID}" data-featured-puzzle-date="${DATE}" data-featured-play-mode="ranked"`);
+    expect(mocked.createRuntime).not.toHaveBeenCalled();
+    vi.stubEnv('OFFICIAL_DAILY_COMPETITIVE_PRODUCTION_ENABLED', 'false');
+    await expect(OfficialDailyPracticePage(input())).rejects.toThrow('NOT_FOUND');
+    mocked.title.mockResolvedValue({ ...edition, competitionMode: 'legacy-practice' });
+    const practice = renderToStaticMarkup(await OfficialDailyPracticePage(input()));
+    expect(practice).toContain('data-featured-play-mode="practice"');
+    mocked.title.mockResolvedValue({ ...edition, editionNumber: 1, competitionMode: 'legacy-practice' });
+    expect(renderToStaticMarkup(await OfficialDailyPracticePage(input()))).not.toContain('data-featured-admission');
+    vi.stubEnv('OFFICIAL_DAILY_ISSUANCE_BOUND_COMPETITION_ENABLED', 'false');
+    mocked.title.mockResolvedValue(edition);
+    expect(renderToStaticMarkup(await OfficialDailyPracticePage(input()))).not.toContain('data-featured-admission');
+  });
   it('refuses unpublished links before opening a scorecard or practice runtime', async () => {
     enable();
     mocked.title.mockResolvedValue(null);

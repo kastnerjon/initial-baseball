@@ -58,7 +58,9 @@ function useFeaturedTiles(path: string): FeaturedLineupTile[] {
       timer = setTimeout(() => controller.abort(), REQUEST_MS);
       try {
         const response = await fetch('/api/featured-lineups', {
-          cache: 'no-store', credentials: 'omit', signal: controller.signal,
+          // Hosting protection may require its existing same-origin cookie; the fixed
+          // endpoint never uses cookies for application admission or personalization.
+          cache: 'no-store', credentials: 'same-origin', signal: controller.signal,
         });
         if (!response.ok) return;
         const body: unknown = await response.json();
