@@ -1,0 +1,112 @@
+// @vitest-environment jsdom
+import React, { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { FeaturedLineupIdentity, FeaturedLineupIdentityProvider } from './FeaturedLineupNavigation';
+import { PlayerNavigation } from './PlayerNavigation';
+import { featuredLineupPath, type FeaturedLineupTile } from '../featuredLineup';
+
+const state = vi.hoisted(() => ({ path: '/' }));
+vi.mock('next/navigation', () => ({ usePathname: () => state.path }));
+(globalThis as Record<string, unknown>).React = React;
+const named = { kind: 'named', puzzleId: 'daily-ed-v1-907f33db-c38f-43c3-8e6b-a3aaf19bbd08', puzzleDate: '2026-12-16' } as const;
+const tile: FeaturedLineupTile = { ...named, href: featuredLineupPath(named), title: 'Long Named Lineup', practice: true };
+const namedPath = '/daily/editions/' + named.puzzleId;
+let root: Root, host: HTMLDivElement;
+const fetchMock = vi.fn<typeof fetch>();
+
+function response(tiles: FeaturedLineupTile[] = [tile]) {
+  return new Response(JSON.stringify({ tiles }));
+}
+function selected() { return [...host.querySelectorAll('.featured-lineup-strip [aria-current]')].map(node => node.getAttribute('href')); }
+function render(path: string, identity?: React.ReactNode, enabled = true, createAvailable = false, archiveAvailable = true, chooserAvailable = true) {
+  state.path = path;
+  return act(async () => {
+    root.render(<FeaturedLineupIdentityProvider>
+      <PlayerNavigation chooserAvailable={chooserAvailable} archiveAvailable={archiveAvailable} createAvailable={createAvailable} featuredAvailable={enabled} />
+      {identity}
+    </FeaturedLineupIdentityProvider>);
+  });
+}
+beforeEach(() => {
+  Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+  fetchMock.mockReset(); vi.stubGlobal('fetch', fetchMock);
+  host = document.createElement('div'); document.body.append(host); root = createRoot(host);
+});
+afterEach(() => {
+  act(() => root.unmount()); host.remove();
+  vi.unstubAllGlobals(); vi.useRealTimers();
+});
+
+describe('optional featured navigation', () => {
+  it('renders permanent navigation immediately; exact admitted identity only, no last-click state', async () => {
+    let resolve!: (r: Response) => void;
+    fetchMock.mockImplementationOnce(() => new Promise(r => { resolve = r; }));
+    await render(namedPath);
+    expect(host.textContent).toContain('Daily Nine');
+    expect(host.textContent).toContain('My Baseball');
+    expect(host.textContent).not.toContain(tile.title);
+    expect(selected()).toEqual([]);
+    await act(async () => { resolve(response()); });
+    expect(host.textContent).toContain('Practice');
+    expect(selected()).toEqual([]);
+    await render(namedPath, <FeaturedLineupIdentity {...named} path={namedPath} puzzleDate="2026-12-15" />);
+    expect(selected()).toEqual([]);
+    await render(namedPath, <FeaturedLineupIdentity {...named} path={namedPath} />);
+    expect(selected()).toEqual([tile.href]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(fetchMock.mock.calls[0]?.[0]).toBe('/api/featured-lineups');
+    expect(fetchMock.mock.calls[0]?.[1]).toMatchObject({ credentials: 'same-origin', cache: 'no-store' });
+  });
+
+  it('aborts a stale route request and never applies its result on a new route', async () => {
+    let resolveOld!: (r: Response) => void;
+    fetchMock.mockImplementationOnce(() => new Promise(r => { resolveOld = r; }));
+    fetchMock.mockResolvedValueOnce(response([]));
+    await render('/');
+    const first = fetchMock.mock.calls[0]?.[1]?.signal;
+    await render('/archive');
+    expect(first?.aborted).toBe(true);
+    await act(async () => { resolveOld(response()); });
+    expect(host.textContent).not.toContain(tile.title);
+    expect(selected()).toEqual([]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('refreshes on focus, coalesces events, clears stale tiles on failure, and excludes private routes', async () => {
+    vi.useFakeTimers();
+    fetchMock.mockResolvedValueOnce(response()).mockRejectedValueOnce(new Error('offline'));
+    await render('/', <FeaturedLineupIdentity kind="today" puzzleId="daily-current" puzzleDate="2026-12-16" path="/" />);
+    expect(selected()).toEqual(['/']);
+    expect(host.textContent).toContain(tile.title);
+    await act(async () => { await vi.advanceTimersByTimeAsync(600);
+      window.dispatchEvent(new Event('focus')); window.dispatchEvent(new Event('focus')); });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(host.textContent).not.toContain(tile.title);
+    expect(host.textContent).toContain('Daily Nine');
+    await render('/admin/daily');
+    expect(host.textContent).toBe('');
+    await act(async () => { await vi.advanceTimersByTimeAsync(1000); window.dispatchEvent(new Event('focus')); });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('preserves Create navigation without featuring it and avoids duplicate primary links when chooser is disabled', async () => {
+    await render('/create', undefined, true, true);
+    expect(host.textContent).toContain('Create');
+    expect(host.querySelector('.featured-lineup-strip')).toBeNull();
+    expect(fetchMock).not.toHaveBeenCalled();
+    fetchMock.mockResolvedValueOnce(response([]));
+    await render('/', undefined, true, false, false, false);
+    expect(host.textContent).toContain('Daily Nine');
+    expect(host.textContent).not.toContain('Today');
+    await render('/', undefined, false, false, false, false);
+    expect(host.textContent).toContain('Today');
+  });
+
+  it('keeps the legacy navigation and makes no request with the feature disabled', async () => {
+    await render('/', undefined, false);
+    expect(host.querySelector('.featured-lineup-strip')).toBeNull();
+    expect(host.textContent).toContain('Discover');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

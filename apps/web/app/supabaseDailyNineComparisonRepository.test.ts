@@ -346,3 +346,12 @@ function clock(values: number[]): () => number {
     return value;
   };
 }
+
+it('passes the optional caller abort signal to the completed RPC', async () => {
+  const controller = new AbortController();
+  const abortSignal = vi.fn().mockResolvedValue({ data: [], error: null });
+  const rpc = vi.fn().mockReturnValue({ abortSignal });
+  const repository = createSupabaseDailyNineComparisonRepository(asClient(rpc), { signal: controller.signal });
+  await expect(repository.readCompletedGames(V4_KEY)).resolves.toEqual({ scoreBuckets: [] });
+  expect(abortSignal).toHaveBeenCalledWith(controller.signal);
+});

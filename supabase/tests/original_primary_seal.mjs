@@ -200,5 +200,71 @@ try {
   await testPreparedPrimary({q,session});
   file(new URL('migrations/20261211170000_named_daily_production_chatops.sql',root));
   file(new URL('tests/named_daily_production_chatops.sql',root));
+  file(new URL('migrations/20261214090000_stage_official_daily_competition_mode.sql',root));
+  file(new URL('migrations/20261217051035_featured_lineup_selection.sql',root));
+  file(new URL('tests/featured_lineup_selection.sql',root));
+  assert.equal(q("set role service_role; select singleton,targets from public.featured_lineup_selection"), '');
+  for (const operation of [
+    'select revision from public.featured_lineup_selection',
+    'select updated_by from public.featured_lineup_selection',
+    'update public.featured_lineup_selection set targets=\'[]\'',
+    'delete from public.featured_lineup_selection',
+    'select private.read_featured_lineup_selection()',
+    "select private.replace_featured_lineup_selection(0,'[]','{}')",
+  ]) denied(operation,'permission denied');
+  for (const role of ['anon','authenticated']) {
+    assert.throws(()=>q('set role '+role+'; select targets from public.featured_lineup_selection'),
+      e=>e.stderr?.toString().includes('permission denied'));
+    assert.throws(()=>q('set role '+role+'; select private.read_featured_lineup_selection()'),
+      e=>e.stderr?.toString().includes('permission denied'));
+  }
+  const policy = JSON.stringify({namedVisible:true,rankedVisible:true,originalVisible:true,requiredFrom:null,preparedFrom:null});
+  const featureDate = q("select ((clock_timestamp() at time zone 'America/Los_Angeles')::date-30)::text");
+  const featureIds = ['daily-ed-v1-12345678-1234-4234-8234-123456789011','daily-ed-v1-12345678-1234-4234-8234-123456789012'];
+  for (const [i, puzzleId] of featureIds.entries()) {
+    q("insert into public.official_daily_publications(puzzle_id,puzzle_date,puzzle_number,edition_key,edition_number,title,schema_version,ruleset_version,clue_snapshot,competition_mode) values ('"+puzzleId+"','"+featureDate+"',92000,'feature-race-"+i+"',"+(i+2)+",'Synthetic race',1,'points-v4','"+clues+"','legacy-practice')");
+  }
+  const featureRefs = featureIds.map(puzzleId => ({kind:'named',puzzleId,puzzleDate:featureDate}));
+  const replace = (revision,targets) => "select private.replace_featured_lineup_selection("+revision+",'"+JSON.stringify(targets)+"'::jsonb,'"+policy+"'::jsonb);";
+  const featuredInit = replace(0,[]);
+  const first = session('featured-first-editor'), second = session('featured-stale-editor');
+  try {
+    const proposal = JSON.parse(q("select private.preview_featured_lineup_default('"+policy+"'::jsonb)"));
+    assert.deepEqual(proposal.targets,[featureRefs[1]]);
+    const winner = JSON.parse(await first.run('begin; '+featuredInit));
+    assert.equal(winner.status,'updated');
+    assert.equal(winner.selection.revision,1);
+    // Manual intentional empty wins against a stale different default proposal.
+    const loser = second.run(replace(0,proposal.targets));
+    await waitBlocked('featured-stale-editor');
+    await first.run('commit;');
+    const conflict = JSON.parse(await loser);
+    assert.equal(conflict.status,'conflict');
+    assert.deepEqual(conflict.selection,winner.selection);
+    assert.deepEqual(JSON.parse(q('select private.read_featured_lineup_selection()')),winner.selection);
+
+    // Different concurrent replacements at an existing revision cannot overwrite.
+    const changed = JSON.parse(await first.run('begin; '+replace(1,featureRefs)));
+    assert.equal(changed.selection.revision,2);
+    const stale = second.run(replace(1,[featureRefs[1]]));
+    await waitBlocked('featured-stale-editor');
+    await first.run('commit;');
+    assert.deepEqual(JSON.parse(await stale),{status:'conflict',selection:changed.selection});
+    assert.deepEqual(JSON.parse(q(replace(1,featureRefs))),{status:'conflict',selection:changed.selection});
+    assert.deepEqual(JSON.parse(q(replace(2,featureRefs))),{status:'existing',selection:changed.selection});
+    assert.deepEqual(JSON.parse(q('select private.read_featured_lineup_selection()')),changed.selection);
+
+    // A rolled-back contender must not consume a revision or alter the audit.
+    await first.run('begin; '+replace(2,[...featureRefs].reverse()));
+    const afterRollback = second.run(replace(2,[featureRefs[0]]));
+    await waitBlocked('featured-stale-editor');
+    await first.run('rollback;');
+    const final = JSON.parse(await afterRollback);
+    assert.equal(final.status,'updated'); assert.equal(final.selection.revision,3);
+    assert.deepEqual(final.selection.targets,[featureRefs[0]]);
+    assert.deepEqual(JSON.parse(q('select private.read_featured_lineup_selection()')),final.selection);
+  } finally { first.close(); second.close(); }
+  console.log('Featured selection proof PASS: actual migration, whole-list validation, ordered CAS, one-time default, marked/prepared identity, grants and concurrent initialization.');
+
 } finally { for(const child of children)if(child.exitCode===null)child.kill(); }
 console.log('Original primary seal proof PASS: permissions, legacy compatibility, immutability, rollback, two race orders, stale RR and identical retry.');

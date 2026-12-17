@@ -139,3 +139,11 @@ it('lists the current primary, current exact named edition and older original in
   expect(html).toContain('/daily/editions?afterEdition=2&amp;cursorDate=' + today);
   expect(html).not.toContain('Archive beta');
 });
+
+it('omits practice-only editions in ranked Discover without changing the legacy view', () => {
+  const html = renderToStaticMarkup(<UnifiedOfficialDailyArchiveSection practiceAvailable competitiveAvailable={false}
+    discoverFilter={{ order: 'newest' }} page={{ dates: records, nextCursor: null }} />);
+  expect(html).not.toContain('Modern');
+  expect(html).not.toContain('Practice');
+  expect(html).not.toContain('/daily/editions/');
+});

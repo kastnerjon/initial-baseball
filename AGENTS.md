@@ -26,6 +26,45 @@ security, architectural decision or execution limits. Avoid unnecessary
 coordination, repeated failed operations and ceremonial PRs; never trade away
 correctness or review independence for velocity.
 
+## Risk-based release verification (owner-approved December 16, 2026)
+
+While the audience is primarily family and friends, match the release process
+to the highest-risk behavior in the change. Do not spend time configuring a
+dedicated hosted demo for a reversible presentation change.
+
+- **Presentation only:** CSS, spacing, typography, labels, or equivalent changes
+  with no behavior, data, or permission changes. Run relevant focused tests and
+  required CI/review checks; verify the exact-head build is ready. Inspect the
+  live mobile/desktop layout after ordinary release. No separate hosted QA
+  rehearsal or repeated owner approval is needed for approved scope.
+- **Read-only UI functionality:** sorting, navigation and aggregate/personal
+  result displays. Run behavior, identity/privacy, failure-mode and regression
+  tests as applicable, independent final-head review and exact-head CI/Preview
+  build verification. A dedicated hosted QA exercise is not required when the
+  final change has no write, authority, or security-policy change. Verify live
+  behavior and mobile layout after release, with a compatible rollback ready.
+- **Consequential changes:** scoring or progression, authentication,
+  authorization, hidden answers, publication or puzzle identity, database
+  migrations, security policy, production feature activation, or destructive
+  operations. Retain full independent review, isolated hosted QA and explicit
+  production approval where required by the runbook. Never downgrade a change
+  because its visible UI looks simple.
+
+This policy changes the depth/location of acceptance, not source-review
+independence, exact-head CI/build checks, branch protection, secret isolation,
+or production safeguards. Escalate any review finding that introduces a
+consequential behavior; resolve it before classifying the final diff. Never
+connect an ordinary preview to production data merely to make it render.
+Revisit the policy when the owner expands the external user base.
+
+## Official lineup editing from chat
+
+Use the [private editorial ticket runbook](docs/operations/daily-lineup-chatops.md#editing-official-lineups-from-chat) for routine official lineup work. Identify the environment and exact dated edition, read its current revision, and use the established operator connection. A new chat or failed browser login does not invalidate existing approval or require the owner to operate the admin UI.
+
+Carry applicable approval forward for the exact action, environment and reviewed revision. Request a decision only for a changed review, unresolved material content choice, separate issuance approval, or access policy or production change that still requires authorization. Verify the result through the private receipt and authoritative editorial readback. Recover uncertain delivery against the original command before creating another.
+
+The admin UI is a fallback. Diagnose and record specific environment, worker, policy or delivery failures. Keep QA and production separate and preserve live puzzles, clues, scores and independent release gates.
+
 ## Current product
 
 **Approved November 5 direction.** Implement multiple official Daily editions through the shared Daily game and one Archive. Keep the existing primary and historical IDs compatible. Delivery sequence and release gates are in [the multi-Daily plan](tasks/plans/multiple-official-dailies.md).
