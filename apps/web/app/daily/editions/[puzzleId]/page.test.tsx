@@ -213,7 +213,7 @@ describe('default-OFF exact-ID official Daily practice page', () => {
     expect(mocked.createRuntime).toHaveBeenCalledWith(ID);
     expect(mocked.createRuntime.mock.results[0]?.value.getBootstrap).toHaveBeenCalledWith(DATE);
     expect(mocked.dailyGame).toHaveBeenCalledWith(expect.objectContaining({
-      officialEditionPractice: true, archivePath: URL, initialProgressionToken: 'signed-token',
+      officialEditionPractice: true, editionTitle: 'October Classics', archivePath: URL, initialProgressionToken: 'signed-token',
       puzzle: expect.objectContaining({ id: ID }),
     }));
   });
