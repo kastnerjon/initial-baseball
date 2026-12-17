@@ -17,14 +17,32 @@ type FocusControl = {
   focus(): void;
 };
 
+// Document-local fallback when browser storage is unavailable. No attempt
+// to coordinate exactly-once display across concurrently opening tabs.
+const seenInDocument = new Set<string>();
+const storageKey = (key: string): string => 'initial-baseball:how-to:' + key;
+
+function hasSeen(key: string): boolean {
+  if (seenInDocument.has(key)) return true;
+  try { return window.localStorage.getItem(storageKey(key)) === '1'; }
+  catch { return false; }
+}
+
+function markSeen(key: string): void {
+  seenInDocument.add(key);
+  try { window.localStorage.setItem(storageKey(key), '1'); }
+  catch { /* Storage is optional; the native dialog remains usable. */ }
+}
+
 export function DailyHowToDialog({ content }: DailyHowToDialogProps): JSX.Element {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const titleId = useId();
 
+  const tutorialKey = content.tutorialKey;
   useEffect(() => {
-    openDialog();
-  }, []);
+    if (tutorialKey === undefined || !hasSeen(tutorialKey)) openDialog();
+  }, [tutorialKey]);
 
   return (
     <>
@@ -110,7 +128,9 @@ export function DailyHowToDialog({ content }: DailyHowToDialogProps): JSX.Elemen
   function openDialog(): void {
     const dialog = dialogRef.current as unknown as ModalDialogControl | null;
     if (dialog === null || dialog.open) return;
-    dialog.showModal();
+    // Never record a failed display (e.g. an unsupported dialog or a detached node).
+    try { dialog.showModal(); } catch { return; }
+    if (dialog.open && tutorialKey !== undefined) markSeen(tutorialKey);
   }
 
   function closeDialog(): void {
