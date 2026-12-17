@@ -72,6 +72,25 @@ async function startNext() {
   throw new Error('Default-OFF local Next app did not return HTTP 200');
 }
 
+// Preserve the tutorial contract without changing the gameplay assertions below.
+// A manual open proves that hydration has completed on returning visits.
+async function assertTutorialSeen(page, verifyManual = false) {
+  const help = page.locator('.daily-how-to-dialog');
+  const trigger = page.getByRole('button', { name: 'How to play', exact: true });
+  await trigger.waitFor({ state: 'visible' });
+  assert.equal(await page.evaluate(() =>
+    localStorage.getItem('initial-baseball:how-to:daily-nine-points-v4-v1')), '1',
+  'Successful first display must persist the points-v4 tutorial marker');
+  assert.equal(await help.isVisible(), false, 'A seen tutorial must stay closed');
+  if (verifyManual) {
+    await trigger.click();
+    await help.waitFor({ state: 'visible' });
+    await page.keyboard.press('Escape');
+    await help.waitFor({ state: 'hidden' });
+    await page.waitForFunction(() => document.activeElement?.matches('.daily-how-to-trigger'));
+  }
+}
+
 let child;
 let browser;
 try {
@@ -105,6 +124,7 @@ try {
       assert.match(await page.locator('.daily-masthead h1 time').getAttribute('datetime') ?? '', /^\d{4}-\d{2}-\d{2}$/, 'Official date heading must retain a machine-readable date');
       assert.equal(await page.locator('.official-date-selector').count(), 0, 'Default-OFF chooser must not expose a dropdown');
       await page.getByRole('button', { name: 'Got it', exact: true }).click();
+      await assertTutorialSeen(page);
       await page.locator('.game-shell').waitFor();
       const nav = page.getByRole('navigation', { name: 'Main navigation', exact: true });
       assert.equal(await page.getByRole('link', { name: 'Create a Lineup' }).count(), 0,
@@ -119,7 +139,7 @@ try {
       await page.getByRole('heading', { name: /^(?:[1-9]|1[0-2])\/(?:[1-9]|[12]\d|3[01])$/ }).waitFor();
       assert.match(await page.locator('.daily-masthead h1 time').getAttribute('datetime') ?? '', /^\d{4}-\d{2}-\d{2}$/, 'Official date heading must retain a machine-readable date');
       assert.equal(await page.locator('.official-date-selector').count(), 0, 'Default-OFF chooser must not expose a dropdown');
-      await page.getByRole('button', { name: 'Got it', exact: true }).click();
+      await assertTutorialSeen(page, true);
 
       // Real signed Daily hint consumption and browser persistence, no hosted DB.
       const beforeInitials = await page.locator('.initials-value').textContent();
@@ -177,7 +197,7 @@ try {
         new URL(response.url()).pathname === '/api/daily/hints'
           && response.request().method() === 'POST', { timeout: 15_000 });
       await page.reload({ waitUntil: 'domcontentloaded' });
-      await page.getByRole('button', { name: 'Got it', exact: true }).click();
+      await assertTutorialSeen(page);
       try {
         await page.getByText('1/4 hints', { exact: true }).waitFor();
       } catch {
@@ -317,7 +337,7 @@ try {
         return false;
       }, null, { timeout: 10_000 });
       await page.reload({ waitUntil: 'domcontentloaded' });
-      await page.getByRole('button', { name: 'Got it', exact: true }).click();
+      await assertTutorialSeen(page);
       await page.getByText('0/4 hints', { exact: true }).waitFor();
       assert.equal(await page.locator('.at-bat-progress-step[aria-current="step"]')
         .getAttribute('aria-label'), 'At-bat 2: current',
@@ -378,7 +398,7 @@ try {
         return false;
       }, null, { timeout: 10_000 });
       await page.reload({ waitUntil: 'domcontentloaded' });
-      await page.getByRole('button', { name: 'Got it', exact: true }).click();
+      await assertTutorialSeen(page);
       await page.locator('.complete-card-daily h2').waitFor({ timeout: 15_000 });
       await page.getByRole('region', { name: 'Your Nine at-bat results' }).waitFor();
       await page.getByText('9 of 9 completed', { exact: true }).waitFor();
