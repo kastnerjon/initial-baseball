@@ -293,7 +293,6 @@ export function DailyInningGame({
         onGiveUp={() => { void handleGiveUp(); }}
         onNextPitch={handleNextPitch}
       />
-      {performanceLayout && header && <div className="refined-help">{header.howTo}</div>}
       {performanceLayout || gameState.completedPitchLines.length > 0 ? (
         <PitchResultList
           practiceOnly={editionPractice}
@@ -322,11 +321,11 @@ export function DailyInningGame({
       {!competitive && <DailyLocalRecovery onReset={handleResetToday} />}
     </div>,
     performanceLayout ? null : progress,
-    performanceLayout,
   );
 
-  function withHeader(content: JSX.Element, progress: JSX.Element | null = null, refined = false): JSX.Element {
-    return header ? <><DailyGameplayHeader {...header} progress={progress} hideHelp={refined} />{content}</> : content;
+  function withHeader(content: JSX.Element, progress: JSX.Element | null = null): JSX.Element {
+    return header ? <><DailyGameplayHeader {...header} progress={progress} hideHelp={performanceLayout} />{content}
+      {performanceLayout && <div className="refined-help">{header.howTo}</div>}</> : content;
   }
 
   async function handleSubmit(): Promise<void> {

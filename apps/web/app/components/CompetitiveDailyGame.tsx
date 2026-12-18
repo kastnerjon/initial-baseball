@@ -19,6 +19,7 @@ export function CompetitiveDailyGame({ puzzleId, date, title, header }: { puzzle
   const [card, setCard] = useState<ReturnType<typeof restoreCompetitiveScorecard> | null>(null);
   const [localBootstrap, setLocalBootstrap] = useState<ReturnType<typeof restoreCompetitiveHintSafely> | null>(null);
   const [retry, setRetry] = useState(0);
+  const [headerProgressTarget, setHeaderProgressTarget] = useState<HTMLDivElement | null>(null);
   const [message, setMessage] = useState('Opening your scorecard…');
   useEffect(() => {
     let closed = false;
@@ -52,8 +53,9 @@ export function CompetitiveDailyGame({ puzzleId, date, title, header }: { puzzle
   }, [puzzleId, date, retry]);
   useCompletedEditionHistory(title, card?.status === 'completed' ? card.gameState : null);
   return <>
-    {header && card?.status !== 'active' && <DailyGameplayHeader {...header} />}
+    {header && <DailyGameplayHeader {...header} hideHelp progressRef={setHeaderProgressTarget} />}
     {renderScorecard()}
+    {header && <div className="refined-help">{header.howTo}</div>}
   </>;
 
   function renderScorecard(): JSX.Element {
@@ -64,7 +66,7 @@ export function CompetitiveDailyGame({ puzzleId, date, title, header }: { puzzle
       return <CompletedCompetitiveDailyGame key={puzzleId} card={card} path={path} title={title} />;
     }
     const bootstrap = localBootstrap ?? card.bootstrap;
-    return <DailyInningGame {...(header ? { header } : {})} editionTitle={title} competitiveCard={card} puzzle={card.bootstrap.puzzle}
+    return <DailyInningGame {...(header ? { headerProgressTarget } : {})} editionTitle={title} competitiveCard={card} puzzle={card.bootstrap.puzzle}
       rulesetVersion={card.bootstrap.rulesetVersion} initialProgressionToken={bootstrap.progressionToken}
       initialHintBundle={bootstrap.hintBundle} archivePath={path}
       onCompetitiveActionFailure={() => {

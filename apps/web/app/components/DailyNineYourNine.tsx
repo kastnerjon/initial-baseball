@@ -43,7 +43,7 @@ export function DailyNineYourNine(props: DailyNineYourNineProps): JSX.Element {
       <button
         type="button"
         className="your-nine-header"
-        aria-label={active ? `Scorecard, ${props.rows.length} of ${props.totalAtBats} completed, ${expanded ? "collapse" : "expand"}` : undefined}
+        aria-label={active ? `Scorecard, ${props.rows.length} of ${props.totalAtBats} completed${props.currentAtBatNumber == null ? "" : `, at-bat ${props.currentAtBatNumber} current`}, ${expanded ? "collapse" : "expand"}` : undefined}
         aria-expanded={expanded}
         aria-controls={bodyId}
         onClick={() => setExpanded(current => !current)}
@@ -57,9 +57,6 @@ export function DailyNineYourNine(props: DailyNineYourNineProps): JSX.Element {
           <span className="your-nine-progress">
             {`${props.rows.length} of ${props.totalAtBats} completed`}
           </span>
-          {props.currentAtBatNumber !== undefined && gameAverage !== null ? (
-            <span className="your-nine-progress">{`GAME AVG ${gameAverage}`}</span>
-          ) : null}
         </span>
         <span className="your-nine-total">
           <strong>{formatDailyScorecardPoints(props.totalPoints)} <span>PTS</span></strong>
@@ -70,6 +67,7 @@ export function DailyNineYourNine(props: DailyNineYourNineProps): JSX.Element {
       </h2>
       <div id={bodyId} className="your-nine-body" hidden={!expanded}>
         {active && <div className="your-nine-expanded-summary">
+          {props.puzzleNumber !== undefined && <span>{`DAILY #${props.puzzleNumber}`}</span>}
           <span>{`${props.rows.length} of ${props.totalAtBats} completed`}</span>
           {gameAverage !== null && <span>{`GAME AVG ${gameAverage}`}</span>}
           <strong>{formatDailyScorecardPoints(props.totalPoints)} PTS</strong>
