@@ -11,6 +11,7 @@ import type { DailyNineScorecardComparisons } from '../useDailyNineScorecardComp
 import { createDailyNineAtBatComparisonState } from '../dailyNineAtBatComparisonState';
 import { createDailyNineAtBatDistributionPresentation } from '../dailyNineAtBatDistributionPresentation';
 import { DailyNineAtBatDistribution } from './DailyNineAtBatDistribution';
+import { AtBatProgressTracker } from './AtBatProgressTracker';
 
 const MAX_POINTS_PER_AT_BAT = getDailyPointsRange(POINTS_V4_DAILY_RULESET_VERSION, 1)?.maximumPoints ?? 0;
 
@@ -32,18 +33,22 @@ export function DailyNineYourNine(props: DailyNineYourNineProps): JSX.Element {
   const [revealPlayers, setRevealPlayers] = useState(false);
   const [expanded, setExpanded] = useState(props.currentAtBatNumber === undefined);
   const bodyId = useId();
+  const active = props.currentAtBatNumber !== undefined;
+  const current = props.currentAtBatNumber ?? props.rows.at(-1)?.pitchNumber ?? 1;
   const gameAverage = props.practiceOnly || props.completedComparison === undefined || props.completedComparison.status === 'idle'
     ? null : createDailyNineCompletedComparisonPresentation(props.completedComparison).average;
   return (
-    <section className="your-nine" aria-label="Your Nine at-bat results">
+    <section className={active ? "your-nine your-nine-refined" : "your-nine"} aria-label="Your Nine at-bat results">
       <h2 className="your-nine-header-heading">
       <button
         type="button"
         className="your-nine-header"
+        aria-label={active ? `Scorecard, ${props.rows.length} of ${props.totalAtBats} completed, ${expanded ? "collapse" : "expand"}` : undefined}
         aria-expanded={expanded}
         aria-controls={bodyId}
         onClick={() => setExpanded(current => !current)}
       >
+        {active ? <AtBatProgressTracker asDisclosure currentAtBat={current} totalAtBats={props.totalAtBats} completedAtBats={props.rows.map(row => row.pitchNumber)} /> : <>
         <span className="your-nine-title-group">
           {props.puzzleNumber === undefined ? null : (
             <span className="your-nine-kicker">{`DAILY #${props.puzzleNumber}`}</span>
@@ -59,10 +64,16 @@ export function DailyNineYourNine(props: DailyNineYourNineProps): JSX.Element {
         <span className="your-nine-total">
           <strong>{formatDailyScorecardPoints(props.totalPoints)} <span>PTS</span></strong>
         </span>
-        <span className="your-nine-disclosure-icon" aria-hidden="true">{expanded ? '−' : '+'}</span>
+        </>}
+        <span className="your-nine-disclosure-icon" aria-hidden="true">{active ? (expanded ? "⌃" : "⌄") : (expanded ? "−" : "+")}</span>
       </button>
       </h2>
       <div id={bodyId} className="your-nine-body" hidden={!expanded}>
+        {active && <div className="your-nine-expanded-summary">
+          <span>{`${props.rows.length} of ${props.totalAtBats} completed`}</span>
+          {gameAverage !== null && <span>{`GAME AVG ${gameAverage}`}</span>}
+          <strong>{formatDailyScorecardPoints(props.totalPoints)} PTS</strong>
+        </div>}
         <div className="your-nine-controls">
           <label className="daily-nine-detail-reveal">
             <span>Reveal players</span>

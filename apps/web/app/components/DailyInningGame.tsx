@@ -245,9 +245,9 @@ export function DailyInningGame({
     ? <AtBatProgressTracker currentAtBat={activePitch.pitchNumber} completedAtBats={displayedCompletedAtBats.map(atBat => atBat.pitchNumber)} />
     : null;
   return withHeader(
-    <div className="game-shell">
-      {!header && headerProgressTarget === undefined && progress}
-      {renderDailyHeaderProgress(progress, headerProgressTarget)}
+    <div className={performanceLayout ? "game-shell game-shell-refined" : "game-shell"}>
+      {!performanceLayout && !header && headerProgressTarget === undefined && progress}
+      {!performanceLayout && renderDailyHeaderProgress(progress, headerProgressTarget)}
       {performanceLayout ? null : inningScoreboard === null ? (
         <DailyScorebug
           currentAtBat={activePitch.pitchNumber}
@@ -293,6 +293,7 @@ export function DailyInningGame({
         onGiveUp={() => { void handleGiveUp(); }}
         onNextPitch={handleNextPitch}
       />
+      {performanceLayout && header && <div className="refined-help">{header.howTo}</div>}
       {performanceLayout || gameState.completedPitchLines.length > 0 ? (
         <PitchResultList
           practiceOnly={editionPractice}
@@ -320,11 +321,12 @@ export function DailyInningGame({
       {(competitive || primaryLeaderboard) && <ActiveDailyNineLeaderboard key={puzzle.id} puzzle={puzzle} officialEdition={competitive} />}
       {!competitive && <DailyLocalRecovery onReset={handleResetToday} />}
     </div>,
-    progress,
+    performanceLayout ? null : progress,
+    performanceLayout,
   );
 
-  function withHeader(content: JSX.Element, progress: JSX.Element | null = null): JSX.Element {
-    return header ? <><DailyGameplayHeader {...header} progress={progress} />{content}</> : content;
+  function withHeader(content: JSX.Element, progress: JSX.Element | null = null, refined = false): JSX.Element {
+    return header ? <><DailyGameplayHeader {...header} progress={progress} hideHelp={refined} />{content}</> : content;
   }
 
   async function handleSubmit(): Promise<void> {

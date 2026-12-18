@@ -60,6 +60,7 @@ export function AtBatCard({
   onNextPitch,
 }: AtBatCardProps): JSX.Element {
   const [results, setResults] = useState<PlayerSearchResult[]>([]);
+  const refined = rulesetVersion === POINTS_V4_DAILY_RULESET_VERSION;
   const hasRevealedAllHints = state.revealCount >= 4;
   const guessPending = requestPending && !giveUpPending;
   const resolvedTerminalResult = state.submittedResult !== null && state.submittedResult.kind !== 'incorrect'
@@ -129,37 +130,59 @@ export function AtBatCard({
     );
   }
 
+  const submitButton = <button
+    type="button"
+    className="button-primary"
+    onClick={onSubmit}
+    disabled={state.selectedPlayerId === null || requestPending}
+    aria-busy={guessPending}
+    aria-label={guessPending ? undefined : 'Submit Guess'}
+  >{guessPending ? 'Checking…' : refined ? 'Submit' : 'Submit Guess'}</button>;
+  const hintButton = <button
+    type="button"
+    className="button-secondary button-hint"
+    onClick={onRevealHint}
+    disabled={hasRevealedAllHints || requestPending}
+    aria-label={!hasRevealedAllHints && refined ? 'Reveal Next Hint' : undefined}
+  >{hasRevealedAllHints ? 'All Hints Revealed'
+    : rulesetVersion === POINTS_V3_DAILY_RULESET_VERSION ? 'Reveal Next Hint · −1 point'
+    : refined ? 'Reveal hint' : 'Reveal Next Hint'}</button>;
+  const giveUp = <ConfirmGiveUp
+    key={`${atBat.pitchNumber}:${state.revealCount}:${state.strikeCount}:${state.selectedPlayerId ?? ''}:${state.query}`}
+    className="button-secondary button-give-up"
+    onConfirm={onGiveUp} disabled={requestPending} pending={giveUpPending}
+  />;
+  const hints = state.revealedHints.length > 0 ? <div className="hint-list">
+    {state.revealedHints.map(hint => <div key={hint.hintLabel} className={hint.hintLabel === 'Teams' ? 'revealed-hint hint-teams' : 'revealed-hint'}>
+      <span className="hint-label">{hint.hintLabel}</span>
+      <p className="hint-value">{hint.hintValue}</p>
+    </div>)}
+  </div> : null;
+  const initials = <div className="initials-block"><strong className="initials-value">{atBat.initials}</strong></div>;
   return (
-    <div className="at-bat-card">
-      <div className="pitch-meta">
-        <span className="pitch-number" aria-live={rulesetVersion === POINTS_V4_DAILY_RULESET_VERSION ? "polite" : undefined} aria-atomic={rulesetVersion === POINTS_V4_DAILY_RULESET_VERSION ? "true" : undefined}>{rulesetVersion === POINTS_V4_DAILY_RULESET_VERSION ? `Score: ${cumulativePoints.toLocaleString('en-US')}` : 'Who is the player?'}</span>
+    <div className={refined ? 'at-bat-card at-bat-card-refined' : 'at-bat-card'}>
+      <div className={refined ? 'pitch-meta refined-status' : 'pitch-meta'}>
+        {refined
+          ? <span className="pitch-number" aria-live="polite" aria-atomic="true" aria-label={`Score: ${cumulativePoints.toLocaleString('en-US')}`}><strong>{cumulativePoints.toLocaleString('en-US')}</strong> pts</span>
+          : <span className="pitch-number">Who is the player?</span>}
         <CountIndicator label="Strikes" filledCount={state.strikeCount} total={3} />
+        {refined && <span className="hint-progress" aria-live="polite">{`Hints ${state.revealCount} of 4`}</span>}
       </div>
-
-      <div className="initials-block">
-        <strong className="initials-value">{atBat.initials}</strong>
-      </div>
-
-      <section className={rulesetVersion === POINTS_V4_DAILY_RULESET_VERSION ? 'hint-block hint-block-daily-nine' : 'hint-block'} aria-label="Revealed hints">
-        <div className="hint-heading">
-          <span className="hint-label">Hints</span>
-          <span className="hint-progress">{`${state.revealCount}/4 hints`}</span>
-        </div>
-        {state.revealedHints.length > 0 && <div className="hint-list">
-          {state.revealedHints.map((hint) => (
-              <div key={hint.hintLabel} className={hint.hintLabel === "Teams" ? "revealed-hint hint-teams" : "revealed-hint"}>
-                <span className="hint-label">{hint.hintLabel}</span>
-                <p className="hint-value">{hint.hintValue}</p>
-              </div>
-            ))}
-        </div>}
-      </section>
-
+      {refined ? <div className={hints === null ? 'refined-clue' : 'refined-clue refined-clue-with-hints'}>
+        {initials}
+        {hints !== null && <section className="hint-block hint-block-daily-nine" aria-label="Revealed hints">{hints}</section>}
+      </div> : <>
+        {initials}
+        <section className="hint-block" aria-label="Revealed hints">
+          <div className="hint-heading"><span className="hint-label">Hints</span><span className="hint-progress">{`${state.revealCount}/4 hints`}</span></div>
+          {hints}
+        </section>
+      </>}
       <div className={state.selectedPlayerId === null ? 'search-shell' : 'search-shell search-shell-selected'}>
-        <SearchInput
-          value={state.query}
-          onChange={onQueryChange}
-        />
+        <div className={refined ? 'refined-guess-bar' : undefined}>
+          <SearchInput value={state.query} onChange={onQueryChange} compact={refined} />
+          {refined && submitButton}
+        </div>
         <ResultsDropdown
           results={results}
           visible={state.query.trim().length > 0 && state.selectedPlayerId === null}
@@ -184,37 +207,8 @@ export function AtBatCard({
       ) : null}
       {requestError === null ? null : <p className="request-error" role="alert">{requestError}</p>}
 
-      <div className="at-bat-actions">
-        <ConfirmGiveUp
-          key={`${atBat.pitchNumber}:${state.revealCount}:${state.strikeCount}:${state.selectedPlayerId ?? ''}:${state.query}`}
-          className="button-secondary button-give-up"
-          onConfirm={onGiveUp}
-          disabled={requestPending}
-          pending={giveUpPending}
-        />
-        <div className="at-bat-actions-right">
-          <button
-            type="button"
-            className="button-secondary button-hint"
-            onClick={onRevealHint}
-            disabled={hasRevealedAllHints || requestPending}
-          >
-            {hasRevealedAllHints
-              ? 'All Hints Revealed'
-              : rulesetVersion === POINTS_V3_DAILY_RULESET_VERSION
-                ? 'Reveal Next Hint · −1 point'
-                : 'Reveal Next Hint'}
-          </button>
-          <button
-            type="button"
-            className="button-primary"
-            onClick={onSubmit}
-            disabled={state.selectedPlayerId === null || requestPending}
-            aria-busy={guessPending}
-          >
-            {guessPending ? 'Checking…' : 'Submit Guess'}
-          </button>
-        </div>
+      <div className={refined ? 'at-bat-actions refined-actions' : 'at-bat-actions'}>
+        {refined ? <>{hintButton}{giveUp}</> : <>{giveUp}<div className="at-bat-actions-right">{hintButton}{submitButton}</div></>}
       </div>
     </div>
   );

@@ -22,7 +22,7 @@ export function PlayerNavigation({ chooserAvailable, archiveAvailable, createAva
         <a className="player-navigation-brand" href="/" aria-label="Initial Baseball home">IB</a>
         {featuredOnRoute ? <FeaturedLineupDropdown key={path} path={path} /> : null}
         {!archiveAvailable && (!featuredOnRoute || chooserAvailable) && <a href={chooserAvailable ? '/daily/editions' : '/'} aria-current={today ? 'location' : undefined}>Today</a>}
-        <a href="/archive" aria-current={archive ? 'location' : undefined}>{archiveAvailable ? 'Discover More Lineups' : 'Archive'}</a>
+        <a href="/archive" aria-current={archive ? 'location' : undefined}>{archiveAvailable ? 'Discover' : 'Archive'}</a>
         {createAvailable ? <a href="/create" aria-current={path === '/create' ? 'page' : undefined}>Create</a> : null}
         <a href="/results" aria-current={path === '/results' ? 'page' : undefined}>My Account</a>
       </div>
