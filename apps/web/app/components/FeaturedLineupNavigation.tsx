@@ -3,7 +3,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState, type Dispatch,
   type JSX, type ReactNode, type SetStateAction } from 'react';
 import { readFeaturedTiles, type FeaturedLineupTile } from '../featuredLineup';
-import { MAIN_LINEUP_TITLE } from '../officialDiscoverQuery';
+import { MAIN_LINEUP_TITLE } from '../officialLineupDisplay';
 
 type Identity = Readonly<{
   kind: 'today' | 'named' | 'original-primary';

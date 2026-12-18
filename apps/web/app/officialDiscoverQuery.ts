@@ -1,7 +1,8 @@
 import { validateIssuedDailyCalendarDate } from '@initial-baseball/daily';
 
 export const OFFICIAL_DISCOVER_START = '2026-12-06';
-export const MAIN_LINEUP_TITLE = 'Daily Nine (All Eras)';
+import { MAIN_LINEUP_TITLE } from './officialLineupDisplay';
+export { MAIN_LINEUP_TITLE } from './officialLineupDisplay';
 export type DiscoverOrder = 'newest' | 'oldest';
 export type DiscoverFilter = Readonly<{ order: DiscoverOrder; title?: string; date?: string }>;
 export type DiscoverCatalogFilter = DiscoverFilter & Readonly<{ includeToday: boolean }>;
