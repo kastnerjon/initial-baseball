@@ -40,3 +40,13 @@ const cases=[
 for(const [name,mutate,expect] of cases) test(name,()=>{const f=fixture();mutate(f);const result=assess(f.input,f.now);assert.ok(expect(result),JSON.stringify(result));});
 
 test('all observations must be from current Pacific date even within freshness window',()=>{const f=fixture();const now=Date.parse('2026-12-18T08:00:01Z');f.input.binding.observed_at='2026-12-18T07:59:59Z';f.input.capabilities.observed_at=f.input.calendar.observed_at=new Date(now).toISOString();assert.equal(assess(f.input,now).status,'HOLD');});
+
+test('impossible observation dates and normalized 24:00 time fail closed',()=>{
+  for(const [invalid,valid] of [['2026-02-30T08:05:00Z','2026-03-02T08:05:00Z'],['2026-12-17T24:00:00-08:00','2026-12-18T08:00:00Z']]){
+    const f=fixture();const now=Date.parse(valid);const d=new Date(now);const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(d);const v=Object.fromEntries(parts.map(x=>[x.type,x.value]));const today=v.year+'-'+v.month+'-'+v.day;
+    f.input.binding.observed_at=invalid;f.input.capabilities.observed_at=f.input.calendar.observed_at=valid;f.input.calendar.pacific_date=today;f.input.binding.requiredFrom=f.input.calendar.release_from=f.input.calendar.prepared_from='2026-01-01';
+    f.input.calendar.rows=Array.from({length:31},(_,i)=>{const date=new Date(today+'T00:00:00Z');date.setUTCDate(date.getUTCDate()+i);return {...f.input.calendar.rows[i],date:date.toISOString().slice(0,10),prepared_at:'2026-01-01T00:00:00Z'}});
+    assert.equal(assess(f.input,now).status,'HOLD');assert.ok(assess(f.input,now).errors.some(x=>x.startsWith('deployment:')));
+  }
+});
+test('impossible prepared timestamp is rejected',()=>{const f=fixture();f.input.calendar.rows[0].prepared_at='2026-02-30T00:00:00Z';assert.equal(assess(f.input,f.now).firstGap.reason,'not-prepared-before-date');});

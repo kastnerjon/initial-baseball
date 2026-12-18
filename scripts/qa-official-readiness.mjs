@@ -7,7 +7,7 @@ export function assess(input, now=Date.now()) {
   const day = ms => {const p=Object.fromEntries(fmt.formatToParts(new Date(ms)).map(x=>[x.type,x.value]));return p.year+'-'+p.month+'-'+p.day};
   const addDays=(d,n)=>{const t=new Date(d+'T00:00:00Z');t.setUTCDate(t.getUTCDate()+n);return t.toISOString().slice(0,10)};
   const validDate=d=>typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(Date.parse(d+'T00:00:00Z'))&&addDays(d,0)===d;
-  const timestamp=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(s)?Date.parse(s):NaN;
+  const timestamp=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-]\d{2}:[0-5]\d)$/.test(s)&&validDate(s.slice(0,10))?Date.parse(s):NaN;
   const fresh=s=>Number.isFinite(timestamp(s))&&timestamp(s)>=now-300000&&timestamp(s)<=now+30000&&day(timestamp(s))===day(now);
   const today=day(now), errors=[];
   const {binding:b,capabilities:c,calendar:k}=input??{};
