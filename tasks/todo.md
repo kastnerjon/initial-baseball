@@ -1,6 +1,10 @@
 # Initial Baseball — Current Work
 
-## December 18 — Highlighted Lineups polish
+## December 18 — unified navigation and inline date
+
+- Owner approved one green banner with IB, Today's Highlighted Lineups dropdown, Discover More Lineups and My Account; no secondary row. Date alongside title, preserve responsive wrapping, practice and identity. Verify native dropdown, gates, exact CI/Preview/review and live read-only layout. #792 main CI and production READY. #781 pending. Private Custom next after polish; no activation authorization.
+
+## December 18 — Highlighted Lineups polish (historical)
 
 - Owner approved separate, understated Highlighted Lineups row; selected green pill only, complete scrollable labels, fixed main nav. Focused identity/layout tests, independent review, exact CI/Preview, live six-width read-only verification. #791 heading live and main CI passed; #788 integrated and accepted. #781 remains pending. Private Custom next after polish; no production activation authorization.
 

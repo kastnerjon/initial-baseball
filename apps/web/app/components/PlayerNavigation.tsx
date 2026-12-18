@@ -2,7 +2,7 @@
 
 import { usePathname } from 'next/navigation';
 import type { JSX } from 'react';
-import { FeaturedLineupStrip } from './FeaturedLineupNavigation';
+import { FeaturedLineupDropdown } from './FeaturedLineupNavigation';
 
 type Props = { chooserAvailable: boolean; archiveAvailable: boolean; createAvailable: boolean; featuredAvailable?: boolean };
 
@@ -18,14 +18,14 @@ export function PlayerNavigation({ chooserAvailable, archiveAvailable, createAva
   const archive = path === '/archive' || path.startsWith('/archive/');
   return (
     <nav className="player-navigation" aria-label="Main navigation">
-      <div className="player-navigation-inner">
+      <div className={featuredOnRoute ? "player-navigation-inner player-navigation-dropdown" : "player-navigation-inner"}>
         <a className="player-navigation-brand" href="/" aria-label="Initial Baseball home">IB</a>
+        {featuredOnRoute ? <FeaturedLineupDropdown key={path} path={path} /> : null}
         {!archiveAvailable && (!featuredOnRoute || chooserAvailable) && <a href={chooserAvailable ? '/daily/editions' : '/'} aria-current={today ? 'location' : undefined}>Today</a>}
-        <a href="/archive" aria-current={archive ? 'location' : undefined}>{archiveAvailable ? 'Discover' : 'Archive'}</a>
+        <a href="/archive" aria-current={archive ? 'location' : undefined}>{archiveAvailable ? 'Discover More Lineups' : 'Archive'}</a>
         {createAvailable ? <a href="/create" aria-current={path === '/create' ? 'page' : undefined}>Create</a> : null}
-        <a href="/results" aria-current={path === '/results' ? 'page' : undefined}>My Baseball</a>
+        <a href="/results" aria-current={path === '/results' ? 'page' : undefined}>My Account</a>
       </div>
-      {featuredOnRoute ? <FeaturedLineupStrip path={path} /> : null}
     </nav>
   );
 }
