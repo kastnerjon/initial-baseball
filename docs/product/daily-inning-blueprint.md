@@ -241,7 +241,7 @@ The authorized owner can open Attempt scores from the existing lineup dashboard 
 Sitewide readability guardrail: muted body/utility text should meet at least a 7:1 contrast ratio against the main paper and card surfaces; primary UI outlines, inputs, and progress/scoreboard boundaries should meet a 3:1 non-text contrast target where they convey structure or state. The green/cream palette remains, but use darker ink and stronger separators so meaning does not depend on subtle pale-on-pale distinctions. These are styling-token changes, not new game rules.
 
 
-For active points-v4 Daily Nine gameplay, display a nine-stage progress tracker in the official Daily header, between the date and How to play on wide screens and on a second row on narrow screens: earlier completed at-bats use checkmarks, the active at-bat uses a filled numbered circle, and upcoming at-bats use outlined numbered circles. The progress tracker now shows only the nine numbered/checked circles, without a separate score or `AT-BAT N OF 9` caption. During active points-v4 play and the just-resolved state, the cumulative **Score: N** appears in the game card header in place of the redundant "Who is the player?" prompt (and alongside strikes). It uses existing points state, including an awarded terminal at-bat awaiting advance; no points calculation occurs in the card or tracker. This is a read-only UI projection of existing at-bat state, not a new scoring or persistence rule; the shared component may be used by Custom Nine's eventual player UI.
+For active points-v4 Daily Nine gameplay, the sole nine-stage progress tracker doubles as the scorecard disclosure directly below Reveal hint and Give up. Completed at-bats use checkmarks, the current at-bat uses a filled numbered circle, and upcoming at-bats use outlined numbered circles. The scorecard begins collapsed, opens in normal flow beneath the numbered row, and preserves authorized results and comparisons. The status strip above the clue shows cumulative points, strikes and revealed-hint count. Resolved at-bats retain the existing cumulative score including pending-advance points. Neither presentation calculates points or changes scoring, identity or persistence.
 
 
 
@@ -249,15 +249,15 @@ The public Daily surface uses a **compact baseball scorebook**: warm off-white p
 
 Presentation rules:
 
-- compact masthead with one edition number and a small expandable help control; no full-width instruction row, double borders, ruled textures, gradients or nested decorative cards;
-- a single 960px maximum content rail keeps the masthead, scorebug, playing surface, scorecard, share card, and footer aligned; the rail remains fluid below that width on smaller screens;
-- a non-sticky compact status row shows At bat, Points possible this AB, Points so far, and Strikeouts in that order with equal-width columns; accumulated points omit the overall denominator, while legacy sessions retain runs/hits/bases/outs and never receive point copy;
+- compact centered title and full date for active points-v4; help remains accessible below the game. Preserve legacy mastheads and completed scorecard edition numbers; no full-width instruction row, double borders, ruled textures, gradients or nested decorative cards;
+- a fluid content rail aligns the game and scorecard; active points-v4 uses a maximum 760px rail, other existing surfaces retain the 960px maximum;
+- the non-sticky active points-v4 status row shows points earned, strikes and hints revealed; accumulated points omit the overall denominator. Historical points and Classic retain their existing ruleset-specific scorebugs and semantics;
 - terminal status renders existing pending-advance totals immediately, without recomputing rules in React;
 - incorrect feedback presents the Incorrect status and remaining-strikes message without a separate call label;
 - current strikes appear once beside the guessing interaction with an accessible numeric label;
 - regular-weight system sans serif for body text, controls and data; display serif is reserved for a few focal points;
 - the initials, hints and guess input remain close together; Submit Guess is the primary action, Hint is secondary, and Give Up is quiet; controls keep at least 44px tap targets and text inputs remain 16px;
-- completed-at-bat history is accessible from the playing surface; scorecard rows use compact left-aligned columns for initials, canonical answer, and outcome; optional history never pushes the current interaction down. The December 5 direction moves it into an optional accessible panel; existing stacked presentation remains until the shared UX slice;
+- completed-at-bat history is accessible from the playing surface; scorecard rows use compact left-aligned columns for initials, canonical answer, and outcome; optional history never pushes the current interaction down. In active points-v4 the numbered progress disclosure opens this panel; other existing result views retain their scorecards;
 - terminal outcome/awarded points and Next At Bat precede the reveal and expandable season tables, preserving continuation when tables are long;
 - autocomplete requires a name fragment beyond separated initials: `a r` and `o a` return no suggestions; surnames, normal partial names, aliases and names such as `A. J. Reed` remain searchable;
 - search suggestions overlay the flow and selecting a player suppresses the empty-results dropdown; unique names remain names only and genuine duplicates retain years, without position/team clues;

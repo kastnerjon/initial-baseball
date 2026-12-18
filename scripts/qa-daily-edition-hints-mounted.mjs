@@ -103,11 +103,14 @@ for (const action of ['guess', 'giveup']) {
     [...w.document.querySelectorAll('button')].find(
       (x) => x.textContent.trim() === t,
     );
-  await until(() => button('Reveal Next Hint'));
+  await until(() => button('Reveal hint'));
+  assert.equal(w.document.querySelectorAll('.revealed-hint').length, 0);
+  assert.equal(w.document.querySelectorAll('.refined-clue-with-hints').length, 0);
   for (let i = 1; i <= 2; i++) {
     let n = calls.length;
-    button('Reveal Next Hint').click();
-    await until(() => w.document.body.textContent.includes(i + '/4 hints'));
+    button('Reveal hint').click();
+    await until(() => w.document.body.textContent.includes('Hints ' + i + ' of 4'));
+    assert.equal(w.document.querySelectorAll('.refined-clue .revealed-hint').length, i);
     await delay(200);
     assert.equal(calls.length, n);
   }
@@ -123,7 +126,7 @@ for (const action of ['guess', 'giveup']) {
   const saved = Object.fromEntries(Object.entries(w.localStorage));
   dom.window.close();
   w = await mount(saved);
-  await until(() => w.document.body.textContent.includes('2/4 hints'));
+  await until(() => w.document.body.textContent.includes('Hints 2 of 4'));
   const restores = calls.filter((x) => x.path.endsWith('/hints'));
   assert.equal(restores.length, 1);
   assert.equal(restores[0].path, `/api/daily/editions/${id}/hints`);
@@ -131,11 +134,13 @@ for (const action of ['guess', 'giveup']) {
   assert.equal(w.document.querySelectorAll('.revealed-hint').length, 2);
   for (let i = 3; i <= 4; i++) {
     let n = calls.length;
-    button('Reveal Next Hint').click();
-    await until(() => w.document.body.textContent.includes(i + '/4 hints'));
+    button('Reveal hint').click();
+    await until(() => w.document.body.textContent.includes('Hints ' + i + ' of 4'));
+    assert.equal(w.document.querySelectorAll('.refined-clue .revealed-hint').length, i);
     await delay(200);
     assert.equal(calls.length, n);
   }
+  assert.equal(button('All Hints Revealed').disabled, true);
   if (action === 'guess') {
     const input = w.document.querySelector('input');
     Object.getOwnPropertyDescriptor(
@@ -145,8 +150,8 @@ for (const action of ['guess', 'giveup']) {
     input.dispatchEvent(new w.Event('input', { bubbles: true }));
     await until(() => button('Fixture Player'));
     button('Fixture Player').click();
-    await until(() => button('Submit Guess') && !button('Submit Guess').disabled);
-    button('Submit Guess').click();
+    await until(() => button('Submit') && !button('Submit').disabled);
+    button('Submit').click();
   } else {
     button('Give up').click();
     await until(() => button('Yes, give up'));

@@ -45,7 +45,7 @@ try {
   const bundle = await build({ entryPoints: [entry], bundle: true, write: false, platform: 'browser',
     format: 'iife', jsx: 'automatic', nodePaths: [join(web, 'node_modules')],
     define: { 'process.env.NODE_ENV': '"production"' }, alias: { 'next/navigation': shim } });
-  const css = (await Promise.all(["styles.css","daily-shell.css","daily-game.css","daily-at-bat-progress.css","daily-results.css","daily-score-distributions.css","daily-leaderboard.css","daily-scoreboard.css","daily-your-nine.css","daily-responsive.css","archive/discover.css"]
+  const css = (await Promise.all(["styles.css","daily-shell.css","daily-game.css","daily-at-bat-progress.css","daily-results.css","daily-score-distributions.css","daily-leaderboard.css","daily-scoreboard.css","daily-your-nine.css","daily-responsive.css","daily-refined-gameplay.css","archive/discover.css"]
     .map(name => readFile(join(web, 'app', name), 'utf8')))).join('\n');
   const html = '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>'
     + css + '</style><div id="root"></div><script src="/fixture.js"></script>';

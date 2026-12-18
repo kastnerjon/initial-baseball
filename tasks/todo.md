@@ -2,7 +2,7 @@
 
 ## December 18 — approved gameplay presentation
 
-- #794 owns the coherent redesign: compact navigation, full date in title, grouped status, earned side-by-side clue panel, inline Submit, paired secondary actions and expandable bottom progress scorecard. Preserve gameplay and comparison behavior; verify zero/two/four hints, long names/teams, wrong guesses, correct/give up, recovery, completion, keyboard/zoom and responsive geometry. Prior desktop-only change superseded in same PR. #793 main CI and live navigation passed. #781 pending; Private Custom next, no activation authorization.
+- #794 owns the coherent redesign: compact navigation, full date in title, grouped status, earned side-by-side clue panel, inline Submit, paired secondary actions and expandable bottom progress scorecard. Preserve gameplay and comparison behavior; verify zero/two/four hints, long names/teams, wrong guesses, correct/give up, recovery, completion, keyboard/zoom and responsive geometry. Prior desktop-only change superseded in same PR; see docs/START-HERE.md for baseline evidence. #781 pending; Private Custom next, no activation authorization.
 
 ## December 18 — unified navigation and inline date (historical)
 
