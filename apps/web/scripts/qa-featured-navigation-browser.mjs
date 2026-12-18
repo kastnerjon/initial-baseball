@@ -45,7 +45,7 @@ try {
   const bundle = await build({ entryPoints: [entry], bundle: true, write: false, platform: 'browser',
     format: 'iife', jsx: 'automatic', nodePaths: [join(web, 'node_modules')],
     define: { 'process.env.NODE_ENV': '"production"' }, alias: { 'next/navigation': shim } });
-  const css = (await Promise.all(['styles.css','daily-shell.css','daily-game.css','daily-responsive.css','daily-at-bat-progress.css']
+  const css = (await Promise.all(["styles.css","daily-shell.css","daily-game.css","daily-at-bat-progress.css","daily-results.css","daily-score-distributions.css","daily-leaderboard.css","daily-scoreboard.css","daily-your-nine.css","daily-responsive.css","archive/discover.css"]
     .map(name => readFile(join(web, 'app', name), 'utf8')))).join('\n');
   const html = '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>'
     + css + '</style><div id="root"></div><script src="/fixture.js"></script>';
@@ -68,7 +68,7 @@ try {
   const executablePath = process.env.IB_FEATURED_QA_CHROMIUM_EXECUTABLE;
   assert.ok(!executablePath || isAbsolute(executablePath));
   browser = await chromium.launch({headless:true, ...(executablePath ? { executablePath } : {})});
-  for (const width of [320,390,430,641,768,1280]) {
+  for (const width of [320,390,430,641,768,850,851,960,1280,1440]) {
     const context = await browser.newContext({ viewport: {width,height:844}, serviceWorkers:'block' });
     context.setDefaultTimeout(10000);
     try {
@@ -85,7 +85,15 @@ try {
       mode = 'delayed'; reads = 0; pending = [];
       await page.goto(base);
       await trigger.waitFor();
-      if(width>=390) assert.ok(await page.evaluate(()=>{const h=document.querySelector('.compact-puzzle-identity h1').getBoundingClientRect();const t=document.querySelector('.compact-puzzle-meta time').getBoundingClientRect();return t.left>=h.right-1&&t.top<h.bottom&&t.bottom>=h.top;}),'regular title and date share a line at '+width);
+      const standardHeader = await page.evaluate(() => {
+        const h=document.querySelector('.compact-puzzle-identity h1').getBoundingClientRect();
+        const t=document.querySelector('.compact-puzzle-meta time').getBoundingClientRect();
+        const circles=[...document.querySelectorAll('.daily-gameplay-header .at-bat-progress-circle')].map(e=>e.getBoundingClientRect());
+        return {inline:t.left>=h.right-1&&t.top<h.bottom&&t.bottom>=h.top,
+          progress:circles.length===9&&circles.every((c,i)=>i===0||c.left>=circles[i-1].right-1)};
+      });
+      if(width>=390) assert.ok(standardHeader.inline,'regular title and date share a line at '+width);
+      assert.ok(standardHeader.progress,'nine standard progress stages do not overlap at '+width);
       assert.equal(await dropdown.getAttribute('open'),null,'closed on initial render');
       await page.getByRole('button',{name:'Play fixture'}).click();
       await page.getByRole('button',{name:'Playable'}).waitFor();
@@ -186,7 +194,7 @@ try {
       assert.deepEqual(errors,[]);
     } finally { await context.close(); }
   }
-  console.log('PASS featured navigation: actual React/CSS, 320/390/430/641/768/1280px, delayed/failed/empty/many, identity, keyboard, excluded routes; simulated metadata only.');
+  console.log('PASS featured navigation: actual React/CSS, 320/390/430/641/768/850/851/960/1280/1440px, delayed/failed/empty/many, identity, keyboard, excluded routes; simulated metadata only.');
 } finally {
   await browser?.close();
   if (server) { server.closeAllConnections(); await new Promise(resolve=>server.close(resolve)); }
