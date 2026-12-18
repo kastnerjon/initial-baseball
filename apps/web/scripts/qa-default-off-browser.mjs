@@ -375,6 +375,31 @@ try {
           `.at-bat-progress-step[aria-current="step"][aria-label="At-bat ${atBat}: current"]`,
         ).waitFor({ timeout: 15_000 });
         await page.getByText('Hints 0 of 4', { exact: true }).waitFor();
+        if (atBat === 2) {
+          for (let n = 1; n <= 4; n++) {
+            await page.getByRole('button', { name: 'Reveal hint', exact: true }).click();
+            await page.getByText('Hints '+n+' of 4', { exact: true }).waitFor();
+            assert.equal(await page.locator('.refined-clue .revealed-hint').count(), n,
+              'Only the earned clues appear beside the initials');
+          }
+          assert.ok(await page.getByRole('button', {name:'All Hints Revealed',exact:true}).isDisabled());
+          const initialViewport=page.viewportSize();
+          for (const width of [320,390,430,768,1280]) {
+            await page.setViewportSize({width,height:700});
+            const layout=await page.evaluate(()=>{
+              const card=document.querySelector('.refined-clue');
+              const initials=card.querySelector('.initials-block').getBoundingClientRect();
+              const hints=card.querySelector('.hint-list').getBoundingClientRect();
+              const guess=document.querySelector('.refined-guess-bar').getBoundingClientRect();
+              return {fits:document.documentElement.scrollWidth<=innerWidth+1,
+                separated:initials.right<=hints.left+1,
+                hintsFit:[...card.querySelectorAll('.hint-value')].every(e=>e.scrollWidth<=e.clientWidth+1),
+                guessBelow:guess.top>=card.getBoundingClientRect().bottom};
+            });
+            assert.ok(layout.fits&&layout.separated&&layout.hintsFit&&layout.guessBelow,'all earned hints stay readable at '+width);
+          }
+          if(initialViewport) await page.setViewportSize(initialViewport);
+        }
         const terminalResponse = page.waitForResponse(response =>
           new URL(response.url()).pathname === '/api/daily/resolve'
             && response.request().method() === 'POST', { timeout: 15_000 });
