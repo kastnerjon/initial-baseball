@@ -379,6 +379,7 @@ a.scorebook-row, summary.scorebook-row { cursor: pointer; }
   min-height: 44px; height: 100%; padding: 5px 6px;
   list-style: none; cursor: pointer; font-size: 13px; font-weight: 600; line-height: 1.2;
 }
+.featured-lineup-dropdown > summary > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .featured-lineup-dropdown > summary::-webkit-details-marker { display: none; }
 .featured-lineup-dropdown > summary:focus-visible {
   outline: 2px solid var(--paper-light); outline-offset: -3px;

@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState, type Dispatch,
   type JSX, type ReactNode, type SetStateAction } from 'react';
 import { readFeaturedTiles, type FeaturedLineupTile } from '../featuredLineup';
+import { MAIN_LINEUP_TITLE } from '../officialDiscoverQuery';
 
 type Identity = Readonly<{
   kind: 'today' | 'named' | 'original-primary';
@@ -139,7 +140,7 @@ export function FeaturedLineupDropdown({ path }: { path: string }): JSX.Element 
     <div className="featured-lineup-strip" role="group" aria-label="Today's Highlighted Lineups">
       <a className="featured-lineup-tile" href="/" onClick={closeAfterSelection}
         aria-current={current?.kind === 'today' && path === '/' ? 'page' : undefined}>
-        <span>Daily Nine (All Eras)</span>
+        <span>{MAIN_LINEUP_TITLE}</span>
         <small>{current?.kind === 'today' ? shortDate(current.puzzleDate) : 'Today'}</small>
       </a>
       {tiles.map(tile => <a key={tile.puzzleId} className="featured-lineup-tile" href={tile.href} onClick={closeAfterSelection}

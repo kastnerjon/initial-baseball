@@ -89,7 +89,9 @@ try {
       assert.equal(await dropdown.getAttribute('open'),null,'closed on initial render');
       await page.getByRole('button',{name:'Play fixture'}).click();
       await page.getByRole('button',{name:'Playable'}).waitFor();
+      const navBefore=await page.locator('.player-navigation-inner').boundingBox();
       await open();
+      assert.deepEqual(await page.locator('.player-navigation-inner').boundingBox(),navBefore,'overlay does not shift the banner');
       await strip.locator('[aria-current="page"]').waitFor();
       assert.equal(await strip.getByRole('link').count(),1);
       assert.equal(await daily.getAttribute('href'),'/');
@@ -128,7 +130,7 @@ try {
       assert.equal(await dropdown.getAttribute('open'),null);
       assert.ok(await trigger.evaluate(e=>document.activeElement===e),'Escape restores trigger focus');
       await page.keyboard.press('Enter'); await strip.waitFor();
-      await page.getByRole('button',{name:'Playable'}).click();
+      await page.mouse.click(1,200); // outside the bounded panel, even when it overlays the game
       assert.equal(await dropdown.getAttribute('open'),null,'outside pointer dismisses');
       await open();
       await link('Discover More Lineups').focus();
@@ -141,6 +143,7 @@ try {
       await strip.locator('[aria-current="page"]').waitFor();
       assert.equal(await strip.locator('[aria-current="page"]').getAttribute('href'),tiles[0].href);
       await page.keyboard.press('Escape');
+      assert.equal(await dropdown.getAttribute('open'),null,'Escape closes the admitted menu');
       const heading = page.getByRole('heading', {name:'A long synthetic lineup title (2010s/2020s)', exact:true});
       await heading.waitFor();
       assert.equal(await page.locator('.compact-puzzle-meta time').getAttribute('datetime'),date);
