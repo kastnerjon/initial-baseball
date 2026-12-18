@@ -40,7 +40,7 @@ try {
     'import {AtBatProgressTracker} from ' + JSON.stringify(join(web, 'app/components/AtBatProgressTracker.tsx')) + ';',
     'const path=location.pathname; const id=' + JSON.stringify(tiles[0].puzzleId) + ';',
     'const date=' + JSON.stringify(date) + ';',
-    'createRoot(document.getElementById("root")!).render(<FeaturedLineupIdentityProvider><PlayerNavigation chooserAvailable={true} archiveAvailable={true} createAvailable={true} featuredAvailable={true}/>{path==="/" ? <FeaturedLineupIdentity kind="today" puzzleId="fixture-current" puzzleDate={date} path="/"/> : path==="/daily/editions/"+id && new URLSearchParams(location.search).get("date")===date ? <FeaturedLineupIdentity kind="named" puzzleId={id} puzzleDate={date} path={path}/> : null}<main className="page-shell"><section className="daily-card"><DailyGameplayHeader identity={<OfficialDateHeading title={path==="/"? "Daily Nine (All Eras)" : "A long synthetic lineup title (2010s/2020s)"} puzzleDate={path==="/"? "2026-12-18":date}/>} progress={<AtBatProgressTracker currentAtBat={1} completedAtBats={[]}/>} howTo={<button className="daily-how-to-trigger">How to play</button>}/></section><button onClick={e=>e.currentTarget.textContent="Playable"}>Play fixture</button></main></FeaturedLineupIdentityProvider>);',
+    'createRoot(document.getElementById("root")!).render(<FeaturedLineupIdentityProvider><PlayerNavigation chooserAvailable={true} archiveAvailable={true} createAvailable={true} featuredAvailable={true}/>{path==="/" ? <FeaturedLineupIdentity kind="today" puzzleId="fixture-current" puzzleDate={date} path="/"/> : path==="/daily/editions/"+id && new URLSearchParams(location.search).get("date")===date ? <FeaturedLineupIdentity kind="named" puzzleId={id} puzzleDate={date} path={path}/> : null}<main className="page-shell"><section className="daily-card"><DailyGameplayHeader identity={<OfficialDateHeading title={path==="/"? "Daily Nine (All Eras)" : "A long synthetic lineup title (2010s/2020s)"} puzzleDate={path==="/"? "2026-12-18":date}/>} hideHelp howTo={<button className="daily-how-to-trigger">How to play</button>}/><div className="your-nine your-nine-refined"><button className="your-nine-header"><AtBatProgressTracker asDisclosure currentAtBat={1} completedAtBats={[]}/></button></div></section><button onClick={e=>e.currentTarget.textContent="Playable"}>Play fixture</button></main></FeaturedLineupIdentityProvider>);',
   ].join('\n'));
   const bundle = await build({ entryPoints: [entry], bundle: true, write: false, platform: 'browser',
     format: 'iife', jsx: 'automatic', nodePaths: [join(web, 'node_modules')],
@@ -88,7 +88,7 @@ try {
       const standardHeader = await page.evaluate(() => {
         const h=document.querySelector('.compact-puzzle-identity h1').getBoundingClientRect();
         const t=document.querySelector('.compact-puzzle-meta time').getBoundingClientRect();
-        const circles=[...document.querySelectorAll('.daily-gameplay-header .at-bat-progress-circle')].map(e=>e.getBoundingClientRect());
+        const circles=[...document.querySelectorAll('.your-nine-refined .at-bat-progress-circle')].map(e=>e.getBoundingClientRect());
         return {inline:t.left>=h.right-1&&t.top<h.bottom&&t.bottom>=h.top,
           progress:circles.length===9&&circles.every((c,i)=>i===0||c.left>=circles[i-1].right-1)};
       });
@@ -126,14 +126,14 @@ try {
       assert.ok(bounds.body<=bounds.viewport+1&&bounds.panelFits&&bounds.unclipped&&bounds.scroll,'no clipping and bounded vertical dropdown at '+width);
       assert.ok(bounds.selectedFill!=='rgba(0, 0, 0, 0)'&&bounds.plainFill==='rgba(0, 0, 0, 0)'&&bounds.minTap>=44,'selected indicator and tap targets at '+width);
       await link('Initial Baseball home').waitFor();
-      await link('Discover More Lineups').waitFor();
+      await link('Discover').waitFor();
       await link('My Account').waitFor();
       const last = strip.getByRole('link').last();
-      const discoverBefore=await link('Discover More Lineups').boundingBox();
+      const discoverBefore=await link('Discover').boundingBox();
       await last.focus();
       assert.ok(await last.evaluate(e=>document.activeElement===e));
       assert.ok(await strip.evaluate(e=>e.scrollTop>0),'keyboard focus scrolls last option into view');
-      assert.deepEqual(await link('Discover More Lineups').boundingBox(),discoverBefore,'top navigation stays fixed');
+      assert.deepEqual(await link('Discover').boundingBox(),discoverBefore,'top navigation stays fixed');
       await page.keyboard.press('Escape');
       assert.equal(await dropdown.getAttribute('open'),null);
       assert.ok(await trigger.evaluate(e=>document.activeElement===e),'Escape restores trigger focus');
@@ -141,7 +141,7 @@ try {
       await page.mouse.click(1,200); // outside the bounded panel, even when it overlays the game
       assert.equal(await dropdown.getAttribute('open'),null,'outside pointer dismisses');
       await open();
-      await link('Discover More Lineups').focus();
+      await link('Discover').focus();
       assert.equal(await dropdown.getAttribute('open'),null,'focus departure dismisses');
       await open();
       mode='one';
@@ -157,8 +157,8 @@ try {
       assert.equal(await page.locator('.compact-puzzle-meta time').getAttribute('datetime'),date);
       assert.equal(await page.locator('.official-date-selector, .compact-puzzle-identity details').count(),0);
       const headerBounds = await page.evaluate(() => {
-        const h=document.querySelector('.daily-gameplay-header').getBoundingClientRect();
-        const circles=[...document.querySelectorAll('.daily-gameplay-header .at-bat-progress-circle')].map(e=>e.getBoundingClientRect());
+        const h=document.querySelector('.your-nine-refined .your-nine-header').getBoundingClientRect();
+        const circles=[...document.querySelectorAll('.your-nine-refined .at-bat-progress-circle')].map(e=>e.getBoundingClientRect());
         const title=document.querySelector('.compact-puzzle-identity h1');
         return {pageFits:document.documentElement.scrollWidth<=innerWidth+1,titleFits:title.scrollWidth<=title.clientWidth+1,
           circlesFit:circles.length===9 && circles.every((c,i)=>c.left>=h.left-1 && c.right<=h.right+1 && (i===0 || c.left>=circles[i-1].right-1))};
@@ -176,7 +176,7 @@ try {
       await open();
       await page.waitForFunction(()=>document.querySelectorAll('.featured-lineup-tile').length===1);
       assert.equal(await strip.locator('[aria-current]').count(),0);
-      assert.equal(await link('Discover More Lineups').getAttribute('aria-current'),'location');
+      assert.equal(await link('Discover').getAttribute('aria-current'),'location');
       mode='empty';
       const emptyRead = page.waitForResponse(r=>new URL(r.url()).pathname==='/api/featured-lineups');
       await page.goto(base+'/results');

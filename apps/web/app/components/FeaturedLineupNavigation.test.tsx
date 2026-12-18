@@ -44,7 +44,7 @@ describe('optional featured navigation', () => {
     fetchMock.mockImplementationOnce(() => new Promise(r => { resolve = r; }));
     await render(namedPath);
     expect(host.textContent).toContain('Daily Nine');
-    expect(host.querySelector('.featured-lineup-dropdown summary')?.textContent).toBe("Today's Highlighted Lineups");
+    expect(host.querySelector('.featured-lineup-dropdown summary')?.textContent).toBe("Lineups");
     expect(host.querySelector('.featured-lineup-strip')?.getAttribute('aria-label')).toBe("Today's Highlighted Lineups");
     expect(host.querySelector('.player-navigation-inner .featured-lineup-strip')).not.toBeNull();
     expect(host.querySelector<HTMLDetailsElement>('.featured-lineup-dropdown')?.open).toBe(false);

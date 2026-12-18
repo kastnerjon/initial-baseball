@@ -58,17 +58,21 @@ describe('AtBatCard pending resolution feedback', () => {
     },
   );
 
-  it('groups Reveal Next Hint beside Submit Guess without moving Give up', () => {
+  it('puts Submit beside search and groups hint and give-up as secondary actions', () => {
     const html = renderCard({
       requestPending: false, giveUpPending: false,
       rulesetVersion: 'points-v4', selectedPlayerId: 'player-id',
     });
-    const hintSection = html.slice(html.indexOf('aria-label="Revealed hints"'), html.indexOf('</section>') + 10);
-    expect(hintSection).not.toContain('button-hint');
-    const actions = html.slice(html.indexOf('class="at-bat-actions"'));
-    expect(actions).toContain('class="at-bat-actions-right"');
-    expect(actions.indexOf('Give up')).toBeLessThan(actions.indexOf('Reveal Next Hint'));
-    expect(actions.indexOf('Reveal Next Hint')).toBeLessThan(actions.indexOf('Submit Guess'));
+    expect(html).toContain('class="refined-guess-bar"');
+    expect(html).toContain('placeholder="Guess the player"');
+    expect(html).toContain('class="refined-clue"');
+    expect(html).not.toContain('aria-label="Revealed hints"');
+    expect(html).toContain('Hints 0 of 4');
+    const actions = html.slice(html.indexOf('class="at-bat-actions refined-actions"'));
+    expect(actions).toContain('Reveal hint');
+    expect(actions).toContain('Give up');
+    expect(actions).not.toContain('Submit Guess');
+    expect(html.indexOf('Submit Guess')).toBeLessThan(html.indexOf('class="at-bat-actions refined-actions"'));
     expect(html).toContain('aria-label="0 of 3 strikes"');
     expect(html).not.toContain('Know it already?');
   });
@@ -420,6 +424,16 @@ describe('Many-team earned hint rendering', () => {
     const css = readFileSync(new URL('../daily-game.css', import.meta.url), 'utf8');
     expect(css).toContain('.hint-teams .hint-value');
     expect(css).toContain('white-space: normal;');
+  });
+
+  it('places only earned clues beside the initials in points-v4, including long teams', () => {
+    const html = renderCard({ requestPending: false, giveUpPending: false, rulesetVersion: 'points-v4',
+      revealCount: 1, revealedHints: [{ hintType: 'teams', hintLabel: 'Teams', hintValue: history }] });
+    expect(html).toContain('refined-clue-with-hints');
+    expect(html).toContain('Hints 1 of 4');
+    expect(html).toContain(history);
+    expect((html.match(/class="revealed-hint/g) ?? []).length).toBe(1);
+    expect(html).not.toContain('Career stats');
   });
 
   it('does not expose a Teams hint that the server has not provided', () => {

@@ -20,7 +20,7 @@ describe('Shared player navigation', () => {
     const on = render(true, true, true);
     expect(on).not.toContain('>Today</a>');
     expect(on).toContain('href="/" aria-label="Initial Baseball home">IB</a>');
-    expect(on).toContain('href="/archive">Discover More Lineups');
+    expect(on).toContain('href="/archive">Discover');
     expect(on).toContain('href="/create">Create');
   });
 
@@ -28,7 +28,7 @@ describe('Shared player navigation', () => {
     state.path = '/daily/editions/daily-ed-v1-example';
     expect(render(true, true)).not.toContain('aria-current');
     state.path = '/archive/original/example';
-    expect(render(true, true)).toContain('href="/archive" aria-current="location">Discover More Lineups');
+    expect(render(true, true)).toContain('href="/archive" aria-current="location">Discover');
   });
 
   it('does not introduce navigation into admin, auth or private challenge surfaces', () => {

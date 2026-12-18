@@ -120,7 +120,7 @@ try {
       });
       const home = await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
       assert.equal(home?.status(), 200, 'Default Daily home must return HTTP 200');
-      await page.getByRole('heading', { name: 'Daily Nine (All Eras)', exact: true }).waitFor();
+      await page.getByRole('heading', { name: 'Daily Nine', exact: true }).waitFor();
       assert.match(await page.locator('.daily-masthead .compact-puzzle-meta time').getAttribute('datetime') ?? '', /^\d{4}-\d{2}-\d{2}$/, 'Official date heading must retain a machine-readable date');
       assert.equal(await page.locator('.official-date-selector').count(), 0, 'Default-OFF chooser must not expose a dropdown');
       await page.getByRole('button', { name: 'Got it', exact: true }).click();
@@ -136,7 +136,7 @@ try {
       await nav.getByRole('link', { name: 'My Account', exact: true }).click();
       await page.getByRole('heading', { name: 'My Results', exact: true }).waitFor();
       await nav.getByRole('link', { name: 'Today', exact: true }).click();
-      await page.getByRole('heading', { name: 'Daily Nine (All Eras)', exact: true }).waitFor();
+      await page.getByRole('heading', { name: 'Daily Nine', exact: true }).waitFor();
       assert.match(await page.locator('.daily-masthead .compact-puzzle-meta time').getAttribute('datetime') ?? '', /^\d{4}-\d{2}-\d{2}$/, 'Official date heading must retain a machine-readable date');
       assert.equal(await page.locator('.official-date-selector').count(), 0, 'Default-OFF chooser must not expose a dropdown');
       await assertTutorialSeen(page, true);
@@ -146,9 +146,29 @@ try {
       const beforeAtBat = await page.locator('.at-bat-progress-step[aria-current="step"]')
         .getAttribute('aria-label');
       assert.ok(beforeAtBat, 'The initial Daily at-bat must be identifiable');
-      await page.getByText('0/4 hints', { exact: true }).waitFor();
+      await page.getByText('Hints 0 of 4', { exact: true }).waitFor();
+      assert.equal(await page.locator('.refined-clue-with-hints').count(),0,'initially centered initials, no unrevealed hint panel');
+      assert.equal(await page.locator('.revealed-hint').count(),0);
+      assert.equal(await page.locator('.refined-guess-bar button').getAttribute('aria-label'),'Submit Guess');
+      const geometry = await page.evaluate(() => {
+        const actions=document.querySelector('.refined-actions').getBoundingClientRect();
+        const tracker=document.querySelector('.your-nine-refined .your-nine-header').getBoundingClientRect();
+        return {pageFits:document.documentElement.scrollWidth<=innerWidth+1,gap:tracker.top-actions.bottom};
+      });
+      assert.ok(geometry.pageFits&&geometry.gap>=0&&geometry.gap<=32,'compact gap above collapsed progress disclosure');
       await page.getByRole('button', { name: 'Reveal Next Hint', exact: true }).click();
-      await page.getByText('1/4 hints', { exact: true }).waitFor();
+      await page.getByText('Hints 1 of 4', { exact: true }).waitFor();
+      assert.equal(await page.locator('.refined-clue-with-hints').count(), 1, 'earned hints share the clue field');
+      const scorecard = page.locator('.your-nine-refined .your-nine-header');
+      assert.equal(await scorecard.getAttribute('aria-expanded'),'false');
+      const clueBefore = await page.locator('.refined-clue').boundingBox();
+      await scorecard.click();
+      assert.equal(await scorecard.getAttribute('aria-expanded'),'true');
+      await page.locator('.your-nine-refined .your-nine-body').waitFor();
+      assert.deepEqual(await page.locator('.refined-clue').boundingBox(),clueBefore,'expansion must not reposition clues');
+      await scorecard.focus();
+      await page.keyboard.press('Enter');
+      assert.equal(await scorecard.getAttribute('aria-expanded'),'false');
       const beforeHint = await page.locator('.revealed-hint .hint-value').first().textContent();
       assert.ok(beforeHint && beforeHint.trim(), 'First authorized hint should render');
       // Choose a guaranteed different player using only publicly shown initials
@@ -175,7 +195,7 @@ try {
       await page.getByText('2 strikes left.', { exact: true }).waitFor();
       await page.getByRole('region', { name: 'Wrong guesses for this at-bat', exact: true })
         .getByText(incorrectCandidate, { exact: true }).waitFor();
-      await page.getByText('1/4 hints', { exact: true }).waitFor();
+      await page.getByText('Hints 1 of 4', { exact: true }).waitFor();
       // Observe durable save before navigating to avoid testing a React effect race.
       await page.waitForFunction(() => {
         for (let i = 0; i < localStorage.length; i++) {
@@ -199,7 +219,7 @@ try {
       await page.reload({ waitUntil: 'domcontentloaded' });
       await assertTutorialSeen(page);
       try {
-        await page.getByText('1/4 hints', { exact: true }).waitFor();
+        await page.getByText('Hints 1 of 4', { exact: true }).waitFor();
       } catch {
         // State-only diagnostics: do not emit names, hint values or signed tokens.
         const state = await page.evaluate(() => {
@@ -236,7 +256,7 @@ try {
       assert.ok(await restoredWrongGuesses.locator('li').textContent() === incorrectCandidate,
         'Reload must preserve the selected public wrong guess without logging it');
       await page.getByRole('button', { name: 'Reveal Next Hint', exact: true }).click();
-      await page.getByText('2/4 hints', { exact: true }).waitFor();
+      await page.getByText('Hints 2 of 4', { exact: true }).waitFor();
       await page.getByRole('img', { name: '1 of 3 strikes', exact: true }).waitFor();
       assert.equal(await page.locator('.revealed-hint').count(), 2,
         'Second authorized hint should render, not just increment progress');
@@ -289,7 +309,7 @@ try {
           assert.equal(await page.getByRole('region', {
             name: 'Wrong guesses for this at-bat', exact: true,
           }).locator('li').count(), 2, 'Second guess must make two wrong-guess entries');
-          await page.getByText('2/4 hints', { exact: true }).waitFor();
+          await page.getByText('Hints 2 of 4', { exact: true }).waitFor();
         } else {
           assert.equal(resolution?.result?.kind, 'strikeout',
             'Third incorrect guess must resolve a real strikeout');
@@ -312,7 +332,7 @@ try {
         .waitFor({ timeout: 15_000 });
       assert.equal(await page.locator('[aria-label="At-bat 1: completed"]').count(), 1,
         'Completed first at-bat must be retained');
-      await page.getByText('0/4 hints', { exact: true }).waitFor();
+      await page.getByText('Hints 0 of 4', { exact: true }).waitFor();
       await page.getByRole('img', { name: '0 of 3 strikes', exact: true }).waitFor();
       assert.equal(await page.getByRole('region', {
         name: 'Wrong guesses for this at-bat', exact: true,
@@ -338,7 +358,7 @@ try {
       }, null, { timeout: 10_000 });
       await page.reload({ waitUntil: 'domcontentloaded' });
       await assertTutorialSeen(page);
-      await page.getByText('0/4 hints', { exact: true }).waitFor();
+      await page.getByText('Hints 0 of 4', { exact: true }).waitFor();
       assert.equal(await page.locator('.at-bat-progress-step[aria-current="step"]')
         .getAttribute('aria-label'), 'At-bat 2: current',
       'Reload must preserve advancement to the exact next at-bat');
@@ -354,7 +374,7 @@ try {
         await page.locator(
           `.at-bat-progress-step[aria-current="step"][aria-label="At-bat ${atBat}: current"]`,
         ).waitFor({ timeout: 15_000 });
-        await page.getByText('0/4 hints', { exact: true }).waitFor();
+        await page.getByText('Hints 0 of 4', { exact: true }).waitFor();
         const terminalResponse = page.waitForResponse(response =>
           new URL(response.url()).pathname === '/api/daily/resolve'
             && response.request().method() === 'POST', { timeout: 15_000 });
@@ -426,7 +446,7 @@ try {
         assert.equal((await correctPage.goto(base + '/', { waitUntil: 'domcontentloaded' }))?.status(),
           200, 'Independent Daily session must load');
         await correctPage.getByRole('button', { name: 'Got it', exact: true }).click();
-        await correctPage.getByText('0/4 hints', { exact: true }).waitFor();
+        await correctPage.getByText('Hints 0 of 4', { exact: true }).waitFor();
         assert.ok((await correctPage.locator('.initials-value').textContent()) === beforeInitials,
           'Second isolated session must begin on the same immutable player');
         const freshSearch = correctPage.waitForResponse(response =>

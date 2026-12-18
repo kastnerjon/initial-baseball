@@ -59,8 +59,8 @@ describe('Daily mode edition navigation', () => {
   it('keeps the primary gameplay and hides unlaunched chooser navigation', async () => {
     const html = renderToStaticMarkup(await DailyModePage({ rulesetVersion: 'points-v4' }));
     expect(html).toContain('primary-game');
-    expect(html).toContain('<h1>Daily Nine (All Eras)</h1>');
-    expect(html).toContain('<time dateTime="2026-12-06">12/6</time>');
+    expect(html).toContain('<h1>Daily Nine</h1>');
+    expect(html).toContain('<time dateTime="2026-12-06">12/6/2026</time>');
     expect(html).not.toContain('<footer');
     expect(html).not.toContain('daily-brand-lockup');
     expect(html).not.toContain('All today’s lineups');
@@ -69,8 +69,8 @@ describe('Daily mode edition navigation', () => {
   it('uses one non-clickable puzzle heading and no redundant lineup link', async () => {
     const html = renderToStaticMarkup(await DailyModePage({ rulesetVersion: 'points-v4' }));
     expect(html).toContain('daily-masthead daily-masthead-compact');
-    expect(html).toContain('<h1>Daily Nine (All Eras)</h1>');
-    expect(html).toContain('<time dateTime="2026-12-06">12/6</time>');
+    expect(html).toContain('<h1>Daily Nine</h1>');
+    expect(html).toContain('<time dateTime="2026-12-06">12/6/2026</time>');
     expect(html).not.toContain('<footer');
     expect(html).not.toContain('href="/daily/editions"');
     expect(html).not.toContain('All today’s lineups');

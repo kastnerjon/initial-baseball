@@ -100,7 +100,7 @@ describe('default-OFF exact-ID official Daily practice page', () => {
     const preview = renderToStaticMarkup(await OfficialDailyPracticePage(input()));
     expect(mocked.title).toHaveBeenCalledWith({}, ID, DATE);
     expect(preview).toContain('October Classics');
-    expect(preview).toContain('<time dateTime="2026-11-06">11/6</time>');
+    expect(preview).toContain('<time dateTime="2026-11-06">11/6/2026</time>');
     expect(mocked.selector).not.toHaveBeenCalled();
     expect(preview).toContain('<h1>October Classics</h1>');
     expect(preview).not.toContain('Switch lineups for');
@@ -224,7 +224,8 @@ describe('default-OFF exact-ID official Daily practice page', () => {
     vi.mocked(isOfficialDailyEditionChooserVisible).mockReturnValue(true);
     const html = renderToStaticMarkup(await OfficialDailyPracticePage(input()));
     expect(html).toContain('<h1>October Classics</h1>');
-    expect(html).toContain('<time dateTime="2026-11-06">11/6</time> · Practice');
+    expect(html).toContain('<time dateTime="2026-11-06">11/6/2026</time>');
+    expect(html).toContain('Practice — scores are not submitted');
     expect(html).not.toContain('Switch lineups for');
     expect(html).toContain('data-testid="how-to"');
     expect(html).not.toContain('href="/daily/editions"');

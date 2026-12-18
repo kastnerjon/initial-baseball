@@ -33,8 +33,8 @@ describe('exact original replay operator admission', () => {
     const html = renderToStaticMarkup(await OriginalPrimaryReplayPage(input()));
     expect(mock.bootstrap).toHaveBeenCalledWith(date, id);
     expect(mock.selector).not.toHaveBeenCalled();
-    expect(html).toContain('<h1>Daily Nine (All Eras)</h1>');
-    expect(html).toContain('<time dateTime="2026-12-15">12/15</time>');
+    expect(html).toContain('<h1>Daily Nine</h1>');
+    expect(html).toContain('<time dateTime="2026-12-15">12/15/2026</time>');
     expect(html).not.toContain('Switch lineups for');
     expect(html).toContain('data-featured-admission="original-primary" data-featured-puzzle-id="' + id + '" data-featured-puzzle-date="' + date + '" data-featured-play-mode="original"');
     mock.bootstrap.mockResolvedValueOnce(null);
