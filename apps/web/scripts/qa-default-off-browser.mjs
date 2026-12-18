@@ -156,7 +156,7 @@ try {
         return {pageFits:document.documentElement.scrollWidth<=innerWidth+1,gap:tracker.top-actions.bottom};
       });
       assert.ok(geometry.pageFits&&geometry.gap>=0&&geometry.gap<=32,'compact gap above collapsed progress disclosure');
-      await page.getByRole('button', { name: 'Reveal Next Hint', exact: true }).click();
+      await page.getByRole('button', { name: 'Reveal hint', exact: true }).click();
       await page.getByText('Hints 1 of 4', { exact: true }).waitFor();
       assert.equal(await page.locator('.refined-clue-with-hints').count(), 1, 'earned hints share the clue field');
       const scorecard = page.locator('.your-nine-refined .your-nine-header');
@@ -255,7 +255,7 @@ try {
         'Reload must retain exactly one wrong guess');
       assert.ok(await restoredWrongGuesses.locator('li').textContent() === incorrectCandidate,
         'Reload must preserve the selected public wrong guess without logging it');
-      await page.getByRole('button', { name: 'Reveal Next Hint', exact: true }).click();
+      await page.getByRole('button', { name: 'Reveal hint', exact: true }).click();
       await page.getByText('Hints 2 of 4', { exact: true }).waitFor();
       await page.getByRole('img', { name: '1 of 3 strikes', exact: true }).waitFor();
       assert.equal(await page.locator('.revealed-hint').count(), 2,

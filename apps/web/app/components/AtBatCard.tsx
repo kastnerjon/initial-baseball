@@ -143,7 +143,6 @@ export function AtBatCard({
     className="button-secondary button-hint"
     onClick={onRevealHint}
     disabled={hasRevealedAllHints || requestPending}
-    aria-label={!hasRevealedAllHints && refined ? 'Reveal Next Hint' : undefined}
   >{hasRevealedAllHints ? 'All Hints Revealed'
     : rulesetVersion === POINTS_V3_DAILY_RULESET_VERSION ? 'Reveal Next Hint · −1 point'
     : refined ? 'Reveal hint' : 'Reveal Next Hint'}</button>;

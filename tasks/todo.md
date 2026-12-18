@@ -1,6 +1,10 @@
 # Initial Baseball — Current Work
 
-## December 18 — unified navigation and inline date
+## December 18 — approved gameplay presentation
+
+- #794 owns the coherent redesign: compact navigation, full date in title, grouped status, earned side-by-side clue panel, inline Submit, paired secondary actions and expandable bottom progress scorecard. Preserve gameplay and comparison behavior; verify zero/two/four hints, long names/teams, wrong guesses, correct/give up, recovery, completion, keyboard/zoom and responsive geometry. Prior desktop-only change superseded in same PR. #793 main CI and live navigation passed. #781 pending; Private Custom next, no activation authorization.
+
+## December 18 — unified navigation and inline date (historical)
 
 - Owner approved one green banner with IB, Today's Highlighted Lineups dropdown, Discover More Lineups and My Account; no secondary row. Date alongside title, preserve responsive wrapping, practice and identity. Verify native dropdown, gates, exact CI/Preview/review and live read-only layout. #792 main CI and production READY. #781 pending. Private Custom next after polish; no activation authorization.
 

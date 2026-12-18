@@ -512,3 +512,6 @@ a.scorebook-row, summary.scorebook-row { cursor: pointer; }
   .refined-clue-with-hints .hint-list { animation: refined-hint-enter 160ms ease-out; }
   @keyframes refined-hint-enter { from { opacity: .65; transform: translateX(3px); } to { opacity: 1; transform: none; } }
 }
+
+.refined-clue-with-hints .initials-value { text-align: center; }
+@media (max-width: 320px) { .player-navigation-dropdown > a:not(.player-navigation-brand) { padding-inline: 3px; } }
