@@ -75,9 +75,10 @@
 
 .daily-gameplay-header {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
   column-gap: clamp(14px, 3vw, 32px);
 }
+.daily-gameplay-header .daily-gameplay-identity { min-width: 0; }
 .daily-gameplay-header .daily-gameplay-help {
   grid-column: 3;
 }

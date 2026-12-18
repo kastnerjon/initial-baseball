@@ -101,7 +101,9 @@ describe('default-OFF exact-ID official Daily practice page', () => {
     expect(mocked.title).toHaveBeenCalledWith({}, ID, DATE);
     expect(preview).toContain('October Classics');
     expect(preview).toContain('<time dateTime="2026-11-06">11/6</time>');
-    expect(mocked.selector).toHaveBeenCalledWith(DATE);
+    expect(mocked.selector).not.toHaveBeenCalled();
+    expect(preview).toContain('<h1>October Classics</h1>');
+    expect(preview).not.toContain('Switch lineups for');
     expect(preview).toContain('Opening your scorecard');
     expect(mocked.createRuntime).not.toHaveBeenCalled();
     vi.stubEnv('VERCEL_ENV', 'production');
@@ -221,8 +223,9 @@ describe('default-OFF exact-ID official Daily practice page', () => {
     enable();
     vi.mocked(isOfficialDailyEditionChooserVisible).mockReturnValue(true);
     const html = renderToStaticMarkup(await OfficialDailyPracticePage(input()));
-    expect(html).toContain('<h1><time dateTime="2026-11-06">11/6</time></h1>');
-    expect(html).toContain('October Classics · Practice');
+    expect(html).toContain('<h1>October Classics</h1>');
+    expect(html).toContain('<time dateTime="2026-11-06">11/6</time> · Practice');
+    expect(html).not.toContain('Switch lineups for');
     expect(html).toContain('data-testid="how-to"');
     expect(html).not.toContain('href="/daily/editions"');
     expect(html).not.toContain('href="/archive"');

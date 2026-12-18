@@ -1,6 +1,12 @@
 # Initial Baseball — Start Here
 
-## December 18 ET — featured navigation released; QA readiness (ACTIVE)
+## December 18 ET — title-first gameplay heading (ACTIVE)
+
+- Owner requested removal of the date dropdown on all official gameplay pages, with full lineup title above the smaller actual puzzle date. Preserve the practice warning and existing exact URL, replay, result and banner/Discover behavior. Remove optional selector reads from normal gameplay; retain dated-link recovery. Banner contrast and full-width tile mockup is a separate follow-up after this change integrates. No feature flag or database changes.
+- #790 merged to main `361054f5ee365f60f71385190ccbfbc25d3a2eba` with exact reviewed tree, CI/Preview and live readiness passing; production deployment `dpl_8xjK125oKafNtEwTJJqDEsk7tSza` READY. Main CI readback pending. See #788 comment 7844005442. #781 remains independently approved docs-only, integrate when safe.
+- Verify title-first PR focused behavior, independent final-head review, exact-head CI/Preview, and live mobile/desktop rendering after ordinary release. Retain #657 private genuine-player UI limitation, no synthetic production scoring. Private Custom remains next major milestone after owner-directed polish.
+
+## December 18 ET — featured navigation released; QA readiness (previous checkpoint)
 
 - **#783 live:** exact main 2afb01b5f694f40c7e10f226f7f11b11bd4afe63, CI 50142793261 SUCCESS, dpl_HbuzBKhtFkGXePuwdDEqXAjwWNyL READY canonical production alias. Approved migration/activation and three ordered tiles, exact ranked links, Discover, 320/390/430/1280 no overflow. Protected QA permissions/CAS/rollback and exact saved result parity passed. [Release evidence](https://github.com/kastnerjon/initial-baseball/issues/783#issuecomment-7843144188).
 - **#657:** both genuine Dec17/18 named editions have exact scored nine-at-bat cohorts and leaderboard entries, public canonical links and Discover verified. Private genuine-player result/share UI not accessed; no synthetic production scores. [Acceptance checkpoint](https://github.com/kastnerjon/initial-baseball/issues/657#issuecomment-7843145097).

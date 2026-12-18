@@ -1,6 +1,10 @@
 # Initial Baseball — Current Work
 
-## December 18 — current release priorities
+## December 18 — owner-directed heading polish
+
+- Title-first official gameplay heading, smaller date, no date dropdown; preserve practice warning, exact identity, dated links and game results. Review, CI/Preview and live layout verification. Separately mock up higher-contrast, full-title featured tiles only after heading integration. #790 merged; verify main CI and deployed tree, #781 docs-only integration remains pending. Private Custom next after polish; no activation authorization.
+
+## December 18 — prior release priorities
 
 - #783 production banner verified; #657 genuine cohorts and public links verified. See [Start Here](../docs/START-HERE.md). Preserve private score identity and no synthetic production attempts.
 - #788: integrate and verify the read-only readiness procedure; 31 consecutive prepared dates through Jan17. Preserve QA-only replenishment and all existing review/release gates. Private Custom follows release acceptance; no production activation authorization.

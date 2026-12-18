@@ -37,8 +37,8 @@ export async function DailyModePage({ rulesetVersion, requestedDate }: DailyMode
   const authoritative = isAuthoritativeOriginalPrimaryReadEnabled();
   const chooser = rulesetVersion !== CLASSIC_DAILY_RULESET_VERSION && isOfficialDailyEditionChooserVisible();
   // The authoritative path must also bypass Next's Full Route Cache, not
-  // merely the materialized puzzle cache. The selector also needs a fresh Pacific day.
-  // Retain legacy ISR when both are disabled.
+  // merely the materialized puzzle cache. Preserve request-time rendering under
+  // the existing chooser rollout policy; retain legacy ISR when both are disabled.
   if (authoritative || chooser || requestedDate !== undefined) await connection();
   if (requestedDate !== undefined && requestedDate !== getPacificDailyDateString()) await redirectDatedMain(requestedDate);
   const bootstrap = authoritative
@@ -52,11 +52,10 @@ export async function DailyModePage({ rulesetVersion, requestedDate }: DailyMode
   const exactPath = authoritative && mode.path === '/' && bootstrap.originalPrimarySealed === true
     && isOriginalPrimaryArchiveReplayVisible() && isOriginalPrimaryPuzzleId(puzzleDate, id)
     ? originalPrimaryReplayPath(puzzleDate, id) : undefined;
-  const selector = mode.path === '/' && chooser ? await readOfficialDateLineupSelector(puzzleDate) : null;
 
   const header = {
     identity: mode.path === '/' ? <OfficialDateHeading puzzleDate={puzzleDate}
-      current={{ kind: 'main', puzzleId: id, title: MAIN_LINEUP_TITLE }} selector={selector} />
+      title={MAIN_LINEUP_TITLE} />
       : <h1>Classic Inning #{bootstrap.puzzle.puzzleNumber}</h1>,
     howTo: <DailyHowToDialog
       key={`${bootstrap.puzzle.id}:${bootstrap.rulesetVersion}`}
