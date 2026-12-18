@@ -1,6 +1,15 @@
 # Initial Baseball — Current Work
 
-## December 17 — current verified release priorities
+## December 18 — current release priorities
+
+- #783 production banner verified; #657 genuine cohorts and public links verified. See [Start Here](../docs/START-HERE.md). Preserve private score identity and no synthetic production attempts.
+- #788: integrate and verify the read-only readiness procedure; 31 consecutive prepared dates through Jan17. Preserve QA-only replenishment and all existing review/release gates. Private Custom follows release acceptance; no production activation authorization.
+
+## Historical tasks and decisions — superseded by December 18 above
+
+The entries below preserve prior work and decisions. Treat old release, review and migration instructions as historical; consult the current checkpoint and linked issues for remaining work.
+
+## December 17 — release priorities (historical)
 
 - Primary #657: stored ranked eligibility cutover is live; first genuine post-cutover edition issued, await its real public release and genuine results/cohort acceptance; second genuine approved edition follows. Preserve production score/history and no synthetic play.
 - Secondary #783: #785 default-OFF navigation merged/verified; #786 private CAS editor and actual-admission preflight candidate under review. Finish exact final-head review/CI/Preview, integration and isolated hosted QA before separate production migration and activation approval. Follow [Start Here](../docs/START-HERE.md) and the [latest #783 issue checkpoint](https://github.com/kastnerjon/initial-baseball/issues/783). Initial extra Appreciated Mets only after genuine public admission; no fallback or automatic promotion. #781 documentation only; no Custom expansion until #657 accepted.

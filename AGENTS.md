@@ -57,6 +57,10 @@ consequential behavior; resolve it before classifying the final diff. Never
 connect an ordinary preview to production data merely to make it render.
 Revisit the policy when the owner expands the external user base.
 
+## Isolated QA readiness (#788)
+
+At startup and before protected transfer use the [read-only QA readiness procedure](docs/operations/daily-lineup-chatops.md#isolated-qa-readiness-788). Maintain current + 30 future Pacific dates; replenish prospectively below 14 continuous prepared days through the existing QA-only ticket operator. A missing current day is HOLD; never backdate, change release policy to pass, or use production. Keep all exact-head review/CI/Preview, hidden-answer and applicable hosted acceptance gates.
+
 ## Official lineup editing from chat
 
 Use the [private editorial ticket runbook](docs/operations/daily-lineup-chatops.md#editing-official-lineups-from-chat) for routine official lineup work. Identify the environment and exact dated edition, read its current revision, and use the established operator connection. A new chat or failed browser login does not invalidate existing approval or require the owner to operate the admin UI.

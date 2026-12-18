@@ -58,6 +58,8 @@ jobs:
           IB_SEAL_POSTGREST_BIN="$RUNNER_TEMP/seal-postgrest/postgrest" pg_virtualenv node supabase/tests/original_primary_seal.mjs
       - run: pnpm typecheck
       - run: pnpm test
+      - name: Isolated QA readiness evaluator tests
+        run: node --test scripts/qa-official-readiness.test.mjs
       - name: Verify isolated Custom QA startup and loopback-origin guards
         run: node --test apps/web/scripts/qa-custom-v2-hosted*.test.mjs
       - name: Verify isolated QA account journey safety and browser runner syntax
