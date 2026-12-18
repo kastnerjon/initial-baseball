@@ -10,7 +10,7 @@ function fixture(){
   const rows=Array.from({length:31},(_,i)=>{let d=new Date('2026-12-18T00:00:00Z');d.setUTCDate(d.getUTCDate()+i);return {
     date:d.toISOString().slice(0,10),status:'scheduled',revision:1,snapshot_revision:'1',prepared_at:'2026-12-17T23:59:59Z',metadata_ok:true,roster_ok:true}});
   return {now,input:{binding:{databaseProject:'iklbnlicgsxxhaoiscor',supabaseUrl:'https://iklbnlicgsxxhaoiscor.supabase.co',
-    vercelProject:'prj_qRI3hNsJN8OI6POV2TF0R6YyBYUo',branch:'qa/official-daily-bd26d456',target:'preview',
+    vercelProject:'prj_qRI3hNsJN8OI6POV2TF0R6YyBYuo',branch:'qa/official-daily-bd26d456',target:'preview',
     head,expectedHead:head,deploymentId:'dpl_Test',deploymentState:'READY',observed_at:stamp,releaseMode:'prepared',requiredFrom:'2026-12-09',flags,expectedFeatured:'true'},
     capabilities:{observed_at:stamp,editorial:true,prepared_column:true,revision_writer:true,authoritative_reader:true,release_cutoff:true,prepared_cutoff:true},
     calendar:{observed_at:stamp,pacific_date:'2026-12-18',release_from:'2026-12-09',prepared_from:'2026-12-09',rows}}};
@@ -25,6 +25,7 @@ const cases=[
   ["same-day preparation",f=>f.input.calendar.rows[0].prepared_at='2026-12-18T08:00:00Z',r=>r.firstGap.reason==='not-prepared-before-date'],
   ["incorrect roster",f=>f.input.calendar.rows[0].roster_ok=false,r=>r.firstGap.reason==='invalid-snapshot-or-roster'],
   ["duplicate date",f=>f.input.calendar.rows.push({...f.input.calendar.rows[0]}),r=>r.firstGap.reason==='duplicate-date'],
+  ["case-sensitive wrong hosting project",f=>f.input.binding.vercelProject="prj_qRI3hNsJN8OI6POV2TF0R6YyBYUo",r=>r.status==="HOLD"&&r.firstGap===null],
   ["wrong DB project",f=>f.input.binding.databaseProject='wrong',r=>r.status==='HOLD'&&r.firstGap===null],
   ["wrong URL",f=>f.input.binding.supabaseUrl='https://wrong.supabase.co',r=>r.status==='HOLD'&&r.firstGap===null],
   ["wrong head",f=>f.input.binding.head='b'.repeat(40),r=>r.status==='HOLD'],
@@ -37,3 +38,5 @@ const cases=[
   ["invalid calendar date",f=>f.input.calendar.rows.push({date:'2026-02-30'}),r=>r.status==='HOLD']
 ];
 for(const [name,mutate,expect] of cases) test(name,()=>{const f=fixture();mutate(f);const result=assess(f.input,f.now);assert.ok(expect(result),JSON.stringify(result));});
+
+test('all observations must be from current Pacific date even within freshness window',()=>{const f=fixture();const now=Date.parse('2026-12-18T08:00:01Z');f.input.binding.observed_at='2026-12-18T07:59:59Z';f.input.capabilities.observed_at=f.input.calendar.observed_at=new Date(now).toISOString();assert.equal(assess(f.input,now).status,'HOLD');});
