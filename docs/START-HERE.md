@@ -1,5 +1,11 @@
 # Initial Baseball — Start Here
 
+## December 18 ET — featured navigation released; QA readiness (ACTIVE)
+
+- **#783 live:** exact main 2afb01b5f694f40c7e10f226f7f11b11bd4afe63, CI 50142793261 SUCCESS, dpl_HbuzBKhtFkGXePuwdDEqXAjwWNyL READY canonical production alias. Approved migration/activation and three ordered tiles, exact ranked links, Discover, 320/390/430/1280 no overflow. Protected QA permissions/CAS/rollback and exact saved result parity passed. [Release evidence](https://github.com/kastnerjon/initial-baseball/issues/783#issuecomment-7843144188).
+- **#657:** both genuine Dec17/18 named editions have exact scored nine-at-bat cohorts and leaderboard entries, public canonical links and Discover verified. Private genuine-player result/share UI not accessed; no synthetic production scores. [Acceptance checkpoint](https://github.com/kastnerjon/initial-baseball/issues/657#issuecomment-7843145097).
+- **#788:** 31 consecutive isolated QA prepared dates Dec18–Jan17, 24 successful replenishment receipts, fixed QA-only worker restored. This candidate adds read-only startup/pre-transfer checks and deterministic tests. Require independent final-head review, exact CI/Preview and integration. [Operational evidence](https://github.com/kastnerjon/initial-baseball/issues/788#issuecomment-7843146050). No production scheduler, new credentials or private Custom activation.
+
 ## December 17 ET — current release and curated navigation (ACTIVE)
 
 - **Primary #657:** first genuine post-cutover named edition is immutably issued with stored ranked eligibility. Observe its actual Pacific release, genuine ranked completion and exact cohort/leaderboard/Discover, then repeat with the second genuine edition. No synthetic production play, score manipulation, or Custom activation. [Current release evidence](https://github.com/kastnerjon/initial-baseball/issues/657#issuecomment-7793006112).

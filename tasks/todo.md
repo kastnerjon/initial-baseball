@@ -1,5 +1,10 @@
 # Initial Baseball — Current Work
 
+## December 18 — current release priorities
+
+- #783 production banner verified; #657 genuine cohorts and public links verified. See [Start Here](../docs/START-HERE.md). Preserve private score identity and no synthetic production attempts.
+- #788: integrate and verify the read-only readiness procedure; 31 consecutive prepared dates through Jan17. Preserve QA-only replenishment and all existing review/release gates. Private Custom follows release acceptance; no production activation authorization.
+
 ## December 17 — current verified release priorities
 
 - Primary #657: stored ranked eligibility cutover is live; first genuine post-cutover edition issued, await its real public release and genuine results/cohort acceptance; second genuine approved edition follows. Preserve production score/history and no synthetic play.
