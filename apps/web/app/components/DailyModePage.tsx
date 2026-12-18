@@ -55,7 +55,7 @@ export async function DailyModePage({ rulesetVersion, requestedDate }: DailyMode
 
   const header = {
     identity: mode.path === '/' ? <OfficialDateHeading puzzleDate={puzzleDate}
-      title={MAIN_LINEUP_TITLE} />
+      title={MAIN_LINEUP_TITLE} primary />
       : <h1>Classic Inning #{bootstrap.puzzle.puzzleNumber}</h1>,
     howTo: <DailyHowToDialog
       key={`${bootstrap.puzzle.id}:${bootstrap.rulesetVersion}`}

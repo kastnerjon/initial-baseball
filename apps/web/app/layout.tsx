@@ -16,6 +16,7 @@ import './daily-leaderboard.css';
 import './daily-scoreboard.css';
 import './daily-your-nine.css';
 import './daily-responsive.css';
+import './daily-refined-gameplay.css';
 import './archive/discover.css';
 
 export const metadata: Metadata = {

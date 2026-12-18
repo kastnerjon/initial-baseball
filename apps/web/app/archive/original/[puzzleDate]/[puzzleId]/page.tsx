@@ -25,7 +25,7 @@ export default async function OriginalPrimaryReplayPage({ params }: {
   if (!bootstrap) notFound();
   const header = {
     identity: <OfficialDateHeading puzzleDate={puzzleDate}
-      title={MAIN_LINEUP_TITLE} />,
+      title={MAIN_LINEUP_TITLE} primary />,
     howTo: <DailyHowToDialog key={puzzleId + ':' + bootstrap.rulesetVersion}
       content={getDailyHowToContent(bootstrap.rulesetVersion)} />,
   };

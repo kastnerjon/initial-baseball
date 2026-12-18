@@ -75,7 +75,8 @@
 
 .daily-gameplay-header {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
+  /* Reserve room for the full standard title and its adjacent date. */
+  grid-template-columns: minmax(0, 22rem) minmax(0, 1fr) auto;
   column-gap: clamp(14px, 3vw, 32px);
 }
 .daily-gameplay-header .daily-gameplay-identity { min-width: 0; }

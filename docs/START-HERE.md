@@ -1,6 +1,12 @@
 # Initial Baseball — Start Here
 
-## December 18 ET — unified banner and inline date (ACTIVE)
+## December 18 ET — owner-approved gameplay redesign (ACTIVE)
+
+- Owner approved final spacious green/cream mockup: IB / Lineups / Discover / My Account, centered Daily Nine — M/D/YYYY (named titles intact), points/strikes/hints in one status row, centered initials until first earned hint then text-only clues beside initials, inline Submit, Reveal hint and Give up same row, collapsed 1–9 progress button reveals existing scorecard below; no large blank gap. Help at bottom; preserve tutorial, long clues, score distributions, completion and exact identity. No rule, authority, DB, flag or auth change.
+- #793 verified production main `e2d47fab6d9921ad15e9eeadea169bcc17993ee6`, main CI 50357816657 SUCCESS, `dpl_4MAszjVKpe2zvGRgWzEF9UKUVfq3` READY; live dropdown and exact links six widths passed. Earlier #794 desktop-only grid fix failed CI and is superseded in the same PR/branch by the approved full presentation; no obsolete separate merge. See #783 checkpoint comment 7849454231.
+- #794 candidate requires exact-head full CI, independent review and Preview, then live read-only responsive acceptance and isolated synthetic gameplay regression coverage (no production scores). #781 pending independently reviewed docs-only. Private Custom follows polish; no production activation authorization.
+
+## December 18 ET — unified banner and inline date (historical)
 
 - Owner superseded the two-row strip with one green banner: IB home, Today's Highlighted Lineups disclosure, Discover More Lineups, My Account (same /results). Full titles, actual dates, Practice and exact selected indication in the bounded dropdown; no secondary row. Title-first puzzle date is smaller regular text alongside title, wrapping when needed. Preserve old URLs, all existing gates, scores and no new auth.
 - #792 merged exact reviewed tree to main `6c4e6c8ee18d1cf99bd68ee7697bd55e430a2229`, main CI 50338077348 SUCCESS, canonical production `dpl_FSz8qdoC9YUT73NCdWg9QvNE6vzZ` READY; previous two-row live layout inspection superseded by this approved change (no gameplay changes). #791 and #788 verified earlier.

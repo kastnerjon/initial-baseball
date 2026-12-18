@@ -148,7 +148,7 @@ try {
   releaseFirstScorecard();
   await page.getByRole('button',{name:'Give Up'}).waitFor({timeout:20000});
   assert.equal(await help.isVisible(), false, 'opening the scorecard must preserve help dismissal');
-  const initial=await page.locator('.daily-gameplay-header .at-bat-progress-step[aria-current="step"]').getAttribute('aria-label');
+  const initial=await page.locator('.your-nine-refined .at-bat-progress-step[aria-current="step"]').getAttribute('aria-label');
   const firstLock=await page.evaluate(()=>navigator.locks.query());
   assert.equal(firstLock.held.length,1,'initial gameplay must hold native exclusive Web Lock');
   assert.equal(firstLock.held[0].name,'official-daily-competitive:'+ID,'initial lock must be edition-scoped');

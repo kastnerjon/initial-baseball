@@ -53,8 +53,9 @@ export function CompetitiveDailyGame({ puzzleId, date, title, header }: { puzzle
   }, [puzzleId, date, retry]);
   useCompletedEditionHistory(title, card?.status === 'completed' ? card.gameState : null);
   return <>
-    {header && <DailyGameplayHeader {...header} progressRef={setHeaderProgressTarget} />}
+    {header && <DailyGameplayHeader {...header} hideHelp progressRef={setHeaderProgressTarget} />}
     {renderScorecard()}
+    {header && <div className="refined-help">{header.howTo}</div>}
   </>;
 
   function renderScorecard(): JSX.Element {
