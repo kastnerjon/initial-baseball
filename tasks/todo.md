@@ -1,6 +1,10 @@
 # Initial Baseball — Current Work
 
-## December 18 — owner-directed heading polish
+## December 18 — Highlighted Lineups polish
+
+- Owner approved separate, understated Highlighted Lineups row; selected green pill only, complete scrollable labels, fixed main nav. Focused identity/layout tests, independent review, exact CI/Preview, live six-width read-only verification. #791 heading live and main CI passed; #788 integrated and accepted. #781 remains pending. Private Custom next after polish; no production activation authorization.
+
+## December 18 — prior heading polish (historical)
 
 - Title-first official gameplay heading, smaller date, no date dropdown; preserve practice warning, exact identity, dated links and game results. Review, CI/Preview and live layout verification. Separately mock up higher-contrast, full-title featured tiles only after heading integration. #790 merged; verify main CI and deployed tree, #781 docs-only integration remains pending. Private Custom next after polish; no activation authorization.
 

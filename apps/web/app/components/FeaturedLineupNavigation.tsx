@@ -96,7 +96,10 @@ export function FeaturedLineupStrip({ path }: { path: string }): JSX.Element {
   const tiles = useFeaturedTiles(path);
   const admitted = useContext(Context)?.current;
   const current = admitted?.path === path ? admitted : null;
-  return <div className="featured-lineup-strip" role="group" aria-label="Featured lineups">
+  return <div className="highlighted-lineup-band">
+    <div className="highlighted-lineup-inner">
+      <p className="highlighted-lineup-label">Highlighted Lineups</p>
+      <div className="featured-lineup-strip" role="group" aria-label="Highlighted Lineups">
     <a className="featured-lineup-tile" href="/" aria-current={current?.kind === 'today' && path === '/' ? 'page' : undefined}>
       Daily Nine
     </a>
@@ -105,5 +108,7 @@ export function FeaturedLineupStrip({ path }: { path: string }): JSX.Element {
         && current.puzzleDate === tile.puzzleDate ? 'page' : undefined}>
       <span>{tile.title}</span>{tile.practice ? <small>Practice</small> : null}
     </a>)}
+      </div>
+    </div>
   </div>;
 }
