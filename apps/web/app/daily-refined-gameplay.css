@@ -21,10 +21,10 @@
 .player-navigation-dropdown > .featured-lineup-dropdown { flex: 1 1 auto; }
 .player-navigation-dropdown .player-navigation-brand { font-size: 24px; }
 .player-navigation-dropdown > a:not(.player-navigation-brand) { white-space: normal; overflow-wrap: normal; }
-.game-shell-refined { gap: clamp(10px, 2vh, 18px); }
+.game-shell-refined { gap: 8px; }
 .at-bat-card.at-bat-card-refined {
   padding: 0; border: 0; border-radius: 0; background: transparent;
-  gap: clamp(14px, 3.5vh, 30px);
+  gap: 10px;
 }
 .refined-status {
   display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.25fr) minmax(0, 1fr);
