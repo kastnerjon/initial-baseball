@@ -1,6 +1,12 @@
 # Initial Baseball — Start Here
 
-## December 18 ET — title-first gameplay heading (ACTIVE)
+## December 18 ET — Highlighted Lineups polish (ACTIVE)
+
+- Owner approved the two-row design: green main navigation unchanged, separate pale cream-green Highlighted Lineups strip, full intrinsic-width labels, only selected lineup filled dark green, no ellipsis. Preserve exact admission, ordering, Practice label, optional metadata failure, exclusions and default-OFF behavior. No database/flag changes.
+- #791 title-first heading merged main `2f6e149dbec65c837a5267d3178cf3aac24e4640`, main CI 50324341969 SUCCESS, canonical production `dpl_7TXUwaM8T6tyKLVSECg5i2BgQ1os` READY, ordinary exact public links and six-width live browser verified. [Release checkpoint](https://github.com/kastnerjon/initial-baseball/issues/783#issuecomment-7844706884). #788 fully integrated and accepted ([checkpoint](https://github.com/kastnerjon/initial-baseball/issues/788#issuecomment-7844279963)).
+- Review, exact-head CI/Preview, merge, and verify ordinary production layout at six widths without synthetic production gameplay. #781 remains pending independently approved docs-only; Private Custom follows polish with existing acceptance safeguards.
+
+## December 18 ET — title-first gameplay heading (historical)
 
 - Owner requested removal of the date dropdown on all official gameplay pages, with full lineup title above the smaller actual puzzle date. Preserve the practice warning and existing exact URL, replay, result and banner/Discover behavior. Remove optional selector reads from normal gameplay; retain dated-link recovery. Banner contrast and full-width tile mockup is a separate follow-up after this change integrates. No feature flag or database changes.
 - #790 merged to main `361054f5ee365f60f71385190ccbfbc25d3a2eba` with exact reviewed tree, CI/Preview and live readiness passing; production deployment `dpl_8xjK125oKafNtEwTJJqDEsk7tSza` READY. Main CI readback pending. See #788 comment 7844005442. #781 remains independently approved docs-only, integrate when safe.

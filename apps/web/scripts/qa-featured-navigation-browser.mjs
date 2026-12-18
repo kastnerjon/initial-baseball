@@ -20,7 +20,7 @@ const date = '2026-12-16';
 const tiles = Array.from({ length: 12 }, (_, i) => {
   const puzzleId = 'daily-ed-v1-907f33db-c38f-43c3-8e6b-a3aaf19bbd' + String(i).padStart(2, '0');
   return { kind: 'named', puzzleId, puzzleDate: date,
-    title: i === 0 ? 'Example themed lineup' : 'A long synthetic lineup title ' + (i + 1),
+    title: i === 0 ? 'Example themed lineup' : 'A long synthetic lineup title (2010s/2020s) ' + (i + 1),
     href: '/daily/editions/' + puzzleId + '?date=' + date, practice: i === 1 };
 });
 const firstPath = '/daily/editions/' + tiles[0].puzzleId;
@@ -76,7 +76,7 @@ try {
       const page = await context.newPage();
       const errors = [];
       page.on('pageerror', () => errors.push('Uncaught browser error'));
-      const strip = page.getByRole('group', {name:'Featured lineups'});
+      const strip = page.getByRole('group', {name:'Highlighted Lineups'});
       const link = (name) => page.getByRole('link', {name, exact:true});
       mode = 'delayed'; reads = 0; pending = [];
       await page.goto(base);
@@ -92,21 +92,36 @@ try {
       await strip.getByRole('link').last().waitFor();
       await page.waitForFunction(() => document.querySelectorAll('.featured-lineup-tile').length===13);
       assert.equal(reads,1,'game action did not refetch ticker');
+      assert.equal(await page.locator('.highlighted-lineup-label').textContent(),'Highlighted Lineups');
       const bounds = await page.evaluate(() => {
         const s=document.querySelector('.featured-lineup-strip');
         const nav=document.querySelector('.player-navigation');
+        const top=nav.querySelector('.player-navigation-inner').getBoundingClientRect();
+        const band=nav.querySelector('.highlighted-lineup-band').getBoundingClientRect();
+        const tiles=[...s.querySelectorAll('.featured-lineup-tile')];
+        const unclipped=tiles.every(t=>{const span=t.querySelector('span');return t.scrollWidth<=t.clientWidth+1&&(!span||(span.scrollWidth<=span.clientWidth+1&&getComputedStyle(span).textOverflow!=='ellipsis'))});
+        const selected=s.querySelector('[aria-current="page"]');
+        const plain=tiles.find(t=>!t.hasAttribute('aria-current'));
         return { body:document.documentElement.scrollWidth, viewport:innerWidth,
-          width:s.clientWidth, scroll:s.scrollWidth, navWidth:nav.getBoundingClientRect().width };
+          width:s.clientWidth, scroll:s.scrollWidth, separate:band.top>=top.bottom-1,
+          unclipped, intrinsic:tiles.at(-1).getBoundingClientRect().width>170,
+          selectedFill:getComputedStyle(selected).backgroundColor, plainFill:getComputedStyle(plain).backgroundColor,
+          minTap:Math.min(...tiles.map(t=>t.getBoundingClientRect().height)) };
       });
       assert.ok(bounds.body<=bounds.viewport+1, 'no whole-page overflow at '+width);
-      assert.ok(bounds.width>=70 && bounds.scroll>bounds.width, 'only tile strip scrolls at '+width);
+      assert.ok(bounds.width>=width-40 || bounds.width>=900, 'full-width strip at '+width);
+      assert.ok(bounds.scroll>bounds.width, 'only lineup strip scrolls at '+width);
+      assert.ok(bounds.separate&&bounds.unclipped&&bounds.intrinsic, 'separate row and full intrinsic titles at '+width);
+      assert.ok(bounds.selectedFill!=='rgba(0, 0, 0, 0)'&&bounds.plainFill==='rgba(0, 0, 0, 0)'&&bounds.minTap>=44, 'selected pill and accessible targets at '+width);
       await link('Initial Baseball home').waitFor();
       await link('Discover').waitFor();
       await link('My Baseball').waitFor();
       const last = strip.getByRole('link').last();
+      const discoverBefore=await link('Discover').boundingBox();
       await last.focus();
       assert.ok(await last.evaluate(e=>document.activeElement===e));
       assert.ok(await strip.evaluate(e=>e.scrollLeft>0),'keyboard focus scrolls last tile into view');
+      assert.deepEqual(await link('Discover').boundingBox(),discoverBefore,'top navigation stays fixed during horizontal scroll');
       mode='one';
       await link(tiles[0].title).click();
       await page.waitForURL(base+tiles[0].href);

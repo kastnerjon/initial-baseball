@@ -44,11 +44,15 @@ describe('optional featured navigation', () => {
     fetchMock.mockImplementationOnce(() => new Promise(r => { resolve = r; }));
     await render(namedPath);
     expect(host.textContent).toContain('Daily Nine');
+    expect(host.querySelector('.highlighted-lineup-label')?.textContent).toBe('Highlighted Lineups');
+    expect(host.querySelector('.featured-lineup-strip')?.getAttribute('aria-label')).toBe('Highlighted Lineups');
+    expect(host.querySelector('.player-navigation-inner .featured-lineup-strip')).toBeNull();
     expect(host.textContent).toContain('My Baseball');
     expect(host.textContent).not.toContain(tile.title);
     expect(selected()).toEqual([]);
     await act(async () => { resolve(response()); });
     expect(host.textContent).toContain('Practice');
+    expect(host.querySelector('.featured-lineup-tile span')?.textContent).toBe(tile.title);
     expect(selected()).toEqual([]);
     await render(namedPath, <FeaturedLineupIdentity {...named} path={namedPath} puzzleDate="2026-12-15" />);
     expect(selected()).toEqual([]);
