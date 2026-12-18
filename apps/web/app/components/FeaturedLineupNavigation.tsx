@@ -100,14 +100,14 @@ export function FeaturedLineupStrip({ path }: { path: string }): JSX.Element {
     <div className="highlighted-lineup-inner">
       <p className="highlighted-lineup-label">Highlighted Lineups</p>
       <div className="featured-lineup-strip" role="group" aria-label="Highlighted Lineups">
-    <a className="featured-lineup-tile" href="/" aria-current={current?.kind === 'today' && path === '/' ? 'page' : undefined}>
-      Daily Nine
-    </a>
-    {tiles.map(tile => <a key={tile.puzzleId} className="featured-lineup-tile" href={tile.href}
-      aria-current={current?.kind === tile.kind && current.puzzleId === tile.puzzleId
-        && current.puzzleDate === tile.puzzleDate ? 'page' : undefined}>
-      <span>{tile.title}</span>{tile.practice ? <small>Practice</small> : null}
-    </a>)}
+        <a className="featured-lineup-tile" href="/" aria-current={current?.kind === 'today' && path === '/' ? 'page' : undefined}>
+          Daily Nine
+        </a>
+        {tiles.map(tile => <a key={tile.puzzleId} className="featured-lineup-tile" href={tile.href}
+          aria-current={current?.kind === tile.kind && current.puzzleId === tile.puzzleId
+            && current.puzzleDate === tile.puzzleDate ? 'page' : undefined}>
+          <span>{tile.title}</span>{tile.practice ? <small>Practice</small> : null}
+        </a>)}
       </div>
     </div>
   </div>;
