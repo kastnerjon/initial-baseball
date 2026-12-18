@@ -76,57 +76,74 @@ try {
       const page = await context.newPage();
       const errors = [];
       page.on('pageerror', () => errors.push('Uncaught browser error'));
-      const strip = page.getByRole('group', {name:'Highlighted Lineups'});
+      const strip = page.getByRole('group', {name:"Today's Highlighted Lineups"});
       const link = (name) => page.getByRole('link', {name, exact:true});
+      const dropdown = page.locator('.featured-lineup-dropdown');
+      const trigger = dropdown.locator('summary');
+      const open = async () => { await trigger.click(); await strip.waitFor(); };
+      const daily = strip.locator('a[href="/"]');
       mode = 'delayed'; reads = 0; pending = [];
       await page.goto(base);
-      await link('Daily Nine').waitFor();
+      await trigger.waitFor();
+      if(width>=390) assert.ok(await page.evaluate(()=>{const h=document.querySelector('.compact-puzzle-identity h1').getBoundingClientRect();const t=document.querySelector('.compact-puzzle-meta time').getBoundingClientRect();return t.left>=h.right-1&&t.top<h.bottom&&t.bottom>=h.top;}),'regular title and date share a line at '+width);
+      assert.equal(await dropdown.getAttribute('open'),null,'closed on initial render');
       await page.getByRole('button',{name:'Play fixture'}).click();
       await page.getByRole('button',{name:'Playable'}).waitFor();
+      const navBefore=await page.locator('.player-navigation-inner').boundingBox();
+      await open();
+      assert.deepEqual(await page.locator('.player-navigation-inner').boundingBox(),navBefore,'overlay does not shift the banner');
       await strip.locator('[aria-current="page"]').waitFor();
       assert.equal(await strip.getByRole('link').count(),1);
-      assert.equal(await link('Daily Nine').getAttribute('href'),'/');
+      assert.equal(await daily.getAttribute('href'),'/');
       for (let i=0; i<40 && !pending.length; i++) await new Promise(r=>setTimeout(r,20));
       assert.equal(pending.length,1,'one independent optional read');
       mode='many'; pending.splice(0).forEach(reply=>reply());
       await strip.getByRole('link').last().waitFor();
       await page.waitForFunction(() => document.querySelectorAll('.featured-lineup-tile').length===13);
       assert.equal(reads,1,'game action did not refetch ticker');
-      assert.equal(await page.locator('.highlighted-lineup-label').textContent(),'Highlighted Lineups');
       const bounds = await page.evaluate(() => {
         const s=document.querySelector('.featured-lineup-strip');
-        const nav=document.querySelector('.player-navigation');
-        const top=nav.querySelector('.player-navigation-inner').getBoundingClientRect();
-        const band=nav.querySelector('.highlighted-lineup-band').getBoundingClientRect();
+        const nav=document.querySelector('.player-navigation-inner');
+        const top=nav.getBoundingClientRect(), panel=s.getBoundingClientRect();
         const tiles=[...s.querySelectorAll('.featured-lineup-tile')];
-        const unclipped=tiles.every(t=>{const span=t.querySelector('span');return t.scrollWidth<=t.clientWidth+1&&(!span||(span.scrollWidth<=span.clientWidth+1&&getComputedStyle(span).textOverflow!=='ellipsis'))});
+        const t=nav.querySelector('summary').getBoundingClientRect();
         const selected=s.querySelector('[aria-current="page"]');
         const plain=tiles.find(t=>!t.hasAttribute('aria-current'));
         return { body:document.documentElement.scrollWidth, viewport:innerWidth,
-          width:s.clientWidth, scroll:s.scrollWidth, separate:band.top>=top.bottom-1,
-          unclipped, intrinsic:tiles.at(-1).getBoundingClientRect().width>170,
-          selectedFill:getComputedStyle(selected).backgroundColor, plainFill:getComputedStyle(plain).backgroundColor,
-          minTap:Math.min(...tiles.map(t=>t.getBoundingClientRect().height)) };
+          panelFits:panel.left>=0&&panel.right<=innerWidth+1&&panel.top>=top.bottom-1,
+          unclipped:tiles.every(x=>x.scrollWidth<=x.clientWidth+1&&x.querySelector('span').scrollWidth<=x.querySelector('span').clientWidth+1),
+          scroll:s.scrollHeight>s.clientHeight, selectedFill:getComputedStyle(selected).backgroundColor,
+          plainFill:getComputedStyle(plain).backgroundColor, minTap:Math.min(t.height,...tiles.map(x=>x.getBoundingClientRect().height)) };
       });
-      assert.ok(bounds.body<=bounds.viewport+1, 'no whole-page overflow at '+width);
-      assert.ok(bounds.width>=width-40 || bounds.width>=900, 'full-width strip at '+width);
-      assert.ok(bounds.scroll>bounds.width, 'only lineup strip scrolls at '+width);
-      assert.ok(bounds.separate&&bounds.unclipped&&bounds.intrinsic, 'separate row and full intrinsic titles at '+width);
-      assert.ok(bounds.selectedFill!=='rgba(0, 0, 0, 0)'&&bounds.plainFill==='rgba(0, 0, 0, 0)'&&bounds.minTap>=44, 'selected pill and accessible targets at '+width);
+      assert.ok(bounds.body<=bounds.viewport+1&&bounds.panelFits&&bounds.unclipped&&bounds.scroll,'no clipping and bounded vertical dropdown at '+width);
+      assert.ok(bounds.selectedFill!=='rgba(0, 0, 0, 0)'&&bounds.plainFill==='rgba(0, 0, 0, 0)'&&bounds.minTap>=44,'selected indicator and tap targets at '+width);
       await link('Initial Baseball home').waitFor();
-      await link('Discover').waitFor();
-      await link('My Baseball').waitFor();
+      await link('Discover More Lineups').waitFor();
+      await link('My Account').waitFor();
       const last = strip.getByRole('link').last();
-      const discoverBefore=await link('Discover').boundingBox();
+      const discoverBefore=await link('Discover More Lineups').boundingBox();
       await last.focus();
       assert.ok(await last.evaluate(e=>document.activeElement===e));
-      assert.ok(await strip.evaluate(e=>e.scrollLeft>0),'keyboard focus scrolls last tile into view');
-      assert.deepEqual(await link('Discover').boundingBox(),discoverBefore,'top navigation stays fixed during horizontal scroll');
+      assert.ok(await strip.evaluate(e=>e.scrollTop>0),'keyboard focus scrolls last option into view');
+      assert.deepEqual(await link('Discover More Lineups').boundingBox(),discoverBefore,'top navigation stays fixed');
+      await page.keyboard.press('Escape');
+      assert.equal(await dropdown.getAttribute('open'),null);
+      assert.ok(await trigger.evaluate(e=>document.activeElement===e),'Escape restores trigger focus');
+      await page.keyboard.press('Enter'); await strip.waitFor();
+      await page.mouse.click(1,200); // outside the bounded panel, even when it overlays the game
+      assert.equal(await dropdown.getAttribute('open'),null,'outside pointer dismisses');
+      await open();
+      await link('Discover More Lineups').focus();
+      assert.equal(await dropdown.getAttribute('open'),null,'focus departure dismisses');
+      await open();
       mode='one';
-      await link(tiles[0].title).click();
+      await strip.locator('a[href="'+tiles[0].href+'"]').click();
       await page.waitForURL(base+tiles[0].href);
+      await open();
       await strip.locator('[aria-current="page"]').waitFor();
       assert.equal(await strip.locator('[aria-current="page"]').getAttribute('href'),tiles[0].href);
+      await page.keyboard.press('Escape');
+      assert.equal(await dropdown.getAttribute('open'),null,'Escape closes the admitted menu');
       const heading = page.getByRole('heading', {name:'A long synthetic lineup title (2010s/2020s)', exact:true});
       await heading.waitFor();
       assert.equal(await page.locator('.compact-puzzle-meta time').getAttribute('datetime'),date);
@@ -140,6 +157,7 @@ try {
       });
       assert.deepEqual(headerBounds,{pageFits:true,titleFits:true,circlesFit:true},'long title/date/progress at '+width);
       await page.goto(base+firstPath+'?date=2026-12-15');
+      await open();
       await strip.getByRole('link').last().waitFor();
       await page.waitForFunction(()=>document.querySelectorAll('.featured-lineup-tile').length===2);
       assert.equal(await strip.locator('[aria-current]').count(),0,'different date cannot select named tile');
@@ -147,16 +165,16 @@ try {
       const failedRead = page.waitForResponse(r=>new URL(r.url()).pathname==='/api/featured-lineups');
       await page.goto(base+'/archive');
       assert.equal((await failedRead).status(),503);
-      await strip.waitFor();
+      await open();
       await page.waitForFunction(()=>document.querySelectorAll('.featured-lineup-tile').length===1);
       assert.equal(await strip.locator('[aria-current]').count(),0);
-      assert.equal(await link('Discover').getAttribute('aria-current'),'location');
+      assert.equal(await link('Discover More Lineups').getAttribute('aria-current'),'location');
       mode='empty';
       const emptyRead = page.waitForResponse(r=>new URL(r.url()).pathname==='/api/featured-lineups');
       await page.goto(base+'/results');
       assert.equal((await emptyRead).status(),200);
-      await strip.waitFor();
-      assert.equal(await link('My Baseball').getAttribute('aria-current'),'page');
+      await open();
+      assert.equal(await link('My Account').getAttribute('aria-current'),'page');
       const before = reads;
       await page.goto(base+'/admin/daily');
       await page.getByRole('button',{name:'Play fixture'}).waitFor();

@@ -44,15 +44,16 @@ describe('optional featured navigation', () => {
     fetchMock.mockImplementationOnce(() => new Promise(r => { resolve = r; }));
     await render(namedPath);
     expect(host.textContent).toContain('Daily Nine');
-    expect(host.querySelector('.highlighted-lineup-label')?.textContent).toBe('Highlighted Lineups');
-    expect(host.querySelector('.featured-lineup-strip')?.getAttribute('aria-label')).toBe('Highlighted Lineups');
-    expect(host.querySelector('.player-navigation-inner .featured-lineup-strip')).toBeNull();
-    expect(host.textContent).toContain('My Baseball');
+    expect(host.querySelector('.featured-lineup-dropdown summary')?.textContent).toBe("Today's Highlighted Lineups");
+    expect(host.querySelector('.featured-lineup-strip')?.getAttribute('aria-label')).toBe("Today's Highlighted Lineups");
+    expect(host.querySelector('.player-navigation-inner .featured-lineup-strip')).not.toBeNull();
+    expect(host.querySelector<HTMLDetailsElement>('.featured-lineup-dropdown')?.open).toBe(false);
+    expect(host.textContent).toContain('My Account');
     expect(host.textContent).not.toContain(tile.title);
     expect(selected()).toEqual([]);
     await act(async () => { resolve(response()); });
     expect(host.textContent).toContain('Practice');
-    expect(host.querySelector('.featured-lineup-tile span')?.textContent).toBe(tile.title);
+    expect(host.querySelector('.featured-lineup-tile[href="'+tile.href+'"] span')?.textContent).toBe(tile.title);
     expect(selected()).toEqual([]);
     await render(namedPath, <FeaturedLineupIdentity {...named} path={namedPath} puzzleDate="2026-12-15" />);
     expect(selected()).toEqual([]);
@@ -102,9 +103,30 @@ describe('optional featured navigation', () => {
     fetchMock.mockResolvedValueOnce(response([]));
     await render('/', undefined, true, false, false, false);
     expect(host.textContent).toContain('Daily Nine');
-    expect(host.textContent).not.toContain('Today');
+    expect(host.querySelector('.player-navigation-inner > a[href="/"]:not(.player-navigation-brand)')).toBeNull();
     await render('/', undefined, false, false, false, false);
     expect(host.textContent).toContain('Today');
+  });
+
+  it('dismisses on Escape, outside pointer/focus and route changes', async () => {
+    fetchMock.mockResolvedValue(response());
+    await render('/');
+    const details = host.querySelector<HTMLDetailsElement>('.featured-lineup-dropdown')!;
+    const summary = details.querySelector<HTMLElement>('summary')!;
+    const option = details.querySelector<HTMLAnchorElement>('.featured-lineup-tile')!;
+    details.open = true; option.focus();
+    await act(async () => { option.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })); });
+    expect(details.open).toBe(false);
+    expect(document.activeElement).toBe(summary);
+    details.open = true;
+    document.body.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    expect(details.open).toBe(false);
+    details.open = true;
+    host.querySelector<HTMLAnchorElement>('a[href="/archive"]')!.focus();
+    expect(details.open).toBe(false);
+    details.open = true;
+    await render('/archive');
+    expect(host.querySelector<HTMLDetailsElement>('.featured-lineup-dropdown')?.open).toBe(false);
   });
 
   it('keeps the legacy navigation and makes no request with the feature disabled', async () => {

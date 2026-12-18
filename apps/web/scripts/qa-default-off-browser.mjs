@@ -133,7 +133,7 @@ try {
         'Shared navigation must also hide unreleased creation');
       assert.equal(await nav.getByRole('link', { name: 'Today', exact: true }).getAttribute('href'), '/',
         'Default-OFF Today must retain the primary game');
-      await nav.getByRole('link', { name: 'My Baseball', exact: true }).click();
+      await nav.getByRole('link', { name: 'My Account', exact: true }).click();
       await page.getByRole('heading', { name: 'My Results', exact: true }).waitFor();
       await nav.getByRole('link', { name: 'Today', exact: true }).click();
       await page.getByRole('heading', { name: 'Daily Nine (All Eras)', exact: true }).waitFor();

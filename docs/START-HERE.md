@@ -1,6 +1,12 @@
 # Initial Baseball — Start Here
 
-## December 18 ET — Highlighted Lineups polish (ACTIVE)
+## December 18 ET — unified banner and inline date (ACTIVE)
+
+- Owner superseded the two-row strip with one green banner: IB home, Today's Highlighted Lineups disclosure, Discover More Lineups, My Account (same /results). Full titles, actual dates, Practice and exact selected indication in the bounded dropdown; no secondary row. Title-first puzzle date is smaller regular text alongside title, wrapping when needed. Preserve old URLs, all existing gates, scores and no new auth.
+- #792 merged exact reviewed tree to main `6c4e6c8ee18d1cf99bd68ee7697bd55e430a2229`, main CI 50338077348 SUCCESS, canonical production `dpl_FSz8qdoC9YUT73NCdWg9QvNE6vzZ` READY; previous two-row live layout inspection superseded by this approved change (no gameplay changes). #791 and #788 verified earlier.
+- Complete independent final-head review and exact CI/Preview, merge and verify actual read-only six-width navigation, exact links and title/date. #781 still pending; no new production activation or synthetic games.
+
+## December 18 ET — Highlighted Lineups polish (historical)
 
 - Owner approved the two-row design: green main navigation unchanged, separate pale cream-green Highlighted Lineups strip, full intrinsic-width labels, only selected lineup filled dark green, no ellipsis. Preserve exact admission, ordering, Practice label, optional metadata failure, exclusions and default-OFF behavior. No database/flag changes.
 - #791 title-first heading merged main `2f6e149dbec65c837a5267d3178cf3aac24e4640`, main CI 50324341969 SUCCESS, canonical production `dpl_7TXUwaM8T6tyKLVSECg5i2BgQ1os` READY, ordinary exact public links and six-width live browser verified. [Release checkpoint](https://github.com/kastnerjon/initial-baseball/issues/783#issuecomment-7844706884). #788 fully integrated and accepted ([checkpoint](https://github.com/kastnerjon/initial-baseball/issues/788#issuecomment-7844279963)).
