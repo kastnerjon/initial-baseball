@@ -120,8 +120,8 @@ try {
       });
       const home = await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
       assert.equal(home?.status(), 200, 'Default Daily home must return HTTP 200');
-      await page.getByRole('heading', { name: /^(?:[1-9]|1[0-2])\/(?:[1-9]|[12]\d|3[01])$/ }).waitFor();
-      assert.match(await page.locator('.daily-masthead h1 time').getAttribute('datetime') ?? '', /^\d{4}-\d{2}-\d{2}$/, 'Official date heading must retain a machine-readable date');
+      await page.getByRole('heading', { name: 'Daily Nine (All Eras)', exact: true }).waitFor();
+      assert.match(await page.locator('.daily-masthead .compact-puzzle-meta time').getAttribute('datetime') ?? '', /^\d{4}-\d{2}-\d{2}$/, 'Official date heading must retain a machine-readable date');
       assert.equal(await page.locator('.official-date-selector').count(), 0, 'Default-OFF chooser must not expose a dropdown');
       await page.getByRole('button', { name: 'Got it', exact: true }).click();
       await assertTutorialSeen(page);
@@ -136,8 +136,8 @@ try {
       await nav.getByRole('link', { name: 'My Baseball', exact: true }).click();
       await page.getByRole('heading', { name: 'My Results', exact: true }).waitFor();
       await nav.getByRole('link', { name: 'Today', exact: true }).click();
-      await page.getByRole('heading', { name: /^(?:[1-9]|1[0-2])\/(?:[1-9]|[12]\d|3[01])$/ }).waitFor();
-      assert.match(await page.locator('.daily-masthead h1 time').getAttribute('datetime') ?? '', /^\d{4}-\d{2}-\d{2}$/, 'Official date heading must retain a machine-readable date');
+      await page.getByRole('heading', { name: 'Daily Nine (All Eras)', exact: true }).waitFor();
+      assert.match(await page.locator('.daily-masthead .compact-puzzle-meta time').getAttribute('datetime') ?? '', /^\d{4}-\d{2}-\d{2}$/, 'Official date heading must retain a machine-readable date');
       assert.equal(await page.locator('.official-date-selector').count(), 0, 'Default-OFF chooser must not expose a dropdown');
       await assertTutorialSeen(page, true);
 

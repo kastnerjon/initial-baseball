@@ -35,14 +35,17 @@ try {
     'import {createRoot} from ' + JSON.stringify(require.resolve('react-dom/client')) + ';',
     'import {PlayerNavigation} from ' + JSON.stringify(join(web, 'app/components/PlayerNavigation.tsx')) + ';',
     'import {FeaturedLineupIdentityProvider,FeaturedLineupIdentity} from ' + JSON.stringify(join(web, 'app/components/FeaturedLineupNavigation.tsx')) + ';',
+    'import {OfficialDateHeading} from ' + JSON.stringify(join(web, 'app/components/OfficialDateHeading.tsx')) + ';',
+    'import {DailyGameplayHeader} from ' + JSON.stringify(join(web, 'app/components/DailyGameplayHeader.tsx')) + ';',
+    'import {AtBatProgressTracker} from ' + JSON.stringify(join(web, 'app/components/AtBatProgressTracker.tsx')) + ';',
     'const path=location.pathname; const id=' + JSON.stringify(tiles[0].puzzleId) + ';',
     'const date=' + JSON.stringify(date) + ';',
-    'createRoot(document.getElementById("root")!).render(<FeaturedLineupIdentityProvider><PlayerNavigation chooserAvailable={true} archiveAvailable={true} createAvailable={true} featuredAvailable={true}/>{path==="/" ? <FeaturedLineupIdentity kind="today" puzzleId="fixture-current" puzzleDate={date} path="/"/> : path==="/daily/editions/"+id && new URLSearchParams(location.search).get("date")===date ? <FeaturedLineupIdentity kind="named" puzzleId={id} puzzleDate={date} path={path}/> : null}<main><button onClick={e=>e.currentTarget.textContent="Playable"}>Play fixture</button></main></FeaturedLineupIdentityProvider>);',
+    'createRoot(document.getElementById("root")!).render(<FeaturedLineupIdentityProvider><PlayerNavigation chooserAvailable={true} archiveAvailable={true} createAvailable={true} featuredAvailable={true}/>{path==="/" ? <FeaturedLineupIdentity kind="today" puzzleId="fixture-current" puzzleDate={date} path="/"/> : path==="/daily/editions/"+id && new URLSearchParams(location.search).get("date")===date ? <FeaturedLineupIdentity kind="named" puzzleId={id} puzzleDate={date} path={path}/> : null}<main className="page-shell"><section className="daily-card"><DailyGameplayHeader identity={<OfficialDateHeading title={path==="/"? "Daily Nine (All Eras)" : "A long synthetic lineup title (2010s/2020s)"} puzzleDate={path==="/"? "2026-12-18":date}/>} progress={<AtBatProgressTracker currentAtBat={1} completedAtBats={[]}/>} howTo={<button className="daily-how-to-trigger">How to play</button>}/></section><button onClick={e=>e.currentTarget.textContent="Playable"}>Play fixture</button></main></FeaturedLineupIdentityProvider>);',
   ].join('\n'));
   const bundle = await build({ entryPoints: [entry], bundle: true, write: false, platform: 'browser',
     format: 'iife', jsx: 'automatic', nodePaths: [join(web, 'node_modules')],
     define: { 'process.env.NODE_ENV': '"production"' }, alias: { 'next/navigation': shim } });
-  const css = (await Promise.all(['styles.css','daily-shell.css','daily-game.css','daily-responsive.css']
+  const css = (await Promise.all(['styles.css','daily-shell.css','daily-game.css','daily-responsive.css','daily-at-bat-progress.css']
     .map(name => readFile(join(web, 'app', name), 'utf8')))).join('\n');
   const html = '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>'
     + css + '</style><div id="root"></div><script src="/fixture.js"></script>';
@@ -65,7 +68,7 @@ try {
   const executablePath = process.env.IB_FEATURED_QA_CHROMIUM_EXECUTABLE;
   assert.ok(!executablePath || isAbsolute(executablePath));
   browser = await chromium.launch({headless:true, ...(executablePath ? { executablePath } : {})});
-  for (const width of [320,390,430,1280]) {
+  for (const width of [320,390,430,641,768,1280]) {
     const context = await browser.newContext({ viewport: {width,height:844}, serviceWorkers:'block' });
     context.setDefaultTimeout(10000);
     try {
@@ -109,6 +112,18 @@ try {
       await page.waitForURL(base+tiles[0].href);
       await strip.locator('[aria-current="page"]').waitFor();
       assert.equal(await strip.locator('[aria-current="page"]').getAttribute('href'),tiles[0].href);
+      const heading = page.getByRole('heading', {name:'A long synthetic lineup title (2010s/2020s)', exact:true});
+      await heading.waitFor();
+      assert.equal(await page.locator('.compact-puzzle-meta time').getAttribute('datetime'),date);
+      assert.equal(await page.locator('.official-date-selector, .compact-puzzle-identity details').count(),0);
+      const headerBounds = await page.evaluate(() => {
+        const h=document.querySelector('.daily-gameplay-header').getBoundingClientRect();
+        const circles=[...document.querySelectorAll('.daily-gameplay-header .at-bat-progress-circle')].map(e=>e.getBoundingClientRect());
+        const title=document.querySelector('.compact-puzzle-identity h1');
+        return {pageFits:document.documentElement.scrollWidth<=innerWidth+1,titleFits:title.scrollWidth<=title.clientWidth+1,
+          circlesFit:circles.length===9 && circles.every((c,i)=>c.left>=h.left-1 && c.right<=h.right+1 && (i===0 || c.left>=circles[i-1].right-1))};
+      });
+      assert.deepEqual(headerBounds,{pageFits:true,titleFits:true,circlesFit:true},'long title/date/progress at '+width);
       await page.goto(base+firstPath+'?date=2026-12-15');
       await strip.getByRole('link').last().waitFor();
       await page.waitForFunction(()=>document.querySelectorAll('.featured-lineup-tile').length===2);
@@ -138,7 +153,7 @@ try {
       assert.deepEqual(errors,[]);
     } finally { await context.close(); }
   }
-  console.log('PASS featured navigation: actual React/CSS, 320/390/430/1280px, delayed/failed/empty/many, identity, keyboard, excluded routes; simulated metadata only.');
+  console.log('PASS featured navigation: actual React/CSS, 320/390/430/641/768/1280px, delayed/failed/empty/many, identity, keyboard, excluded routes; simulated metadata only.');
 } finally {
   await browser?.close();
   if (server) { server.closeAllConnections(); await new Promise(resolve=>server.close(resolve)); }
