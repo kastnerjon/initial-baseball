@@ -36,7 +36,7 @@ const props: DailyNineYourNineProps = {
 };
 
 describe('Daily Nine Your Nine presentation', () => {
-  it('shows one compact running score, all completed outcomes and current progress without an old table', () => {
+  it('keeps the running score in the expanded scorecard and all completed outcomes and progress without an old table', () => {
     const html = renderToStaticMarkup(<DailyNineYourNine {...props} />);
     expect(html).not.toContain('<span class="your-nine-heading">Your Nine</span>');
     expect(html).toContain('DAILY #164');
@@ -72,7 +72,8 @@ describe('Daily Nine Your Nine presentation', () => {
     expect(html).toContain('aria-label="Scorecard, 4 of 9 completed, At bat 5 of 9, expand"');
     expect(html).toContain('At bat 5 of 9');
     expect(html).not.toContain('at-bat-progress-step--');
-    expect(html).toContain('aria-live="polite" aria-atomic="true" aria-label="Score: 6.5"');
+    expect(html).not.toContain('your-nine-live-points');
+    expect(html).toContain('aria-label="Current at-bat average: unavailable"');
     expect(html).toContain('6.5');
     expect(html).toContain('4 of 9 completed');
     expect(html).toContain('Reveal players');
@@ -87,7 +88,7 @@ describe('Daily Nine Your Nine presentation', () => {
         status: 'success', ownPoints: null, completedGameCount: 1,
         averageTotalPoints: 18.45, strictLowerFinishRate: null,
       }} />);
-    expect(html).toContain('aria-label="Score: 0">0 pts</span>');
+    expect(html).toContain('aria-label="Current at-bat average: 1.3 points"');
     expect(html).toContain('At bat 1 of 9');
     expect(html).toContain('GAME AVG 18.4');
     expect(html).not.toContain('0th Percentile');
@@ -98,17 +99,34 @@ describe('Daily Nine Your Nine presentation', () => {
     const active = renderToStaticMarkup(<DailyNineYourNine {...props} strikeCount={2} />);
     expect(active).toContain('aria-label="2 of 3 strikes"');
     expect(active.indexOf('At bat 5 of 9')).toBeLessThan(active.indexOf('2 of 3 strikes'));
-    expect(active.indexOf('2 of 3 strikes')).toBeLessThan(active.indexOf('Score: 6.5'));
+    expect(active.indexOf('Current at-bat average')).toBeLessThan(active.indexOf('2 of 3 strikes'));
     const resolved = renderToStaticMarkup(<DailyNineYourNine {...props} currentAtBatNumber={null} strikeCount={3} />);
     expect(resolved).not.toContain('of 3 strikes');
   });
 
-  it('keeps the same header and authoritative total on the resolved at-bat without a now-batting row', () => {
+  it('keeps the at-bat header and expanded total on the resolved at-bat without a now-batting row', () => {
     const html = renderToStaticMarkup(<DailyNineYourNine {...props} currentAtBatNumber={null} />);
     expect(html).toContain('At bat 4 of 9');
-    expect(html).toContain('aria-label="Score: 6.5">6.5 pts</span>');
+    expect(html).not.toContain('your-nine-current-average');
+    expect(html).toContain('6.5 PTS');
     expect(html).toContain('4 of 9 completed');
     expect(html).not.toContain('NOW BATTING');
+  });
+
+  it('uses only the exact current pitch average and distinguishes actual zero from absent comparisons', () => {
+    for (const [state, label] of [
+      [{status:'success', resolvedAtBatCount: 3, averagePoints: 1.84}, '1.8 points'],
+      [{status:'success', resolvedAtBatCount: 2, averagePoints: 0}, '0.0 points'],
+      [{status:'success', resolvedAtBatCount: 0, averagePoints: null}, 'unavailable'],
+      [{status:'loading'}, 'unavailable'],
+      [{status:'unavailable'}, 'unavailable'],
+    ] as const) {
+      const html = renderToStaticMarkup(<DailyNineYourNine {...props} comparisons={{...props.comparisons, 5: state}} strikeCount={1} />);
+      expect(html).toContain(`aria-label="Current at-bat average: ${label}"`);
+      expect(html).not.toContain('Future answer must not appear');
+    }
+    const practice = renderToStaticMarkup(<DailyNineYourNine {...props} practiceOnly comparisons={{5:{status:'success',resolvedAtBatCount:3,averagePoints:2}}} />);
+    expect(practice).not.toContain('your-nine-current-average');
   });
 
   it('does not duplicate whole-game AVG in the completed results header', () => {

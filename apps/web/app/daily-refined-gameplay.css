@@ -75,13 +75,17 @@
 .refined-actions > .search-shell { min-width: 0; }
 .refined-actions .refined-guess-bar .button-primary { padding-inline: 10px; }
 .refined-actions > .button-hint, .refined-actions > .button-give-up {
-  border: 0; border-radius: 7px; background: transparent; color: var(--clubhouse-deep);
-  font-size: 13px; font-weight: 500; text-decoration: none; padding: 4px;
+  border: 0; border-radius: 9px; background: #e9c45e; color: #57410c;
+  font-size: 13px; font-weight: 600; text-decoration: none; padding: 4px 7px;
   min-height: 44px; min-width: 44px; width: auto; white-space: nowrap;
 }
-.refined-actions > .button-hint:disabled { text-decoration: none; color: var(--ink-soft); }
-.refined-actions > .button-hint:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; }
-.refined-actions > .button-give-up { color: var(--ink-soft); }
+.refined-actions > .button-hint:not(:disabled):hover { background: #dfb84d; }
+.refined-actions > .button-give-up { background: #eed6d0; color: #963e32; }
+.refined-actions > .button-give-up:not(:disabled):hover { background: #e6c1b9; }
+.refined-actions > .button-hint:disabled,
+.refined-actions > .button-give-up:disabled { background: #e0e5df; color: #52645a; cursor: not-allowed; }
+.refined-actions > .button-hint:focus-visible,
+.refined-actions > .button-give-up:focus-visible { outline: 2px solid var(--clubhouse); outline-offset: 2px; }
 .refined-give-up-panel {
   grid-column: 1 / -1; display: grid; gap: 6px; padding: 12px; text-align: center;
   background: var(--refined-tile, #e8ece1); border-radius: 12px;
@@ -138,6 +142,32 @@
 .active-leaderboard-disclosure[open] .active-leaderboard-chevron { transform: rotate(225deg); }
 .active-leaderboard-disclosure > .daily-nine-leaderboard {
   margin-top: 16px; border: 1px solid var(--line-soft); border-radius: 12px;
+}
+
+/* Overall game performance stays below the active/resolved card. The native
+   leaderboard disclosure spans the footer so its open panel uses full width. */
+.refined-game-footer {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start;
+  min-width: 0; padding-top: 5px; border-top: 1px solid var(--line-soft);
+}
+.refined-game-total {
+  grid-column: 1; grid-row: 1; z-index: 1; min-height: 44px;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px;
+  color: var(--ink-soft); font-size: 13px;
+}
+.refined-game-total strong {
+  color: var(--clubhouse-deep); font: 700 22px/1.2 var(--display-font);
+  font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+}
+.refined-game-footer > .active-leaderboard-disclosure { grid-column: 1 / -1; grid-row: 1; min-width: 0; }
+.refined-game-footer > .active-leaderboard-disclosure > summary {
+  margin-left: 50%; justify-content: flex-end; border-radius: 4px;
+  padding-inline: 8px 0; border-left: 1px solid var(--line-soft);
+}
+@media (max-width: 365px) {
+  .refined-game-total { font-size: 12px; gap: 3px 5px; }
+  .refined-game-total strong { font-size: 20px; }
+  .refined-game-footer > .active-leaderboard-disclosure > summary { font-size: 12px; }
 }
 
 /* Carry the exact active-game tile vocabulary into the resolved at-bat. */

@@ -1,6 +1,10 @@
 # Initial Baseball — Current Work
 
-## December 19 — compact actions and banner help
+## December 19 — Option B final gameplay status and footer
+
+- #801 fully deployed, main CI 50539712196 SUCCESS; owner confirmed live. Final Option B status row, existing exact-at-bat AVG, colored actions, total points + Leaderboard footer. Keep raw points, comparisons, eligibility and rules intact. Exact-head review/CI/Preview and verify main/live. Manual private Custom then public publishing, leagues, email-only free notifications before leagues (revised direction #478); internal dataset enrichment and separate H2H/native investigation. No activation authorization; #781 pending.
+
+## December 19 — compact actions and banner help (historical)
 
 - #800 production verified, main CI 50533979523 SUCCESS. Owner approved status/action/help rearrangement and six compact color-coded resolved outcome badges. Preserve confirmation, keyboard/tutorial, narrow layout, signed gameplay and scoring. Final-head independent review/CI/Preview and live verification. Private Custom next; no activation authorization. #781 pending.
 
