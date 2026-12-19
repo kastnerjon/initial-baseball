@@ -1,6 +1,11 @@
 # Initial Baseball — Start Here
 
-## December 18 ET — approved footer and stats polish (ACTIVE)
+## December 19 ET — fixed hint card (ACTIVE)
+
+- #797 live and verified: main `f698a0362e848a99c3390c32d27df6adf537a664`, CI 50445686574 SUCCESS, Vercel production `dpl_A6VnBkN8xJkTzc8zRQJ9rRPMzCf1` READY and public alias matched; auto-assignment restored. Normal reset removed, active Leaderboard restyled, earned stats tiled.
+- Owner approved only smaller centered initials inside existing clue panel, four persistent boxed categories and generic masked placeholders, remove redundant hint counter. Preserve all other live UI, actual signed reveal order, hints/guesses/persistence/identity, legacy and terminal views. No actual unrevealed value in rendered markup; reserve ordinary clue dimensions with natural growth for long values/zoom. Run focused and native browser tests, exact-head independent review/CI/Preview, merge and verify main, production alias and read-only responsive layout. #781 pending; no Custom activation approval.
+
+## December 18 ET — approved footer and stats polish (historical)
 
 - #796 reconciled the rejected #795 layout back to #794, exact source except checkpoint docs, independently reviewed at `cae15e9c08ab9c6ddf6ecbfb6dbdc875711f8570`, CI 50443219325 passed and Preview ready; main `a831b686778579671227b328014d52f364b45e6a`. Production remains on the #794 rollback alias until matching production build and ordinary auto-assignment are verified.
 - Owner approved only three changes: remove ordinary active/completed reset UI while retaining actual restore failure recovery, match active Leaderboard to the numbered tracker, and render earned Stats in compact wrapping label/value tiles without dropping or changing frozen stats. Preserve initials/clue geometry, hint/scoring/status/help actions and all identity/network/persistence contracts. Candidate requires independent exact-head review, CI and Preview, merge and main CI/production/alias verification. No production synthetic gameplay. #781 pending; Private Custom activation remains unapproved.

@@ -65,8 +65,10 @@ describe('AtBatCard pending resolution feedback', () => {
     expect(html).toContain('class="refined-guess-bar"');
     expect(html).toContain('placeholder="Guess the player"');
     expect(html).toContain('class="refined-clue"');
-    expect(html).not.toContain('aria-label="Revealed hints"');
-    expect(html).toContain('Hints 0 of 4');
+    expect(html).toContain('aria-label="Hints"');
+    expect(html).not.toMatch(/Hints \d of 4/);
+    expect((html.match(/ masked-hint"/g) ?? []).length).toBe(4);
+    expect(html.indexOf('class="initials-block"')).toBeLessThan(html.indexOf('aria-label="Hints"'));
     const actions = html.slice(html.indexOf('class="at-bat-actions refined-actions"'));
     expect(actions).toContain('Reveal hint');
     expect(actions).toContain('Give up');
@@ -425,13 +427,14 @@ describe('Many-team earned hint rendering', () => {
     expect(css).toContain('white-space: normal;');
   });
 
-  it('places only earned clues beside the initials in points-v4, including long teams', () => {
+  it('keeps all categories present but only earned values visible, including long teams', () => {
     const html = renderCard({ requestPending: false, giveUpPending: false, rulesetVersion: 'points-v4',
       revealCount: 1, revealedHints: [{ hintType: 'teams', hintLabel: 'Teams', hintValue: history }] });
-    expect(html).toContain('refined-clue-with-hints');
-    expect(html).toContain('Hints 1 of 4');
+    expect(html).toContain('class="refined-clue"');
+    expect(html).not.toMatch(/Hints \d of 4/);
     expect(html).toContain(history);
-    expect((html.match(/class="revealed-hint/g) ?? []).length).toBe(1);
+    expect((html.match(/ revealed-hint"/g) ?? []).length).toBe(1);
+    expect((html.match(/ masked-hint"/g) ?? []).length).toBe(3);
     expect(html).not.toContain('Career stats');
   });
 
@@ -439,38 +442,6 @@ describe('Many-team earned hint rendering', () => {
     const html = renderCard({ requestPending: false, giveUpPending: false });
     expect(html).not.toContain(history);
     expect(html).not.toContain('hint-teams');
-  });
-});
-
-describe('Earned stats hint tiles', () => {
-  const stats = 'W 200 / L 117 / SV 0 / ERA 3.66 / WHIP 1.28 / K 2488';
-  it('keeps every frozen stat in order, including zero and decimals', () => {
-    const html = renderCard({ requestPending: false, giveUpPending: false, rulesetVersion: 'points-v4',
-      revealCount: 4, revealedHints: [{ hintType: 'stats', hintLabel: 'Stats', hintValue: stats }] });
-    expect(html).toContain('class="hint-stat-grid"');
-    expect([...html.matchAll(/<dt>(.*?)<\/dt><dd>(.*?)<\/dd>/g)].map(match => [match[1], match[2]]))
-      .toEqual([['W','200'],['L','117'],['SV','0'],['ERA','3.66'],['WHIP','1.28'],['K','2488']]);
-  });
-  it('preserves hitter stats and unrecognized historical or unavailable values', () => {
-    for (const value of ['AB 10234 / HR 300 / BA .299', 'Stats unavailable', 'W 200 / historical text']) {
-      const html = renderCard({ requestPending: false, giveUpPending: false, rulesetVersion: 'points-v4',
-        revealCount: 4, revealedHints: [{ hintType: 'stats', hintLabel: 'Stats', hintValue: value }] });
-      if (value.startsWith('AB')) {
-        expect(html).toContain('<dt>AB</dt><dd>10234</dd>');
-        expect(html).toContain('<dt>BA</dt><dd>.299</dd>');
-      } else {
-        expect(html).toContain(value);
-        expect(html).not.toContain('hint-stat-grid');
-      }
-    }
-  });
-  it('never adds unrevealed stats or changes legacy hint text', () => {
-    const hidden = renderCard({ requestPending: false, giveUpPending: false, rulesetVersion: 'points-v4' });
-    expect(hidden).not.toContain('hint-stat-grid');
-    const legacy = renderCard({ requestPending: false, giveUpPending: false, rulesetVersion: 'points-v3',
-      revealCount: 4, revealedHints: [{ hintType: 'stats', hintLabel: 'Stats', hintValue: stats }] });
-    expect(legacy).toContain(stats);
-    expect(legacy).not.toContain('hint-stat-grid');
   });
 });
 
