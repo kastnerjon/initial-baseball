@@ -152,7 +152,8 @@ for (const action of ['guess', 'giveup']) {
     await delay(200);
     assert.equal(calls.length, n);
   }
-  assert.equal(button('All Hints Revealed').disabled, true);
+  assert.equal(button('Reveal hint').disabled, true);
+  assert.equal(button('Reveal hint').getAttribute('aria-label'), 'All Hints Revealed');
   if (action === 'guess') {
     const input = w.document.querySelector('input');
     Object.getOwnPropertyDescriptor(

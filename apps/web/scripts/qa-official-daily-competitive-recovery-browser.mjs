@@ -148,12 +148,12 @@ try {
   releaseFirstScorecard();
   await page.getByRole('button',{name:'Give Up'}).waitFor({timeout:20000});
   assert.equal(await help.isVisible(), false, 'opening the scorecard must preserve help dismissal');
-  const initial=await page.locator('.your-nine-refined .at-bat-progress-step[aria-current="step"]').getAttribute('aria-label');
+  const initial=await page.locator('.your-nine-at-bat').textContent();
   const firstLock=await page.evaluate(()=>navigator.locks.query());
   assert.equal(firstLock.held.length,1,'initial gameplay must hold native exclusive Web Lock');
   assert.equal(firstLock.held[0].name,'official-daily-competitive:'+ID,'initial lock must be edition-scoped');
   assert.equal(firstLock.held[0].mode,'exclusive','initial lock must be exclusive');
-  assert.equal(initial,'At-bat 1: current');
+  assert.equal(initial,'At bat 1 of 9');
   await page.getByRole('button',{name:'Give Up'}).click();
 
   if(await page.getByRole('button',{name:/Confirm|Yes|Give Up/i}).count()>1) {
@@ -180,7 +180,7 @@ try {
   },null,{timeout:10000});
 
   await page.getByRole('button',{name:'Reload scorecard'}).click();
-  await page.locator('.at-bat-progress-step[aria-current="step"][aria-label="At-bat 2: current"]').waitFor({timeout:25000});
+  await page.getByText('At bat 2 of 9',{exact:true}).waitFor({timeout:25000});
   assert.equal(await help.isVisible(), false, 'reloading the scorecard must preserve help dismissal');
   await page.getByRole('button', { name: 'How to play' }).click();
   await help.waitFor({ state: 'visible' });

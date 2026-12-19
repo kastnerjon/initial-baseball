@@ -151,8 +151,7 @@ try {
 
       // Real signed Daily hint consumption and browser persistence, no hosted DB.
       const beforeInitials = await page.locator('.initials-value').textContent();
-      const beforeAtBat = await page.locator('.at-bat-progress-step[aria-current="step"]')
-        .getAttribute('aria-label');
+      const beforeAtBat = await page.locator('.your-nine-at-bat').textContent();
       assert.ok(beforeAtBat, 'The initial Daily at-bat must be identifiable');
       await assertHintDepth(page, 0);
       assert.equal(await page.locator('.refined-clue .masked-hint').count(), 4, 'Four masked categories from the start');
@@ -170,9 +169,12 @@ try {
       const geometry = await page.evaluate(() => {
         const actions=document.querySelector('.refined-actions').getBoundingClientRect();
         const tracker=document.querySelector('.your-nine-refined .your-nine-header').getBoundingClientRect();
-        return {pageFits:document.documentElement.scrollWidth<=innerWidth+1,gap:tracker.top-actions.bottom};
+        const clue=document.querySelector('.refined-clue').getBoundingClientRect();
+        const guess=document.querySelector('.refined-guess-bar').getBoundingClientRect();
+        return {pageFits:document.documentElement.scrollWidth<=innerWidth+1,ordered:tracker.bottom<=clue.top&&clue.bottom<=guess.top&&guess.bottom<=actions.top};
       });
-      assert.ok(geometry.pageFits&&geometry.gap>=0&&geometry.gap<=32,'compact gap above collapsed progress disclosure');
+      assert.ok(geometry.pageFits&&geometry.ordered,'scorecard, clues, guess, secondary controls in approved order');
+      assert.equal(await page.locator('.at-bat-progress-circle').count(),0,'no nine-circle strip during play');
       await page.getByRole('button', { name: 'Reveal hint', exact: true }).click();
       await assertHintDepth(page, 1);
       assert.equal(await page.locator('.refined-clue .hint-slot').count(), 4, 'Reveal retains four categories');
@@ -182,10 +184,13 @@ try {
       await scorecard.click();
       assert.equal(await scorecard.getAttribute('aria-expanded'),'true');
       await page.locator('.your-nine-refined .your-nine-body').waitFor();
-      assert.deepEqual(await page.locator('.refined-clue').boundingBox(),clueBefore,'expansion must not reposition clues');
+      const clueExpanded = await page.locator('.refined-clue').boundingBox();
+      assert.equal(clueExpanded.height,clueBefore.height,'expansion preserves clue size');
+      assert.ok(clueExpanded.y>clueBefore.y,'scorecard opens above clues in normal flow');
       await scorecard.focus();
       await page.keyboard.press('Enter');
       assert.equal(await scorecard.getAttribute('aria-expanded'),'false');
+      assert.deepEqual(await page.locator('.refined-clue').boundingBox(),clueBefore,'collapse restores clue geometry');
       const beforeHint = await page.locator('.revealed-hint .hint-value').first().textContent();
       assert.ok(beforeHint && beforeHint.trim(), 'First authorized hint should render');
       // Choose a guaranteed different player using only publicly shown initials
@@ -257,8 +262,7 @@ try {
         'The post-reload signed Daily hint recovery POST must succeed');
       assert.ok(await page.locator('.initials-value').textContent() === beforeInitials,
         'Reload must not change the active player');
-      assert.equal(await page.locator('.at-bat-progress-step[aria-current="step"]')
-        .getAttribute('aria-label'), beforeAtBat,
+      assert.equal(await page.locator('.your-nine-at-bat').textContent(), beforeAtBat,
       'Reload must not change the active at-bat');
       assert.ok(await page.locator('.revealed-hint .hint-value').first().textContent() === beforeHint,
         'Reload must preserve the exact authorized hint without exposing it in logs');
@@ -345,9 +349,9 @@ try {
         }
       }
       await page.getByRole('button', { name: 'Next At Bat', exact: true }).click();
-      await page.locator('.at-bat-progress-step[aria-current="step"][aria-label="At-bat 2: current"]')
+      await page.getByText('At bat 2 of 9', {exact:true})
         .waitFor({ timeout: 15_000 });
-      assert.equal(await page.locator('[aria-label="At-bat 1: completed"]').count(), 1,
+      assert.equal(await page.locator('.your-nine-row-toggle').filter({has:page.locator('.your-nine-ab',{hasText:/^01$/})}).count(), 1,
         'Completed first at-bat must be retained');
       await assertHintDepth(page, 0);
       await page.getByRole('img', { name: '0 of 3 strikes', exact: true }).waitFor();
@@ -376,10 +380,9 @@ try {
       await page.reload({ waitUntil: 'domcontentloaded' });
       await assertTutorialSeen(page);
       await assertHintDepth(page, 0);
-      assert.equal(await page.locator('.at-bat-progress-step[aria-current="step"]')
-        .getAttribute('aria-label'), 'At-bat 2: current',
+      assert.equal(await page.locator('.your-nine-at-bat').textContent(), 'At bat 2 of 9',
       'Reload must preserve advancement to the exact next at-bat');
-      assert.equal(await page.locator('[aria-label="At-bat 1: completed"]').count(), 1,
+      assert.equal(await page.locator('.your-nine-row-toggle').filter({has:page.locator('.your-nine-ab',{hasText:/^01$/})}).count(), 1,
         'Reload must preserve the earlier terminal result');
       assert.equal(await page.locator('.revealed-hint').count(), 0,
         'Reload must not expose prior at-bat hints on the next player');
@@ -388,9 +391,7 @@ try {
       // give-up/resolve transitions. The browser may display revealed answers,
       // but this runner never reads or logs them, or any signed credentials.
       for (let atBat = 2; atBat <= 9; atBat++) {
-        await page.locator(
-          `.at-bat-progress-step[aria-current="step"][aria-label="At-bat ${atBat}: current"]`,
-        ).waitFor({ timeout: 15_000 });
+        await page.getByText(`At bat ${atBat} of 9`, {exact:true}).waitFor({ timeout: 15_000 });
         await assertHintDepth(page, 0);
         if (atBat === 2) {
           const maskedHeight = (await page.locator('.refined-clue').boundingBox()).height;
@@ -437,11 +438,146 @@ try {
           name: atBat === 9 ? 'View Results' : 'Next At Bat', exact: true,
         }).click();
         if (atBat < 9) {
-          await page.locator(
-            `.at-bat-progress-step[aria-current="step"][aria-label="At-bat ${atBat + 1}: current"]`,
-          ).waitFor({ timeout: 15_000 });
+          await page.getByText(`At bat ${atBat + 1} of 9`, {exact:true}).waitFor({ timeout: 15_000 });
           assert.equal(await page.locator(
-            `[aria-label="At-bat ${atBat}: completed"]`).count(), 1,
+            '.your-nine-row-toggle').filter({has:page.locator('.your-nine-ab',{hasText:new RegExp('^'+String(atBat).padStart(2,'0')+'
+          'The resolved at-bat must not be lost when advancing');
+        }
+      }
+      await page.locator('.complete-card-daily h2').waitFor({ timeout: 15_000 });
+      assert.equal(await page.getByText('Game recovery', { exact: true }).count(), 0, 'No completed-game reset');
+      await page.getByRole('region', { name: 'Your Nine at-bat results' }).waitFor();
+      await page.getByText('9 of 9 completed', { exact: true }).waitFor();
+      assert.equal(await page.locator('.your-nine-row').count(), 9,
+        'A finished Daily must display every resolved at-bat row');
+      const finishedPoints = await page.locator('.your-nine-total strong').textContent();
+      assert.ok(finishedPoints && finishedPoints.includes('PTS'),
+        'The finished Daily must display a points total');
+      // Final local persistence is independent of any hosted scoring backend.
+      // Never print stored game state: it may contain signed checkpoints.
+      await page.waitForFunction(() => {
+        for (let i = 0; i < localStorage.length; i++) {
+          const key = localStorage.key(i);
+          if (!key?.startsWith('initial-baseball:daily:')) continue;
+          try {
+            const saved = JSON.parse(localStorage.getItem(key) ?? '');
+            if (saved?.currentPitchIndex === 9
+              && saved?.gameState?.completedAtBats?.length === 9
+              && saved?.gameState?.status === 'completed') return true;
+          } catch { /* Ignore unrelated or corrupted local keys. */ }
+        }
+        return false;
+      }, null, { timeout: 10_000 });
+      await page.reload({ waitUntil: 'domcontentloaded' });
+      await assertTutorialSeen(page);
+      await page.locator('.complete-card-daily h2').waitFor({ timeout: 15_000 });
+      await page.getByRole('region', { name: 'Your Nine at-bat results' }).waitFor();
+      await page.getByText('9 of 9 completed', { exact: true }).waitFor();
+      assert.equal(await page.locator('.your-nine-row').count(), 9,
+        'Reload must retain all nine resolved at-bat rows');
+      assert.equal(await page.locator('.your-nine-total strong').textContent(),
+        finishedPoints, 'Reload must preserve the exact completed points total');
+      assert.equal(await page.locator('.your-nine-refined .your-nine-at-bat').count(),
+        0, 'Completed Daily must not reopen an unfinished at-bat after reload');
+
+      // A separate, empty browser context verifies a real correct answer using
+      // ONLY a prior server-authorized terminal reveal (never hidden source data).
+      assert.ok(authorizedTerminalPlayer, 'Signed K must contain a public terminal player');
+      const correctContext = await browser.newContext({ viewport, serviceWorkers: 'block' });
+      correctContext.setDefaultTimeout(10_000);
+      correctContext.setDefaultNavigationTimeout(20_000);
+      try {
+        await correctContext.route('**/*', route => {
+          const url = new URL(route.request().url());
+          return url.origin === base ? route.continue() : route.abort();
+        });
+        const correctPage = await correctContext.newPage();
+        let jsErrors = 0;
+        correctPage.on('pageerror', () => { jsErrors++; });
+        assert.equal((await correctPage.goto(base + '/', { waitUntil: 'domcontentloaded' }))?.status(),
+          200, 'Independent Daily session must load');
+        await correctPage.getByRole('button', { name: 'Got it', exact: true }).click();
+        await assertHintDepth(correctPage, 0);
+        assert.ok((await correctPage.locator('.initials-value').textContent()) === beforeInitials,
+          'Second isolated session must begin on the same immutable player');
+        const freshSearch = correctPage.waitForResponse(response =>
+          new URL(response.url()).pathname === '/api/players/search'
+            && response.request().method() === 'GET', { timeout: 15_000 });
+        await correctPage.getByLabel('Guess the player', { exact: true })
+          .fill(authorizedTerminalPlayer.displayName);
+        const candidateResponse = await freshSearch;
+        assert.equal(candidateResponse.status(), 200, 'Public canonical search must succeed');
+        const candidates = (await candidateResponse.json())?.results;
+        const index = Array.isArray(candidates) ? candidates.slice(0, 5)
+          .findIndex(x => x?.playerId === authorizedTerminalPlayer.playerId) : -1;
+        assert.ok(index >= 0, 'The already-revealed public player must appear in search');
+        await correctPage.getByRole('list', { name: 'Matching players', exact: true })
+          .getByRole('button').nth(index).click();
+        const signedCorrect = correctPage.waitForResponse(response =>
+          new URL(response.url()).pathname === '/api/daily/resolve'
+            && response.request().method() === 'POST', { timeout: 15_000 });
+        await correctPage.getByRole('button', { name: 'Submit Guess', exact: true }).click();
+        const correctResponse = await signedCorrect;
+        assert.equal(correctResponse.status(), 200, 'Real signed correct guess must succeed');
+        const correct = await correctResponse.json();
+        assert.equal(correct?.result?.kind, 'correct', 'Correct guess must resolve correctly');
+        assert.equal(correct?.result?.outcome, 'HR', 'Zero hints must yield a home run');
+        assert.ok(correct?.reveal?.playerId === authorizedTerminalPlayer.playerId,
+          'Signed correct result must match the previously authorized terminal player');
+        await correctPage.getByRole('button', { name: 'Next At Bat', exact: true }).click();
+        await correctPage.getByText('At bat 2 of 9', {exact:true})
+          .waitFor({ timeout: 15_000 });
+        await correctPage.getByRole('img', { name: '0 of 3 strikes', exact: true }).waitFor();
+        await correctPage.waitForFunction(() => {
+          for (let i = 0; i < localStorage.length; i++) {
+            const key = localStorage.key(i);
+            if (!key?.startsWith('initial-baseball:daily:')) continue;
+            try {
+              const saved = JSON.parse(localStorage.getItem(key) ?? '');
+              if (saved?.currentPitchIndex === 1 && saved?.gameState?.completedAtBats?.length === 1
+                && saved.gameState.completedAtBats[0]?.resolution === 'correct'
+                && saved.gameState.completedAtBats[0]?.wrongGuesses === 0
+                && saved.gameState.completedAtBats[0]?.outcome === 'HR') return true;
+            } catch { /* No secret logging. */ }
+          }
+          return false;
+        }, null, { timeout: 10_000 });
+        assert.equal(jsErrors, 0, 'Fresh correct-guess context must remain error-free');
+      } finally { await correctContext.close(); }
+
+      // Both identity flags remain OFF, including when a later source PR adds
+      // GET/POST routes. No signed browser cookie or private DB is available.
+      const challenge = 'custom-lineup-v2-123e4567-e89b-42d3-a456-426614174000';
+      const displayUrl = base + '/api/custom-lineup/challenges/' + challenge
+        + '/completion/display';
+      const hiddenGet = await context.request.get(displayUrl, { timeout: 15_000 });
+      assert.equal(hiddenGet.status(), 404, 'Completion display GET must remain default-OFF');
+      const hiddenPost = await context.request.post(displayUrl, {
+        data: { mode: 'named', displayName: 'QA Guest' },
+        headers: { origin: base }, timeout: 15_000,
+      });
+      assert.equal(hiddenPost.status(), 404, 'Completion display POST must remain default-OFF');
+
+      for (const path of ['/create', '/account']) {
+        const response = await context.request.get(base + path, { timeout: 15_000 });
+        assert.equal(response.status(), 404, path + ' must remain default-OFF');
+      }
+      const classic = await context.request.get(base + '/classic', { maxRedirects: 0, timeout: 15_000 });
+      assert.ok([307, 308].includes(classic.status()),
+        'Disabled Classic must redirect rather than become another game');
+      assert.equal(new URL(classic.headers().location, base).pathname, '/');
+      assert.deepEqual(pageErrors, [], 'No uncaught JavaScript errors during navigation');
+    } finally {
+      await context.close();
+    }
+  }
+  console.log('PASS default-OFF native Chromium: Daily real three-strike K plus fresh-context correct HR, nine completed at-bats, default-OFF routes, mobile/desktop viewports');
+  console.log('Hosted Supabase, scoring, OAuth and physical-device acceptance are NOT established.');
+} finally {
+  await browser?.close();
+  stop(child);
+}
+)})}).count(), 1,
           'The resolved at-bat must not be lost when advancing');
         }
       }
@@ -526,7 +662,7 @@ try {
         assert.ok(correct?.reveal?.playerId === authorizedTerminalPlayer.playerId,
           'Signed correct result must match the previously authorized terminal player');
         await correctPage.getByRole('button', { name: 'Next At Bat', exact: true }).click();
-        await correctPage.locator('.at-bat-progress-step[aria-current="step"][aria-label="At-bat 2: current"]')
+        await correctPage.getByText('At bat 2 of 9', {exact:true})
           .waitFor({ timeout: 15_000 });
         await correctPage.getByRole('img', { name: '0 of 3 strikes', exact: true }).waitFor();
         await correctPage.waitForFunction(() => {

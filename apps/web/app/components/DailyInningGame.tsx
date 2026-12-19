@@ -243,23 +243,8 @@ export function DailyInningGame({
   const progress = gameState.rulesetVersion === POINTS_V4_DAILY_RULESET_VERSION
     ? <AtBatProgressTracker currentAtBat={activePitch.pitchNumber} completedAtBats={displayedCompletedAtBats.map(atBat => atBat.pitchNumber)} />
     : null;
-  return withHeader(
-    <div className={performanceLayout ? "game-shell game-shell-refined" : "game-shell"}>
-      {!performanceLayout && !header && headerProgressTarget === undefined && progress}
-      {!performanceLayout && renderDailyHeaderProgress(progress, headerProgressTarget)}
-      {performanceLayout ? null : inningScoreboard === null ? (
-        <DailyScorebug
-          currentAtBat={activePitch.pitchNumber}
-          totalAtBats={puzzle.pitches.length}
-          rulesetVersion={gameState.rulesetVersion}
-          summary={pendingAdvance?.score ?? gameState.score}
-          points={displayedPoints}
-          bases={pendingAdvance?.inning.bases ?? gameState.inning.bases}
-        />
-      ) : (
-        <InningScoreboard {...inningScoreboard} />
-      )}
-      <AtBatCard
+  const atBatCard = (
+    <AtBatCard key="at-bat"
         atBat={activePitch}
         rulesetVersion={gameState.rulesetVersion}
         state={atBatState}
@@ -292,8 +277,9 @@ export function DailyInningGame({
         onGiveUp={() => { void handleGiveUp(); }}
         onNextPitch={handleNextPitch}
       />
-      {performanceLayout || gameState.completedPitchLines.length > 0 ? (
-        <PitchResultList
+  );
+  const scorecard = performanceLayout || gameState.completedPitchLines.length > 0 ? (
+        <PitchResultList key="scorecard"
           practiceOnly={editionPractice}
           answers={scorecardAnswers}
           {...(performanceLayout ? {
@@ -315,7 +301,24 @@ export function DailyInningGame({
           emptyLabel="No completed at-bats yet."
           compact
         />
-      ) : null}
+      ) : null;
+  return withHeader(
+    <div className={performanceLayout ? "game-shell game-shell-refined" : "game-shell"}>
+      {!performanceLayout && !header && headerProgressTarget === undefined && progress}
+      {!performanceLayout && renderDailyHeaderProgress(progress, headerProgressTarget)}
+      {performanceLayout ? null : inningScoreboard === null ? (
+        <DailyScorebug
+          currentAtBat={activePitch.pitchNumber}
+          totalAtBats={puzzle.pitches.length}
+          rulesetVersion={gameState.rulesetVersion}
+          summary={pendingAdvance?.score ?? gameState.score}
+          points={displayedPoints}
+          bases={pendingAdvance?.inning.bases ?? gameState.inning.bases}
+        />
+      ) : (
+        <InningScoreboard {...inningScoreboard} />
+      )}
+      {performanceLayout && pendingAdvance === null ? [scorecard, atBatCard] : [atBatCard, scorecard]}
       {(competitive || primaryLeaderboard) && <ActiveDailyNineLeaderboard key={puzzle.id} puzzle={puzzle} officialEdition={competitive} />}
     </div>,
     performanceLayout ? null : progress,

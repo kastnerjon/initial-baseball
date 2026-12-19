@@ -1,6 +1,11 @@
 # Initial Baseball — Start Here
 
-## December 19 ET — fixed hint card (ACTIVE)
+## December 19 ET — unified hint tiles / Option A (ACTIVE)
+
+- #798 live: main `19a30617adb68fa8680d048fad05b85029a046da`, CI 50505611415 SUCCESS, production `dpl_GiYckRmEsYHP3nd2MymhuwegkBWS` READY and alias matched. Exact-head PR CI 50504576829 and independent review passed.
+- Owner approved Option A: compact top at-bat disclosure and points, centered serif initials, three equal soft tiles and full-width Stats, reserved generic placeholders, guess/Submit above secondary strikes/hint/Give up, quiet Leaderboard. Existing expanded scorecard, terminal/complete results, navigation, help and all signed game contracts preserved. No synthetic production gameplay; exact-head CI/Preview/review then verify main and live alias/layout. #781 pending; no Custom activation.
+
+## December 19 ET — fixed hint card (historical)
 
 - #797 live and verified: main `f698a0362e848a99c3390c32d27df6adf537a664`, CI 50445686574 SUCCESS, Vercel production `dpl_A6VnBkN8xJkTzc8zRQJ9rRPMzCf1` READY and public alias matched; auto-assignment restored. Normal reset removed, active Leaderboard restyled, earned stats tiled.
 - Owner approved only smaller centered initials inside existing clue panel, four persistent boxed categories and generic masked placeholders, remove redundant hint counter. Preserve all other live UI, actual signed reveal order, hints/guesses/persistence/identity, legacy and terminal views. No actual unrevealed value in rendered markup; reserve ordinary clue dimensions with natural growth for long values/zoom. Run focused and native browser tests, exact-head independent review/CI/Preview, merge and verify main, production alias and read-only responsive layout. #781 pending; no Custom activation approval.
