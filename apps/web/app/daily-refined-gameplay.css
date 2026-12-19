@@ -22,7 +22,8 @@
 .player-navigation-dropdown .player-navigation-brand { font-size: 24px; }
 .player-navigation-dropdown > a:not(.player-navigation-brand) { white-space: normal; overflow-wrap: normal; }
 .game-shell-refined { gap: clamp(10px, 2vh, 18px); }
-.at-bat-card.at-bat-card-refined {
+.at-bat-card.at-bat-card-refined,
+.at-bat-card.at-bat-card-resolved-tiles {
   padding: 0; border: 0; border-radius: 0; background: transparent;
   gap: 12px;
 }
@@ -37,7 +38,7 @@
 .refined-clue .hint-slot {
   display: grid; grid-template-columns: minmax(0, 1fr); align-content: start;
   justify-items: center; gap: 8px; padding: 12px 6px;
-  min-width: 0; min-height: 82px; background: #e8ece1; border-radius: 12px;
+  min-width: 0; min-height: 82px; background: var(--refined-tile, #e8ece1); border-radius: 12px;
 }
 .refined-clue .hint-slot-stats { grid-column: 1 / -1; padding: 12px; }
 .refined-clue .hint-label { color: #52645a; font-size: 12px; font-weight: 500; text-align: center; overflow-wrap: anywhere; }
@@ -128,3 +129,68 @@
 .active-leaderboard-disclosure > .daily-nine-leaderboard {
   margin-top: 16px; border: 1px solid var(--line-soft); border-radius: 12px;
 }
+
+/* Carry the exact active-game tile vocabulary into the resolved at-bat. */
+.game-shell-refined { --refined-tile: #e8ece1; }
+.at-bat-card-resolved-tiles .refined-reveal-outcome {
+  margin: 0; color: var(--clubhouse); font-size: 14px; font-weight: 600;
+  text-align: center;
+}
+.at-bat-card-resolved-tiles .refined-reveal-outcome-strikeout { color: var(--score-red); }
+.at-bat-card-resolved-tiles .player-reveal-card { gap: 12px; min-width: 0; }
+.at-bat-card-resolved-tiles .player-reveal-heading { text-align: center; gap: 6px; }
+.at-bat-card-resolved-tiles .player-reveal-name {
+  font-size: clamp(28px, 7.5vw, 42px); line-height: 1.15;
+}
+.at-bat-card-resolved-tiles .player-reveal-stat-lines { gap: 8px; }
+.refined-career-tile {
+  background: var(--refined-tile, #e8ece1); border-radius: 12px; padding: 12px;
+}
+.refined-career-tile h3 {
+  color: #52645a; font-size: 12px; font-weight: 500; text-align: center; margin: 0 0 10px;
+}
+.refined-career-grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px;
+  margin: 0; min-width: 0;
+}
+.refined-career-grid > div { min-width: 0; text-align: center; }
+.refined-career-grid > div:last-child:nth-child(3n + 1) { grid-column: 2; }
+.refined-career-grid dt { color: #52645a; font-size: 12px; font-weight: 500; }
+.refined-career-grid dt abbr { text-decoration: none; }
+.refined-career-grid dd {
+  margin: 3px 0 0; color: var(--clubhouse-deep); font-size: 16px; font-weight: 600;
+  font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+}
+.at-bat-card-resolved-tiles .at-bat-comparison-tiles { gap: 12px; }
+.at-bat-card-resolved-tiles .at-bat-summary-metrics .completed-comparison-tile {
+  min-height: 88px; gap: 6px; padding: 12px 5px; border: 0;
+  border-radius: 12px; background: var(--refined-tile, #e8ece1);
+}
+.at-bat-card-resolved-tiles .at-bat-summary-metrics .completed-comparison-label {
+  font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none;
+  overflow-wrap: anywhere;
+}
+.at-bat-card-resolved-tiles .at-bat-summary-metrics .completed-comparison-score,
+.at-bat-card-resolved-tiles .at-bat-summary-metrics .completed-comparison-value {
+  font-size: clamp(23px, 6vw, 34px); overflow-wrap: anywhere; max-width: 100%;
+}
+.at-bat-card-resolved-tiles .player-season-stats > summary,
+.at-bat-card-resolved-tiles .at-bat-distribution-disclosure > summary {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  list-style: none; padding: 8px 4px; color: var(--ink-soft);
+  font: 500 13px/1.4 var(--body-font); text-align: center; letter-spacing: 0;
+}
+.at-bat-card-resolved-tiles details > summary::-webkit-details-marker { display: none; }
+.at-bat-card-resolved-tiles .player-season-stats > summary::after,
+.at-bat-card-resolved-tiles .at-bat-distribution-disclosure > summary::after {
+  content: ''; flex: none; width: 7px; height: 7px; border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+}
+.at-bat-card-resolved-tiles .player-season-stats[open] > summary::after,
+.at-bat-card-resolved-tiles .at-bat-distribution-disclosure[open] > summary::after {
+  transform: rotate(225deg);
+}
+.at-bat-card-resolved-tiles details > summary:focus-visible {
+  outline: 2px solid var(--clubhouse); outline-offset: 2px;
+}
+.at-bat-card-resolved-tiles .button-next-at-bat { border-radius: 10px; min-height: 48px; }

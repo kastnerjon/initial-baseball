@@ -20,7 +20,6 @@ export function renderCard(input: {
   };
   nextActionLabel?: string;
   practiceOnly?: boolean;
-  cumulativePoints?: number;
   revealCount?: 0 | 1 | 2 | 3 | 4;
   reveal?: CanonicalRevealViewModel | null;
   wrongGuesses?: { playerId: string; displayName: string }[];
@@ -47,7 +46,6 @@ export function renderCard(input: {
       comparison={input.comparison ?? { status: 'idle' }}
       practiceOnly={input.practiceOnly ?? false}
       terminalAwardedPoints={input.submittedResult === undefined ? null : 0}
-      cumulativePoints={input.cumulativePoints ?? 0}
       {...(input.nextActionLabel === undefined ? {} : { nextActionLabel: input.nextActionLabel })}
       onQueryChange={() => undefined}
       onSelectPlayer={() => undefined}

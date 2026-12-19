@@ -1,6 +1,11 @@
 # Initial Baseball — Start Here
 
-## December 19 ET — unified hint tiles / Option A (ACTIVE)
+## December 19 ET — unified reveal page (ACTIVE)
+
+- #799 live: main `c4738313ea0ae8505c99504e7249cd739acf8f89`, CI 50511674763 SUCCESS, production `dpl_By3BB6WdNxUzTUyg7ditGbQ4pxUV` READY with matching public alias. Exact reviewed head 87c85b90 and CI 50510538043 passed; #799 checkpoint recorded. Owner supplied actual mobile reveal screenshot and approved matching Option A visual identity.
+- Scope: preserve same compact at-bat and score at top of resolved screen; visible outcome, centered player, full career stat tile grid (keep all configured fields including IP, batting/pitching), quiet native disclosures, matching peer comparison tiles and Next At Bat/View Results. Remove outer border and redundant strikes. Preserve signed resolution, authorized reveal, historical/complete views, practice eligibility, all stats/identity/score semantics. Focused and responsive native regression, independent final-head review/CI/Preview, merge and live verification. No production synthetic gameplay or Custom activation. #781 pending.
+
+## December 19 ET — unified hint tiles / Option A (historical)
 
 - #798 live: main `19a30617adb68fa8680d048fad05b85029a046da`, CI 50505611415 SUCCESS, production `dpl_GiYckRmEsYHP3nd2MymhuwegkBWS` READY and alias matched. Exact-head PR CI 50504576829 and independent review passed.
 - Owner approved Option A: compact top at-bat disclosure and points, centered serif initials, three equal soft tiles and full-width Stats, reserved generic placeholders, guess/Submit above secondary strikes/hint/Give up, quiet Leaderboard. Existing expanded scorecard, terminal/complete results, navigation, help and all signed game contracts preserved. No synthetic production gameplay; exact-head CI/Preview/review then verify main and live alias/layout. #781 pending; no Custom activation.

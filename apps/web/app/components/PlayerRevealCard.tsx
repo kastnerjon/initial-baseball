@@ -13,6 +13,7 @@ import {
 type PlayerRevealCardProps = {
   reveal: CanonicalRevealViewModel;
   columns?: RevealColumnOverrides;
+  refined?: boolean;
 };
 
 const EMPTY_VALUE = '—';
@@ -20,6 +21,7 @@ const EMPTY_VALUE = '—';
 export function PlayerRevealCard({
   reveal,
   columns,
+  refined = false,
 }: PlayerRevealCardProps): JSX.Element {
   const viewModel = normalizeCanonicalRevealViewModel(reveal);
   const role = formatRole(viewModel.playerType);
@@ -31,17 +33,40 @@ export function PlayerRevealCard({
   return (
     <section className="player-reveal-card" aria-label={`Player reveal: ${viewModel.displayName}`}>
       <div className="player-reveal-heading">
-        <span className="player-reveal-kicker">Player Reveal</span>
+        {!refined && <span className="player-reveal-kicker">Player Reveal</span>}
         <h2 className="player-reveal-name">{viewModel.displayName}</h2>
         <p className="player-reveal-meta">{meta}</p>
         <p className="player-reveal-teams">
           {teamsDisplay.length === 0 ? 'Teams unavailable' : teamsDisplay}
         </p>
       </div>
-      <CareerStatStrip reveal={viewModel} columnOverrides={columns} />
+      {refined ? <CareerStatTiles reveal={viewModel} columnOverrides={columns} />
+        : <CareerStatStrip reveal={viewModel} columnOverrides={columns} />}
       <SeasonStatsDisclosure key={viewModel.playerId} reveal={viewModel} columnOverrides={columns} />
     </section>
   );
+}
+
+/** Same authorized career fields and column ordering as the legacy strip.
+ * The season detail disclosure remains the full original table. */
+function CareerStatTiles({ reveal, columnOverrides }: {
+  reveal: CanonicalRevealViewModel;
+  columnOverrides: RevealColumnOverrides | undefined;
+}): JSX.Element {
+  return <div className="player-reveal-stat-lines">
+    {reveal.career.lines.map(line => {
+      const columns = getRevealColumns(line.kind, columnOverrides);
+      return <section key={line.kind} className="refined-career-tile" aria-label={`Career ${getStatLineLabel(line.kind).toLowerCase()} summary`}>
+        <h3>{reveal.career.lines.length > 1 ? `Career ${getStatLineLabel(line.kind).toLowerCase()}` : 'Career stats'}</h3>
+        <dl className="refined-career-grid">
+          {columns.map(column => <div key={column}>
+            <dt><abbr title={STAT_LABELS[column] ?? column}>{column}</abbr></dt>
+            <dd>{line.stats[column] ?? EMPTY_VALUE}</dd>
+          </div>)}
+        </dl>
+      </section>;
+    })}
+  </div>;
 }
 
 function CareerStatStrip({

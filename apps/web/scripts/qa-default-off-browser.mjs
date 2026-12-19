@@ -348,6 +348,32 @@ try {
           await page.getByRole('button', { name: 'Next At Bat', exact: true }).waitFor();
         }
       }
+      const revealCard = page.locator('.at-bat-card-resolved-tiles');
+      await revealCard.waitFor();
+      assert.equal(await page.locator('.your-nine-at-bat').textContent(), 'At bat 1 of 9');
+      assert.equal(await revealCard.locator('.pitch-meta').count(), 0, 'No duplicate score or strikes on reveal');
+      assert.equal(await revealCard.locator('.refined-reveal-outcome').textContent(), 'Strikeout');
+      const season = revealCard.locator('.player-season-stats');
+      await season.locator('summary').click();
+      assert.notEqual(await season.getAttribute('open'), null);
+      await season.locator('summary').focus();
+      await page.keyboard.press('Enter');
+      assert.equal(await season.getAttribute('open'), null);
+      const revealViewport = page.viewportSize();
+      for (const width of [320,390,430,768,1280]) {
+        await page.setViewportSize({width,height:700});
+        const fits = await page.evaluate(() => {
+          const card = document.querySelector('.at-bat-card-resolved-tiles');
+          const header = document.querySelector('.your-nine-refined .your-nine-header');
+          const stats = [...card.querySelectorAll('.refined-career-grid > div')];
+          return document.documentElement.scrollWidth <= innerWidth + 1
+            && header.getBoundingClientRect().bottom <= card.getBoundingClientRect().top + 1
+            && stats.length > 0 && stats.every(e=>e.scrollWidth<=e.clientWidth+1)
+            && getComputedStyle(card).borderTopWidth === '0px';
+        });
+        assert.ok(fits,'Resolved layout stays readable and borderless at '+width);
+      }
+      if (revealViewport) await page.setViewportSize(revealViewport);
       await page.getByRole('button', { name: 'Next At Bat', exact: true }).click();
       await page.getByText('At bat 2 of 9', {exact:true})
         .waitFor({ timeout: 15_000 });

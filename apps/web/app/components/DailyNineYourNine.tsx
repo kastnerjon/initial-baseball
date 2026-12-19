@@ -42,14 +42,12 @@ export function DailyNineYourNine(props: DailyNineYourNineProps): JSX.Element {
       <button
         type="button"
         className="your-nine-header"
-        aria-label={active ? `Scorecard, ${props.rows.length} of ${props.totalAtBats} completed${props.currentAtBatNumber == null ? "" : `, At bat ${props.currentAtBatNumber} of ${props.totalAtBats}`}, ${expanded ? "collapse" : "expand"}` : undefined}
+        aria-label={active ? `Scorecard, ${props.rows.length} of ${props.totalAtBats} completed, At bat ${current} of ${props.totalAtBats}, ${expanded ? "collapse" : "expand"}` : undefined}
         aria-expanded={expanded}
         aria-controls={bodyId}
         onClick={() => setExpanded(current => !current)}
       >
-        {active ? <span className="your-nine-at-bat">{props.currentAtBatNumber === null
-          ? `${props.rows.length} of ${props.totalAtBats} completed`
-          : `At bat ${current} of ${props.totalAtBats}`}</span> : <>
+        {active ? <span className="your-nine-at-bat">{`At bat ${current} of ${props.totalAtBats}`}</span> : <>
         <span className="your-nine-title-group">
           {props.puzzleNumber === undefined ? null : (
             <span className="your-nine-kicker">{`DAILY #${props.puzzleNumber}`}</span>
@@ -66,7 +64,7 @@ export function DailyNineYourNine(props: DailyNineYourNineProps): JSX.Element {
         <span className="your-nine-disclosure-icon" aria-hidden="true">{active ? (expanded ? "⌃" : "⌄") : (expanded ? "−" : "+")}</span>
       </button>
       </h2>
-      {active && props.currentAtBatNumber != null && <span className="your-nine-live-points" aria-live="polite" aria-atomic="true" aria-label={`Score: ${props.totalPoints.toLocaleString('en-US')}`}>{props.totalPoints.toLocaleString('en-US')} pts</span>}
+      {active && <span className="your-nine-live-points" aria-live="polite" aria-atomic="true" aria-label={`Score: ${props.totalPoints.toLocaleString('en-US')}`}>{props.totalPoints.toLocaleString('en-US')} pts</span>}
       <div id={bodyId} className="your-nine-body" hidden={!expanded}>
         {active && <div className="your-nine-expanded-summary">
           {props.puzzleNumber !== undefined && <span>{`DAILY #${props.puzzleNumber}`}</span>}

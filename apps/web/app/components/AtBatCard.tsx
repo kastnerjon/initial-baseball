@@ -30,7 +30,6 @@ type AtBatCardProps = {
   comparison: DailyNineAtBatComparisonState;
   practiceOnly?: boolean;
   terminalAwardedPoints: number | null;
-  cumulativePoints: number;
   nextActionLabel?: string;
   onQueryChange: (query: string) => void;
   onSelectPlayer: (result: PlayerSearchResult) => void;
@@ -50,7 +49,6 @@ export function AtBatCard({
   comparison,
   practiceOnly = false,
   terminalAwardedPoints,
-  cumulativePoints,
   nextActionLabel = 'Next At Bat',
   onQueryChange,
   onSelectPlayer,
@@ -98,11 +96,12 @@ export function AtBatCard({
     }
     return (
       <div className={isPointsV4 ? 'at-bat-card at-bat-card-resolved at-bat-card-resolved-tiles' : 'at-bat-card at-bat-card-resolved'}>
-        <div className="pitch-meta">
-          <span className="pitch-number" aria-live={isPointsV4 ? "polite" : undefined} aria-atomic={isPointsV4 ? "true" : undefined}>{isPointsV4 ? `Score: ${cumulativePoints.toLocaleString('en-US')}` : `At Bat ${atBat.pitchNumber}`}</span>
+        {!isPointsV4 && <div className="pitch-meta">
+          <span className="pitch-number">{`At Bat ${atBat.pitchNumber}`}</span>
           <CountIndicator label="Strikes" filledCount={state.strikeCount} total={3} />
-        </div>
-        {state.reveal === null ? null : <PlayerRevealCard reveal={state.reveal} />}
+        </div>}
+        {isPointsV4 && <p className={resolvedTerminalResult.outcome === 'K' ? 'refined-reveal-outcome refined-reveal-outcome-strikeout' : 'refined-reveal-outcome'} aria-live="polite">{formatRevealOutcome(resolvedTerminalResult.outcome)}</p>}
+        {state.reveal === null ? null : <PlayerRevealCard reveal={state.reveal} refined={isPointsV4} />}
         <div className="terminal-result-stack">
           {isPointsV4 ? null : (
             <ResultDisplay
@@ -212,6 +211,18 @@ export function AtBatCard({
 
   function handleSelect(result: PlayerSearchResult): void {
     onSelectPlayer(result);
+  }
+}
+
+function formatRevealOutcome(outcome: string): string {
+  switch (outcome) {
+    case 'HR': return 'Home run';
+    case '3B': return 'Triple';
+    case '2B': return 'Double';
+    case '1B': return 'Single';
+    case 'BB': return 'Walk';
+    case 'K': return 'Strikeout';
+    default: return outcome;
   }
 }
 

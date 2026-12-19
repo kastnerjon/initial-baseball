@@ -253,7 +253,7 @@ export function DailyInningGame({
     requestError={requestError}
     comparison={atBatComparisonState}
     practiceOnly={editionPractice}
-    terminalAwardedPoints={terminalAwardedPoints} cumulativePoints={displayedPoints.points}
+    terminalAwardedPoints={terminalAwardedPoints}
     nextActionLabel={terminalPending ? 'View Results' : 'Next At Bat'}
     onQueryChange={(query) => {
       setAtBatState(currentState => ({
@@ -318,7 +318,7 @@ export function DailyInningGame({
       ) : (
         <InningScoreboard {...inningScoreboard} />
       )}
-      {performanceLayout && pendingAdvance === null ? [scorecard, atBatCard] : [atBatCard, scorecard]}
+      {performanceLayout ? [scorecard, atBatCard] : [atBatCard, scorecard]}
       {(competitive || primaryLeaderboard) && <ActiveDailyNineLeaderboard key={puzzle.id} puzzle={puzzle} officialEdition={competitive} />}
     </div>,
     performanceLayout ? null : progress,
