@@ -118,10 +118,9 @@
   text-align: center; color: var(--ink-soft); font-size: 14px; font-weight: 500;
 }
 .active-leaderboard-disclosure > summary::-webkit-details-marker { display: none; }
-.active-leaderboard-disclosure > summary > span:first-child { grid-column: 2; }
 .active-leaderboard-disclosure > summary:focus-visible { outline: 2px solid var(--clubhouse); outline-offset: 4px; }
 .active-leaderboard-chevron {
-  grid-column: 3; justify-self: center; width: 7px; height: 7px;
+  flex: none; width: 7px; height: 7px;
   border: solid var(--clubhouse-deep); border-width: 0 1.5px 1.5px 0;
   transform: rotate(45deg) translate(-1px, -1px);
 }

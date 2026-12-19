@@ -77,7 +77,7 @@ async function assertHintDepth(page, depth) {
   await page.waitForFunction(n => document.querySelectorAll('.refined-clue .hint-slot').length === 4
     && document.querySelectorAll('.refined-clue .revealed-hint').length === n
     && document.querySelectorAll('.refined-clue .masked-hint').length === 4 - n, depth);
-  assert.equal(await page.locator('.refined-status .hint-progress').count(), 0);
+  assert.equal(await page.locator('.at-bat-card-refined .hint-progress').count(), 0);
 }
 
 // Preserve the tutorial contract without changing the gameplay assertions below.
@@ -395,6 +395,7 @@ try {
         await assertHintDepth(page, 0);
         if (atBat === 2) {
           const maskedHeight = (await page.locator('.refined-clue').boundingBox()).height;
+          const maskedTiles = await page.locator('.hint-slot').evaluateAll(tiles=>tiles.map(e=>e.getBoundingClientRect().height));
           for (let n = 1; n <= 4; n++) {
             await page.getByRole('button', { name: 'Reveal hint', exact: true }).click();
             await assertHintDepth(page, n);
@@ -404,6 +405,8 @@ try {
           assert.ok(await page.getByRole('button', {name:'All Hints Revealed',exact:true}).isDisabled());
           const revealedHeight = (await page.locator('.refined-clue').boundingBox()).height;
           assert.ok(Math.abs(revealedHeight - maskedHeight) <= 2, 'Ordinary hints must retain reserved clue height');
+          const earnedTiles = await page.locator('.hint-slot').evaluateAll(tiles=>tiles.map(e=>e.getBoundingClientRect().height));
+          assert.ok(earnedTiles.every((h,i)=>Math.abs(h-maskedTiles[i])<=2),'Each ordinary hint tile retains its reserved height');
           const statHint = page.locator('.revealed-hint').filter({ has: page.locator('.hint-label', { hasText: /^Stats$/ }) });
           assert.equal(await statHint.count(), 1, 'Fourth earned clue is Stats');
           assert.ok(await statHint.locator('.hint-stat-tile').count() > 0
@@ -478,7 +481,7 @@ try {
         'Reload must retain all nine resolved at-bat rows');
       assert.equal(await page.locator('.your-nine-total strong').textContent(),
         finishedPoints, 'Reload must preserve the exact completed points total');
-      assert.equal(await page.locator('.at-bat-progress-step[aria-current="step"]').count(),
+      assert.equal(await page.locator('.your-nine-refined .your-nine-at-bat').count(),
         0, 'Completed Daily must not reopen an unfinished at-bat after reload');
 
       // A separate, empty browser context verifies a real correct answer using

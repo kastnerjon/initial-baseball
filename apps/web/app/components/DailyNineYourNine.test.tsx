@@ -69,7 +69,7 @@ describe('Daily Nine Your Nine presentation', () => {
     expect(html).toContain('<h2 class="your-nine-header-heading"><button');
     expect(html).not.toContain('<span class="your-nine-heading">Your Nine</span>');
     expect(html).toContain('class="your-nine-disclosure-icon" aria-hidden="true">⌄</span>');
-    expect(html).toContain('aria-label="Scorecard, 4 of 9 completed, at-bat 5 current, expand"');
+    expect(html).toContain('aria-label="Scorecard, 4 of 9 completed, At bat 5 of 9, expand"');
     expect(html).toContain('At bat 5 of 9');
     expect(html).not.toContain('at-bat-progress-step--');
     expect(html).toContain('aria-live="polite" aria-atomic="true" aria-label="Score: 6.5"');
@@ -113,7 +113,7 @@ describe('Daily Nine Your Nine presentation', () => {
     expect(html).not.toContain('at-bat-distribution-bars');
     expect(html).not.toContain('your-nine-distribution"');
     expect(html).not.toContain('Future answer must not appear');
-    expect(html).toContain('at-bat 5 current');
+    expect(html).toContain('At bat 5 of 9');
     expect(html).not.toContain('At-bat 5: AR');
   });
 

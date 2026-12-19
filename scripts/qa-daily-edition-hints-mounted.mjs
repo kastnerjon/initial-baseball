@@ -110,7 +110,7 @@ for (const action of ['guess', 'giveup']) {
       && w.document.querySelectorAll('.refined-clue .masked-hint').length === 4 - depth;
   function assertDepth(depth) {
     assert.ok(atDepth(depth), 'Exactly four slots with the correct earned depth');
-    assert.equal(w.document.querySelectorAll('.refined-status .hint-progress').length, 0);
+    assert.equal(w.document.querySelectorAll('.at-bat-card-refined .hint-progress').length, 0);
     for (let slot = 1; slot <= 4; slot++)
       assert.equal(w.document.body.textContent.includes('Fixture hint ' + slot), slot <= depth,
         'Only earned fixture values may appear in the DOM');

@@ -42,7 +42,7 @@ export function DailyNineYourNine(props: DailyNineYourNineProps): JSX.Element {
       <button
         type="button"
         className="your-nine-header"
-        aria-label={active ? `Scorecard, ${props.rows.length} of ${props.totalAtBats} completed${props.currentAtBatNumber == null ? "" : `, at-bat ${props.currentAtBatNumber} current`}, ${expanded ? "collapse" : "expand"}` : undefined}
+        aria-label={active ? `Scorecard, ${props.rows.length} of ${props.totalAtBats} completed${props.currentAtBatNumber == null ? "" : `, At bat ${props.currentAtBatNumber} of ${props.totalAtBats}`}, ${expanded ? "collapse" : "expand"}` : undefined}
         aria-expanded={expanded}
         aria-controls={bodyId}
         onClick={() => setExpanded(current => !current)}
