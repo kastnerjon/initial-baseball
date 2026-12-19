@@ -241,7 +241,7 @@ try {
       assert.equal(await page.locator('.refined-game-total strong').textContent(),'0');
       // Test visible text (not just its containing box), equal action geometry
       // and compact alignment across both responsive arrangements.
-      for (const width of [320,375,389,390,430,480,768,1280]) {
+      for (const width of [320,360,374,375,384,389,390,430,480,768,1280]) {
         await page.setViewportSize({width,height:844});
         const layout = await page.evaluate(() => {
           const el = selector => document.querySelector(selector);
@@ -257,12 +257,18 @@ try {
           const avg = rect('.your-nine-current-average'), strikes = rect('.your-nine-refined .at-bat-count-label');
           const score = rect('.refined-game-total span'), leaders = rect('.refined-game-footer summary');
           const band = rect('.daily-gameplay-header-refined'), status = rect('.your-nine-refined');
-          const inline = innerWidth >= 390;
+          const inline = innerWidth >= 375;
           const fontSize = selector => getComputedStyle(el(selector)).fontSize;
           return {fits:document.documentElement.scrollWidth<=innerWidth+1,
             placeholder:available>=placeholder.measureText(input.placeholder).width && parseFloat(inputStyle.fontSize)>=16,
+            labels:[el('.refined-guess-bar button'),el('.refined-actions > .button-hint'),el('.refined-actions > .button-give-up')].every(button=>{
+              const style=getComputedStyle(button);
+              const canvas=document.createElement('canvas').getContext('2d');
+              canvas.font=style.fontWeight+' '+style.fontSize+' '+style.fontFamily;
+              return button.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight)>=canvas.measureText(button.textContent.trim()).width;
+            }),
             buttons:Math.abs(submit.width-hint.width)<=1&&Math.abs(hint.width-giveUp.width)<=1
-              && Math.abs(submit.height-hint.height)<=1&&Math.abs(hint.height-giveUp.height)<=1&&submit.height>=44,
+              && Math.abs(submit.height-hint.height)<=1&&Math.abs(hint.height-giveUp.height)<=1&&submit.height>=44&&submit.width>=44,
             gaps:Math.abs(giveUp.left-hint.right-8)<=1&&Math.abs(hint.y-giveUp.y)<=1
               && (inline ? Math.abs(hint.left-submit.right-8)<=1&&Math.abs(mid(submit)-mid(hint))<=1 : submit.bottom<=hint.top),
             status:arrow.left>=text.right-1&&arrow.left-text.right<=6&&Math.abs(mid(arrow)-mid(text))<=3
@@ -273,7 +279,7 @@ try {
               && rect('.your-nine-refined .your-nine-header').height>=44,
             footer:Math.abs(mid(score)-mid(leaders))<=1&&fontSize('.refined-game-total span')===fontSize('.refined-game-footer summary')};
         });
-        assert.deepEqual(layout,{fits:true,placeholder:true,buttons:true,gaps:true,status:true,footer:true},'compact aligned gameplay at '+width);
+        assert.deepEqual(layout,{fits:true,placeholder:true,labels:true,buttons:true,gaps:true,status:true,footer:true},'compact aligned gameplay at '+width);
       }
       await page.setViewportSize(viewport);
       const guessBeforeConfirm = await page.locator('.refined-guess-bar').boundingBox();

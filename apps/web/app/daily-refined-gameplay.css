@@ -116,7 +116,12 @@
 @media (max-width: 480px) {
   .at-bat-actions.refined-actions { --refined-action-width: 3.875rem; }
 }
+/* Keep all three actions inline on ordinary compact phones, reserving
+   enough space for the full 16px search placeholder and 44px touch targets. */
 @media (max-width: 389px) {
+  .at-bat-actions.refined-actions { --refined-action-width: 3.5rem; }
+}
+@media (max-width: 374px) {
   .refined-actions > .search-shell { grid-column: 1 / -1; margin-inline-end: 0; }
   .refined-actions > .button-hint { grid-column: 2; }
   .refined-actions > .button-give-up { grid-column: 3; }

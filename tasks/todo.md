@@ -1,6 +1,10 @@
 # Initial Baseball — Current Work
 
-## December 19 — risk-based CI (#753)
+## December 19 — focused CI acceptance
+
+- #805 integrated and full main baseline 50554127250 SUCCESS, live alias verified; #804 fully live and main CI passed. Owner-approved final compact inline action fix: 375–389px compact widths, fallback below 375px, preserve 16px full placeholder, 44px targets and existing behavior. First focused workflow benchmark, compare real elapsed times and verify actual selected plan and retained checks, independent final-head review/Preview and merge/live. No new UI scope. #753 metadata-only/cache/wider classifications follow; Private Custom next product, no activation authorization.
+
+## December 19 — risk-based CI (#753, historical)
 
 - Owner directed execution now. #804 merged, final review/CI/Preview and tree verified; main CI/production alias pending (see #804). Implement narrowly allowlisted focused premerge verification with trusted base policy, exact full main baseline, full fallback, unchanged required check contexts, actual build/data materialization/browser checks. Full main and protected QA CI. Validate classifier/negative cases, exact-head full workflow review, controlled focused run and measured timing. Keep metadata-only split/cache/wider classification deferred until proven, no permission or branch protection changes. Private Custom next product priority; #781 pending.
 
