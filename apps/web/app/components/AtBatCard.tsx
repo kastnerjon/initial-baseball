@@ -160,21 +160,17 @@ export function AtBatCard({
   const initials = <div className="initials-block"><strong className="initials-value">{atBat.initials}</strong></div>;
   return (
     <div className={refined ? 'at-bat-card at-bat-card-refined' : 'at-bat-card'}>
+      <div className={refined ? 'pitch-meta refined-status' : 'pitch-meta'}>
+        {refined
+          ? <span className="pitch-number" aria-live="polite" aria-atomic="true" aria-label={`Score: ${cumulativePoints.toLocaleString('en-US')}`}><strong>{cumulativePoints.toLocaleString('en-US')}</strong> pts</span>
+          : <span className="pitch-number">Who is the player?</span>}
+        <CountIndicator label="Strikes" filledCount={state.strikeCount} total={3} />
+        {refined && <span className="hint-progress" aria-live="polite">{`Hints ${state.revealCount} of 4`}</span>}
+      </div>
       {refined ? <div className={hints === null ? 'refined-clue' : 'refined-clue refined-clue-with-hints'}>
         {initials}
-        <div className="refined-clue-details">
-          <div className="pitch-meta refined-status">
-            <span className="pitch-number" aria-live="polite" aria-atomic="true" aria-label={`Score: ${cumulativePoints.toLocaleString('en-US')}`}><strong>{cumulativePoints.toLocaleString('en-US')}</strong> pts</span>
-            <CountIndicator label="Strikes" filledCount={state.strikeCount} total={3} />
-            <span className="hint-progress" aria-live="polite">{`Hints ${state.revealCount} of 4`}</span>
-          </div>
-          {hints !== null && <section className="hint-block hint-block-daily-nine" aria-label="Revealed hints">{hints}</section>}
-        </div>
+        {hints !== null && <section className="hint-block hint-block-daily-nine" aria-label="Revealed hints">{hints}</section>}
       </div> : <>
-        <div className="pitch-meta">
-          <span className="pitch-number">Who is the player?</span>
-          <CountIndicator label="Strikes" filledCount={state.strikeCount} total={3} />
-        </div>
         {initials}
         <section className="hint-block" aria-label="Revealed hints">
           <div className="hint-heading"><span className="hint-label">Hints</span><span className="hint-progress">{`${state.revealCount}/4 hints`}</span></div>

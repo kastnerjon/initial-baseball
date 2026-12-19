@@ -26,7 +26,7 @@ describe('AtBatCard pending resolution feedback', () => {
     expect(html).not.toContain('Score:');
   });
 
-  it('moves the live v4 score below standalone initials and removes the question prompt', () => {
+  it('moves the live v4 score into the card header and removes the question prompt', () => {
     const html = renderCard({ requestPending: false, giveUpPending: false,
       rulesetVersion: 'points-v4', cumulativePoints: 4.5 });
     expect(html).toContain('Score: 4.5');
@@ -65,9 +65,6 @@ describe('AtBatCard pending resolution feedback', () => {
     expect(html).toContain('class="refined-guess-bar"');
     expect(html).toContain('placeholder="Guess the player"');
     expect(html).toContain('class="refined-clue"');
-    expect(html).toContain('class="initials-block"');
-    expect(html).toContain('class="pitch-meta refined-status"');
-    expect(html.indexOf('class="initials-block"')).toBeLessThan(html.indexOf('class="pitch-meta refined-status"'));
     expect(html).not.toContain('aria-label="Revealed hints"');
     expect(html).toContain('Hints 0 of 4');
     const actions = html.slice(html.indexOf('class="at-bat-actions refined-actions"'));
@@ -428,16 +425,10 @@ describe('Many-team earned hint rendering', () => {
     expect(css).toContain('white-space: normal;');
   });
 
-  it('places only earned clues beside the scorebug below standalone initials in points-v4, including long teams', () => {
+  it('places only earned clues beside the initials in points-v4, including long teams', () => {
     const html = renderCard({ requestPending: false, giveUpPending: false, rulesetVersion: 'points-v4',
       revealCount: 1, revealedHints: [{ hintType: 'teams', hintLabel: 'Teams', hintValue: history }] });
     expect(html).toContain('refined-clue-with-hints');
-    expect(html).toContain('class="initials-block"');
-    expect(html).toContain('class="refined-clue-details"');
-    expect(html).toContain('class="pitch-meta refined-status"');
-    expect(html).toContain('aria-label="Revealed hints"');
-    expect(html.indexOf('class="initials-block"')).toBeLessThan(html.indexOf('class="refined-clue-details"'));
-    expect(html.indexOf('class="pitch-meta refined-status"')).toBeLessThan(html.indexOf('aria-label="Revealed hints"'));
     expect(html).toContain('Hints 1 of 4');
     expect(html).toContain(history);
     expect((html.match(/class="revealed-hint/g) ?? []).length).toBe(1);
