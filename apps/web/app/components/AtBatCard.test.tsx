@@ -65,8 +65,10 @@ describe('AtBatCard pending resolution feedback', () => {
     expect(html).toContain('class="refined-guess-bar"');
     expect(html).toContain('placeholder="Guess the player"');
     expect(html).toContain('class="refined-clue"');
-    expect(html).not.toContain('aria-label="Revealed hints"');
-    expect(html).toContain('Hints 0 of 4');
+    expect(html).toContain('aria-label="Hints"');
+    expect(html).not.toMatch(/Hints \d of 4/);
+    expect((html.match(/ masked-hint"/g) ?? []).length).toBe(4);
+    expect(html.indexOf('class="initials-block"')).toBeLessThan(html.indexOf('aria-label="Hints"'));
     const actions = html.slice(html.indexOf('class="at-bat-actions refined-actions"'));
     expect(actions).toContain('Reveal hint');
     expect(actions).toContain('Give up');
@@ -425,13 +427,14 @@ describe('Many-team earned hint rendering', () => {
     expect(css).toContain('white-space: normal;');
   });
 
-  it('places only earned clues beside the initials in points-v4, including long teams', () => {
+  it('keeps all categories present but only earned values visible, including long teams', () => {
     const html = renderCard({ requestPending: false, giveUpPending: false, rulesetVersion: 'points-v4',
       revealCount: 1, revealedHints: [{ hintType: 'teams', hintLabel: 'Teams', hintValue: history }] });
-    expect(html).toContain('refined-clue-with-hints');
-    expect(html).toContain('Hints 1 of 4');
+    expect(html).toContain('class="refined-clue"');
+    expect(html).not.toMatch(/Hints \d of 4/);
     expect(html).toContain(history);
-    expect((html.match(/class="revealed-hint/g) ?? []).length).toBe(1);
+    expect((html.match(/ revealed-hint"/g) ?? []).length).toBe(1);
+    expect((html.match(/ masked-hint"/g) ?? []).length).toBe(3);
     expect(html).not.toContain('Career stats');
   });
 
@@ -439,6 +442,27 @@ describe('Many-team earned hint rendering', () => {
     const html = renderCard({ requestPending: false, giveUpPending: false });
     expect(html).not.toContain(history);
     expect(html).not.toContain('hint-teams');
+  });
+});
+
+describe('Permanent hint slots', () => {
+  const values = [
+    { hintType: 'main_decade', hintLabel: 'Main decade played in', hintValue: '1990s' },
+    { hintType: 'teams', hintLabel: 'Teams', hintValue: 'SEA, TEX, NYY' },
+    { hintType: 'position', hintLabel: 'Position', hintValue: 'SS' },
+    { hintType: 'stats', hintLabel: 'Stats', hintValue: 'HR 696 / RBI 2086 / BA .295' },
+  ] as const;
+  it.each([0, 1, 2, 3, 4] as const)('preserves four slots at reveal depth %s without masking real text', revealCount => {
+    const html = renderCard({ requestPending: false, giveUpPending: false, rulesetVersion: 'points-v4',
+      revealCount, revealedHints: values.slice(0, revealCount) });
+    expect((html.match(/class="hint-slot hint-slot-/g) ?? []).length).toBe(4);
+    expect((html.match(/ masked-hint"/g) ?? []).length).toBe(4 - revealCount);
+    expect((html.match(/ revealed-hint"/g) ?? []).length).toBe(revealCount);
+    expect(html.includes('1990s')).toBe(revealCount >= 1);
+    expect(html.includes('SEA, TEX, NYY')).toBe(revealCount >= 2);
+    expect(html.includes('>SS</p>')).toBe(revealCount >= 3);
+    expect(html.includes('<dd>696</dd>')).toBe(revealCount >= 4);
+    expect(html.includes('hint-stat-placeholders')).toBe(revealCount < 4);
   });
 });
 
@@ -466,7 +490,9 @@ describe('Earned stats hint tiles', () => {
   });
   it('never adds unrevealed stats or changes legacy hint text', () => {
     const hidden = renderCard({ requestPending: false, giveUpPending: false, rulesetVersion: 'points-v4' });
-    expect(hidden).not.toContain('hint-stat-grid');
+    expect(hidden).toContain('hint-stat-placeholders');
+    expect(hidden).not.toContain('<dt>');
+    expect(hidden).not.toContain('2488');
     const legacy = renderCard({ requestPending: false, giveUpPending: false, rulesetVersion: 'points-v3',
       revealCount: 4, revealedHints: [{ hintType: 'stats', hintLabel: 'Stats', hintValue: stats }] });
     expect(legacy).toContain(stats);
