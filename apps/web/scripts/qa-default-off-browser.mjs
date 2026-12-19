@@ -150,6 +150,15 @@ try {
       assert.equal(await page.locator('.refined-clue-with-hints').count(),0,'initially centered initials, no unrevealed hint panel');
       assert.equal(await page.locator('.revealed-hint').count(),0);
       assert.equal(await page.locator('.refined-guess-bar button').getAttribute('aria-label'),'Submit Guess');
+      assert.equal(await page.getByText('Game recovery', { exact: true }).count(), 0, 'No normal-play reset');
+      const leaderboard = page.locator('.active-leaderboard-disclosure');
+      await leaderboard.locator('summary').waitFor();
+      assert.equal(await leaderboard.getAttribute('open'), null, 'Leaderboard starts collapsed');
+      await leaderboard.locator('summary').click();
+      assert.notEqual(await leaderboard.getAttribute('open'), null, 'Leaderboard opens in place');
+      await leaderboard.locator('summary').focus();
+      await page.keyboard.press('Enter');
+      assert.equal(await leaderboard.getAttribute('open'), null, 'Leaderboard closes via keyboard');
       const geometry = await page.evaluate(() => {
         const actions=document.querySelector('.refined-actions').getBoundingClientRect();
         const tracker=document.querySelector('.your-nine-refined .your-nine-header').getBoundingClientRect();
@@ -383,6 +392,10 @@ try {
               'Only the earned clues appear beside the initials');
           }
           assert.ok(await page.getByRole('button', {name:'All Hints Revealed',exact:true}).isDisabled());
+          const statHint = page.locator('.revealed-hint').filter({ has: page.locator('.hint-label', { hasText: /^Stats$/ }) });
+          assert.equal(await statHint.count(), 1, 'Fourth earned clue is Stats');
+          assert.ok(await statHint.locator('.hint-stat-tile').count() > 0
+            || await statHint.locator('.hint-value').count() === 1, 'Render authorized stats or verbatim fallback');
           const initialViewport=page.viewportSize();
           for (const width of [320,390,430,768,1280]) {
             await page.setViewportSize({width,height:700});
@@ -394,9 +407,10 @@ try {
               return {fits:document.documentElement.scrollWidth<=innerWidth+1,
                 separated:initials.right<=hints.left+1,
                 hintsFit:[...card.querySelectorAll('.hint-value')].every(e=>e.scrollWidth<=e.clientWidth+1),
+                statsFit:[...card.querySelectorAll('.hint-stat-tile')].every(e=>e.scrollWidth<=e.clientWidth+1),
                 guessBelow:guess.top>=card.getBoundingClientRect().bottom};
             });
-            assert.ok(layout.fits&&layout.separated&&layout.hintsFit&&layout.guessBelow,'all earned hints stay readable at '+width);
+            assert.ok(layout.fits&&layout.separated&&layout.hintsFit&&layout.statsFit&&layout.guessBelow,'all earned hints stay readable at '+width);
           }
           if(initialViewport) await page.setViewportSize(initialViewport);
         }
@@ -420,6 +434,7 @@ try {
         }
       }
       await page.locator('.complete-card-daily h2').waitFor({ timeout: 15_000 });
+      assert.equal(await page.getByText('Game recovery', { exact: true }).count(), 0, 'No completed-game reset');
       await page.getByRole('region', { name: 'Your Nine at-bat results' }).waitFor();
       await page.getByText('9 of 9 completed', { exact: true }).waitFor();
       assert.equal(await page.locator('.your-nine-row').count(), 9,

@@ -85,3 +85,41 @@
 
 .refined-clue-with-hints .initials-value { text-align: center; }
 @media (max-width: 320px) { .player-navigation-dropdown > a:not(.player-navigation-brand) { padding-inline: 3px; } }
+
+/* Frozen, earned stat pairs only. Grid wraps whole tiles, never clips a stat. */
+.hint-stat-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 48px), 1fr));
+  gap: 4px; margin: 0; min-width: 0;
+}
+.hint-stat-tile {
+  min-width: 0; padding: 5px 2px; text-align: center;
+  border: 1px solid var(--line-soft); border-radius: 6px; background: var(--paper-light);
+}
+.hint-stat-tile dt { color: var(--ink-soft); font-size: 10px; font-weight: 600; }
+.hint-stat-tile dd {
+  margin: 2px 0 0; color: var(--clubhouse-deep);
+  font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+/* Match the adjacent Your Nine disclosure, without changing native details semantics. */
+.game-disclosure.active-leaderboard-disclosure {
+  border: 0; border-radius: 12px; background: transparent;
+}
+.active-leaderboard-disclosure > summary {
+  display: grid; grid-template-columns: 14px minmax(0, 1fr) 14px;
+  align-items: center; gap: 6px; min-height: 54px; padding: 8px 9px;
+  border: 1px solid var(--line-soft); border-radius: 12px; list-style: none;
+  text-align: center; font-size: 14px; font-weight: 600;
+}
+.active-leaderboard-disclosure > summary::-webkit-details-marker { display: none; }
+.active-leaderboard-disclosure > summary > span:first-child { grid-column: 2; }
+.active-leaderboard-disclosure > summary:focus-visible { outline: 2px solid var(--clubhouse); outline-offset: 4px; }
+.active-leaderboard-chevron {
+  grid-column: 3; justify-self: center; width: 7px; height: 7px;
+  border: solid var(--clubhouse-deep); border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg) translate(-1px, -1px);
+}
+.active-leaderboard-disclosure[open] .active-leaderboard-chevron { transform: rotate(225deg); }
+.active-leaderboard-disclosure > .daily-nine-leaderboard {
+  margin-top: 16px; border: 1px solid var(--line-soft); border-radius: 12px;
+}

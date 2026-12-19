@@ -41,7 +41,7 @@ import { AtBatCard } from './AtBatCard';
 import { DailyGameplayHeader, renderDailyHeaderProgress, type DailyGameplayHeaderContent } from './DailyGameplayHeader';
 import { AtBatProgressTracker } from './AtBatProgressTracker';
 import { DailyScorebug } from './DailyScorebug';
-import { DailyActiveHintsRecovery, DailyLocalRecovery, GameCompleteView } from './GameCompleteView';
+import { DailyActiveHintsRecovery, GameCompleteView } from './GameCompleteView';
 import { ActiveDailyNineLeaderboard } from './DailyNineLeaderboard';
 import { DailyGameplayOwnershipMessage } from './DailyGameplayOwnershipMessage';
 import { InningScoreboard } from './InningScoreboard';
@@ -213,7 +213,6 @@ export function DailyInningGame({
           puzzle, completedAtBats: gameState.completedAtBats,
           attemptId: gameplayPersistence.contribution?.status === 'active' ? gameplayPersistence.contribution.attemptId : null,
         } : undefined}
-        {...(!competitive ? { onResetToday: handleResetToday } : {})}
       />
     );
   }
@@ -318,7 +317,6 @@ export function DailyInningGame({
         />
       ) : null}
       {(competitive || primaryLeaderboard) && <ActiveDailyNineLeaderboard key={puzzle.id} puzzle={puzzle} officialEdition={competitive} />}
-      {!competitive && <DailyLocalRecovery onReset={handleResetToday} />}
     </div>,
     performanceLayout ? null : progress,
   );
@@ -491,7 +489,7 @@ export function DailyInningGame({
       }));
       setRequestError(null);
     } catch {
-      setRequestError('The next hint is unavailable. Try again or check game recovery.');
+      setRequestError('The next hint is unavailable. Try again or refresh to restore your saved progress.');
     }
   }
 }
