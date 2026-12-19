@@ -1,6 +1,11 @@
 # Initial Baseball — Start Here
 
-## December 18 ET — standalone initials gameplay polish (ACTIVE)
+## December 18 ET — owner-requested gameplay rollback (ACTIVE)
+
+- Owner rejected the #795 standalone-initials layout after release. Production alias verified back on prior exact #794 deployment `dpl_CDFsrGwGS1rAZkdn1jk4E8t75gZP`, main source `248c4716dbf6d3453e6f17e6a10637882929df2b` at rollback. #795 merged as `1e16c55a660123c8374773c1e4104d33f9c1eed6`, passed main CI 50431612895, but is now superseded. No database, scoring, flags or publication changes.
+- Restore pre-#795 source/tests/canonical blueprint byte-for-byte through reviewed revert PR; after exact-head CI/Preview and review, merge and verify main, matching production build, public alias, responsive layout and restored auto-assignment if rollback suspended it. Do not promote the rejected #795 build. No synthetic production scoring. #781 pending; Private Custom follows at existing release gates.
+
+## December 18 ET — standalone initials experiment (historical, reverted)
 
 - Owner approved the revised mockup: standalone centered initials, no outer clue border, compact scorebug below (full width before first hint; left of earned hints thereafter), tight guess/actions/progress gaps. #795 supersedes the spacing-only candidate, which passed test job and Preview but failed documentation-impact. #794 merged to main `248c4716dbf6d3453e6f17e6a10637882929df2b`. No game rules, security, identity, flags or database changes.
 - #795 candidate at `8c0f25a7ff2ea6d0b124b536b3deb559aa45868d`: CI 50426020222 / 50425871990 and Preview passed; CodeRabbit reviewed exact head with two minor test/documentation findings, addressed in the following commit. Reverify final-head independent review, full CI and matching Preview, then merge and verify ordinary live responsive layout; no synthetic production gameplay. #781 pending, Private Custom follows polish, no activation authorization.

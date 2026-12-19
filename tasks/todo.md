@@ -1,8 +1,8 @@
 # Initial Baseball — Current Work
 
-## December 18 — standalone initials gameplay polish
+## December 18 — restore previous gameplay presentation
 
-- #795 owns the approved standalone initials / scorebug-and-hints layout, consolidating spacing work. Keep the scorebug full-width at zero hints, alongside earned hints after first reveal; no outer border or blank placeholder. Verify narrow widths, zero/two/four hints, long clues, wrong/correct guesses, Give Up, recovery, completion, keyboard/zoom and existing gameplay regression suite; final-head review, CI/Preview and read-only live layout. #794 merged; #781 pending, Private Custom next, no activation authorization.
+- Owner rejected #795; live production restored to #794. Finish source revert, review, exact-head CI/Preview, merge and restore ordinary auto-assignment to matching production deployment. Verify alias and read-only responsive layout. Preserve #657/#783/#788 and all score/identity safeguards. #781 pending; Private Custom follows, no activation authorization.
 
 ## December 18 — unified navigation and inline date (historical)
 
