@@ -28,21 +28,21 @@ describe('AtBatCard pending resolution feedback', () => {
 
   it('leaves the active score to the shared scorecard header and removes the question prompt', () => {
     const html = renderCard({ requestPending: false, giveUpPending: false,
-      rulesetVersion: 'points-v4', cumulativePoints: 4.5 });
+      rulesetVersion: 'points-v4' });
     expect(html).not.toContain('Score: 4.5');
     expect(html).not.toContain('class="pitch-meta');
     expect(html).not.toContain('Who is the player?');
     expect(html).toContain('aria-label="0 of 3 strikes"');
   });
 
-  it('shows the updated cumulative v4 score while an at-bat is resolved', () => {
+  it('keeps resolved v4 outcome visible and cumulative score in the shared scorecard', () => {
     const html = renderCard({ requestPending: false, giveUpPending: false,
-      rulesetVersion: 'points-v4', cumulativePoints: 8.5,
+      rulesetVersion: 'points-v4',
       submittedResult: { kind: 'strikeout', revealedCount: 0,
         strikeCount: 3, outcome: 'K', source: 'strikeout' } });
-    expect(html).toContain('Score: 8.5');
-    expect(html).toContain('aria-live="polite"');
-    expect(html).toContain('aria-atomic="true"');
+    expect(html).not.toContain('class="pitch-meta');
+    expect(html).not.toContain('of 3 strikes');
+    expect(html).toContain('aria-live="polite">Strikeout</p>');
     expect(html).not.toContain('Who is the player?');
   });
 
@@ -104,7 +104,7 @@ describe('AtBatCard pending resolution feedback', () => {
       },
     });
     expect(html).toContain('Miguel Tejada');
-    expect(html.indexOf('Player Reveal')).toBeLessThan(html.indexOf('Your Score'));
+    expect(html.indexOf('Miguel Tejada')).toBeLessThan(html.indexOf('Your Score'));
     expect(html.indexOf('Miguel Tejada')).toBeLessThan(html.indexOf('How everyone scored on this at-bat'));
     expect(html.indexOf('How everyone scored on this at-bat')).toBeLessThan(html.indexOf('Next At Bat'));
   });

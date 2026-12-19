@@ -94,6 +94,14 @@ describe('Daily Nine Your Nine presentation', () => {
     expect(html).toContain('0 of 9 completed');
   });
 
+  it('keeps the same header and authoritative total on the resolved at-bat without a now-batting row', () => {
+    const html = renderToStaticMarkup(<DailyNineYourNine {...props} currentAtBatNumber={null} />);
+    expect(html).toContain('At bat 4 of 9');
+    expect(html).toContain('aria-label="Score: 6.5">6.5 pts</span>');
+    expect(html).toContain('4 of 9 completed');
+    expect(html).not.toContain('NOW BATTING');
+  });
+
   it('does not duplicate whole-game AVG in the completed results header', () => {
     const completedProps: DailyNineYourNineProps = { ...props };
     delete completedProps.currentAtBatNumber;

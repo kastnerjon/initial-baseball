@@ -1,6 +1,10 @@
 # Initial Baseball — Current Work
 
-## December 19 — unified hint tiles / Option A
+## December 19 — unified reveal page
+
+- #799 live, main CI 50511674763 SUCCESS, matching production alias verified. Owner approved matching Option A style on resolved points-v4 screen. Reuse scorecard header; centered outcome/name, full career tile grid, quiet details, peer tiles and next action. Preserve every configured career stat, season tables, practice, legacy, terminal/complete behavior and signed contracts. Exact-head independent review/CI/Preview, main and read-only production verification. #781 pending; no Custom activation.
+
+## December 19 — unified hint tiles / Option A (historical)
 
 - #798 live and main CI 50505611415 SUCCESS. Owner approved Option A compact top scorecard + points, centered initials, unified borderless tiles and placeholders, guess above secondary controls. Verify focused/native browser regression, independent exact-head review/CI/Preview, main and live layout; no scoring, data, flags or Custom activation. #781 pending.
 
