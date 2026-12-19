@@ -165,14 +165,14 @@ describe('AtBatCard terminal output', () => {
     expect(html).toContain('2 strikes left.');
   });
 
-  it('shows active Give up and strikes while the score belongs to the shared scorecard', () => {
+  it('shows active Give up while score and strikes belong to the shared scorecard', () => {
     const html = renderAtBatCard({
       submittedResult: null,
       strikeCount: 0,
     });
 
     expect(html).not.toContain('Score: 0');
-    expect(html).toContain('aria-label="0 of 3 strikes"');
+    expect(html).not.toContain('of 3 strikes');
     expect(html).not.toContain('Who is the player?');
     expect(html).not.toContain(`Pitch ${firstPitch.pitchNumber}`);
     expect(html).toContain('Give up');

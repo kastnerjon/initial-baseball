@@ -86,6 +86,7 @@ async function assertTutorialSeen(page, verifyManual = false) {
   const help = page.locator('.daily-how-to-dialog');
   const trigger = page.getByRole('button', { name: 'How to play', exact: true });
   await trigger.waitFor({ state: 'visible' });
+  assert.equal(await page.locator('.player-navigation-help .daily-how-to-trigger').count(), 1, 'Tutorial trigger belongs in banner');
   assert.equal(await page.evaluate(() =>
     localStorage.getItem('initial-baseball:how-to:daily-nine-points-v4-v1')), '1',
   'Successful first display must persist the points-v4 tutorial marker');
@@ -171,9 +172,22 @@ try {
         const tracker=document.querySelector('.your-nine-refined .your-nine-header').getBoundingClientRect();
         const clue=document.querySelector('.refined-clue').getBoundingClientRect();
         const guess=document.querySelector('.refined-guess-bar').getBoundingClientRect();
-        return {pageFits:document.documentElement.scrollWidth<=innerWidth+1,ordered:tracker.bottom<=clue.top&&clue.bottom<=guess.top&&guess.bottom<=actions.top};
+        const strikes=document.querySelector('.your-nine-refined > .at-bat-count').getBoundingClientRect();
+        const status=document.querySelector('.your-nine-refined').getBoundingClientRect();
+        const hint=document.querySelector('.refined-actions > .button-hint').getBoundingClientRect();
+        const giveUp=document.querySelector('.refined-actions > .button-give-up').getBoundingClientRect();
+        return {pageFits:document.documentElement.scrollWidth<=innerWidth+1,
+          ordered:tracker.bottom<=clue.top&&clue.bottom<=actions.top&&guess.right<=hint.left&&hint.right<=giveUp.left,
+          centered:Math.abs(strikes.x+strikes.width/2-(status.x+status.width/2))<=1,
+          sameRow:Math.abs(guess.y+guess.height/2-(hint.y+hint.height/2))<=1};
       });
-      assert.ok(geometry.pageFits&&geometry.ordered,'scorecard, clues, guess, secondary controls in approved order');
+      assert.ok(geometry.pageFits&&geometry.ordered&&geometry.centered&&geometry.sameRow,'centered strikes and combined action row');
+      const guessBeforeConfirm = await page.locator('.refined-guess-bar').boundingBox();
+      await page.getByRole('button', { name: 'Give up', exact: true }).click();
+      await page.getByText('Are you sure?', {exact:true}).waitFor();
+      assert.deepEqual(await page.locator('.refined-guess-bar').boundingBox(), guessBeforeConfirm, 'Confirmation does not move guess box');
+      await page.getByRole('button', {name:'Cancel',exact:true}).click();
+      assert.equal(await page.locator('.refined-give-up-panel').count(),0);
       assert.equal(await page.locator('.at-bat-progress-circle').count(),0,'no nine-circle strip during play');
       await page.getByRole('button', { name: 'Reveal hint', exact: true }).click();
       await assertHintDepth(page, 1);

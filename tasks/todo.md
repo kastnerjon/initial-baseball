@@ -1,6 +1,10 @@
 # Initial Baseball — Current Work
 
-## December 19 — unified reveal page
+## December 19 — compact actions and banner help
+
+- #800 production verified, main CI 50533979523 SUCCESS. Owner approved status/action/help rearrangement. Preserve confirmation, keyboard/tutorial, narrow layout, signed gameplay and scoring. Final-head independent review/CI/Preview and live verification. Private Custom next; no activation authorization. #781 pending.
+
+## December 19 — unified reveal page (historical)
 
 - #799 live, main CI 50511674763 SUCCESS, matching production alias verified. Owner approved matching Option A style on resolved points-v4 screen. Reuse scorecard header; centered outcome/name, full career tile grid, quiet details, peer tiles and next action. Preserve every configured career stat, season tables, practice, legacy, terminal/complete behavior and signed contracts. Exact-head independent review/CI/Preview, main and read-only production verification. #781 pending; no Custom activation.
 

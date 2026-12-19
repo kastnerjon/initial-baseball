@@ -94,6 +94,15 @@ describe('Daily Nine Your Nine presentation', () => {
     expect(html).toContain('0 of 9 completed');
   });
 
+  it('shows current strikes in the active scorecard only', () => {
+    const active = renderToStaticMarkup(<DailyNineYourNine {...props} strikeCount={2} />);
+    expect(active).toContain('aria-label="2 of 3 strikes"');
+    expect(active.indexOf('At bat 5 of 9')).toBeLessThan(active.indexOf('2 of 3 strikes'));
+    expect(active.indexOf('2 of 3 strikes')).toBeLessThan(active.indexOf('Score: 6.5'));
+    const resolved = renderToStaticMarkup(<DailyNineYourNine {...props} currentAtBatNumber={null} strikeCount={3} />);
+    expect(resolved).not.toContain('of 3 strikes');
+  });
+
   it('keeps the same header and authoritative total on the resolved at-bat without a now-batting row', () => {
     const html = renderToStaticMarkup(<DailyNineYourNine {...props} currentAtBatNumber={null} />);
     expect(html).toContain('At bat 4 of 9');

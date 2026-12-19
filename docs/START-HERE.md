@@ -1,6 +1,10 @@
 # Initial Baseball — Start Here
 
-## December 19 ET — unified reveal page (ACTIVE)
+## December 19 ET — compact actions and banner help (ACTIVE)
+
+- #800 live: main `d469f5a7e72325eafebf579d2ad0570f7da04f8d`, CI 50533979523 SUCCESS, production `dpl_DS2AwvACfezQGZmQqokjmrRyp3Js` READY and alias matched. Owner approved centered strikes, inline search/Submit with Hint/Give up, explicit confirmation below, question mark in banner, standalone Leaderboard. Preserve narrow fallback, tutorial lifecycle, legacy/completed views, signed gameplay and security. Exact-head review/CI/Preview, main and live verification. #781 pending; private Custom follows, no activation authorization.
+
+## December 19 ET — unified reveal page (historical)
 
 - #799 live: main `c4738313ea0ae8505c99504e7249cd739acf8f89`, CI 50511674763 SUCCESS, production `dpl_By3BB6WdNxUzTUyg7ditGbQ4pxUV` READY with matching public alias. Exact reviewed head 87c85b90 and CI 50510538043 passed; #799 checkpoint recorded. Owner supplied actual mobile reveal screenshot and approved matching Option A visual identity.
 - Scope: preserve same compact at-bat and score at top of resolved screen; visible outcome, centered player, full career stat tile grid (keep all configured fields including IP, batting/pitching), quiet native disclosures, matching peer comparison tiles and Next At Bat/View Results. Remove outer border and redundant strikes. Preserve signed resolution, authorized reveal, historical/complete views, practice eligibility, all stats/identity/score semantics. Focused and responsive native regression, independent final-head review/CI/Preview, merge and live verification. No production synthetic gameplay or Custom activation. #781 pending.

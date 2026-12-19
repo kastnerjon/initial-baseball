@@ -115,11 +115,11 @@ for (const action of ['guess', 'giveup']) {
       assert.equal(w.document.body.textContent.includes('Fixture hint ' + slot), slot <= depth,
         'Only earned fixture values may appear in the DOM');
   }
-  await until(() => button('Reveal hint') && atDepth(0));
+  await until(() => button('Hint') && atDepth(0));
   assertDepth(0);
   for (let i = 1; i <= 2; i++) {
     let n = calls.length;
-    button('Reveal hint').click();
+    button('Hint').click();
     await until(() => atDepth(i));
     assertDepth(i);
     await delay(200);
@@ -146,14 +146,14 @@ for (const action of ['guess', 'giveup']) {
   assert.equal(w.document.querySelectorAll('.revealed-hint').length, 2);
   for (let i = 3; i <= 4; i++) {
     let n = calls.length;
-    button('Reveal hint').click();
+    button('Hint').click();
     await until(() => atDepth(i));
     assertDepth(i);
     await delay(200);
     assert.equal(calls.length, n);
   }
-  assert.equal(button('Reveal hint').disabled, true);
-  assert.equal(button('Reveal hint').getAttribute('aria-label'), 'All Hints Revealed');
+  assert.equal(button('Hint').disabled, true);
+  assert.equal(button('Hint').getAttribute('aria-label'), 'All Hints Revealed');
   if (action === 'guess') {
     const input = w.document.querySelector('.search-field input[type="text"]');
     assert.ok(input, 'Player search input must be present independently of scorecard controls');

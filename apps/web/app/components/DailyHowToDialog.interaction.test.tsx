@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CLASSIC_DAILY_RULESET_VERSION, POINTS_V3_DAILY_RULESET_VERSION, POINTS_V4_DAILY_RULESET_VERSION } from '@initial-baseball/shared';
 import { getDailyHowToContent, type DailyHowToContent } from '../dailyHowTo';
 import { DailyHowToDialog } from './DailyHowToDialog';
+import { DailyBannerHelp } from './DailyBannerHelp';
 
 const v4 = getDailyHowToContent(POINTS_V4_DAILY_RULESET_VERSION);
 const v3 = getDailyHowToContent(POINTS_V3_DAILY_RULESET_VERSION);
@@ -61,6 +62,22 @@ describe('first-visit Daily Nine instructions', () => {
     expect(dialog().open).toBe(true);
     expect(showModal).toHaveBeenCalledTimes(2);
   });
+  it('mounts the same tutorial in the banner, persists first display, restores focus and removes help on exit', () => {
+    const content = testContent('banner-portal');
+    act(() => root.render(<StrictMode><nav><span id="daily-navigation-help" /></nav><DailyBannerHelp><DailyHowToDialog content={content} /></DailyBannerHelp></StrictMode>));
+    expect(showModal).toHaveBeenCalledTimes(1);
+    expect(dialog().open).toBe(true);
+    expect(localStorage.getItem(prefix + content.tutorialKey)).toBe('1');
+    expect(host.querySelectorAll('nav .daily-how-to-trigger')).toHaveLength(1);
+    click('Got it');
+    expect(document.activeElement).toBe(host.querySelector('nav .daily-how-to-trigger'));
+    click('How to play');
+    expect(dialog().open).toBe(true);
+    act(() => root.render(<nav><span id="daily-navigation-help" /></nav>));
+    expect(host.querySelector('.daily-how-to-trigger')).toBeNull();
+    expect(host.querySelector('dialog')).toBeNull();
+  });
+
   it('honors an existing persisted marker on first mount in a new page', () => {
     const content = testContent('already-seen');
     localStorage.setItem(prefix + content.tutorialKey, '1');
