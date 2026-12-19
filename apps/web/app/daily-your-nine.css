@@ -237,7 +237,7 @@
 
 /* Active compact scorecard disclosure. Completed results retain their layout. */
 .your-nine.your-nine-refined {
-  grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 4px;
   padding: 0; border: 0; background: transparent;
 }
 .your-nine-refined .your-nine-header {
@@ -252,3 +252,14 @@
 .your-nine-refined .your-nine-body { padding: 12px; border: 1px solid var(--line-soft); border-radius: 12px; background: var(--paper-light); }
 .your-nine-expanded-summary { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: baseline; font-size: 12px; color: var(--ink-soft); }
 .your-nine-expanded-summary strong { margin-left: auto; color: var(--clubhouse-deep); }
+
+.your-nine-refined .your-nine-header-heading { grid-column: 1; }
+.your-nine-refined > .at-bat-count { grid-column: 2; justify-self: center; gap: 4px; }
+.your-nine-refined .at-bat-count-markers { gap: 2px; }
+.your-nine-refined .at-bat-count-marker { font-size: 14px; }
+.your-nine-refined .your-nine-live-points { grid-column: 3; justify-self: end; text-align: right; overflow-wrap: anywhere; }
+@media (max-width: 360px) {
+  .your-nine-refined .your-nine-header { font-size: 12px; gap: 3px; }
+  .your-nine-refined .at-bat-count-label { font-size: 10px; }
+  .your-nine-refined > .at-bat-count { gap: 3px; }
+}

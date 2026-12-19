@@ -50,6 +50,7 @@ export function DailyHowToDialog({ content }: DailyHowToDialogProps): JSX.Elemen
         ref={triggerRef}
         type="button"
         className="daily-how-to-trigger"
+        aria-label="How to play"
         onClick={openDialog}
       >
         How to play

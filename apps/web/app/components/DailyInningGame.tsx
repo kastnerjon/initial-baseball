@@ -1,5 +1,4 @@
 'use client';
-
 import { useCompletedEditionHistory } from '../useCompletedEditionHistory';
 import { useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { formatDailyShareText, type PlayerSearchResult } from '@initial-baseball/engine';
@@ -38,6 +37,7 @@ import {
 import { createDailyNineCompletedComparisonInput, useDailyNineCompletedComparison } from '../useDailyNineCompletedComparison';
 import { useDailyNineScorecardComparisons } from '../useDailyNineScorecardComparisons';
 import { AtBatCard } from './AtBatCard';
+import { DailyBannerHelp } from './DailyBannerHelp';
 import { DailyGameplayHeader, renderDailyHeaderProgress, type DailyGameplayHeaderContent } from './DailyGameplayHeader';
 import { AtBatProgressTracker } from './AtBatProgressTracker';
 import { DailyScorebug } from './DailyScorebug';
@@ -287,7 +287,7 @@ export function DailyInningGame({
         puzzleNumber: puzzle.puzzleNumber,
         totalAtBats: puzzle.pitches.length,
         ...(pendingAdvance === null
-          ? { currentAtBatNumber: activePitch.pitchNumber, currentAtBatInitials: activePitch.initials }
+          ? { currentAtBatNumber: activePitch.pitchNumber, currentAtBatInitials: activePitch.initials, strikeCount: atBatState.strikeCount }
           : { currentAtBatNumber: null }),
       } : {})}
       {...(isDailyPointsRulesetVersion(gameState.rulesetVersion) ? { points: scorecardPoints } : {})}
@@ -326,7 +326,7 @@ export function DailyInningGame({
 
   function withHeader(content: JSX.Element, progress: JSX.Element | null = null): JSX.Element {
     return header ? <><DailyGameplayHeader {...header} progress={progress} hideHelp={performanceLayout} />{content}
-      {performanceLayout && <div className="refined-help">{header.howTo}</div>}</> : content;
+      {performanceLayout && <DailyBannerHelp>{header.howTo}</DailyBannerHelp>}</> : content;
   }
 
   async function handleSubmit(): Promise<void> {

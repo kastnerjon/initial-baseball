@@ -165,14 +165,14 @@ describe('AtBatCard terminal output', () => {
     expect(html).toContain('2 strikes left.');
   });
 
-  it('shows active Give up and strikes while the score belongs to the shared scorecard', () => {
+  it('shows active Give up while score and strikes belong to the shared scorecard', () => {
     const html = renderAtBatCard({
       submittedResult: null,
       strikeCount: 0,
     });
 
     expect(html).not.toContain('Score: 0');
-    expect(html).toContain('aria-label="0 of 3 strikes"');
+    expect(html).not.toContain('of 3 strikes');
     expect(html).not.toContain('Who is the player?');
     expect(html).not.toContain(`Pitch ${firstPitch.pitchNumber}`);
     expect(html).toContain('Give up');
@@ -197,6 +197,7 @@ describe('AtBatCard terminal output', () => {
     expect(html).toContain('Outcome: K');
     expect(html).not.toContain('result-card-points');
     expect(html).not.toContain('>Score<');
+    expect(html).toContain('refined-reveal-outcome--k');
     expect(html).toContain('>Strikeout</p>');
     expect(html).toContain('refined-career-tile');
     expect(html).toContain(firstReveal.displayName);
@@ -262,6 +263,17 @@ describe('AtBatCard terminal output', () => {
     expect(html).toContain('Career');
     expect(html).not.toContain(`Answer: ${firstPitch.player.fullName}`);
   });
+
+  it.each([[0, 'hr', 'Home run', 4], [1, '3b', 'Triple', 3], [2, '2b', 'Double', 2], [3, '1b', 'Single', 1], [4, 'bb', 'Walk', 0.5]] as const)(
+    'uses a distinct visual outcome treatment without changing the awarded score at reveal depth %s',
+    (revealCount, outcomeClass, label, terminalAwardedPoints) => {
+      const submittedResult = getGuessOutcome({isCorrect: true, revealCount, strikeCount: 0, maxStrikes: 3});
+      const html = renderAtBatCard({submittedResult, revealCount, strikeCount: 0, terminalAwardedPoints});
+      expect(html).toContain(`refined-reveal-outcome--${outcomeClass}`);
+      expect(html).toContain(`>${label}</p>`);
+      expect(html).toContain(`>${terminalAwardedPoints}</strong>`);
+    },
+  );
 
   it('preserves outcome-only result copy for legacy inning games', () => {
     const correctResult = getGuessOutcome({

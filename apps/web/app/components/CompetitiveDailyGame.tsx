@@ -9,6 +9,7 @@ import { createCompletedDailyShareResult } from '../dailyCompletedShareResult';
 import { createDailyScorecardPoints } from '../dailyScorecard';
 import { restoreCompetitiveHintSafely } from '../competitiveDailyLocalHint';
 import { getBrowserDailyAtBatLockPort } from '../dailyAtBatOwnershipCoordinator';
+import { DailyBannerHelp } from './DailyBannerHelp';
 import { DailyGameplayHeader, type DailyGameplayHeaderContent } from './DailyGameplayHeader';
 import { DailyInningGame } from './DailyInningGame';
 import { GameCompleteView } from './GameCompleteView';
@@ -55,7 +56,7 @@ export function CompetitiveDailyGame({ puzzleId, date, title, header }: { puzzle
   return <>
     {header && <DailyGameplayHeader {...header} hideHelp progressRef={setHeaderProgressTarget} />}
     {renderScorecard()}
-    {header && <div className="refined-help">{header.howTo}</div>}
+    {header && <DailyBannerHelp>{header.howTo}</DailyBannerHelp>}
   </>;
 
   function renderScorecard(): JSX.Element {

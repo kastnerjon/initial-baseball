@@ -32,7 +32,7 @@ describe('AtBatCard pending resolution feedback', () => {
     expect(html).not.toContain('Score: 4.5');
     expect(html).not.toContain('class="pitch-meta');
     expect(html).not.toContain('Who is the player?');
-    expect(html).toContain('aria-label="0 of 3 strikes"');
+    expect(html).not.toContain('of 3 strikes');
   });
 
   it('keeps resolved v4 outcome visible and cumulative score in the shared scorecard', () => {
@@ -49,14 +49,15 @@ describe('AtBatCard pending resolution feedback', () => {
   it.each(['points-v4', 'points-v3', 'classic-inning-v1'] as const)(
     'protects Give Up in the %s at-bat before a terminal request', rulesetVersion => {
       const html = renderCard({ requestPending: false, giveUpPending: false, rulesetVersion });
-      expect(html).toContain('class="give-up-confirmation"');
+      if (rulesetVersion === 'points-v4') expect(html).toContain('aria-expanded="false"');
+      else expect(html).toContain('class="give-up-confirmation"');
       expect(html).toContain('Give up</button>');
       expect(html).not.toContain('Yes, give up');
       expect(html).not.toContain('Are you sure?');
     },
   );
 
-  it('puts Submit beside search and groups hint and give-up as secondary actions', () => {
+  it('puts Submit inside search with Hint and Give up in the same action row', () => {
     const html = renderCard({
       requestPending: false, giveUpPending: false,
       rulesetVersion: 'points-v4', selectedPlayerId: 'player-id',
@@ -69,19 +70,19 @@ describe('AtBatCard pending resolution feedback', () => {
     expect((html.match(/ masked-hint"/g) ?? []).length).toBe(4);
     expect(html.indexOf('class="initials-block"')).toBeLessThan(html.indexOf('aria-label="Hints"'));
     const actions = html.slice(html.indexOf('class="at-bat-actions refined-actions"'));
-    expect(actions).toContain('aria-label="0 of 3 strikes"');
-    expect(actions).toContain('Reveal hint');
+    expect(actions).not.toContain('of 3 strikes');
+    expect(actions).toContain('aria-label="Reveal hint">Hint</button>');
     expect(actions).toContain('Give up');
-    expect(actions).not.toContain('Submit Guess');
-    expect(html.indexOf('Submit Guess')).toBeLessThan(html.indexOf('class="at-bat-actions refined-actions"'));
-    expect(html).toContain('aria-label="0 of 3 strikes"');
+    expect(actions).toContain('Submit Guess');
+    expect(actions.indexOf('refined-guess-bar')).toBeLessThan(actions.indexOf('Submit Guess'));
+    expect(actions.indexOf('Submit Guess')).toBeLessThan(actions.indexOf('aria-label="Reveal hint"'));
     expect(html).not.toContain('Know it already?');
   });
 
   it('preserves hint limits, v3 cost label and pending disabled states', () => {
     const exhausted = renderCard({ requestPending: false, giveUpPending: false,
       rulesetVersion: 'points-v4', revealCount: 4 });
-    expect(exhausted).toMatch(/disabled=""[^>]*aria-label="All Hints Revealed"[^>]*>Reveal hint<\/button>/);
+    expect(exhausted).toMatch(/disabled=""[^>]*aria-label="All Hints Revealed"[^>]*>Hint<\/button>/);
     const pending = renderCard({ requestPending: true, giveUpPending: false,
       rulesetVersion: 'points-v3' });
     expect(pending).toContain('Reveal Next Hint · −1 point');

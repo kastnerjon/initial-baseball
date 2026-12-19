@@ -69,26 +69,36 @@
 .refined-guess-bar input[type="text"] { min-width: 0; min-height: 44px; border: 0; border-radius: 8px; padding-inline: 9px; background: transparent; }
 .refined-guess-bar .button-primary { min-height: 44px; border-radius: 9px; padding-inline: 16px; }
 .at-bat-actions.refined-actions {
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, .8fr); gap: 6px;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center; gap: 6px;
 }
-.refined-actions .at-bat-count { min-width: 0; gap: 4px; flex-wrap: wrap; }
-.refined-actions .at-bat-count-label { color: var(--ink-soft); font-size: 11px; }
-.refined-actions .at-bat-count-markers { gap: 2px; }
-.refined-actions .at-bat-count-marker { font-size: 14px; }
-.refined-actions > .button-hint, .refined-actions > .give-up-confirmation > .button-give-up {
+.refined-actions > .search-shell { min-width: 0; }
+.refined-actions .refined-guess-bar .button-primary { padding-inline: 10px; }
+.refined-actions > .button-hint, .refined-actions > .button-give-up {
   border: 0; border-radius: 7px; background: transparent; color: var(--clubhouse-deep);
   font-size: 13px; font-weight: 500; text-decoration: none; padding: 4px;
-  min-height: 44px; width: 100%; justify-self: stretch;
+  min-height: 44px; min-width: 44px; width: auto; white-space: nowrap;
 }
 .refined-actions > .button-hint:disabled { text-decoration: none; color: var(--ink-soft); }
 .refined-actions > .button-hint:not(:disabled) { text-decoration: underline; text-underline-offset: 3px; }
-.refined-actions > .give-up-confirmation > .button-give-up { color: var(--ink-soft); }
-.refined-actions > .give-up-confirmation[role="group"] { grid-column: 1 / -1; border-left: 0; flex-wrap: wrap; justify-content: center; }
+.refined-actions > .button-give-up { color: var(--ink-soft); }
+.refined-give-up-panel {
+  grid-column: 1 / -1; display: grid; gap: 6px; padding: 12px; text-align: center;
+  background: var(--refined-tile, #e8ece1); border-radius: 12px;
+}
+.refined-give-up-panel strong { color: var(--clubhouse-deep); font-size: 14px; }
+.refined-give-up-panel p { margin: 0; color: var(--ink-soft); font-size: 12px; }
+.refined-give-up-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.refined-give-up-buttons .give-up-confirmation-yes { background: var(--score-red); color: white; }
+.refined-give-up-buttons .give-up-confirmation-yes:hover:not(:disabled) { background: var(--score-red-dark); }
+.refined-give-up-buttons button { min-height: 44px; }
+@media (max-width: 365px) {
+  .at-bat-actions.refined-actions { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .refined-actions > .search-shell { grid-column: 1 / -1; }
+}
 .refined-help { text-align: center; margin: 6px auto 0; }
 .refined-help .daily-how-to-trigger { font-size: 12px; min-height: 44px; }
 @media (max-width: 360px) {
-  .refined-actions .at-bat-count { gap: 2px; }
-  .refined-actions .at-bat-count-label { font-size: 10px; }
   .refined-clue .hint-slot { gap: 6px; padding-inline: 4px; }
 }
 @media (max-width: 320px) { .player-navigation-dropdown > a:not(.player-navigation-brand) { padding-inline: 3px; } }
@@ -133,10 +143,18 @@
 /* Carry the exact active-game tile vocabulary into the resolved at-bat. */
 .game-shell-refined { --refined-tile: #e8ece1; }
 .at-bat-card-resolved-tiles .refined-reveal-outcome {
-  margin: 0; color: var(--clubhouse); font-size: 14px; font-weight: 600;
-  text-align: center;
+  grid-column: 1 / -1; justify-self: center; max-width: 100%;
+  margin: 0; padding: 7px 22px; border-radius: 8px;
+  background: #e0e5df; color: #46594c;
+  font-size: 15px; font-weight: 700; letter-spacing: .035em;
+  line-height: 1.4; text-transform: uppercase; text-align: center;
 }
-.at-bat-card-resolved-tiles .refined-reveal-outcome-strikeout { color: var(--score-red); }
+.at-bat-card-resolved-tiles .refined-reveal-outcome--hr { background: #184c35; color: #fff; }
+.at-bat-card-resolved-tiles .refined-reveal-outcome--3b { background: #a9cbb2; color: #16452d; }
+.at-bat-card-resolved-tiles .refined-reveal-outcome--2b { background: #e9c45e; color: #57410c; }
+.at-bat-card-resolved-tiles .refined-reveal-outcome--1b { background: #eee3b9; color: #61512a; }
+.at-bat-card-resolved-tiles .refined-reveal-outcome--bb { background: #e0e5df; color: #46594c; }
+.at-bat-card-resolved-tiles .refined-reveal-outcome--k { background: #eed6d0; color: #963e32; }
 .at-bat-card-resolved-tiles .player-reveal-card { gap: 12px; min-width: 0; }
 .at-bat-card-resolved-tiles .player-reveal-heading { text-align: center; gap: 6px; }
 .at-bat-card-resolved-tiles .player-reveal-name {
@@ -194,3 +212,21 @@
   outline: 2px solid var(--clubhouse); outline-offset: 2px;
 }
 .at-bat-card-resolved-tiles .button-next-at-bat { border-radius: 10px; min-height: 48px; }
+
+.player-navigation-help:empty { display: none; }
+.player-navigation-help { flex: 0 0 auto; align-self: center; }
+.player-navigation-help .daily-how-to-trigger {
+  display: grid; place-items: center; width: 44px; min-height: 44px; padding: 0;
+  color: var(--paper-light); text-decoration: none; font-size: 0; line-height: 1;
+}
+.player-navigation-help .daily-how-to-trigger::before {
+  content: "?"; display: grid; place-items: center; width: 22px; height: 22px;
+  border: 1.5px solid currentColor; border-radius: 50%; font-size: 15px; font-weight: 700;
+}
+.player-navigation-help .daily-how-to-trigger:focus-visible {
+  outline: 2px solid var(--paper-light); outline-offset: -3px;
+}
+.player-navigation-inner:has(.player-navigation-help:not(:empty)) > a:not(.player-navigation-brand),
+.player-navigation-inner:has(.player-navigation-help:not(:empty)) > .featured-lineup-dropdown {
+  flex: 1 1 auto; min-width: 0; text-align: center; white-space: normal; padding-inline: 3px;
+}

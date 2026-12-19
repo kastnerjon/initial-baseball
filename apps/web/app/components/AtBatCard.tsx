@@ -19,6 +19,7 @@ import { ResultDisplay } from './ResultDisplay';
 import { ResultsDropdown } from './ResultsDropdown';
 import { SearchInput } from './SearchInput';
 import { ConfirmGiveUp } from './ConfirmGiveUp';
+import { CountIndicator } from './CountIndicator';
 
 type AtBatCardProps = {
   atBat: DailyPublicPuzzlePitch;
@@ -100,7 +101,7 @@ export function AtBatCard({
           <span className="pitch-number">{`At Bat ${atBat.pitchNumber}`}</span>
           <CountIndicator label="Strikes" filledCount={state.strikeCount} total={3} />
         </div>}
-        {isPointsV4 && <p className={resolvedTerminalResult.outcome === 'K' ? 'refined-reveal-outcome refined-reveal-outcome-strikeout' : 'refined-reveal-outcome'} aria-live="polite">{formatRevealOutcome(resolvedTerminalResult.outcome)}</p>}
+        {isPointsV4 && <p className={`refined-reveal-outcome refined-reveal-outcome--${resolvedTerminalResult.outcome.toLowerCase()}`} aria-live="polite">{formatRevealOutcome(resolvedTerminalResult.outcome)}</p>}
         {state.reveal === null ? null : <PlayerRevealCard reveal={state.reveal} refined={isPointsV4} />}
         <div className="terminal-result-stack">
           {isPointsV4 ? null : (
@@ -142,14 +143,14 @@ export function AtBatCard({
     className="button-secondary button-hint"
     onClick={onRevealHint}
     disabled={hasRevealedAllHints || requestPending}
-    aria-label={refined && hasRevealedAllHints ? 'All Hints Revealed' : undefined}
-  >{refined ? 'Reveal hint' : hasRevealedAllHints ? 'All Hints Revealed'
+    aria-label={refined ? (hasRevealedAllHints ? 'All Hints Revealed' : 'Reveal hint') : undefined}
+  >{refined ? 'Hint' : hasRevealedAllHints ? 'All Hints Revealed'
     : rulesetVersion === POINTS_V3_DAILY_RULESET_VERSION ? 'Reveal Next Hint · −1 point'
     : 'Reveal Next Hint'}</button>;
   const giveUp = <ConfirmGiveUp
     key={`${atBat.pitchNumber}:${state.revealCount}:${state.strikeCount}:${state.selectedPlayerId ?? ''}:${state.query}`}
     className="button-secondary button-give-up"
-    onConfirm={onGiveUp} disabled={requestPending} pending={giveUpPending}
+    onConfirm={onGiveUp} disabled={requestPending} pending={giveUpPending} panel={refined}
   />;
   const hints = state.revealedHints.length > 0 ? <div className="hint-list">
     {state.revealedHints.map(hint => <div key={hint.hintLabel} className={hint.hintLabel === 'Teams' ? 'revealed-hint hint-teams' : 'revealed-hint'}>
@@ -158,6 +159,20 @@ export function AtBatCard({
     </div>)}
   </div> : null;
   const initials = <div className="initials-block"><strong className="initials-value">{atBat.initials}</strong></div>;
+  const search = (
+    <div className={state.selectedPlayerId === null ? 'search-shell' : 'search-shell search-shell-selected'}>
+        <div className={refined ? 'refined-guess-bar' : undefined}>
+          <SearchInput value={state.query} onChange={onQueryChange} compact={refined} />
+          {refined && submitButton}
+        </div>
+        <ResultsDropdown
+          results={results}
+          visible={state.query.trim().length > 0 && state.selectedPlayerId === null}
+          selectedPlayerId={state.selectedPlayerId}
+          onSelect={handleSelect}
+        />
+      </div>
+  );
   return (
     <div className={refined ? 'at-bat-card at-bat-card-refined' : 'at-bat-card'}>
       {!refined && <div className="pitch-meta">
@@ -174,18 +189,7 @@ export function AtBatCard({
           {hints}
         </section>
       </>}
-      <div className={state.selectedPlayerId === null ? 'search-shell' : 'search-shell search-shell-selected'}>
-        <div className={refined ? 'refined-guess-bar' : undefined}>
-          <SearchInput value={state.query} onChange={onQueryChange} compact={refined} />
-          {refined && submitButton}
-        </div>
-        <ResultsDropdown
-          results={results}
-          visible={state.query.trim().length > 0 && state.selectedPlayerId === null}
-          selectedPlayerId={state.selectedPlayerId}
-          onSelect={handleSelect}
-        />
-      </div>
+      {refined ? <div className="at-bat-actions refined-actions">{search}{hintButton}{giveUp}</div> : search}
 
       {rulesetVersion === POINTS_V4_DAILY_RULESET_VERSION && (state.wrongGuesses?.length ?? 0) > 0 ? (
         <section className="wrong-guess-history" aria-label="Wrong guesses for this at-bat" aria-live="polite">
@@ -203,9 +207,7 @@ export function AtBatCard({
       ) : null}
       {requestError === null ? null : <p className="request-error" role="alert">{requestError}</p>}
 
-      <div className={refined ? 'at-bat-actions refined-actions' : 'at-bat-actions'}>
-        {refined ? <><CountIndicator label="Strikes" filledCount={state.strikeCount} total={3} />{hintButton}{giveUp}</> : <>{giveUp}<div className="at-bat-actions-right">{hintButton}{submitButton}</div></>}
-      </div>
+      {!refined && <div className="at-bat-actions">{giveUp}<div className="at-bat-actions-right">{hintButton}{submitButton}</div></div>}
     </div>
   );
 
@@ -261,31 +263,4 @@ function StatsHintValue({ value }: { value: string }): JSX.Element {
       <dt>{entry![1]}</dt><dd>{entry![2]}</dd>
     </div>)}
   </dl>;
-}
-
-function CountIndicator({
-  label,
-  filledCount,
-  total,
-}: {
-  label: string;
-  filledCount: number;
-  total: number;
-}): JSX.Element {
-  return (
-    <div className="at-bat-count">
-      <span className="at-bat-count-label">{label}</span>
-      <div className="at-bat-count-markers" aria-label={`${filledCount} of ${total} ${label.toLowerCase()}`} role="img">
-        {Array.from({ length: total }, (_, index) => (
-          <span
-            key={`${label}-${index}`}
-            className={index < filledCount ? 'at-bat-count-marker filled' : 'at-bat-count-marker'}
-            aria-hidden="true"
-          >
-            {index < filledCount ? '●' : '○'}
-          </span>
-        ))}
-      </div>
-    </div>
-  );
 }
