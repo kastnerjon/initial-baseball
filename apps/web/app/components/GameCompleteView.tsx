@@ -22,7 +22,6 @@ type GameCompleteViewProps = {
   comparison?: DailyNineCompletedComparisonState;
   atBatComparisons?: DailyNineScorecardComparisons;
   inningScoreboard?: InningScoreboardProps;
-  onResetToday?: () => void;
   practiceOnly?: boolean;
   leaderboard?: DailyNineLeaderboardProps | undefined;
 };
@@ -35,7 +34,6 @@ export function GameCompleteView({
   comparison = { status: 'idle' },
   atBatComparisons = {},
   inningScoreboard,
-  onResetToday,
   leaderboard,
   practiceOnly = false,
 }: GameCompleteViewProps): JSX.Element {
@@ -112,22 +110,7 @@ export function GameCompleteView({
         />
       ) : null}
       <DailyShareCard shareText={shareCardText} />
-      {onResetToday !== undefined ? (
-        <DailyLocalRecovery onReset={onResetToday} />
-      ) : null}
     </div>
-  );
-}
-
-export function DailyLocalRecovery({ onReset }: { onReset: () => void }): JSX.Element {
-  return (
-    <details>
-      <summary>Game recovery</summary>
-      <p>Resetting clears this lineup’s saved progress on this device.</p>
-      <button type="button" className="reset-local-result-button" onClick={onReset}>
-        Reset local game
-      </button>
-    </details>
   );
 }
 

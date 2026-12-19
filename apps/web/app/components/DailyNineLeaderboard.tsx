@@ -146,8 +146,8 @@ export function DailyNineLeaderboard({ puzzle, showHeading = true, ...submission
 export function ActiveDailyNineLeaderboard({ puzzle, officialEdition }: {
   puzzle: DailyNineLeaderboardProps['puzzle']; officialEdition: boolean;
 }): JSX.Element {
-  return <details className="game-disclosure">
-    <summary>Leaderboard</summary>
+  return <details className="game-disclosure active-leaderboard-disclosure">
+    <summary><span>Leaderboard</span><span className="active-leaderboard-chevron" aria-hidden="true" /></summary>
     <DailyNineLeaderboard puzzle={puzzle} officialEdition={officialEdition} viewOnly />
   </details>;
 }

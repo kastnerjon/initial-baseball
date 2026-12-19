@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { DailyShareResult } from '@initial-baseball/shared';
 import { formatDailyShareText } from '@initial-baseball/engine';
-import { GameCompleteView } from './GameCompleteView';
+import { DailyActiveHintsRecovery, GameCompleteView } from './GameCompleteView';
 
 (globalThis as Record<string, unknown>).React = React;
 
@@ -26,6 +26,21 @@ const shareResult: DailyShareResult = {
   pitchLines: [{ initials: 'JR', outcome: 'HR' }],
   url: 'https://example.test/',
 };
+
+describe('Recovery is restricted to actual saved-game restore failures', () => {
+  it('does not expose an ordinary completed-game reset', () => {
+    const html = renderToStaticMarkup(<GameCompleteView shareResult={shareResult} shareText={shareText} />);
+    expect(html).not.toContain('Game recovery');
+    expect(html).not.toContain('Reset local game');
+  });
+  it('retains error recovery but does not offer reset while restoring', () => {
+    const pending = renderToStaticMarkup(<DailyActiveHintsRecovery pending error={null} onReset={() => undefined} />);
+    expect(pending).not.toContain('Reset today');
+    const failed = renderToStaticMarkup(<DailyActiveHintsRecovery pending={false} error="Restore failed" onReset={() => undefined} />);
+    expect(failed).toContain('Restore failed');
+    expect(failed).toContain('Reset today’s game');
+  });
+});
 
 describe('Completed scorecard section order', () => {
   it('shows five default-open disclosures in the requested order, and lineup initials', () => {

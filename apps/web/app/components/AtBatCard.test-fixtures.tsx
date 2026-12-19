@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import type { CanonicalRevealViewModel } from '../canonicalRevealViewModel';
 import type { DailyNineAtBatComparisonState } from '../dailyNineAtBatComparisonState';
 import { AtBatCard } from './AtBatCard';
+import type { DailyAtBatUiState } from '../dailyClientState';
 
 export function renderCard(input: {
   requestPending: boolean;
@@ -24,7 +25,7 @@ export function renderCard(input: {
   reveal?: CanonicalRevealViewModel | null;
   wrongGuesses?: { playerId: string; displayName: string }[];
   comparison?: DailyNineAtBatComparisonState;
-  revealedHints?: Array<{ hintType: 'teams'; hintLabel: 'Teams'; hintValue: string }>;
+  revealedHints?: DailyAtBatUiState['revealedHints'];
 }): string {
   return renderToStaticMarkup(
     <AtBatCard

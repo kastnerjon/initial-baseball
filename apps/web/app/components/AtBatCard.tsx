@@ -154,7 +154,7 @@ export function AtBatCard({
   const hints = state.revealedHints.length > 0 ? <div className="hint-list">
     {state.revealedHints.map(hint => <div key={hint.hintLabel} className={hint.hintLabel === 'Teams' ? 'revealed-hint hint-teams' : 'revealed-hint'}>
       <span className="hint-label">{hint.hintLabel}</span>
-      <p className="hint-value">{hint.hintValue}</p>
+      {refined && hint.hintType === 'stats' ? <StatsHintValue value={hint.hintValue} /> : <p className="hint-value">{hint.hintValue}</p>}
     </div>)}
   </div> : null;
   const initials = <div className="initials-block"><strong className="initials-value">{atBat.initials}</strong></div>;
@@ -215,6 +215,19 @@ export function AtBatCard({
   function handleSelect(result: PlayerSearchResult): void {
     onSelectPlayer(result);
   }
+}
+
+/** Render only the already authorized, frozen stat string. Preserve unusual
+ * historical or unavailable values verbatim rather than guessing their format. */
+function StatsHintValue({ value }: { value: string }): JSX.Element {
+  const entries = value.split(' / ').map(part =>
+    /^([A-Z][A-Z0-9%+]*?) ([-+]?(?:\d[\d,]*(?:\.\d+)?|\.\d+))$/.exec(part));
+  if (entries.some(entry => entry === null)) return <p className="hint-value">{value}</p>;
+  return <dl className="hint-stat-grid">
+    {entries.map((entry, index) => <div className="hint-stat-tile" key={index}>
+      <dt>{entry![1]}</dt><dd>{entry![2]}</dd>
+    </div>)}
+  </dl>;
 }
 
 function CountIndicator({

@@ -1,6 +1,11 @@
 # Initial Baseball — Start Here
 
-## December 18 ET — owner-requested gameplay rollback (ACTIVE)
+## December 18 ET — approved footer and stats polish (ACTIVE)
+
+- #796 reconciled the rejected #795 layout back to #794, exact source except checkpoint docs, independently reviewed at `cae15e9c08ab9c6ddf6ecbfb6dbdc875711f8570`, CI 50443219325 passed and Preview ready; main `a831b686778579671227b328014d52f364b45e6a`. Production remains on the #794 rollback alias until matching production build and ordinary auto-assignment are verified.
+- Owner approved only three changes: remove ordinary active/completed reset UI while retaining actual restore failure recovery, match active Leaderboard to the numbered tracker, and render earned Stats in compact wrapping label/value tiles without dropping or changing frozen stats. Preserve initials/clue geometry, hint/scoring/status/help actions and all identity/network/persistence contracts. Candidate requires independent exact-head review, CI and Preview, merge and main CI/production/alias verification. No production synthetic gameplay. #781 pending; Private Custom activation remains unapproved.
+
+## December 18 ET — owner-requested gameplay rollback (historical)
 
 - Owner rejected the #795 standalone-initials layout after release. Production alias verified back on prior exact #794 deployment `dpl_CDFsrGwGS1rAZkdn1jk4E8t75gZP`, main source `248c4716dbf6d3453e6f17e6a10637882929df2b` at rollback. #795 merged as `1e16c55a660123c8374773c1e4104d33f9c1eed6`, passed main CI 50431612895, but is now superseded. No database, scoring, flags or publication changes.
 - Restore pre-#795 source/tests/canonical blueprint byte-for-byte through reviewed revert PR; after exact-head CI/Preview and review, merge and verify main, matching production build, public alias, responsive layout and restored auto-assignment if rollback suspended it. Do not promote the rejected #795 build. No synthetic production scoring. #781 pending; Private Custom follows at existing release gates.

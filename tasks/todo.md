@@ -1,8 +1,8 @@
 # Initial Baseball — Current Work
 
-## December 18 — restore previous gameplay presentation
+## December 18 — footer and stats polish
 
-- Owner rejected #795; live production restored to #794. Finish source revert, review, exact-head CI/Preview, merge and restore ordinary auto-assignment to matching production deployment. Verify alias and read-only responsive layout. Preserve #657/#783/#788 and all score/identity safeguards. #781 pending; Private Custom follows, no activation authorization.
+- #796 merged `a831b686778579671227b328014d52f364b45e6a` after exact-head CI, independent review and Preview; verify matching production and restore auto-assignment. Owner approves only removal of ordinary reset, active Leaderboard disclosure styling, and compact earned Stats tiles. Preserve error recovery, full frozen clue text, existing gameplay/identity and #657/#783/#788. Complete focused/browser tests, final-head review, CI/Preview, safe merge and live read-only responsive verification. #781 pending; Private Custom follows, no activation authorization.
 
 ## December 18 — unified navigation and inline date (historical)
 
