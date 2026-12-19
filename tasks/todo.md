@@ -1,8 +1,8 @@
 # Initial Baseball — Current Work
 
-## December 19 — expanded leaderboard visual parity
+## December 19 — final gameplay visual polish
 
-- #802 merged, exact-head CI 50544098469 SUCCESS, independent review/Preview passed, tree equality verified. Main CI and production verification pending. Owner approved compact sage expanded in-game leaderboard, scoped to refined gameplay; preserve all score/name/eligibility/identity contracts and completed results. Final-head CI/review/Preview and live verification. Private Custom follows; no activation authorization; #781 pending.
+- #802 merged, exact-head CI 50544098469 SUCCESS, independent review/Preview passed, tree equality verified. Production READY with matching aliases; main CI verification pending. Owner approved compact sage expanded in-game leaderboard, scoped to refined gameplay, plus full-bleed sage title band against nav, straight tighter status divider, equal action buttons, no footer center divider; preserve all score/name/eligibility/identity contracts and completed results. Final-head CI/review/Preview and live verification. Private Custom follows; no activation authorization; #781 pending.
 
 ## December 19 — Option B final gameplay status and footer (historical)
 

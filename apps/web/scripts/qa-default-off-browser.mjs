@@ -222,7 +222,14 @@ try {
         const status=document.querySelector('.your-nine-refined').getBoundingClientRect();
         const hint=document.querySelector('.refined-actions > .button-hint').getBoundingClientRect();
         const giveUp=document.querySelector('.refined-actions > .button-give-up').getBoundingClientRect();
-        return {pageFits:document.documentElement.scrollWidth<=innerWidth+1,
+        const submit=document.querySelector('.refined-guess-bar button').getBoundingClientRect();
+        const statusText=document.querySelector('.your-nine-at-bat').getBoundingClientRect();
+        const header=document.querySelector('.daily-gameplay-header-refined');
+        const nav=document.querySelector('.player-navigation');
+        return {equalButtons: Math.abs(submit.width-hint.width)<=1&&Math.abs(hint.width-giveUp.width)<=1&&Math.abs(submit.height-hint.height)<=1&&Math.abs(hint.height-giveUp.height)<=1,
+          titleBand:Math.abs(header.getBoundingClientRect().top-nav.getBoundingClientRect().bottom)<=1&&getComputedStyle(header).backgroundColor==='rgb(232, 236, 225)'&&getComputedStyle(header).borderRadius==='0px',
+          straightRule:getComputedStyle(document.querySelector('.your-nine-refined')).borderRadius==='0px'&&status.bottom-statusText.bottom<=6&&tracker.height>=44&&getComputedStyle(document.querySelector('.active-leaderboard-disclosure > summary')).borderLeftWidth==='0px',
+          pageFits:document.documentElement.scrollWidth<=innerWidth+1,
           ordered:tracker.bottom<=clue.top&&clue.bottom<=actions.top&&guess.right<=hint.left&&hint.right<=giveUp.left,
           centered:Math.abs(avg.x+avg.width/2-(status.x+status.width/2))<=1 && tracker.right<=avg.left+1 && avg.right<=strikes.left+1,
           footer:total.top>=actions.bottom&&Math.abs(total.y-leaders.y)<=1&&total.right<=leaders.left+1,
@@ -230,8 +237,19 @@ try {
           colors:getComputedStyle(document.querySelector('.refined-actions > .button-hint')).backgroundColor==='rgb(233, 196, 94)'&&getComputedStyle(document.querySelector('.refined-actions > .button-give-up')).backgroundColor==='rgb(238, 214, 208)',
           sameRow:Math.abs(guess.y+guess.height/2-(hint.y+hint.height/2))<=1};
       });
-      assert.ok(geometry.pageFits&&geometry.ordered&&geometry.centered&&geometry.sameRow&&geometry.footer&&geometry.dividers&&geometry.colors,'Option B status, action colors, and score/leaderboard footer');
+      assert.ok(geometry.pageFits&&geometry.ordered&&geometry.centered&&geometry.sameRow&&geometry.footer&&geometry.dividers&&geometry.colors&&geometry.equalButtons&&geometry.titleBand&&geometry.straightRule,'Option B status, flush title, straight dividers, equal action buttons and score/leaderboard footer');
       assert.equal(await page.locator('.refined-game-total strong').textContent(),'0');
+      // Preserve an actual usable input and equal buttons at the existing narrow fallback.
+      await page.setViewportSize({width:320,height:844});
+      const narrow = await page.evaluate(() => {
+        const [submit,hint,giveUp]=['.refined-guess-bar button','.refined-actions > .button-hint','.refined-actions > .button-give-up'].map(s=>document.querySelector(s).getBoundingClientRect());
+        const search=document.querySelector('.refined-guess-bar input').getBoundingClientRect();
+        return document.documentElement.scrollWidth<=innerWidth+1&&search.width>=140
+          && Math.abs(submit.width-hint.width)<=1&&Math.abs(hint.width-giveUp.width)<=1
+          && Math.abs(hint.y-giveUp.y)<=1&&submit.bottom<=hint.top;
+      });
+      assert.ok(narrow, 'equal-width actions and usable search at 320px');
+      await page.setViewportSize(viewport);
       const guessBeforeConfirm = await page.locator('.refined-guess-bar').boundingBox();
       await page.getByRole('button', { name: 'Give up', exact: true }).click();
       await page.getByText('Are you sure?', {exact:true}).waitFor();
