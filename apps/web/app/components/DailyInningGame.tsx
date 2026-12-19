@@ -319,7 +319,14 @@ export function DailyInningGame({
         <InningScoreboard {...inningScoreboard} />
       )}
       {performanceLayout ? [scorecard, atBatCard] : [atBatCard, scorecard]}
-      {(competitive || primaryLeaderboard) && <ActiveDailyNineLeaderboard key={puzzle.id} puzzle={puzzle} officialEdition={competitive} />}
+      {performanceLayout ? (
+        <div className="refined-game-footer">
+          <div className="refined-game-total" aria-live="polite" aria-atomic="true">
+            <span>Total points</span> <strong>{displayedPoints.points.toLocaleString('en-US')}</strong>
+          </div>
+          {(competitive || primaryLeaderboard) && <ActiveDailyNineLeaderboard key={puzzle.id} puzzle={puzzle} officialEdition={competitive} />}
+        </div>
+      ) : (competitive || primaryLeaderboard) && <ActiveDailyNineLeaderboard key={puzzle.id} puzzle={puzzle} officialEdition={competitive} />}
     </div>,
     performanceLayout ? null : progress,
   );

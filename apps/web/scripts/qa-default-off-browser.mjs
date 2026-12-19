@@ -173,15 +173,22 @@ try {
         const clue=document.querySelector('.refined-clue').getBoundingClientRect();
         const guess=document.querySelector('.refined-guess-bar').getBoundingClientRect();
         const strikes=document.querySelector('.your-nine-refined > .at-bat-count').getBoundingClientRect();
+        const avg=document.querySelector('.your-nine-current-average').getBoundingClientRect();
+        const total=document.querySelector('.refined-game-total').getBoundingClientRect();
+        const leaders=document.querySelector('.active-leaderboard-disclosure > summary').getBoundingClientRect();
         const status=document.querySelector('.your-nine-refined').getBoundingClientRect();
         const hint=document.querySelector('.refined-actions > .button-hint').getBoundingClientRect();
         const giveUp=document.querySelector('.refined-actions > .button-give-up').getBoundingClientRect();
         return {pageFits:document.documentElement.scrollWidth<=innerWidth+1,
           ordered:tracker.bottom<=clue.top&&clue.bottom<=actions.top&&guess.right<=hint.left&&hint.right<=giveUp.left,
-          centered:Math.abs(strikes.x+strikes.width/2-(status.x+status.width/2))<=1,
+          centered:Math.abs(avg.x+avg.width/2-(status.x+status.width/2))<=1 && tracker.right<=avg.left+1 && avg.right<=strikes.left+1,
+          footer:total.top>=actions.bottom&&Math.abs(total.y-leaders.y)<=1&&total.right<=leaders.left+1,
+          dividers:getComputedStyle(document.querySelector('.your-nine-refined')).borderBottomWidth==='1px'&&getComputedStyle(document.querySelector('.refined-game-footer')).borderTopWidth==='1px',
+          colors:getComputedStyle(document.querySelector('.refined-actions > .button-hint')).backgroundColor==='rgb(233, 196, 94)'&&getComputedStyle(document.querySelector('.refined-actions > .button-give-up')).backgroundColor==='rgb(238, 214, 208)',
           sameRow:Math.abs(guess.y+guess.height/2-(hint.y+hint.height/2))<=1};
       });
-      assert.ok(geometry.pageFits&&geometry.ordered&&geometry.centered&&geometry.sameRow,'centered strikes and combined action row');
+      assert.ok(geometry.pageFits&&geometry.ordered&&geometry.centered&&geometry.sameRow&&geometry.footer&&geometry.dividers&&geometry.colors,'Option B status, action colors, and score/leaderboard footer');
+      assert.equal(await page.locator('.refined-game-total strong').textContent(),'0');
       const guessBeforeConfirm = await page.locator('.refined-guess-bar').boundingBox();
       await page.getByRole('button', { name: 'Give up', exact: true }).click();
       await page.getByText('Are you sure?', {exact:true}).waitFor();

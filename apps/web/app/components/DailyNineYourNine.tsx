@@ -5,7 +5,7 @@ import { getDailyPointsRange } from '@initial-baseball/engine';
 import { POINTS_V4_DAILY_RULESET_VERSION } from '@initial-baseball/shared';
 import { createDailyNineCompletedComparisonPresentation } from '../dailyNineCompletedComparisonPresentation';
 import type { DailyNineCompletedComparisonState } from '../useDailyNineCompletedComparison';
-import { createDailyNineScorecardAtBatPercentile, type DailyNineScorecardRow } from '../dailyNineScorecardComparisonPresentation';
+import { createDailyNineScorecardAtBatAverage, createDailyNineScorecardAtBatPercentile, type DailyNineScorecardRow } from '../dailyNineScorecardComparisonPresentation';
 import { formatDailyScorecardPoints, type DailyScorecardAnswers, type DailyScorecardPoints } from '../dailyScorecard';
 import type { DailyNineScorecardComparisons } from '../useDailyNineScorecardComparisons';
 import { createDailyNineAtBatComparisonState } from '../dailyNineAtBatComparisonState';
@@ -36,6 +36,8 @@ export function DailyNineYourNine(props: DailyNineYourNineProps): JSX.Element {
   const bodyId = useId();
   const active = props.currentAtBatNumber !== undefined;
   const current = props.currentAtBatNumber ?? props.rows.at(-1)?.pitchNumber ?? 1;
+  const currentAverage = props.practiceOnly || props.currentAtBatNumber == null
+    ? null : createDailyNineScorecardAtBatAverage(props.comparisons[props.currentAtBatNumber]);
   const gameAverage = props.practiceOnly || props.completedComparison === undefined || props.completedComparison.status === 'idle'
     ? null : createDailyNineCompletedComparisonPresentation(props.completedComparison).average;
   return (
@@ -66,8 +68,8 @@ export function DailyNineYourNine(props: DailyNineYourNineProps): JSX.Element {
         <span className="your-nine-disclosure-icon" aria-hidden="true">{active ? (expanded ? "⌃" : "⌄") : (expanded ? "−" : "+")}</span>
       </button>
       </h2>
+      {active && props.currentAtBatNumber !== null && !props.practiceOnly && <span className="your-nine-current-average" aria-label={`Current at-bat average: ${currentAverage === null ? 'unavailable' : currentAverage + ' points'}`}>AVG <strong>{currentAverage ?? '—'}</strong></span>}
       {active && props.currentAtBatNumber !== null && props.strikeCount !== undefined && <CountIndicator label="Strikes" filledCount={props.strikeCount} total={3} />}
-      {active && <span className="your-nine-live-points" aria-live="polite" aria-atomic="true" aria-label={`Score: ${props.totalPoints.toLocaleString('en-US')}`}>{props.totalPoints.toLocaleString('en-US')} pts</span>}
       <div id={bodyId} className="your-nine-body" hidden={!expanded}>
         {active && <div className="your-nine-expanded-summary">
           {props.puzzleNumber !== undefined && <span>{`DAILY #${props.puzzleNumber}`}</span>}

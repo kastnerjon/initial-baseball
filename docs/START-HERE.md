@@ -1,6 +1,10 @@
 # Initial Baseball — Start Here
 
-## December 19 ET — compact actions and banner help (ACTIVE)
+## December 19 ET — Option B final gameplay status and footer (ACTIVE)
+
+- #801 merged and released: main `f1b7699f67a83484bd9c8ef9ca2724319ec34def`, exact-head CI 50538514205 and independent review passed; main CI 50539712196 SUCCESS; production `dpl_Hrd7f4c9aVTMXcdWcyF4s6YYAxvG` READY and alias matched. Owner confirmed both layouts live. Final owner-approved Option B: subtle divider under at-bat/AVG/strikes, green Submit, gold Hint, muted red Give up, separate total points and Leaderboard row below game with subtle divider; reuse existing comparison response, keep raw scoring unchanged. Preserve all reveal stats, legacy/completed/practice behavior, exact identity, no new network calls or writes. Focused/read-only regression, exact-head CI/Preview/review, merge and live verification. Private Custom next; revised roadmap recorded in #478, #781 pending; no activation authorization.
+
+## December 19 ET — compact actions and banner help (historical)
 
 - #800 live: main `d469f5a7e72325eafebf579d2ad0570f7da04f8d`, CI 50533979523 SUCCESS, production `dpl_DS2AwvACfezQGZmQqokjmrRyp3Js` READY and alias matched. Owner approved centered strikes, inline search/Submit with Hint/Give up, explicit confirmation below, question mark in banner, standalone Leaderboard. Owner additionally approved six distinct compact outcome badges above the revealed name without changing points or stats. Preserve narrow fallback, tutorial lifecycle, legacy/completed views, signed gameplay and security. Exact-head review/CI/Preview, main and live verification. #781 pending; private Custom follows, no activation authorization.
 
