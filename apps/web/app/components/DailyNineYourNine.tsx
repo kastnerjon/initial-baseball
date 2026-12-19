@@ -11,7 +11,6 @@ import type { DailyNineScorecardComparisons } from '../useDailyNineScorecardComp
 import { createDailyNineAtBatComparisonState } from '../dailyNineAtBatComparisonState';
 import { createDailyNineAtBatDistributionPresentation } from '../dailyNineAtBatDistributionPresentation';
 import { DailyNineAtBatDistribution } from './DailyNineAtBatDistribution';
-import { AtBatProgressTracker } from './AtBatProgressTracker';
 
 const MAX_POINTS_PER_AT_BAT = getDailyPointsRange(POINTS_V4_DAILY_RULESET_VERSION, 1)?.maximumPoints ?? 0;
 
@@ -43,12 +42,14 @@ export function DailyNineYourNine(props: DailyNineYourNineProps): JSX.Element {
       <button
         type="button"
         className="your-nine-header"
-        aria-label={active ? `Scorecard, ${props.rows.length} of ${props.totalAtBats} completed${props.currentAtBatNumber == null ? "" : `, at-bat ${props.currentAtBatNumber} current`}, ${expanded ? "collapse" : "expand"}` : undefined}
+        aria-label={active ? `Scorecard, ${props.rows.length} of ${props.totalAtBats} completed${props.currentAtBatNumber == null ? "" : `, At bat ${props.currentAtBatNumber} of ${props.totalAtBats}`}, ${expanded ? "collapse" : "expand"}` : undefined}
         aria-expanded={expanded}
         aria-controls={bodyId}
         onClick={() => setExpanded(current => !current)}
       >
-        {active ? <AtBatProgressTracker asDisclosure currentAtBat={current} totalAtBats={props.totalAtBats} completedAtBats={props.rows.map(row => row.pitchNumber)} /> : <>
+        {active ? <span className="your-nine-at-bat">{props.currentAtBatNumber === null
+          ? `${props.rows.length} of ${props.totalAtBats} completed`
+          : `At bat ${current} of ${props.totalAtBats}`}</span> : <>
         <span className="your-nine-title-group">
           {props.puzzleNumber === undefined ? null : (
             <span className="your-nine-kicker">{`DAILY #${props.puzzleNumber}`}</span>
@@ -65,6 +66,7 @@ export function DailyNineYourNine(props: DailyNineYourNineProps): JSX.Element {
         <span className="your-nine-disclosure-icon" aria-hidden="true">{active ? (expanded ? "⌃" : "⌄") : (expanded ? "−" : "+")}</span>
       </button>
       </h2>
+      {active && props.currentAtBatNumber != null && <span className="your-nine-live-points" aria-live="polite" aria-atomic="true" aria-label={`Score: ${props.totalPoints.toLocaleString('en-US')}`}>{props.totalPoints.toLocaleString('en-US')} pts</span>}
       <div id={bodyId} className="your-nine-body" hidden={!expanded}>
         {active && <div className="your-nine-expanded-summary">
           {props.puzzleNumber !== undefined && <span>{`DAILY #${props.puzzleNumber}`}</span>}

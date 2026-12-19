@@ -26,12 +26,11 @@ describe('AtBatCard pending resolution feedback', () => {
     expect(html).not.toContain('Score:');
   });
 
-  it('moves the live v4 score into the card header and removes the question prompt', () => {
+  it('leaves the active score to the shared scorecard header and removes the question prompt', () => {
     const html = renderCard({ requestPending: false, giveUpPending: false,
       rulesetVersion: 'points-v4', cumulativePoints: 4.5 });
-    expect(html).toContain('Score: 4.5');
-    expect(html).toContain('aria-live="polite"');
-    expect(html).toContain('aria-atomic="true"');
+    expect(html).not.toContain('Score: 4.5');
+    expect(html).not.toContain('class="pitch-meta');
     expect(html).not.toContain('Who is the player?');
     expect(html).toContain('aria-label="0 of 3 strikes"');
   });
@@ -70,6 +69,7 @@ describe('AtBatCard pending resolution feedback', () => {
     expect((html.match(/ masked-hint"/g) ?? []).length).toBe(4);
     expect(html.indexOf('class="initials-block"')).toBeLessThan(html.indexOf('aria-label="Hints"'));
     const actions = html.slice(html.indexOf('class="at-bat-actions refined-actions"'));
+    expect(actions).toContain('aria-label="0 of 3 strikes"');
     expect(actions).toContain('Reveal hint');
     expect(actions).toContain('Give up');
     expect(actions).not.toContain('Submit Guess');
@@ -81,7 +81,7 @@ describe('AtBatCard pending resolution feedback', () => {
   it('preserves hint limits, v3 cost label and pending disabled states', () => {
     const exhausted = renderCard({ requestPending: false, giveUpPending: false,
       rulesetVersion: 'points-v4', revealCount: 4 });
-    expect(exhausted).toMatch(/disabled=""[^>]*>All Hints Revealed<\/button>/);
+    expect(exhausted).toMatch(/disabled=""[^>]*aria-label="All Hints Revealed"[^>]*>Reveal hint<\/button>/);
     const pending = renderCard({ requestPending: true, giveUpPending: false,
       rulesetVersion: 'points-v3' });
     expect(pending).toContain('Reveal Next Hint · −1 point');

@@ -1,6 +1,10 @@
 # Initial Baseball — Current Work
 
-## December 19 — fixed hint card
+## December 19 — unified hint tiles / Option A
+
+- #798 live and main CI 50505611415 SUCCESS. Owner approved Option A compact top scorecard + points, centered initials, unified borderless tiles and placeholders, guess above secondary controls. Verify focused/native browser regression, independent exact-head review/CI/Preview, main and live layout; no scoring, data, flags or Custom activation. #781 pending.
+
+## December 19 — fixed hint card (historical)
 
 - #797 live, main `f698a0362e848a99c3390c32d27df6adf537a664`, CI 50445686574 SUCCESS, matching production alias verified. Owner approved smaller centered initials, four persistent masked/earned hint categories with boxed values, no hint counter. Preserve all other UI and gameplay contracts. Review exact head, CI/Preview, verify main/production and responsive read-only layout. No synthetic production gameplay or Custom activation. #781 pending.
 

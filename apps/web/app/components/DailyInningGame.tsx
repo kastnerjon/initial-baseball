@@ -243,6 +243,65 @@ export function DailyInningGame({
   const progress = gameState.rulesetVersion === POINTS_V4_DAILY_RULESET_VERSION
     ? <AtBatProgressTracker currentAtBat={activePitch.pitchNumber} completedAtBats={displayedCompletedAtBats.map(atBat => atBat.pitchNumber)} />
     : null;
+  const atBatCard = (
+    <AtBatCard key="at-bat"
+    atBat={activePitch}
+    rulesetVersion={gameState.rulesetVersion}
+    state={atBatState}
+    requestPending={requestPending}
+    giveUpPending={resolutionRequests.pendingAction === 'give_up'}
+    requestError={requestError}
+    comparison={atBatComparisonState}
+    practiceOnly={editionPractice}
+    terminalAwardedPoints={terminalAwardedPoints} cumulativePoints={displayedPoints.points}
+    nextActionLabel={terminalPending ? 'View Results' : 'Next At Bat'}
+    onQueryChange={(query) => {
+      setAtBatState(currentState => ({
+        ...currentState,
+        query,
+        selectedPlayerId: null,
+        submittedResult: null,
+      }));
+      setRequestError(null);
+    }}
+    onSelectPlayer={(result: PlayerSearchResult) => {
+      setAtBatState(currentState => ({
+        ...currentState,
+        query: result.displayName,
+        selectedPlayerId: result.playerId,
+        submittedResult: null,
+      }));
+    }}
+    onRevealHint={handleRevealHint}
+    onSubmit={() => { void handleSubmit(); }}
+    onGiveUp={() => { void handleGiveUp(); }}
+    onNextPitch={handleNextPitch}
+  />
+  );
+  const scorecard = performanceLayout || gameState.completedPitchLines.length > 0 ? (
+    <PitchResultList key="scorecard"
+      practiceOnly={editionPractice}
+      answers={scorecardAnswers}
+      {...(performanceLayout ? {
+        performanceLayout,
+        puzzleNumber: puzzle.puzzleNumber,
+        totalAtBats: puzzle.pitches.length,
+        ...(pendingAdvance === null
+          ? { currentAtBatNumber: activePitch.pitchNumber, currentAtBatInitials: activePitch.initials }
+          : { currentAtBatNumber: null }),
+      } : {})}
+      {...(isDailyPointsRulesetVersion(gameState.rulesetVersion) ? { points: scorecardPoints } : {})}
+      comparisons={scorecardComparisons.comparisons}
+      {...(isDailyPointsRulesetVersion(gameState.rulesetVersion) ? {
+        totalPoints: displayedPoints.points,
+        completedComparison: completedComparison.state,
+      } : {})}
+      pitchLines={performanceLayout ? (pendingAdvance?.pitchLines ?? gameState.completedPitchLines) : gameState.completedPitchLines}
+      title="Completed At-bats"
+      emptyLabel="No completed at-bats yet."
+      compact
+    />
+  ) : null;
   return withHeader(
     <div className={performanceLayout ? "game-shell game-shell-refined" : "game-shell"}>
       {!performanceLayout && !header && headerProgressTarget === undefined && progress}
@@ -259,63 +318,7 @@ export function DailyInningGame({
       ) : (
         <InningScoreboard {...inningScoreboard} />
       )}
-      <AtBatCard
-        atBat={activePitch}
-        rulesetVersion={gameState.rulesetVersion}
-        state={atBatState}
-        requestPending={requestPending}
-        giveUpPending={resolutionRequests.pendingAction === 'give_up'}
-        requestError={requestError}
-        comparison={atBatComparisonState}
-        practiceOnly={editionPractice}
-        terminalAwardedPoints={terminalAwardedPoints} cumulativePoints={displayedPoints.points}
-        nextActionLabel={terminalPending ? 'View Results' : 'Next At Bat'}
-        onQueryChange={(query) => {
-          setAtBatState(currentState => ({
-            ...currentState,
-            query,
-            selectedPlayerId: null,
-            submittedResult: null,
-          }));
-          setRequestError(null);
-        }}
-        onSelectPlayer={(result: PlayerSearchResult) => {
-          setAtBatState(currentState => ({
-            ...currentState,
-            query: result.displayName,
-            selectedPlayerId: result.playerId,
-            submittedResult: null,
-          }));
-        }}
-        onRevealHint={handleRevealHint}
-        onSubmit={() => { void handleSubmit(); }}
-        onGiveUp={() => { void handleGiveUp(); }}
-        onNextPitch={handleNextPitch}
-      />
-      {performanceLayout || gameState.completedPitchLines.length > 0 ? (
-        <PitchResultList
-          practiceOnly={editionPractice}
-          answers={scorecardAnswers}
-          {...(performanceLayout ? {
-            performanceLayout,
-            puzzleNumber: puzzle.puzzleNumber,
-            totalAtBats: puzzle.pitches.length,
-            ...(pendingAdvance === null
-              ? { currentAtBatNumber: activePitch.pitchNumber, currentAtBatInitials: activePitch.initials }
-              : { currentAtBatNumber: null }),
-          } : {})}
-          {...(isDailyPointsRulesetVersion(gameState.rulesetVersion) ? { points: scorecardPoints } : {})}
-          comparisons={scorecardComparisons.comparisons}
-          {...(isDailyPointsRulesetVersion(gameState.rulesetVersion) ? {
-            totalPoints: displayedPoints.points,
-            completedComparison: completedComparison.state,
-          } : {})}
-          pitchLines={performanceLayout ? (pendingAdvance?.pitchLines ?? gameState.completedPitchLines) : gameState.completedPitchLines}
-          title="Completed At-bats"
-          emptyLabel="No completed at-bats yet."
-          compact
-        />
-      ) : null}
+      {performanceLayout && pendingAdvance === null ? [scorecard, atBatCard] : [atBatCard, scorecard]}
       {(competitive || primaryLeaderboard) && <ActiveDailyNineLeaderboard key={puzzle.id} puzzle={puzzle} officialEdition={competitive} />}
     </div>,
     performanceLayout ? null : progress,

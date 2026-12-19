@@ -235,20 +235,20 @@
 }
 
 
-/* During play the entire connected stage row is the scorecard disclosure. */
-.your-nine.your-nine-refined { padding: 0; border: 0; background: transparent; }
+/* Active compact scorecard disclosure. Completed results retain their layout. */
+.your-nine.your-nine-refined {
+  grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+  padding: 0; border: 0; background: transparent;
+}
 .your-nine-refined .your-nine-header {
-  display: flex; align-items: center; min-height: 54px; gap: 6px;
-  border: 1px solid var(--line-soft); border-radius: 12px;
-  padding: 8px 9px; background: transparent;
+  display: inline-flex; align-items: center; justify-content: flex-start;
+  width: auto; min-height: 44px; gap: 6px; padding: 4px 0;
+  border: 0; background: transparent; color: var(--ink-soft); font-size: 13px;
 }
-.your-nine-refined .at-bat-progress { min-width: 0; flex: 1 1 0; padding: 0; }
-.your-nine-refined .at-bat-progress-circle {
-  width: clamp(20px, 6vw, 35px); height: clamp(20px, 6vw, 35px);
-  font-size: clamp(11px, 3vw, 15px); border-width: 1.5px;
-}
-.your-nine-refined .at-bat-progress-steps::before { height: 1px; }
-.your-nine-refined .your-nine-disclosure-icon { width: 14px; font-size: 18px; color: var(--clubhouse-deep); }
+.your-nine-refined .your-nine-at-bat { overflow-wrap: anywhere; }
+.your-nine-refined .your-nine-disclosure-icon { width: 14px; font-size: 18px; color: var(--ink-soft); }
+.your-nine-live-points { color: var(--clubhouse-deep); font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.your-nine-refined .your-nine-body { grid-column: 1 / -1; }
 .your-nine-refined .your-nine-body { padding: 12px; border: 1px solid var(--line-soft); border-radius: 12px; background: var(--paper-light); }
 .your-nine-expanded-summary { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: baseline; font-size: 12px; color: var(--ink-soft); }
 .your-nine-expanded-summary strong { margin-left: auto; color: var(--clubhouse-deep); }

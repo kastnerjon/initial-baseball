@@ -77,7 +77,7 @@ async function assertHintDepth(page, depth) {
   await page.waitForFunction(n => document.querySelectorAll('.refined-clue .hint-slot').length === 4
     && document.querySelectorAll('.refined-clue .revealed-hint').length === n
     && document.querySelectorAll('.refined-clue .masked-hint').length === 4 - n, depth);
-  assert.equal(await page.locator('.refined-status .hint-progress').count(), 0);
+  assert.equal(await page.locator('.at-bat-card-refined .hint-progress').count(), 0);
 }
 
 // Preserve the tutorial contract without changing the gameplay assertions below.
@@ -151,8 +151,7 @@ try {
 
       // Real signed Daily hint consumption and browser persistence, no hosted DB.
       const beforeInitials = await page.locator('.initials-value').textContent();
-      const beforeAtBat = await page.locator('.at-bat-progress-step[aria-current="step"]')
-        .getAttribute('aria-label');
+      const beforeAtBat = await page.locator('.your-nine-at-bat').textContent();
       assert.ok(beforeAtBat, 'The initial Daily at-bat must be identifiable');
       await assertHintDepth(page, 0);
       assert.equal(await page.locator('.refined-clue .masked-hint').count(), 4, 'Four masked categories from the start');
@@ -170,9 +169,12 @@ try {
       const geometry = await page.evaluate(() => {
         const actions=document.querySelector('.refined-actions').getBoundingClientRect();
         const tracker=document.querySelector('.your-nine-refined .your-nine-header').getBoundingClientRect();
-        return {pageFits:document.documentElement.scrollWidth<=innerWidth+1,gap:tracker.top-actions.bottom};
+        const clue=document.querySelector('.refined-clue').getBoundingClientRect();
+        const guess=document.querySelector('.refined-guess-bar').getBoundingClientRect();
+        return {pageFits:document.documentElement.scrollWidth<=innerWidth+1,ordered:tracker.bottom<=clue.top&&clue.bottom<=guess.top&&guess.bottom<=actions.top};
       });
-      assert.ok(geometry.pageFits&&geometry.gap>=0&&geometry.gap<=32,'compact gap above collapsed progress disclosure');
+      assert.ok(geometry.pageFits&&geometry.ordered,'scorecard, clues, guess, secondary controls in approved order');
+      assert.equal(await page.locator('.at-bat-progress-circle').count(),0,'no nine-circle strip during play');
       await page.getByRole('button', { name: 'Reveal hint', exact: true }).click();
       await assertHintDepth(page, 1);
       assert.equal(await page.locator('.refined-clue .hint-slot').count(), 4, 'Reveal retains four categories');
@@ -182,10 +184,13 @@ try {
       await scorecard.click();
       assert.equal(await scorecard.getAttribute('aria-expanded'),'true');
       await page.locator('.your-nine-refined .your-nine-body').waitFor();
-      assert.deepEqual(await page.locator('.refined-clue').boundingBox(),clueBefore,'expansion must not reposition clues');
+      const clueExpanded = await page.locator('.refined-clue').boundingBox();
+      assert.equal(clueExpanded.height,clueBefore.height,'expansion preserves clue size');
+      assert.ok(clueExpanded.y>clueBefore.y,'scorecard opens above clues in normal flow');
       await scorecard.focus();
       await page.keyboard.press('Enter');
       assert.equal(await scorecard.getAttribute('aria-expanded'),'false');
+      assert.deepEqual(await page.locator('.refined-clue').boundingBox(),clueBefore,'collapse restores clue geometry');
       const beforeHint = await page.locator('.revealed-hint .hint-value').first().textContent();
       assert.ok(beforeHint && beforeHint.trim(), 'First authorized hint should render');
       // Choose a guaranteed different player using only publicly shown initials
@@ -257,8 +262,7 @@ try {
         'The post-reload signed Daily hint recovery POST must succeed');
       assert.ok(await page.locator('.initials-value').textContent() === beforeInitials,
         'Reload must not change the active player');
-      assert.equal(await page.locator('.at-bat-progress-step[aria-current="step"]')
-        .getAttribute('aria-label'), beforeAtBat,
+      assert.equal(await page.locator('.your-nine-at-bat').textContent(), beforeAtBat,
       'Reload must not change the active at-bat');
       assert.ok(await page.locator('.revealed-hint .hint-value').first().textContent() === beforeHint,
         'Reload must preserve the exact authorized hint without exposing it in logs');
@@ -345,9 +349,9 @@ try {
         }
       }
       await page.getByRole('button', { name: 'Next At Bat', exact: true }).click();
-      await page.locator('.at-bat-progress-step[aria-current="step"][aria-label="At-bat 2: current"]')
+      await page.getByText('At bat 2 of 9', {exact:true})
         .waitFor({ timeout: 15_000 });
-      assert.equal(await page.locator('[aria-label="At-bat 1: completed"]').count(), 1,
+      assert.equal(await page.locator('.your-nine-row-toggle').filter({has:page.locator('.your-nine-ab',{hasText:/^01$/})}).count(), 1,
         'Completed first at-bat must be retained');
       await assertHintDepth(page, 0);
       await page.getByRole('img', { name: '0 of 3 strikes', exact: true }).waitFor();
@@ -376,10 +380,9 @@ try {
       await page.reload({ waitUntil: 'domcontentloaded' });
       await assertTutorialSeen(page);
       await assertHintDepth(page, 0);
-      assert.equal(await page.locator('.at-bat-progress-step[aria-current="step"]')
-        .getAttribute('aria-label'), 'At-bat 2: current',
+      assert.equal(await page.locator('.your-nine-at-bat').textContent(), 'At bat 2 of 9',
       'Reload must preserve advancement to the exact next at-bat');
-      assert.equal(await page.locator('[aria-label="At-bat 1: completed"]').count(), 1,
+      assert.equal(await page.locator('.your-nine-row-toggle').filter({has:page.locator('.your-nine-ab',{hasText:/^01$/})}).count(), 1,
         'Reload must preserve the earlier terminal result');
       assert.equal(await page.locator('.revealed-hint').count(), 0,
         'Reload must not expose prior at-bat hints on the next player');
@@ -388,12 +391,11 @@ try {
       // give-up/resolve transitions. The browser may display revealed answers,
       // but this runner never reads or logs them, or any signed credentials.
       for (let atBat = 2; atBat <= 9; atBat++) {
-        await page.locator(
-          `.at-bat-progress-step[aria-current="step"][aria-label="At-bat ${atBat}: current"]`,
-        ).waitFor({ timeout: 15_000 });
+        await page.getByText(`At bat ${atBat} of 9`, {exact:true}).waitFor({ timeout: 15_000 });
         await assertHintDepth(page, 0);
         if (atBat === 2) {
           const maskedHeight = (await page.locator('.refined-clue').boundingBox()).height;
+          const maskedTiles = await page.locator('.hint-slot').evaluateAll(tiles=>tiles.map(e=>e.getBoundingClientRect().height));
           for (let n = 1; n <= 4; n++) {
             await page.getByRole('button', { name: 'Reveal hint', exact: true }).click();
             await assertHintDepth(page, n);
@@ -403,6 +405,8 @@ try {
           assert.ok(await page.getByRole('button', {name:'All Hints Revealed',exact:true}).isDisabled());
           const revealedHeight = (await page.locator('.refined-clue').boundingBox()).height;
           assert.ok(Math.abs(revealedHeight - maskedHeight) <= 2, 'Ordinary hints must retain reserved clue height');
+          const earnedTiles = await page.locator('.hint-slot').evaluateAll(tiles=>tiles.map(e=>e.getBoundingClientRect().height));
+          assert.ok(earnedTiles.every((h,i)=>Math.abs(h-maskedTiles[i])<=2),'Each ordinary hint tile retains its reserved height');
           const statHint = page.locator('.revealed-hint').filter({ has: page.locator('.hint-label', { hasText: /^Stats$/ }) });
           assert.equal(await statHint.count(), 1, 'Fourth earned clue is Stats');
           assert.ok(await statHint.locator('.hint-stat-tile').count() > 0
@@ -437,11 +441,10 @@ try {
           name: atBat === 9 ? 'View Results' : 'Next At Bat', exact: true,
         }).click();
         if (atBat < 9) {
-          await page.locator(
-            `.at-bat-progress-step[aria-current="step"][aria-label="At-bat ${atBat + 1}: current"]`,
-          ).waitFor({ timeout: 15_000 });
-          assert.equal(await page.locator(
-            `[aria-label="At-bat ${atBat}: completed"]`).count(), 1,
+          await page.getByText(`At bat ${atBat + 1} of 9`, {exact:true}).waitFor({ timeout: 15_000 });
+          assert.equal(await page.locator('.your-nine-row-toggle').filter({
+            has:page.locator('.your-nine-ab',{hasText:new RegExp('^'+String(atBat).padStart(2,'0')+'$')})
+          }).count(), 1,
           'The resolved at-bat must not be lost when advancing');
         }
       }
@@ -478,7 +481,7 @@ try {
         'Reload must retain all nine resolved at-bat rows');
       assert.equal(await page.locator('.your-nine-total strong').textContent(),
         finishedPoints, 'Reload must preserve the exact completed points total');
-      assert.equal(await page.locator('.at-bat-progress-step[aria-current="step"]').count(),
+      assert.equal(await page.locator('.your-nine-refined .your-nine-at-bat').count(),
         0, 'Completed Daily must not reopen an unfinished at-bat after reload');
 
       // A separate, empty browser context verifies a real correct answer using
@@ -526,7 +529,7 @@ try {
         assert.ok(correct?.reveal?.playerId === authorizedTerminalPlayer.playerId,
           'Signed correct result must match the previously authorized terminal player');
         await correctPage.getByRole('button', { name: 'Next At Bat', exact: true }).click();
-        await correctPage.locator('.at-bat-progress-step[aria-current="step"][aria-label="At-bat 2: current"]')
+        await correctPage.getByText('At bat 2 of 9', {exact:true})
           .waitFor({ timeout: 15_000 });
         await correctPage.getByRole('img', { name: '0 of 3 strikes', exact: true }).waitFor();
         await correctPage.waitForFunction(() => {

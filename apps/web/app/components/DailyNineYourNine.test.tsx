@@ -61,7 +61,7 @@ describe('Daily Nine Your Nine presentation', () => {
     expect(html).toContain('06–09');
   });
 
-  it('uses the nine stages as the default-collapsed keyboard-operable scorecard toggle', () => {
+  it('uses compact at-bat text as the default-collapsed keyboard-operable scorecard toggle', () => {
     const html = renderToStaticMarkup(<DailyNineYourNine {...props} />);
     const panelId = html.match(/class="your-nine-header" aria-label="[^"]+" aria-expanded="false" aria-controls="([^"]+)"/)?.[1];
     expect(panelId).toBeTruthy();
@@ -69,9 +69,10 @@ describe('Daily Nine Your Nine presentation', () => {
     expect(html).toContain('<h2 class="your-nine-header-heading"><button');
     expect(html).not.toContain('<span class="your-nine-heading">Your Nine</span>');
     expect(html).toContain('class="your-nine-disclosure-icon" aria-hidden="true">⌄</span>');
-    expect(html).toContain('aria-label="Scorecard, 4 of 9 completed, at-bat 5 current, expand"');
-    expect(html).toContain('aria-label="At-bat 5: current"');
-    expect(html.match(/at-bat-progress-step--/g)).toHaveLength(9);
+    expect(html).toContain('aria-label="Scorecard, 4 of 9 completed, At bat 5 of 9, expand"');
+    expect(html).toContain('At bat 5 of 9');
+    expect(html).not.toContain('at-bat-progress-step--');
+    expect(html).toContain('aria-live="polite" aria-atomic="true" aria-label="Score: 6.5"');
     expect(html).toContain('6.5');
     expect(html).toContain('4 of 9 completed');
     expect(html).toContain('Reveal players');
@@ -86,6 +87,8 @@ describe('Daily Nine Your Nine presentation', () => {
         status: 'success', ownPoints: null, completedGameCount: 1,
         averageTotalPoints: 18.45, strictLowerFinishRate: null,
       }} />);
+    expect(html).toContain('aria-label="Score: 0">0 pts</span>');
+    expect(html).toContain('At bat 1 of 9');
     expect(html).toContain('GAME AVG 18.4');
     expect(html).not.toContain('0th Percentile');
     expect(html).toContain('0 of 9 completed');
@@ -112,7 +115,7 @@ describe('Daily Nine Your Nine presentation', () => {
     expect(html).not.toContain('at-bat-distribution-bars');
     expect(html).not.toContain('your-nine-distribution"');
     expect(html).not.toContain('Future answer must not appear');
-    expect(html).toContain('At-bat 5: current');
+    expect(html).toContain('At bat 5 of 9');
     expect(html).not.toContain('At-bat 5: AR');
   });
 

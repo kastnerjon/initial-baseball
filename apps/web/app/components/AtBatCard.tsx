@@ -143,9 +143,10 @@ export function AtBatCard({
     className="button-secondary button-hint"
     onClick={onRevealHint}
     disabled={hasRevealedAllHints || requestPending}
-  >{hasRevealedAllHints ? 'All Hints Revealed'
+    aria-label={refined && hasRevealedAllHints ? 'All Hints Revealed' : undefined}
+  >{refined ? 'Reveal hint' : hasRevealedAllHints ? 'All Hints Revealed'
     : rulesetVersion === POINTS_V3_DAILY_RULESET_VERSION ? 'Reveal Next Hint · −1 point'
-    : refined ? 'Reveal hint' : 'Reveal Next Hint'}</button>;
+    : 'Reveal Next Hint'}</button>;
   const giveUp = <ConfirmGiveUp
     key={`${atBat.pitchNumber}:${state.revealCount}:${state.strikeCount}:${state.selectedPlayerId ?? ''}:${state.query}`}
     className="button-secondary button-give-up"
@@ -160,12 +161,10 @@ export function AtBatCard({
   const initials = <div className="initials-block"><strong className="initials-value">{atBat.initials}</strong></div>;
   return (
     <div className={refined ? 'at-bat-card at-bat-card-refined' : 'at-bat-card'}>
-      <div className={refined ? 'pitch-meta refined-status' : 'pitch-meta'}>
-        {refined
-          ? <span className="pitch-number" aria-live="polite" aria-atomic="true" aria-label={`Score: ${cumulativePoints.toLocaleString('en-US')}`}><strong>{cumulativePoints.toLocaleString('en-US')}</strong> pts</span>
-          : <span className="pitch-number">Who is the player?</span>}
+      {!refined && <div className="pitch-meta">
+        <span className="pitch-number">Who is the player?</span>
         <CountIndicator label="Strikes" filledCount={state.strikeCount} total={3} />
-      </div>
+      </div>}
       {refined ? <div className="refined-clue">
         {initials}
         <FixedDailyHintCard revealedHints={state.revealedHints.slice(0, state.revealCount)} />
@@ -206,7 +205,7 @@ export function AtBatCard({
       {requestError === null ? null : <p className="request-error" role="alert">{requestError}</p>}
 
       <div className={refined ? 'at-bat-actions refined-actions' : 'at-bat-actions'}>
-        {refined ? <>{hintButton}{giveUp}</> : <>{giveUp}<div className="at-bat-actions-right">{hintButton}{submitButton}</div></>}
+        {refined ? <><CountIndicator label="Strikes" filledCount={state.strikeCount} total={3} />{hintButton}{giveUp}</> : <>{giveUp}<div className="at-bat-actions-right">{hintButton}{submitButton}</div></>}
       </div>
     </div>
   );
@@ -225,12 +224,12 @@ function FixedDailyHintCard({ revealedHints }: { revealedHints: DailyAtBatUiStat
         const hint = revealedHints.find(item => item.hintType === hintType);
         const stats = hintType === 'stats';
         return <div key={hintType} className={`hint-slot hint-slot-${hintType}${hint ? ' revealed-hint' : ' masked-hint'}`}>
-          <span className="hint-label">{hint?.hintLabel ?? displayLabel}</span>
+          <span className="hint-label">{hintType === 'main_decade' ? 'Decade' : hint?.hintLabel ?? displayLabel}</span>
           <div className="hint-slot-content" aria-live="polite">
             {hint ? (stats ? <StatsHintValue value={hint.hintValue} /> : <p className="hint-value">{hint.hintValue}</p>)
               : <><span className="sr-only">Not revealed</span>
                 {stats ? <div className="hint-stat-grid hint-stat-placeholders" aria-hidden="true">
-                  {Array.from({ length: 6 }, (_, index) => <div className="hint-stat-tile" key={index}><span className="hint-mask" /></div>)}
+                  {Array.from({ length: 6 }, (_, index) => <div className="hint-stat-tile" key={index}><span className="hint-mask hint-mask-label" /><span className="hint-mask" /></div>)}
                 </div> : <div className="hint-value-placeholder" aria-hidden="true"><span className="hint-mask" /></div>}
               </>}
           </div>
