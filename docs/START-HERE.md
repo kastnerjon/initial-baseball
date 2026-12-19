@@ -3,7 +3,7 @@
 ## December 18 ET — standalone initials gameplay polish (ACTIVE)
 
 - Owner approved the revised mockup: standalone centered initials, no outer clue border, compact scorebug below (full width before first hint; left of earned hints thereafter), tight guess/actions/progress gaps. #795 supersedes the spacing-only candidate, which passed test job and Preview but failed documentation-impact. #794 merged to main `248c4716dbf6d3453e6f17e6a10637882929df2b`. No game rules, security, identity, flags or database changes.
-- #795 candidate: verify exact-head independent review, full CI and matching Preview, then merge and verify ordinary live responsive layout; no synthetic production gameplay. #781 pending, Private Custom follows polish, no activation authorization.
+- #795 candidate at `8c0f25a7ff2ea6d0b124b536b3deb559aa45868d`: CI 50426020222 / 50425871990 and Preview passed; CodeRabbit reviewed exact head with two minor test/documentation findings, addressed in the following commit. Reverify final-head independent review, full CI and matching Preview, then merge and verify ordinary live responsive layout; no synthetic production gameplay. #781 pending, Private Custom follows polish, no activation authorization.
 
 ## December 18 ET — prior gameplay redesign (historical)
 

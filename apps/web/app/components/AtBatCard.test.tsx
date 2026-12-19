@@ -65,6 +65,8 @@ describe('AtBatCard pending resolution feedback', () => {
     expect(html).toContain('class="refined-guess-bar"');
     expect(html).toContain('placeholder="Guess the player"');
     expect(html).toContain('class="refined-clue"');
+    expect(html).toContain('class="initials-block"');
+    expect(html).toContain('class="pitch-meta refined-status"');
     expect(html.indexOf('class="initials-block"')).toBeLessThan(html.indexOf('class="pitch-meta refined-status"'));
     expect(html).not.toContain('aria-label="Revealed hints"');
     expect(html).toContain('Hints 0 of 4');
@@ -430,6 +432,10 @@ describe('Many-team earned hint rendering', () => {
     const html = renderCard({ requestPending: false, giveUpPending: false, rulesetVersion: 'points-v4',
       revealCount: 1, revealedHints: [{ hintType: 'teams', hintLabel: 'Teams', hintValue: history }] });
     expect(html).toContain('refined-clue-with-hints');
+    expect(html).toContain('class="initials-block"');
+    expect(html).toContain('class="refined-clue-details"');
+    expect(html).toContain('class="pitch-meta refined-status"');
+    expect(html).toContain('aria-label="Revealed hints"');
     expect(html.indexOf('class="initials-block"')).toBeLessThan(html.indexOf('class="refined-clue-details"'));
     expect(html.indexOf('class="pitch-meta refined-status"')).toBeLessThan(html.indexOf('aria-label="Revealed hints"'));
     expect(html).toContain('Hints 1 of 4');
