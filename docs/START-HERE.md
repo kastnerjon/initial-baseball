@@ -1,6 +1,11 @@
 # Initial Baseball — Start Here
 
-## December 18 ET — owner-approved gameplay redesign (ACTIVE)
+## December 18 ET — standalone initials gameplay polish (ACTIVE)
+
+- Owner approved the revised mockup: standalone centered initials, no outer clue border, compact scorebug below (full width before first hint; left of earned hints thereafter), tight guess/actions/progress gaps. #795 supersedes the spacing-only candidate, which passed test job and Preview but failed documentation-impact. #794 merged to main `248c4716dbf6d3453e6f17e6a10637882929df2b`. No game rules, security, identity, flags or database changes.
+- #795 candidate: verify exact-head independent review, full CI and matching Preview, then merge and verify ordinary live responsive layout; no synthetic production gameplay. #781 pending, Private Custom follows polish, no activation authorization.
+
+## December 18 ET — prior gameplay redesign (historical)
 
 - Owner approved final spacious green/cream mockup: IB / Lineups / Discover / My Account, centered Daily Nine — M/D/YYYY (named titles intact), points/strikes/hints in one status row, centered initials until first earned hint then text-only clues beside initials, inline Submit, Reveal hint and Give up same row, collapsed 1–9 progress button reveals existing scorecard below; no large blank gap. Help at bottom; preserve tutorial, long clues, score distributions, completion and exact identity. No rule, authority, DB, flag or auth change.
 - #793 verified production main `e2d47fab6d9921ad15e9eeadea169bcc17993ee6`, main CI 50357816657 SUCCESS, `dpl_4MAszjVKpe2zvGRgWzEF9UKUVfq3` READY; live dropdown and exact links six widths passed. Earlier #794 desktop-only grid fix failed CI and is superseded in the same PR/branch by the approved full presentation; no obsolete separate merge. See #783 checkpoint comment 7849454231.
