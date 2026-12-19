@@ -42,7 +42,7 @@ import { DailyGameplayHeader, renderDailyHeaderProgress, type DailyGameplayHeade
 import { AtBatProgressTracker } from './AtBatProgressTracker';
 import { DailyScorebug } from './DailyScorebug';
 import { DailyActiveHintsRecovery, GameCompleteView } from './GameCompleteView';
-import { ActiveDailyNineLeaderboard } from './DailyNineLeaderboard';
+import { DailyGameplayFooter } from './DailyGameplayFooter';
 import { DailyGameplayOwnershipMessage } from './DailyGameplayOwnershipMessage';
 import { InningScoreboard } from './InningScoreboard';
 import { PitchResultList } from './PitchResultList';
@@ -319,14 +319,7 @@ export function DailyInningGame({
         <InningScoreboard {...inningScoreboard} />
       )}
       {performanceLayout ? [scorecard, atBatCard] : [atBatCard, scorecard]}
-      {performanceLayout ? (
-        <div className="refined-game-footer">
-          <div className="refined-game-total" aria-live="polite" aria-atomic="true">
-            <span>Total points</span> <strong>{displayedPoints.points.toLocaleString('en-US')}</strong>
-          </div>
-          {(competitive || primaryLeaderboard) && <ActiveDailyNineLeaderboard key={puzzle.id} puzzle={puzzle} officialEdition={competitive} />}
-        </div>
-      ) : (competitive || primaryLeaderboard) && <ActiveDailyNineLeaderboard key={puzzle.id} puzzle={puzzle} officialEdition={competitive} />}
+      <DailyGameplayFooter refined={performanceLayout} totalPoints={displayedPoints.points} puzzle={puzzle} officialEdition={competitive} showLeaderboard={competitive || primaryLeaderboard} />
     </div>,
     performanceLayout ? null : progress,
   );
