@@ -25,6 +25,7 @@ type PitchResultListProps = {
   totalAtBats?: number;
   currentAtBatNumber?: number | null;
   currentAtBatInitials?: string;
+  strikeCount?: number;
 };
 
 export function PitchResultList({
@@ -43,6 +44,7 @@ export function PitchResultList({
   totalAtBats = 9,
   currentAtBatNumber,
   currentAtBatInitials,
+  strikeCount,
 }: PitchResultListProps): JSX.Element {
   const dailyNineRows = points === undefined
     ? null
@@ -61,6 +63,7 @@ export function PitchResultList({
       {...(puzzleNumber === undefined ? {} : { puzzleNumber })}
       {...(currentAtBatNumber === undefined ? {} : { currentAtBatNumber })}
       {...(currentAtBatInitials === undefined ? {} : { currentAtBatInitials })}
+      {...(strikeCount === undefined ? {} : { strikeCount })}
     />;
   }
 
