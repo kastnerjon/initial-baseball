@@ -87,6 +87,8 @@ describe('Daily Nine Your Nine presentation', () => {
         status: 'success', ownPoints: null, completedGameCount: 1,
         averageTotalPoints: 18.45, strictLowerFinishRate: null,
       }} />);
+    expect(html).toContain('aria-label="Score: 0">0 pts</span>');
+    expect(html).toContain('At bat 1 of 9');
     expect(html).toContain('GAME AVG 18.4');
     expect(html).not.toContain('0th Percentile');
     expect(html).toContain('0 of 9 completed');
