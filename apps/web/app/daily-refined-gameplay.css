@@ -31,17 +31,17 @@
 .player-navigation-dropdown > .featured-lineup-dropdown { flex: 1 1 auto; }
 .player-navigation-dropdown .player-navigation-brand { font-size: 24px; }
 .player-navigation-dropdown > a:not(.player-navigation-brand) { white-space: normal; overflow-wrap: normal; }
-.game-shell-refined { gap: clamp(10px, 2vh, 18px); }
+.game-shell-refined { gap: clamp(10px, 1.6vh, 14px); }
 .at-bat-card.at-bat-card-refined,
 .at-bat-card.at-bat-card-resolved-tiles {
   padding: 0; border: 0; border-radius: 0; background: transparent;
   gap: 12px;
 }
 .refined-clue {
-  display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px;
   padding: 0; border: 0; background: transparent;
 }
-.refined-clue .initials-block { min-width: 0; min-height: 80px; padding: 0; }
+.refined-clue .initials-block { min-width: 0; min-height: 72px; padding: 0; }
 .refined-clue .initials-value { font-size: clamp(56px, 14vw, 76px); text-align: center; }
 .refined-clue .hint-block { min-width: 0; padding: 0; border: 0; }
 .refined-clue .hint-list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
@@ -50,7 +50,7 @@
   justify-items: center; gap: 8px; padding: 12px 6px;
   min-width: 0; min-height: 82px; background: var(--refined-tile, #e8ece1); border-radius: 12px;
 }
-.refined-clue .hint-slot-stats { grid-column: 1 / -1; padding: 12px; }
+.refined-clue .hint-slot-stats { grid-column: 1 / -1; padding: 11px 12px; }
 .refined-clue .hint-label { color: #52645a; font-size: 12px; font-weight: 500; text-align: center; overflow-wrap: anywhere; }
 .refined-clue .hint-slot-content { min-width: 0; width: 100%; }
 .refined-clue .hint-slot .hint-value, .refined-clue .hint-value-placeholder {
@@ -76,13 +76,15 @@
   border-radius: 12px; background: white; padding: 3px;
 }
 .refined-guess-bar .search-field { min-width: 0; }
-.refined-guess-bar input[type="text"] { min-width: 0; min-height: 44px; border: 0; border-radius: 8px; padding-inline: 9px; background: transparent; }
+.refined-guess-bar input[type="text"] { min-width: 0; min-height: 44px; border: 0; border-radius: 8px; padding-inline: 6px; background: transparent; }
 .at-bat-actions.refined-actions {
   --refined-action-width: 4.25rem;
   display: grid; grid-template-columns: minmax(0, 1fr) repeat(2, var(--refined-action-width));
-  align-items: center; gap: 6px;
+  align-items: center; gap: 8px;
 }
-.refined-actions > .search-shell { min-width: 0; }
+/* The Submit button sits 4px inside its bordered search box. Compensate for
+   that inset so actual button-to-button gaps are equal on the inline row. */
+.refined-actions > .search-shell { min-width: 0; margin-inline-end: -4px; }
 .refined-actions .refined-guess-bar .button-primary {
   width: var(--refined-action-width); min-width: 0; min-height: 44px;
   border-radius: 9px; padding: 4px; font-size: 13px; line-height: 1.2;
@@ -111,8 +113,11 @@
 .refined-give-up-buttons .give-up-confirmation-yes { background: var(--score-red); color: white; }
 .refined-give-up-buttons .give-up-confirmation-yes:hover:not(:disabled) { background: var(--score-red-dark); }
 .refined-give-up-buttons button { min-height: 44px; }
-@media (max-width: 365px) {
-  .refined-actions > .search-shell { grid-column: 1 / -1; }
+@media (max-width: 480px) {
+  .at-bat-actions.refined-actions { --refined-action-width: 3.875rem; }
+}
+@media (max-width: 389px) {
+  .refined-actions > .search-shell { grid-column: 1 / -1; margin-inline-end: 0; }
   .refined-actions > .button-hint { grid-column: 2; }
   .refined-actions > .button-give-up { grid-column: 3; }
 }
@@ -153,9 +158,9 @@
 .active-leaderboard-chevron {
   flex: none; width: 7px; height: 7px;
   border: solid var(--clubhouse-deep); border-width: 0 1.5px 1.5px 0;
-  transform: rotate(45deg) translate(-1px, -1px);
+  transform: translateY(-1.5px) rotate(45deg);
 }
-.active-leaderboard-disclosure[open] .active-leaderboard-chevron { transform: rotate(225deg); }
+.active-leaderboard-disclosure[open] .active-leaderboard-chevron { transform: translateY(1.5px) rotate(225deg); }
 .active-leaderboard-disclosure > .daily-nine-leaderboard {
   margin-top: 16px; border: 1px solid var(--line-soft); border-radius: 12px;
 }
@@ -169,7 +174,7 @@
 .refined-game-total {
   grid-column: 1; grid-row: 1; z-index: 1; min-height: 44px;
   display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px;
-  color: var(--ink-soft); font-size: 13px;
+  color: var(--ink-soft); font-size: 13px; line-height: 1.4; font-weight: 500;
 }
 .refined-game-total strong {
   color: var(--clubhouse-deep); font: 700 22px/1.2 var(--display-font);
@@ -179,6 +184,7 @@
 .refined-game-footer > .active-leaderboard-disclosure > summary {
   margin-left: 50%; justify-content: flex-end; border-radius: 0;
   padding-inline: 8px 0; border-left: 0;
+  font-size: 13px; line-height: 1.4;
 }
 /* The expanded, read-only leaderboard uses the same visual vocabulary as clues. */
 .refined-game-footer .active-leaderboard-disclosure > .daily-nine-leaderboard {
@@ -267,11 +273,12 @@
 .at-bat-card-resolved-tiles .player-season-stats > summary::after,
 .at-bat-card-resolved-tiles .at-bat-distribution-disclosure > summary::after {
   content: ''; flex: none; width: 7px; height: 7px; border: solid currentColor;
-  border-width: 0 1.5px 1.5px 0; transform: rotate(45deg);
+  color: var(--clubhouse-deep);
+  border-width: 0 1.5px 1.5px 0; transform: translateY(-1.5px) rotate(45deg);
 }
 .at-bat-card-resolved-tiles .player-season-stats[open] > summary::after,
 .at-bat-card-resolved-tiles .at-bat-distribution-disclosure[open] > summary::after {
-  transform: rotate(225deg);
+  transform: translateY(1.5px) rotate(225deg);
 }
 .at-bat-card-resolved-tiles details > summary:focus-visible {
   outline: 2px solid var(--clubhouse); outline-offset: 2px;

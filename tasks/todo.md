@@ -1,6 +1,10 @@
 # Initial Baseball — Current Work
 
-## December 19 — final gameplay visual polish
+## December 19 — final alignment audit
+
+- #803 merged and live, main CI 50547383746 SUCCESS, matching alias verified; owner supplied actual mobile screenshot. Approved final presentation-only fixes for centered chevron/status/footer labels, shorter status/clue whitespace, Stats padding, visible 16px placeholder, equal buttons/gaps, matching gameplay disclosures. Reuse current browser test paths and preserve all gameplay behavior; exact-head review/CI/Preview and live verification. Next implement #753 per-change risk-based CI and operating standard; Private Custom remains next product stream, #781 pending, no activation authorization.
+
+## December 19 — final gameplay visual polish (historical)
 
 - #802 merged, exact-head CI 50544098469 SUCCESS, independent review/Preview passed, tree equality verified. Production READY with matching aliases; main CI verification pending. Owner approved compact sage expanded in-game leaderboard, scoped to refined gameplay, plus full-bleed sage title band against nav, straight tighter status divider, equal action buttons, no footer center divider; preserve all score/name/eligibility/identity contracts and completed results. Final-head CI/review/Preview and live verification. Private Custom follows; no activation authorization; #781 pending.
 
