@@ -240,16 +240,27 @@
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: 4px;
   padding: 0 0 1px; border: 0; border-radius: 0;
   border-bottom: 1px solid var(--line-soft); background: transparent;
+  font-size: 13px; line-height: 1.4;
 }
 .your-nine-refined .your-nine-header {
-  display: inline-flex; align-items: flex-end; justify-content: flex-start;
-  width: auto; min-height: 44px; gap: 6px; padding: 0 0 2px;
-  border: 0; background: transparent; color: var(--ink-soft); font-size: 13px;
+  display: flex; align-items: center; justify-content: flex-start;
+  width: fit-content; max-width: 100%; min-height: 44px; gap: 4px;
+  /* Keep the 44px hit box; its last 6px sit in the noninteractive gap below
+     the rule. Text remains just above the rule, not above a large padding. */
+  padding: max(0px, calc(44px - 1.4em - 8px)) 0 8px;
+  border: 0; background: transparent; color: var(--ink-soft); font: inherit;
 }
 .your-nine-refined .your-nine-at-bat { overflow-wrap: anywhere; }
-.your-nine-refined .your-nine-disclosure-icon { align-self: flex-end; width: 14px; font-size: 18px; line-height: 1.08; color: var(--ink-soft); }
+.your-nine-refined .your-nine-disclosure-icon {
+  align-self: center; flex: 0 0 7px; width: 7px; height: 7px; font-size: 0;
+  color: var(--clubhouse-deep); border: solid currentColor;
+  border-width: 0 1.5px 1.5px 0; transform: translateY(-1.5px) rotate(45deg);
+}
+.your-nine-refined .your-nine-header[aria-expanded="true"] .your-nine-disclosure-icon {
+  transform: translateY(1.5px) rotate(225deg);
+}
 .your-nine-current-average {
-  grid-column: 2; justify-self: center; padding-bottom: 2px; color: var(--ink-soft); font-size: 13px;
+  grid-column: 2; justify-self: center; padding-bottom: 2px; color: var(--ink-soft); font-size: inherit;
   font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .your-nine-current-average strong { color: var(--clubhouse-deep); font-weight: 600; }
@@ -258,13 +269,13 @@
 .your-nine-expanded-summary { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: baseline; font-size: 12px; color: var(--ink-soft); }
 .your-nine-expanded-summary strong { margin-left: auto; color: var(--clubhouse-deep); }
 
-.your-nine-refined .your-nine-header-heading { grid-column: 1; }
+.your-nine-refined .your-nine-header-heading { grid-column: 1; margin-bottom: -6px; }
 .your-nine-refined > .at-bat-count { grid-column: 3; justify-self: end; gap: 4px; padding-bottom: 2px; }
+.your-nine-refined .at-bat-count-label { font-size: inherit; }
 .your-nine-refined .at-bat-count-markers { gap: 2px; }
 .your-nine-refined .at-bat-count-marker { font-size: 14px; }
 @media (max-width: 360px) {
-  .your-nine-refined .your-nine-header { font-size: 12px; gap: 3px; }
-  .your-nine-current-average { font-size: 12px; }
-  .your-nine-refined .at-bat-count-label { font-size: 10px; }
+  .your-nine.your-nine-refined { font-size: 12px; }
+  .your-nine-refined .your-nine-header { gap: 3px; }
   .your-nine-refined > .at-bat-count { gap: 3px; }
 }

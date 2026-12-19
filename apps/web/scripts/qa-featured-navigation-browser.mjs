@@ -99,7 +99,11 @@ try {
         const banner=document.querySelector('.daily-gameplay-header-refined');
         const navigation=document.querySelector('.player-navigation').getBoundingClientRect();
         const band=banner.getBoundingClientRect();
-        return {band:Math.abs(band.top-navigation.bottom)<=1&&getComputedStyle(banner).backgroundColor==='rgb(232, 236, 225)'&&getComputedStyle(banner).borderRadius==='0px'&&document.documentElement.scrollWidth<=innerWidth+1,
+        const text=document.querySelector('.your-nine-at-bat').getBoundingClientRect();
+        const arrow=document.querySelector('.your-nine-refined .your-nine-disclosure-icon').getBoundingClientRect();
+        const mid=r=>r.y+r.height/2;
+        return {chevron:arrow.left>=text.right-1&&arrow.left-text.right<=6&&Math.abs(mid(arrow)-mid(text))<=3&&left.height>=44,
+          band:Math.abs(band.top-navigation.bottom)<=1&&getComputedStyle(banner).backgroundColor==='rgb(232, 236, 225)'&&getComputedStyle(banner).borderRadius==='0px'&&document.documentElement.scrollWidth<=innerWidth+1,
           inline:t.left>=h.right-1&&t.top<h.bottom&&t.bottom>=h.top,
           progress:left.right<=center.left+1&&center.right<=right.left+1&&Math.abs(center.x+center.width/2-status.x-status.width/2)<=1,
           help:help.left>=account.right-1&&help.right<=innerWidth&&help.width>=44&&help.height>=44};
@@ -107,6 +111,7 @@ try {
       if(width>=390) assert.ok(standardHeader.inline,'regular title and date share a line at '+width);
       assert.ok(standardHeader.progress,'actual progress, centered average and strikes do not overlap at '+width);
       assert.ok(standardHeader.band,'title band touches navigation without overflow at '+width);
+      assert.ok(standardHeader.chevron,'compact scorecard chevron aligns with label at '+width);
       assert.ok(standardHeader.help,'banner question mark fits with other navigation at '+width);
       assert.equal(await dropdown.getAttribute('open'),null,'closed on initial render');
       await page.getByRole('button',{name:'Play fixture'}).click();
