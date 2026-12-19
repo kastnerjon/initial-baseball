@@ -155,7 +155,8 @@ for (const action of ['guess', 'giveup']) {
   assert.equal(button('Reveal hint').disabled, true);
   assert.equal(button('Reveal hint').getAttribute('aria-label'), 'All Hints Revealed');
   if (action === 'guess') {
-    const input = w.document.querySelector('input');
+    const input = w.document.querySelector('.search-field input[type="text"]');
+    assert.ok(input, 'Player search input must be present independently of scorecard controls');
     Object.getOwnPropertyDescriptor(
       w.HTMLInputElement.prototype,
       'value',
