@@ -96,12 +96,17 @@ try {
         const right=document.querySelector('.your-nine-refined > .at-bat-count').getBoundingClientRect();
         const help=document.querySelector('.player-navigation-help button').getBoundingClientRect();
         const account=document.querySelector('.player-navigation a[href="/results"]').getBoundingClientRect();
-        return {inline:t.left>=h.right-1&&t.top<h.bottom&&t.bottom>=h.top,
+        const banner=document.querySelector('.daily-gameplay-header-refined');
+        const navigation=document.querySelector('.player-navigation').getBoundingClientRect();
+        const band=banner.getBoundingClientRect();
+        return {band:Math.abs(band.top-navigation.bottom)<=1&&getComputedStyle(banner).backgroundColor==='rgb(232, 236, 225)'&&getComputedStyle(banner).borderRadius==='0px'&&document.documentElement.scrollWidth<=innerWidth+1,
+          inline:t.left>=h.right-1&&t.top<h.bottom&&t.bottom>=h.top,
           progress:left.right<=center.left+1&&center.right<=right.left+1&&Math.abs(center.x+center.width/2-status.x-status.width/2)<=1,
           help:help.left>=account.right-1&&help.right<=innerWidth&&help.width>=44&&help.height>=44};
       });
       if(width>=390) assert.ok(standardHeader.inline,'regular title and date share a line at '+width);
       assert.ok(standardHeader.progress,'actual progress, centered average and strikes do not overlap at '+width);
+      assert.ok(standardHeader.band,'title band touches navigation without overflow at '+width);
       assert.ok(standardHeader.help,'banner question mark fits with other navigation at '+width);
       assert.equal(await dropdown.getAttribute('open'),null,'closed on initial render');
       await page.getByRole('button',{name:'Play fixture'}).click();
@@ -171,10 +176,13 @@ try {
         const center=document.querySelector('.your-nine-current-average').getBoundingClientRect();
         const points=document.querySelector('.your-nine-refined > .at-bat-count').getBoundingClientRect();
         const title=document.querySelector('.compact-puzzle-identity h1');
-        return {pageFits:document.documentElement.scrollWidth<=innerWidth+1,titleFits:title.scrollWidth<=title.clientWidth+1,
+        const band=document.querySelector('.daily-gameplay-header-refined').getBoundingClientRect();
+        const navigation=document.querySelector('.player-navigation').getBoundingClientRect();
+        return {bandFlush:Math.abs(band.top-navigation.bottom)<=1,
+          pageFits:document.documentElement.scrollWidth<=innerWidth+1,titleFits:title.scrollWidth<=title.clientWidth+1,
           statusFits:h.right<=center.left+1&&center.right<=points.left+1&&Math.abs(center.x+center.width/2-status.x-status.width/2)<=1};
       });
-      assert.deepEqual(headerBounds,{pageFits:true,titleFits:true,statusFits:true},'long title/date/progress at '+width);
+      assert.deepEqual(headerBounds,{bandFlush:true,pageFits:true,titleFits:true,statusFits:true},'long title/date/progress at '+width);
       await page.goto(base+firstPath+'?date=2026-12-15');
       await open();
       await strip.getByRole('link').last().waitFor();

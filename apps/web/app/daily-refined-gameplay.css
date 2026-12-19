@@ -8,6 +8,16 @@
   padding: 0;
 }
 .daily-gameplay-header-refined .daily-gameplay-progress:empty { display: none; }
+/* The official title alone forms a full-bleed sage band against navigation.
+   Keep the gameplay field cream; no rounded tile or viewport-width overflow. */
+.page-shell:has(> .daily-card > .daily-gameplay-header-refined .compact-puzzle-identity):not(:has(.daily-mode-nav)) {
+  padding-top: 0; border-top-width: 0;
+}
+.daily-gameplay-header.daily-gameplay-header-refined:has(.compact-puzzle-identity) {
+  margin: 0; padding: 12px 0;
+  background: #e8ece1; box-shadow: 0 0 0 100vmax #e8ece1;
+  clip-path: inset(0 -100vmax); border-radius: 0;
+}
 .compact-puzzle-identity { justify-content: center; text-align: center; }
 .compact-puzzle-identity h1, .compact-puzzle-identity .compact-puzzle-meta {
   color: var(--clubhouse-deep);
@@ -61,23 +71,28 @@
 .hint-slot-teams .hint-mask { width: 60px; }
 .hint-stat-tile .hint-mask-label { width: 18px; height: 6px; background: #d2dacf; }
 .refined-guess-bar {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  display: grid; grid-template-columns: minmax(0, 1fr) var(--refined-action-width);
   align-items: center; gap: 4px; border: 1px solid var(--line);
   border-radius: 12px; background: white; padding: 3px;
 }
 .refined-guess-bar .search-field { min-width: 0; }
 .refined-guess-bar input[type="text"] { min-width: 0; min-height: 44px; border: 0; border-radius: 8px; padding-inline: 9px; background: transparent; }
-.refined-guess-bar .button-primary { min-height: 44px; border-radius: 9px; padding-inline: 16px; }
 .at-bat-actions.refined-actions {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto auto;
+  --refined-action-width: 4.25rem;
+  display: grid; grid-template-columns: minmax(0, 1fr) repeat(2, var(--refined-action-width));
   align-items: center; gap: 6px;
 }
 .refined-actions > .search-shell { min-width: 0; }
-.refined-actions .refined-guess-bar .button-primary { padding-inline: 10px; }
+.refined-actions .refined-guess-bar .button-primary {
+  width: var(--refined-action-width); min-width: 0; min-height: 44px;
+  border-radius: 9px; padding: 4px; font-size: 13px; line-height: 1.2;
+  overflow-wrap: anywhere;
+}
 .refined-actions > .button-hint, .refined-actions > .button-give-up {
   border: 0; border-radius: 9px; background: #e9c45e; color: #57410c;
-  font-size: 13px; font-weight: 600; text-decoration: none; padding: 4px 7px;
-  min-height: 44px; min-width: 44px; width: auto; white-space: nowrap;
+  font-size: 13px; font-weight: 600; text-decoration: none; padding: 4px;
+  min-height: 44px; min-width: 0; width: var(--refined-action-width);
+  line-height: 1.2; white-space: normal; overflow-wrap: anywhere;
 }
 .refined-actions > .button-hint:not(:disabled):hover { background: #dfb84d; }
 .refined-actions > .button-give-up { background: #eed6d0; color: #963e32; }
@@ -97,8 +112,9 @@
 .refined-give-up-buttons .give-up-confirmation-yes:hover:not(:disabled) { background: var(--score-red-dark); }
 .refined-give-up-buttons button { min-height: 44px; }
 @media (max-width: 365px) {
-  .at-bat-actions.refined-actions { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   .refined-actions > .search-shell { grid-column: 1 / -1; }
+  .refined-actions > .button-hint { grid-column: 2; }
+  .refined-actions > .button-give-up { grid-column: 3; }
 }
 .refined-help { text-align: center; margin: 6px auto 0; }
 .refined-help .daily-how-to-trigger { font-size: 12px; min-height: 44px; }
@@ -161,9 +177,28 @@
 }
 .refined-game-footer > .active-leaderboard-disclosure { grid-column: 1 / -1; grid-row: 1; min-width: 0; }
 .refined-game-footer > .active-leaderboard-disclosure > summary {
-  margin-left: 50%; justify-content: flex-end; border-radius: 4px;
-  padding-inline: 8px 0; border-left: 1px solid var(--line-soft);
+  margin-left: 50%; justify-content: flex-end; border-radius: 0;
+  padding-inline: 8px 0; border-left: 0;
 }
+/* The expanded, read-only leaderboard uses the same visual vocabulary as clues. */
+.refined-game-footer .active-leaderboard-disclosure > .daily-nine-leaderboard {
+  margin-top: 8px; border: 0; border-radius: 12px;
+  padding: 12px; gap: 8px; background: var(--refined-tile, #e8ece1);
+}
+.refined-game-footer .daily-nine-leaderboard-heading {
+  display: grid; justify-content: center; justify-items: center; gap: 4px; text-align: center;
+}
+.refined-game-footer .daily-nine-leaderboard-heading h2 {
+  font-size: clamp(19px, 5vw, 24px);
+}
+.refined-game-footer .daily-nine-leaderboard-eyebrow { display: none; }
+.refined-game-footer .daily-nine-leaderboard-row {
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  gap: 8px; padding: 9px 0; color: var(--clubhouse-deep);
+}
+.refined-game-footer .daily-nine-leaderboard-row:last-child { border-bottom: 0; }
+.refined-game-footer .daily-nine-leaderboard-note,
+.refined-game-footer .daily-nine-leaderboard-status { text-align: center; }
 @media (max-width: 365px) {
   .refined-game-total { font-size: 12px; gap: 3px 5px; }
   .refined-game-total strong { font-size: 20px; }

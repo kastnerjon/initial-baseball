@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
  * Non-destructive native Chromium acceptance of the shipped default-OFF routes.
- * Runs a built Next app locally, without Supabase, Auth, production settings or fixtures.
+ * Runs a built Next app locally, without Supabase, Auth or production settings.
+ * The read-only leaderboard layout uses a local synthetic GET response; signed gameplay uses real local routes.
  * Does NOT prove hosted database, scoring submission, OAuth or mobile Safari behavior.
  */
 import assert from 'node:assert/strict';
@@ -117,6 +118,19 @@ try {
         const requestUrl = new URL(route.request().url());
         return requestUrl.origin === base ? route.continue() : route.abort();
       });
+      // A populated leaderboard is needed to exercise rank/name/score geometry.
+      // Intercept only local read-only GETs; never fake gameplay or result submission.
+      const leaderboardRead = '**/api/daily/leaderboard?*';
+      const fixtureLeaders = [
+        { rank: 1, displayName: 'Fixture leader', points: 34 },
+        { rank: 2, displayName: 'WWWWWWWWWWWWWWWWWWWWWWWWWWWWWWWW', points: 19.5 },
+        { rank: 2, displayName: 'Tied fixture', points: 19.5 },
+      ];
+      await context.route(leaderboardRead, route => {
+        const url = new URL(route.request().url());
+        if (url.origin !== base || route.request().method() !== 'GET') return route.fallback();
+        return route.fulfill({ json: { totalEntries: 3, leaders: fixtureLeaders, ownEntry: null } });
+      });
       const page = await context.newPage();
       const pageErrors = [];
       let restoredHintRequestStatus = null;
@@ -164,6 +178,35 @@ try {
       assert.equal(await leaderboard.getAttribute('open'), null, 'Leaderboard starts collapsed');
       await leaderboard.locator('summary').click();
       assert.notEqual(await leaderboard.getAttribute('open'), null, 'Leaderboard opens in place');
+      const leaderboardPanel = leaderboard.locator('.daily-nine-leaderboard');
+      await leaderboardPanel.getByText('Fixture leader', { exact: true }).waitFor();
+      assert.deepEqual(await leaderboardPanel.locator('.daily-nine-leaderboard-rank').allTextContents(), ['1','2','2']);
+      assert.deepEqual(await leaderboardPanel.locator('.daily-nine-leaderboard-score').allTextContents(), ['34 PTS','19.5 PTS','19.5 PTS']);
+      assert.equal(await leaderboardPanel.locator('form').count(), 0, 'Active leaderboard stays read-only');
+      assert.equal(await leaderboardPanel.locator('.daily-nine-leaderboard-count').textContent(), '3 named entries');
+      for (const width of [320, 390, 430, 768, 1280]) {
+        await page.setViewportSize({width,height:844});
+        const tile = await leaderboardPanel.evaluate(panel => {
+          const footer = panel.closest('.refined-game-footer');
+          const bounds = panel.getBoundingClientRect();
+          const head = panel.querySelector('h2').getBoundingClientRect();
+          const rows = [...panel.querySelectorAll('.daily-nine-leaderboard-row')];
+          return getComputedStyle(panel).backgroundColor === 'rgb(232, 236, 225)'
+            && getComputedStyle(panel).borderTopWidth === '0px'
+            && Math.abs(bounds.width - footer.getBoundingClientRect().width) <= 1
+            && Math.abs(head.x + head.width / 2 - bounds.x - bounds.width / 2) <= 1
+            && document.documentElement.scrollWidth <= innerWidth + 1
+            && rows.every(row => {
+              const [rank,name,score] = [...row.children].map(e => e.getBoundingClientRect());
+              return row.scrollWidth <= row.clientWidth + 1
+                && rank.right <= name.left + 1 && name.right <= score.left + 1
+                && score.right <= bounds.right + 1;
+            });
+        });
+        assert.ok(tile, 'borderless full-width leaderboard with nonoverlapping ranked rows at '+width);
+      }
+      await page.setViewportSize(viewport);
+      await context.unroute(leaderboardRead);
       await leaderboard.locator('summary').focus();
       await page.keyboard.press('Enter');
       assert.equal(await leaderboard.getAttribute('open'), null, 'Leaderboard closes via keyboard');
@@ -179,7 +222,14 @@ try {
         const status=document.querySelector('.your-nine-refined').getBoundingClientRect();
         const hint=document.querySelector('.refined-actions > .button-hint').getBoundingClientRect();
         const giveUp=document.querySelector('.refined-actions > .button-give-up').getBoundingClientRect();
-        return {pageFits:document.documentElement.scrollWidth<=innerWidth+1,
+        const submit=document.querySelector('.refined-guess-bar button').getBoundingClientRect();
+        const statusText=document.querySelector('.your-nine-at-bat').getBoundingClientRect();
+        const header=document.querySelector('.daily-gameplay-header-refined');
+        const nav=document.querySelector('.player-navigation');
+        return {equalButtons: Math.abs(submit.width-hint.width)<=1&&Math.abs(hint.width-giveUp.width)<=1&&Math.abs(submit.height-hint.height)<=1&&Math.abs(hint.height-giveUp.height)<=1,
+          titleBand:Math.abs(header.getBoundingClientRect().top-nav.getBoundingClientRect().bottom)<=1&&getComputedStyle(header).backgroundColor==='rgb(232, 236, 225)'&&getComputedStyle(header).borderRadius==='0px',
+          straightRule:getComputedStyle(document.querySelector('.your-nine-refined')).borderRadius==='0px'&&status.bottom-statusText.bottom<=6&&tracker.height>=44&&getComputedStyle(document.querySelector('.active-leaderboard-disclosure > summary')).borderLeftWidth==='0px',
+          pageFits:document.documentElement.scrollWidth<=innerWidth+1,
           ordered:tracker.bottom<=clue.top&&clue.bottom<=actions.top&&guess.right<=hint.left&&hint.right<=giveUp.left,
           centered:Math.abs(avg.x+avg.width/2-(status.x+status.width/2))<=1 && tracker.right<=avg.left+1 && avg.right<=strikes.left+1,
           footer:total.top>=actions.bottom&&Math.abs(total.y-leaders.y)<=1&&total.right<=leaders.left+1,
@@ -187,8 +237,19 @@ try {
           colors:getComputedStyle(document.querySelector('.refined-actions > .button-hint')).backgroundColor==='rgb(233, 196, 94)'&&getComputedStyle(document.querySelector('.refined-actions > .button-give-up')).backgroundColor==='rgb(238, 214, 208)',
           sameRow:Math.abs(guess.y+guess.height/2-(hint.y+hint.height/2))<=1};
       });
-      assert.ok(geometry.pageFits&&geometry.ordered&&geometry.centered&&geometry.sameRow&&geometry.footer&&geometry.dividers&&geometry.colors,'Option B status, action colors, and score/leaderboard footer');
+      assert.ok(geometry.pageFits&&geometry.ordered&&geometry.centered&&geometry.sameRow&&geometry.footer&&geometry.dividers&&geometry.colors&&geometry.equalButtons&&geometry.titleBand&&geometry.straightRule,'Option B status, flush title, straight dividers, equal action buttons and score/leaderboard footer');
       assert.equal(await page.locator('.refined-game-total strong').textContent(),'0');
+      // Preserve an actual usable input and equal buttons at the existing narrow fallback.
+      await page.setViewportSize({width:320,height:844});
+      const narrow = await page.evaluate(() => {
+        const [submit,hint,giveUp]=['.refined-guess-bar button','.refined-actions > .button-hint','.refined-actions > .button-give-up'].map(s=>document.querySelector(s).getBoundingClientRect());
+        const search=document.querySelector('.refined-guess-bar input').getBoundingClientRect();
+        return document.documentElement.scrollWidth<=innerWidth+1&&search.width>=140
+          && Math.abs(submit.width-hint.width)<=1&&Math.abs(hint.width-giveUp.width)<=1
+          && Math.abs(hint.y-giveUp.y)<=1&&submit.bottom<=hint.top;
+      });
+      assert.ok(narrow, 'equal-width actions and usable search at 320px');
+      await page.setViewportSize(viewport);
       const guessBeforeConfirm = await page.locator('.refined-guess-bar').boundingBox();
       await page.getByRole('button', { name: 'Give up', exact: true }).click();
       await page.getByText('Are you sure?', {exact:true}).waitFor();
