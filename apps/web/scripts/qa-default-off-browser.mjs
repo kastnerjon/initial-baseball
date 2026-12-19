@@ -366,7 +366,9 @@ try {
       await revealCard.waitFor();
       assert.equal(await page.locator('.your-nine-at-bat').textContent(), 'At bat 1 of 9');
       assert.equal(await revealCard.locator('.pitch-meta').count(), 0, 'No duplicate score or strikes on reveal');
-      assert.equal(await revealCard.locator('.refined-reveal-outcome').textContent(), 'Strikeout');
+      assert.equal(await revealCard.locator('.refined-reveal-outcome--k').textContent(), 'Strikeout');
+      assert.equal(await revealCard.locator('.refined-reveal-outcome').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(238, 214, 208)');
+      assert.equal(await revealCard.locator('.refined-reveal-outcome').evaluate(e=>getComputedStyle(e).textTransform),'uppercase');
       const season = revealCard.locator('.player-season-stats');
       await season.locator('summary').click();
       assert.notEqual(await season.getAttribute('open'), null);

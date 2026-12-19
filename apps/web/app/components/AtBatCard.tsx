@@ -101,7 +101,7 @@ export function AtBatCard({
           <span className="pitch-number">{`At Bat ${atBat.pitchNumber}`}</span>
           <CountIndicator label="Strikes" filledCount={state.strikeCount} total={3} />
         </div>}
-        {isPointsV4 && <p className={resolvedTerminalResult.outcome === 'K' ? 'refined-reveal-outcome refined-reveal-outcome-strikeout' : 'refined-reveal-outcome'} aria-live="polite">{formatRevealOutcome(resolvedTerminalResult.outcome)}</p>}
+        {isPointsV4 && <p className={`refined-reveal-outcome refined-reveal-outcome--${resolvedTerminalResult.outcome.toLowerCase()}`} aria-live="polite">{formatRevealOutcome(resolvedTerminalResult.outcome)}</p>}
         {state.reveal === null ? null : <PlayerRevealCard reveal={state.reveal} refined={isPointsV4} />}
         <div className="terminal-result-stack">
           {isPointsV4 ? null : (

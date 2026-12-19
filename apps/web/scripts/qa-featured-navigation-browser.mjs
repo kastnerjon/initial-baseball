@@ -37,10 +37,11 @@ try {
     'import {FeaturedLineupIdentityProvider,FeaturedLineupIdentity} from ' + JSON.stringify(join(web, 'app/components/FeaturedLineupNavigation.tsx')) + ';',
     'import {OfficialDateHeading} from ' + JSON.stringify(join(web, 'app/components/OfficialDateHeading.tsx')) + ';',
     'import {DailyGameplayHeader} from ' + JSON.stringify(join(web, 'app/components/DailyGameplayHeader.tsx')) + ';',
-    'import {AtBatProgressTracker} from ' + JSON.stringify(join(web, 'app/components/AtBatProgressTracker.tsx')) + ';',
+    'import {DailyNineYourNine} from ' + JSON.stringify(join(web, 'app/components/DailyNineYourNine.tsx')) + ';',
+    'import {DailyBannerHelp} from ' + JSON.stringify(join(web, 'app/components/DailyBannerHelp.tsx')) + ';',
     'const path=location.pathname; const id=' + JSON.stringify(tiles[0].puzzleId) + ';',
     'const date=' + JSON.stringify(date) + ';',
-    'createRoot(document.getElementById("root")!).render(<FeaturedLineupIdentityProvider><PlayerNavigation chooserAvailable={true} archiveAvailable={true} createAvailable={true} featuredAvailable={true}/>{path==="/" ? <FeaturedLineupIdentity kind="today" puzzleId="fixture-current" puzzleDate={date} path="/"/> : path==="/daily/editions/"+id && new URLSearchParams(location.search).get("date")===date ? <FeaturedLineupIdentity kind="named" puzzleId={id} puzzleDate={date} path={path}/> : null}<main className="page-shell"><section className="daily-card"><DailyGameplayHeader identity={<OfficialDateHeading primary={path==="/"} title={path==="/"? "Daily Nine (All Eras)" : "A long synthetic lineup title (2010s/2020s)"} puzzleDate={path==="/"? "2026-12-18":date}/>} hideHelp howTo={<button className="daily-how-to-trigger">How to play</button>}/><div className="your-nine your-nine-refined"><button className="your-nine-header"><AtBatProgressTracker asDisclosure currentAtBat={1} completedAtBats={[]}/></button></div></section><button onClick={e=>e.currentTarget.textContent="Playable"}>Play fixture</button></main></FeaturedLineupIdentityProvider>);',
+    'createRoot(document.getElementById("root")!).render(<FeaturedLineupIdentityProvider><PlayerNavigation chooserAvailable={true} archiveAvailable={true} createAvailable={true} featuredAvailable={true}/>{path==="/" ? <FeaturedLineupIdentity kind="today" puzzleId="fixture-current" puzzleDate={date} path="/"/> : path==="/daily/editions/"+id && new URLSearchParams(location.search).get("date")===date ? <FeaturedLineupIdentity kind="named" puzzleId={id} puzzleDate={date} path={path}/> : null}<main className="page-shell"><section className="daily-card"><DailyGameplayHeader identity={<OfficialDateHeading primary={path==="/"} title={path==="/"? "Daily Nine (All Eras)" : "A long synthetic lineup title (2010s/2020s)"} puzzleDate={path==="/"? "2026-12-18":date}/>} hideHelp howTo={<button className="daily-how-to-trigger">How to play</button>}/><DailyNineYourNine rows={[]} answers={{}} points={{}} comparisons={{}} totalPoints={0} totalAtBats={9} currentAtBatNumber={1} currentAtBatInitials="AB" strikeCount={0}/>{(path==="/"||path.startsWith("/daily/editions/"))&&<DailyBannerHelp><button className="daily-how-to-trigger" aria-label="How to play">How to play</button></DailyBannerHelp>}</section><button onClick={e=>e.currentTarget.textContent="Playable"}>Play fixture</button></main></FeaturedLineupIdentityProvider>);',
   ].join('\n'));
   const bundle = await build({ entryPoints: [entry], bundle: true, write: false, platform: 'browser',
     format: 'iife', jsx: 'automatic', nodePaths: [join(web, 'node_modules')],
@@ -85,15 +86,23 @@ try {
       mode = 'delayed'; reads = 0; pending = [];
       await page.goto(base);
       await trigger.waitFor();
+      await page.locator('.player-navigation-help .daily-how-to-trigger').waitFor();
       const standardHeader = await page.evaluate(() => {
         const h=document.querySelector('.compact-puzzle-identity h1').getBoundingClientRect();
         const t=document.querySelector('.compact-puzzle-meta time').getBoundingClientRect();
-        const circles=[...document.querySelectorAll('.your-nine-refined .at-bat-progress-circle')].map(e=>e.getBoundingClientRect());
+        const status=document.querySelector('.your-nine-refined').getBoundingClientRect();
+        const left=document.querySelector('.your-nine-header').getBoundingClientRect();
+        const center=document.querySelector('.your-nine-refined > .at-bat-count').getBoundingClientRect();
+        const right=document.querySelector('.your-nine-live-points').getBoundingClientRect();
+        const help=document.querySelector('.player-navigation-help button').getBoundingClientRect();
+        const account=document.querySelector('.player-navigation a[href="/results"]').getBoundingClientRect();
         return {inline:t.left>=h.right-1&&t.top<h.bottom&&t.bottom>=h.top,
-          progress:circles.length===9&&circles.every((c,i)=>i===0||c.left>=circles[i-1].right-1)};
+          progress:left.right<=center.left+1&&center.right<=right.left+1&&Math.abs(center.x+center.width/2-status.x-status.width/2)<=1,
+          help:help.left>=account.right-1&&help.right<=innerWidth&&help.width>=44&&help.height>=44};
       });
       if(width>=390) assert.ok(standardHeader.inline,'regular title and date share a line at '+width);
-      assert.ok(standardHeader.progress,'nine standard progress stages do not overlap at '+width);
+      assert.ok(standardHeader.progress,'actual progress, centered strikes and points do not overlap at '+width);
+      assert.ok(standardHeader.help,'banner question mark fits with other navigation at '+width);
       assert.equal(await dropdown.getAttribute('open'),null,'closed on initial render');
       await page.getByRole('button',{name:'Play fixture'}).click();
       await page.getByRole('button',{name:'Playable'}).waitFor();
@@ -158,12 +167,14 @@ try {
       assert.equal(await page.locator('.official-date-selector, .compact-puzzle-identity details').count(),0);
       const headerBounds = await page.evaluate(() => {
         const h=document.querySelector('.your-nine-refined .your-nine-header').getBoundingClientRect();
-        const circles=[...document.querySelectorAll('.your-nine-refined .at-bat-progress-circle')].map(e=>e.getBoundingClientRect());
+        const status=document.querySelector('.your-nine-refined').getBoundingClientRect();
+        const center=document.querySelector('.your-nine-refined > .at-bat-count').getBoundingClientRect();
+        const points=document.querySelector('.your-nine-live-points').getBoundingClientRect();
         const title=document.querySelector('.compact-puzzle-identity h1');
         return {pageFits:document.documentElement.scrollWidth<=innerWidth+1,titleFits:title.scrollWidth<=title.clientWidth+1,
-          circlesFit:circles.length===9 && circles.every((c,i)=>c.left>=h.left-1 && c.right<=h.right+1 && (i===0 || c.left>=circles[i-1].right-1))};
+          statusFits:h.right<=center.left+1&&center.right<=points.left+1&&Math.abs(center.x+center.width/2-status.x-status.width/2)<=1};
       });
-      assert.deepEqual(headerBounds,{pageFits:true,titleFits:true,circlesFit:true},'long title/date/progress at '+width);
+      assert.deepEqual(headerBounds,{pageFits:true,titleFits:true,statusFits:true},'long title/date/progress at '+width);
       await page.goto(base+firstPath+'?date=2026-12-15');
       await open();
       await strip.getByRole('link').last().waitFor();

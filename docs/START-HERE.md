@@ -2,7 +2,7 @@
 
 ## December 19 ET — compact actions and banner help (ACTIVE)
 
-- #800 live: main `d469f5a7e72325eafebf579d2ad0570f7da04f8d`, CI 50533979523 SUCCESS, production `dpl_DS2AwvACfezQGZmQqokjmrRyp3Js` READY and alias matched. Owner approved centered strikes, inline search/Submit with Hint/Give up, explicit confirmation below, question mark in banner, standalone Leaderboard. Preserve narrow fallback, tutorial lifecycle, legacy/completed views, signed gameplay and security. Exact-head review/CI/Preview, main and live verification. #781 pending; private Custom follows, no activation authorization.
+- #800 live: main `d469f5a7e72325eafebf579d2ad0570f7da04f8d`, CI 50533979523 SUCCESS, production `dpl_DS2AwvACfezQGZmQqokjmrRyp3Js` READY and alias matched. Owner approved centered strikes, inline search/Submit with Hint/Give up, explicit confirmation below, question mark in banner, standalone Leaderboard. Owner additionally approved six distinct compact outcome badges above the revealed name without changing points or stats. Preserve narrow fallback, tutorial lifecycle, legacy/completed views, signed gameplay and security. Exact-head review/CI/Preview, main and live verification. #781 pending; private Custom follows, no activation authorization.
 
 ## December 19 ET — unified reveal page (historical)
 

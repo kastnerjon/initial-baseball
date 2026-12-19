@@ -2,7 +2,7 @@
 
 ## December 19 — compact actions and banner help
 
-- #800 production verified, main CI 50533979523 SUCCESS. Owner approved status/action/help rearrangement. Preserve confirmation, keyboard/tutorial, narrow layout, signed gameplay and scoring. Final-head independent review/CI/Preview and live verification. Private Custom next; no activation authorization. #781 pending.
+- #800 production verified, main CI 50533979523 SUCCESS. Owner approved status/action/help rearrangement and six compact color-coded resolved outcome badges. Preserve confirmation, keyboard/tutorial, narrow layout, signed gameplay and scoring. Final-head independent review/CI/Preview and live verification. Private Custom next; no activation authorization. #781 pending.
 
 ## December 19 — unified reveal page (historical)
 
