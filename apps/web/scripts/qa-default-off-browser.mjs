@@ -380,7 +380,7 @@ try {
             await page.getByRole('button', { name: 'Reveal hint', exact: true }).click();
             await page.getByText('Hints '+n+' of 4', { exact: true }).waitFor();
             assert.equal(await page.locator('.refined-clue .revealed-hint').count(), n,
-              'Only the earned clues appear beside the initials');
+              'Only the earned clues appear beside the scorebug');
           }
           assert.ok(await page.getByRole('button', {name:'All Hints Revealed',exact:true}).isDisabled());
           const initialViewport=page.viewportSize();
@@ -389,14 +389,16 @@ try {
             const layout=await page.evaluate(()=>{
               const card=document.querySelector('.refined-clue');
               const initials=card.querySelector('.initials-block').getBoundingClientRect();
+              const status=card.querySelector('.refined-status').getBoundingClientRect();
               const hints=card.querySelector('.hint-list').getBoundingClientRect();
               const guess=document.querySelector('.refined-guess-bar').getBoundingClientRect();
               return {fits:document.documentElement.scrollWidth<=innerWidth+1,
-                separated:initials.right<=hints.left+1,
+                separated:initials.bottom<=status.top+1&&initials.bottom<=hints.top+1&&status.right<=hints.left+1,
                 hintsFit:[...card.querySelectorAll('.hint-value')].every(e=>e.scrollWidth<=e.clientWidth+1),
-                guessBelow:guess.top>=card.getBoundingClientRect().bottom};
+                guessBelow:guess.top>=card.getBoundingClientRect().bottom,
+                controlsFit:[...card.querySelectorAll('.refined-status > *')].every(e=>e.scrollWidth<=e.clientWidth+1)};
             });
-            assert.ok(layout.fits&&layout.separated&&layout.hintsFit&&layout.guessBelow,'all earned hints stay readable at '+width);
+            assert.ok(layout.fits&&layout.separated&&layout.hintsFit&&layout.guessBelow&&layout.controlsFit,'all earned hints stay readable at '+width);
           }
           if(initialViewport) await page.setViewportSize(initialViewport);
         }
