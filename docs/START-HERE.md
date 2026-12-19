@@ -1,6 +1,10 @@
 # Initial Baseball — Start Here
 
-## December 19 ET — Option B final gameplay status and footer (ACTIVE)
+## December 19 ET — expanded leaderboard visual parity (ACTIVE)
+
+- #802 merged `7cc4f20ff010ffc9f7078ac9c7e8187560c6f8a1`, exact reviewed head 716d60a7cdaa06f2d35ea62a45db250731c9328b, PR CI 50544098469 SUCCESS (50+10 steps), Preview EP8HWZd3mAXSyWS1BREYoTvoZNC2 ready; merged tree equals reviewed tree. Main CI 50545102025 and matching production deployment dpl_4LoiGwumkAY1347sxrWQEbXF8wLH initiated. Verify alias/main before declaring live. Owner approved final expanded in-game leaderboard mockup: borderless sage tile, centered title/count, compact rows, preserve exact names/ranks/ties/points, first-attempt eligibility, read-only disclosure, full-width panel and narrow-device wrapping. No API/authority/score change. Scoped CSS + isolated populated layout regression. Verify exact-head review/CI/Preview, then main/live; private Custom next. #781 pending, no activation authorization.
+
+## December 19 ET — Option B final gameplay status and footer (historical)
 
 - #801 merged and released: main `f1b7699f67a83484bd9c8ef9ca2724319ec34def`, exact-head CI 50538514205 and independent review passed; main CI 50539712196 SUCCESS; production `dpl_Hrd7f4c9aVTMXcdWcyF4s6YYAxvG` READY and alias matched. Owner confirmed both layouts live. Final owner-approved Option B: subtle divider under at-bat/AVG/strikes, green Submit, gold Hint, muted red Give up, separate total points and Leaderboard row below game with subtle divider; reuse existing comparison response, keep raw scoring unchanged. Preserve all reveal stats, legacy/completed/practice behavior, exact identity, no new network calls or writes. Focused/read-only regression, exact-head CI/Preview/review, merge and live verification. Private Custom next; revised roadmap recorded in #478, #781 pending; no activation authorization.
 

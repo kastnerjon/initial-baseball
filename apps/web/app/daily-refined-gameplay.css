@@ -164,6 +164,25 @@
   margin-left: 50%; justify-content: flex-end; border-radius: 4px;
   padding-inline: 8px 0; border-left: 1px solid var(--line-soft);
 }
+/* The expanded, read-only leaderboard uses the same visual vocabulary as clues. */
+.refined-game-footer .active-leaderboard-disclosure > .daily-nine-leaderboard {
+  margin-top: 8px; border: 0; border-radius: 12px;
+  padding: 12px; gap: 8px; background: var(--refined-tile, #e8ece1);
+}
+.refined-game-footer .daily-nine-leaderboard-heading {
+  display: grid; justify-content: center; justify-items: center; gap: 4px; text-align: center;
+}
+.refined-game-footer .daily-nine-leaderboard-heading h2 {
+  font-size: clamp(19px, 5vw, 24px);
+}
+.refined-game-footer .daily-nine-leaderboard-eyebrow { display: none; }
+.refined-game-footer .daily-nine-leaderboard-row {
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  gap: 8px; padding: 9px 0; color: var(--clubhouse-deep);
+}
+.refined-game-footer .daily-nine-leaderboard-row:last-child { border-bottom: 0; }
+.refined-game-footer .daily-nine-leaderboard-note,
+.refined-game-footer .daily-nine-leaderboard-status { text-align: center; }
 @media (max-width: 365px) {
   .refined-game-total { font-size: 12px; gap: 3px 5px; }
   .refined-game-total strong { font-size: 20px; }
