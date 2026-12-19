@@ -57,6 +57,12 @@ consequential behavior; resolve it before classifying the final diff. Never
 connect an ordinary preview to production data merely to make it render.
 Revisit the policy when the owner expands the external user base.
 
+## Prescriptive verification plan (#753, owner-approved December 19)
+
+Before implementation, identify affected behavior, failure modes, required checks, exact prior evidence that remains valid, and why any suite is omitted. Update this assessment for the final diff. Include it in the PR; the independent reviewer must assess adequacy as well as correctness. Do not ask the owner to classify routine changes. The automated CI classifier uses actual changed files and trusted base policy, never a PR label or author assertion. Unknown or mixed scope, changed safety/build/gate inputs, non-main targets, stale/missing evidence, or mismatched merge tree default to full verification. Preserve exact current base, reviewed head and tested integrated tree at merge; GitHub's current rules do not enforce strict up-to-date status checks. If main advances, obtain fresh evidence before merge.
+
+First rollout: only modified refined gameplay styles, their two existing presentation browser scripts and specified documentation can qualify for focused premerge checks with an exact successful full main-push baseline. Keep production build, hidden-answer check, typecheck, runtime data materialization and all browser/safety checks. All main pushes and consequential or unknown changes retain full CI. No branch protection changes. Do not skip independently required checks; no new paid infrastructure. See #753 for rollout proof and remaining optimization work.
+
 ## Isolated QA readiness (#788)
 
 At startup and before protected transfer use the [read-only QA readiness procedure](docs/operations/daily-lineup-chatops.md#isolated-qa-readiness-788). Maintain current + 30 future Pacific dates; replenish prospectively below 14 continuous prepared days through the existing QA-only ticket operator. A missing current day is HOLD; never backdate, change release policy to pass, or use production. Keep all exact-head review/CI/Preview, hidden-answer and applicable hosted acceptance gates.

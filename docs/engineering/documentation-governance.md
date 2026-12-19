@@ -54,6 +54,10 @@ Every pull request must contain a `## Documentation impact` section that states:
 
 “None,” “N/A,” or “no impact” without explanation is not a valid exception for a material change.
 
+## Risk-based verification (#753)
+
+Every material change includes a verification plan in its PR before implementation and reconciles it with the final diff. The independent reviewer checks the plan against affected behavior and safety boundaries. CI may reuse unchanged-system evidence only with exact successful full main baseline and exact tested integrated tree. The initial allowlist is intentionally narrow; unknown paths, protected QA, main push, changed tooling/policy or unavailable evidence run full checks. Maintain existing required contexts and exact-head review/Preview; the lead checks current base and tree equality before merging. A missing or failed focused check blocks merge. Do not treat skipped unrelated suites as independently rerun.
+
 ## Mechanical documentation-impact gate
 
 CI runs `scripts/check-docs-impact.mjs` on pull requests.

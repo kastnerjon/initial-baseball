@@ -1,6 +1,10 @@
 # Initial Baseball — Current Work
 
-## December 19 — final alignment audit
+## December 19 — risk-based CI (#753)
+
+- Owner directed execution now. #804 merged, final review/CI/Preview and tree verified; main CI/production alias pending (see #804). Implement narrowly allowlisted focused premerge verification with trusted base policy, exact full main baseline, full fallback, unchanged required check contexts, actual build/data materialization/browser checks. Full main and protected QA CI. Validate classifier/negative cases, exact-head full workflow review, controlled focused run and measured timing. Keep metadata-only split/cache/wider classification deferred until proven, no permission or branch protection changes. Private Custom next product priority; #781 pending.
+
+## December 19 — final alignment audit (historical)
 
 - #803 merged and live, main CI 50547383746 SUCCESS, matching alias verified; owner supplied actual mobile screenshot. Approved final presentation-only fixes for centered chevron/status/footer labels, shorter status/clue whitespace, Stats padding, visible 16px placeholder, equal buttons/gaps, matching gameplay disclosures. Reuse current browser test paths and preserve all gameplay behavior; exact-head review/CI/Preview and live verification. Next implement #753 per-change risk-based CI and operating standard; Private Custom remains next product stream, #781 pending, no activation authorization.
 

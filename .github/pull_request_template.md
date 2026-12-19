@@ -50,6 +50,15 @@ After the final diff, state whether a new conversation can resume correctly from
 - [ ] Generated artifacts were rebuilt rather than hand-edited.
 - [ ] Not applicable; explained below.
 
+## Verification plan (required before implementation; update for final diff)
+
+- **Risk / affected behavior and dependencies:**
+- **Failure modes and required evidence:**
+- **Exact prior evidence retained / omitted suites and justification:**
+- **Final diff classification and independent verification of adequacy:**
+
+The trusted CI classifier, not this declaration, determines eligibility for focused verification. Unknown or mixed impact defaults to full.
+
 ## Validation
 
 - [ ] Focused tests at the behavior-owning layer.
