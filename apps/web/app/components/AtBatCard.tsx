@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import {
   type PlayerSearchResult,
 } from '@initial-baseball/engine';
-import { POINTS_V3_DAILY_RULESET_VERSION, POINTS_V4_DAILY_RULESET_VERSION } from '@initial-baseball/shared';
+import { DEFAULT_ALPHA_SETTINGS, POINTS_V3_DAILY_RULESET_VERSION, POINTS_V4_DAILY_RULESET_VERSION } from '@initial-baseball/shared';
 import type {
   DailyGuessResult,
   DailyPublicPuzzlePitch,
@@ -154,7 +154,7 @@ export function AtBatCard({
   const hints = state.revealedHints.length > 0 ? <div className="hint-list">
     {state.revealedHints.map(hint => <div key={hint.hintLabel} className={hint.hintLabel === 'Teams' ? 'revealed-hint hint-teams' : 'revealed-hint'}>
       <span className="hint-label">{hint.hintLabel}</span>
-      {refined && hint.hintType === 'stats' ? <StatsHintValue value={hint.hintValue} /> : <p className="hint-value">{hint.hintValue}</p>}
+      <p className="hint-value">{hint.hintValue}</p>
     </div>)}
   </div> : null;
   const initials = <div className="initials-block"><strong className="initials-value">{atBat.initials}</strong></div>;
@@ -165,11 +165,10 @@ export function AtBatCard({
           ? <span className="pitch-number" aria-live="polite" aria-atomic="true" aria-label={`Score: ${cumulativePoints.toLocaleString('en-US')}`}><strong>{cumulativePoints.toLocaleString('en-US')}</strong> pts</span>
           : <span className="pitch-number">Who is the player?</span>}
         <CountIndicator label="Strikes" filledCount={state.strikeCount} total={3} />
-        {refined && <span className="hint-progress" aria-live="polite">{`Hints ${state.revealCount} of 4`}</span>}
       </div>
-      {refined ? <div className={hints === null ? 'refined-clue' : 'refined-clue refined-clue-with-hints'}>
+      {refined ? <div className="refined-clue">
         {initials}
-        {hints !== null && <section className="hint-block hint-block-daily-nine" aria-label="Revealed hints">{hints}</section>}
+        <FixedDailyHintCard revealedHints={state.revealedHints.slice(0, state.revealCount)} />
       </div> : <>
         {initials}
         <section className="hint-block" aria-label="Revealed hints">
@@ -215,6 +214,30 @@ export function AtBatCard({
   function handleSelect(result: PlayerSearchResult): void {
     onSelectPlayer(result);
   }
+}
+
+/** Fixed public categories, not a preview of the unrevealed clue payload.
+ * The existing signed reveal action is the sole way values enter this view. */
+function FixedDailyHintCard({ revealedHints }: { revealedHints: DailyAtBatUiState['revealedHints'] }): JSX.Element {
+  return <section className="hint-block hint-block-daily-nine" aria-label="Hints">
+    <div className="hint-list">
+      {DEFAULT_ALPHA_SETTINGS.hintConfig.map(({ hintType, displayLabel }) => {
+        const hint = revealedHints.find(item => item.hintType === hintType);
+        const stats = hintType === 'stats';
+        return <div key={hintType} className={`hint-slot hint-slot-${hintType}${hint ? ' revealed-hint' : ' masked-hint'}`}>
+          <span className="hint-label">{hint?.hintLabel ?? displayLabel}</span>
+          <div className="hint-slot-content" aria-live="polite">
+            {hint ? (stats ? <StatsHintValue value={hint.hintValue} /> : <p className="hint-value">{hint.hintValue}</p>)
+              : <><span className="sr-only">Not revealed</span>
+                {stats ? <div className="hint-stat-grid hint-stat-placeholders" aria-hidden="true">
+                  {Array.from({ length: 6 }, (_, index) => <div className="hint-stat-tile" key={index}><span className="hint-mask" /></div>)}
+                </div> : <div className="hint-value-placeholder" aria-hidden="true"><span className="hint-mask" /></div>}
+              </>}
+          </div>
+        </div>;
+      })}
+    </div>
+  </section>;
 }
 
 /** Render only the already authorized, frozen stat string. Preserve unusual

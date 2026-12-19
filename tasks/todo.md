@@ -1,6 +1,10 @@
 # Initial Baseball — Current Work
 
-## December 18 — footer and stats polish
+## December 19 — fixed hint card
+
+- #797 live, main `f698a0362e848a99c3390c32d27df6adf537a664`, CI 50445686574 SUCCESS, matching production alias verified. Owner approved smaller centered initials, four persistent masked/earned hint categories with boxed values, no hint counter. Preserve all other UI and gameplay contracts. Review exact head, CI/Preview, verify main/production and responsive read-only layout. No synthetic production gameplay or Custom activation. #781 pending.
+
+## December 18 — footer and stats polish (historical)
 
 - #796 merged `a831b686778579671227b328014d52f364b45e6a` after exact-head CI, independent review and Preview; verify matching production and restore auto-assignment. Owner approves only removal of ordinary reset, active Leaderboard disclosure styling, and compact earned Stats tiles. Preserve error recovery, full frozen clue text, existing gameplay/identity and #657/#783/#788. Complete focused/browser tests, final-head review, CI/Preview, safe merge and live read-only responsive verification. #781 pending; Private Custom follows, no activation authorization.
 
