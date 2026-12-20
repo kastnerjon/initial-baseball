@@ -12,9 +12,14 @@ const COMPLETED_UI = new Set([
   'apps/web/app/components/DailyShareCard.tsx',
   'apps/web/app/components/GameCompleteView.tsx',
   'apps/web/app/components/DailyNineCompletedComparison.tsx',
+  'apps/web/app/components/CompletedBoxScore.tsx',
+]);
+const UI_TESTS = new Set([
+  'apps/web/app/components/GameCompleteView.test.tsx',
+  'apps/web/app/components/CompletedBoxScore.test.tsx',
 ]);
 const ASSOCIATED = new Set([
-  'apps/web/app/components/GameCompleteView.test.tsx',
+  ...UI_TESTS,
   'apps/web/scripts/qa-default-off-browser.mjs',
   'apps/web/scripts/qa-featured-navigation-browser.mjs',
   'docs/product/daily-inning-blueprint.md',
@@ -52,7 +57,7 @@ export function classifyRawDiff(raw) {
     seen.add(path);
     if (CSS.has(path)) visual = true;
     if (COMPLETED_UI.has(path)) ui = true;
-    if (path === 'apps/web/app/components/GameCompleteView.test.tsx') uiTest = true;
+    if (UI_TESTS.has(path)) uiTest = true;
   }
   // Changed component assertions must run even when combined with CSS.
   return ui ? 'focused-ui' : uiTest ? 'full' : visual ? 'focused' : 'full';
@@ -88,6 +93,17 @@ function unchangedSide(before, after, marker, side) {
 export function hasCompletedUiBoundary(path, before, after) {
   if (!COMPLETED_UI.has(path) || typeof before !== 'string' || typeof after !== 'string') return false;
   if (before === after) return true;
+  if (path.endsWith('/CompletedBoxScore.tsx')) {
+    // Only the existing JSX return is eligible. Keep the type-only imports,
+    // display model and function signature fixed. The upstream authorization
+    // adapter and its integration tests are intentionally not allowlisted.
+    const marker = '\n  return (\n';
+    const ending = '\n  );\n}\n';
+    const a = splitOnce(before, marker), b = splitOnce(after, marker);
+    return a !== null && b !== null && a[0] === b[0]
+      && a[1].endsWith(ending) && b[1].endsWith(ending)
+      && a[1].split(ending).length === 2 && b[1].split(ending).length === 2;
+  }
   if (path.endsWith('/DailyShareCard.tsx')) {
     return unchangedSide(before, after, 'export function DailyShareCard(', 0)
       && unchangedSide(before, after, '  async function copy(): Promise<void> {', 1);
