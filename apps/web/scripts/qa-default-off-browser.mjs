@@ -257,6 +257,8 @@ try {
           const avg = rect('.your-nine-current-average'), strikes = rect('.your-nine-refined .at-bat-count-label');
           const score = rect('.refined-game-total span'), leaders = rect('.refined-game-footer summary');
           const band = rect('.daily-gameplay-header-refined'), status = rect('.your-nine-refined');
+          const title = rect('.compact-puzzle-identity'), tracker = rect('.your-nine-refined .your-nine-header');
+          const clue = rect('.refined-clue');
           const inline = innerWidth >= 375;
           const fontSize = selector => getComputedStyle(el(selector)).fontSize;
           return {fits:document.documentElement.scrollWidth<=innerWidth+1,
@@ -275,8 +277,8 @@ try {
               && Math.abs(mid(text)-mid(avg))<=2&&Math.abs(mid(text)-mid(strikes))<=2
               && fontSize('.your-nine-at-bat')===fontSize('.your-nine-current-average')
               && fontSize('.your-nine-at-bat')===fontSize('.your-nine-refined .at-bat-count-label')
-              && status.bottom-text.bottom<=6&&text.top-band.bottom<=22
-              && rect('.your-nine-refined .your-nine-header').height>=44,
+              && status.bottom-text.bottom<=6&&text.top-band.bottom>=-1&&text.top-band.bottom<=7
+              && tracker.height>=44&&tracker.top>=title.bottom-1&&tracker.bottom<=clue.top+1,
             footer:Math.abs(mid(score)-mid(leaders))<=1&&fontSize('.refined-game-total span')===fontSize('.refined-game-footer summary')};
         });
         assert.deepEqual(layout,{fits:true,placeholder:true,labels:true,buttons:true,gaps:true,status:true,footer:true},'compact aligned gameplay at '+width);
