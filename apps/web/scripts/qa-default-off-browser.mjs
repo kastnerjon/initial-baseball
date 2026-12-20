@@ -671,7 +671,8 @@ try {
         const band=document.querySelector('.daily-gameplay-header-refined').getBoundingClientRect();
         const metrics=document.querySelector('.refined-results-summary .completed-comparison-metrics').getBoundingClientRect();
         const summary=document.querySelector('.refined-results-summary').getBoundingClientRect();
-        return {above:metrics.top-band.bottom,below:summary.bottom-metrics.bottom};
+        const comparison=document.querySelector('.refined-results-summary .completed-comparison').getBoundingClientRect();
+        return {above:metrics.top-band.bottom,below:summary.bottom-comparison.bottom};
       });
       assert.ok(Math.abs(completedSpacing.above-14)<=2&&Math.abs(completedSpacing.below-14)<=2,
         'Completed score tiles retain the same 14px spacing as gameplay status');
