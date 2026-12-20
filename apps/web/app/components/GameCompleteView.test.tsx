@@ -53,7 +53,7 @@ describe('Completed scorecard section order', () => {
       leaderboard={{ puzzle: { id: 'daily-146', puzzleDate: '2026-10-11', puzzleNumber: 146 },
         completedAtBats: [], attemptId: null }}
     />);
-    const positions = ['aria-label="Summary"', 'Your Nine at-bat results', 'At-bat 1: JR', 'Final score distribution', 'aria-label="Leaderboard"', 'aria-label="Share Result"'].map(label => html.indexOf(label));
+    const positions = ['aria-label="Summary"', 'Your Nine at-bat results', 'Your Nine box score', 'Final score distribution', 'aria-label="Leaderboard"', 'aria-label="Share Result"'].map(label => html.indexOf(label));
     expect(positions.every(pos => pos >= 0)).toBe(true);
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
     expect(html).not.toContain('At-Bat Score Distribution');

@@ -264,26 +264,63 @@ describe('Daily Nine Your Nine presentation', () => {
 });
 
 
-describe('refined completed Your Nine', () => {
-  it('preserves actual score fills, marks the raw average on the same scale, including zero, and omits unavailable markers', () => {
-    const { currentAtBatNumber, currentAtBatInitials, ...completed } = props;
-    const html = renderToStaticMarkup(<DailyNineYourNine {...completed}
-      totalAtBats={4} completedRefined completedComparison={{ status:'loading', ownPoints:6.5 }} />);
+describe('refined completed Your Nine box score', () => {
+  const { currentAtBatNumber, currentAtBatInitials, ...completed } = props;
+  const box = { ...completed, totalAtBats: 4, completedRefined: true };
+
+  it('uses a static table in batting order with exact scores, averages, percentiles and outcome labels', () => {
+    const html = renderToStaticMarkup(<DailyNineYourNine {...box}
+      completedComparison={{ status:'loading', ownPoints:6.5 }} />);
     expect(html).toContain('your-nine-completed');
-    expect(html).not.toContain('your-nine-ab');
-    expect(html).not.toContain('your-nine-total');
-    expect(html).toContain('width:50%');
-    expect(html).toContain('left:31.25%');
-    expect(html).toContain('left:52.5%');
-    expect(html).toContain('left:0%');
-    expect((html.match(/class="your-nine-average-marker"/g) ?? []).length).toBe(3);
-    expect(html).toContain('refined-reveal-outcome--hr');
-    expect(html).toContain('refined-reveal-outcome--k');
+    expect(html).toContain('aria-label="Your Nine box score"');
+    const headers = ['>Player</th>', '>PTS</th>', '>AVG</th>', '>PCT</th>'].map(s => html.indexOf(s));
+    expect(headers.every(i => i >= 0)).toBe(true);
+    expect(headers).toEqual([...headers].sort((a,b) => a-b));
+    expect((html.match(/class="your-nine-stat-row /g) ?? []).length).toBe(4);
+    expect(html).toContain('At-bat 1: BH, 2B');
+    expect(html).toContain('At-bat 3: DS, K');
+    expect(html).toContain('class="your-nine-stat-points">0.5</td>');
+    expect(html).toContain('class="your-nine-stat-average">0.0</td>');
+    expect(html).toContain('class="your-nine-stat-average">—</td>');
+    expect(html).toContain('class="your-nine-beat">100th</td>');
+    expect(html).toContain('class="your-nine-beat">—</td>');
+    expect(html).toContain('your-nine-row-above');
+    expect(html).toContain('your-nine-row-at-or-below');
+    expect(html).toContain('your-nine-row-pending');
+    for (const removed of ['your-nine-ab"', 'your-nine-total', 'your-nine-track', 'your-nine-fill',
+      'your-nine-average-marker', 'your-nine-row-toggle', 'your-nine-expand-icon', 'your-nine-distribution', 'Show score distribution']) {
+      expect(html).not.toContain(removed);
+    }
     expect(html).toContain('Reveal players');
     expect(html).toContain('Final score distribution');
     expect(html).not.toContain('Bryce Harper');
     expect(html).not.toContain('Future answer must not appear');
+    expect((html.match(/aria-expanded="false"/g) ?? []).length).toBe(1);
     expect(html).not.toContain('aria-expanded="true"');
+  });
+
+  it('reveals only authorized names instead of initials, with missing-name fallback and no row controls', () => {
+    const html = renderToStaticMarkup(<DailyNineYourNineRows {...box}
+      answers={{ 1: 'Bryce Harper', 2: 'Ken Griffey Jr.', 5: 'Future answer must not appear' }}
+      revealPlayers initialExpandedAtBat={1} />);
+    expect(html).toContain('class="your-nine-answer">Bryce Harper</span>');
+    expect(html).toContain('class="your-nine-answer">Ken Griffey Jr.</span>');
+    expect(html).toContain('>DS</th>');
+    expect(html).not.toContain('>BH</th>');
+    expect(html).not.toContain('Future answer must not appear');
+    expect(html).not.toContain('<button');
+    expect(html).not.toContain('score distribution');
+  });
+
+  it('retains only personal points in completed practice', () => {
+    const html = renderToStaticMarkup(<DailyNineYourNineRows {...box}
+      practiceOnly revealPlayers={false} />);
+    expect(html).toContain('>PTS</th>');
+    expect(html).toContain('class="your-nine-stat-points">4</td>');
+    expect(html).not.toContain('>AVG</th>');
+    expect(html).not.toContain('>PCT</th>');
+    expect(html).not.toContain('your-nine-beat');
+    expect(html).not.toContain('Bryce Harper');
   });
 });
 

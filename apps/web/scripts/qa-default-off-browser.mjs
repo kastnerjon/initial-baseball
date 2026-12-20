@@ -606,8 +606,9 @@ try {
       const completedToggle = completedNine.getByRole('button', {name:'Your Nine', exact:true});
       assert.equal(await completedToggle.getAttribute('aria-expanded'),'false');
       await completedToggle.click();
-      await completedNine.locator('.your-nine-row').first().waitFor();
-      assert.equal(await completedNine.locator('.your-nine-row').count(), 9,
+      const boxScore=completedNine.getByRole('table',{name:'Your Nine box score'});
+      await boxScore.waitFor();
+      assert.equal(await boxScore.locator('tbody tr').count(), 9,
         'A finished Daily must display every resolved at-bat row');
       assert.equal(await completedNine.locator('.your-nine-ab').count(),0,'Batting order needs no duplicate numbering');
       await completedNine.getByRole('region',{name:'Final score distribution',exact:true}).waitFor();
@@ -619,38 +620,38 @@ try {
       assert.equal(await resultSummary.locator('.completed-comparison-points-unit').isVisible(),false,
         'Final Score displays only the numeric value');
       assert.equal(await resultSummary.locator('.completed-comparison-average-status').count(),0);
-      const firstCompletedRow = completedNine.locator('.your-nine-row-toggle').first();
-      await firstCompletedRow.focus();
-      await page.keyboard.press('Enter');
-      assert.equal(await firstCompletedRow.getAttribute('aria-expanded'),'true');
-      await completedNine.getByRole('region',{name:'At-bat 1 score distribution',exact:true}).waitFor();
-      await page.keyboard.press('Enter');
-      assert.equal(await firstCompletedRow.getAttribute('aria-expanded'),'false');
+      assert.deepEqual(await boxScore.locator('thead th').allTextContents(),['Player','PTS','AVG','PCT']);
+      assert.equal(await boxScore.getByRole('button').count(),0,'No interactive player rows');
+      assert.equal(await completedNine.locator('.your-nine-track,.your-nine-average-marker,.your-nine-distribution').count(),0);
+      const maskedInitials=await boxScore.locator('tbody th').allTextContents();
+      const originalMetrics=await boxScore.locator('tbody td').allTextContents();
+      assert.ok(maskedInitials.every(s=>s.length>0),'All completed initials present');
+      assert.equal(await boxScore.locator('.your-nine-answer').count(),0);
       const revealToggle = completedNine.getByRole('switch',{name:'Reveal players'});
       assert.equal(await completedNine.locator('.your-nine-answer').count(),0);
       await revealToggle.click();
       assert.ok(await completedNine.locator('.your-nine-answer').count()>0,'Reveal authorized completed names');
+      assert.deepEqual(await boxScore.locator('tbody td').allTextContents(),originalMetrics,'Reveal preserves results');
       const resultViewport=page.viewportSize();
       for (const width of [320,375,390,430,768,1280]) {
         await page.setViewportSize({width,height:844});
         const layout=await page.evaluate(()=>{
           const shell=document.querySelector('.game-shell-completed-refined');
           const cards=[...shell.querySelectorAll('.completed-comparison-tile')];
-          const rows=[...shell.querySelectorAll('.your-nine-row-toggle')];
+          const table=shell.querySelector('.your-nine-stat-sheet');
+          const headers=[...table.querySelectorAll('thead th')];
+          const rows=[...table.querySelectorAll('tbody tr')];
           const histogram=shell.querySelector('.your-nine-completed .score-distribution-panel');
           return document.documentElement.scrollWidth<=innerWidth+1
             && cards.length===3&&cards.every(e=>e.scrollWidth<=e.clientWidth+1&&getComputedStyle(e).borderTopWidth==='0px')
+            && table.scrollWidth<=table.clientWidth+2&&headers.length===4
             && rows.length===9&&rows.every(e=>{
-              const name=e.querySelector('.your-nine-player'), points=e.querySelector('.your-nine-outcome > span');
-              const badge=e.querySelector('.your-nine-outcome > strong'), avg=e.querySelector('.your-nine-avg');
-              const track=e.querySelector('.your-nine-track'), percentile=e.querySelector('.your-nine-beat');
-              const n=name.getBoundingClientRect(), p=points.getBoundingClientRect();
-              const a=avg.getBoundingClientRect(), t=track.getBoundingClientRect(), q=percentile.getBoundingClientRect();
-              return e.scrollWidth<=e.clientWidth+1&&e.getBoundingClientRect().height>=44
-                && getComputedStyle(e.closest('.your-nine-row')).backgroundColor==='rgb(232, 236, 225)'
-                && getComputedStyle(badge).display==='none'&&p.width>0&&n.right<=p.left+1
-                && a.top>=n.bottom-1&&a.right<=t.left+1&&t.width>0&&t.right<=q.left+1
-                && q.width>0&&Math.abs(q.right-p.right)<=1;
+              const cells=[...e.cells];
+              return cells.length===4&&cells.every((cell,i)=>{
+                const r=cell.getBoundingClientRect(),h=headers[i].getBoundingClientRect();
+                return r.width>0&&cell.scrollWidth<=cell.clientWidth+1
+                  && Math.abs(r.left-h.left)<=1&&Math.abs(r.right-h.right)<=1;
+              });
             })
             && histogram.getBoundingClientRect().top>=rows.at(-1).getBoundingClientRect().bottom
             && getComputedStyle(histogram).backgroundColor==='rgb(232, 236, 225)';
@@ -659,6 +660,8 @@ try {
       }
       if(resultViewport) await page.setViewportSize(resultViewport);
       await revealToggle.click();
+      assert.deepEqual(await boxScore.locator('tbody th').allTextContents(),maskedInitials,'Hide restores initials');
+      assert.equal(await boxScore.locator('.your-nine-answer').count(),0);
       const shareSection=page.getByRole('region',{name:'Share Result',exact:true});
       assert.equal(await shareSection.getByRole('button',{name:'Share Result',exact:true}).count(),0,
         'Share is permanently visible without a disclosure');
@@ -753,8 +756,8 @@ try {
       await completedToggle.waitFor();
       assert.equal(await completedToggle.getAttribute('aria-expanded'),'false');
       await completedToggle.click();
-      await completedNine.locator('.your-nine-row').first().waitFor();
-      assert.equal(await completedNine.locator('.your-nine-row').count(), 9,
+      await boxScore.waitFor();
+      assert.equal(await boxScore.locator('tbody tr').count(), 9,
         'Reload must retain all nine resolved at-bat rows');
       assert.equal(await resultSummary.locator('.completed-comparison-score').textContent(),
         finishedPoints, 'Reload must preserve the exact completed points total');
