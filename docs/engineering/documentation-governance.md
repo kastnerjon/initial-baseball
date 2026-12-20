@@ -163,3 +163,7 @@ Before merge, ask:
 > Could a new conversation read `AGENTS.md`, `docs/START-HERE.md`, and `tasks/todo.md` and continue correctly without this chat?
 
 If not, the PR is not complete.
+
+### Deployment economy
+
+Bundle implementation, tests and required documentation into one atomic multi-file commit per coherent candidate. WIP branches use the reserved `wip-*` prefix and suppress automatic Vercel Git deployments; ordinary review branches retain the final exact-head Preview requirement. Use one leased ref update, not one push per file. Do not count canceled/ignored builds as quota savings. Main and protected QA deployment/review rules remain unchanged. See AGENTS.md for the mandatory publication procedure.
