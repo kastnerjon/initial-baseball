@@ -99,12 +99,63 @@ export function DailyNineYourNine(props: DailyNineYourNineProps): JSX.Element {
   );
 }
 
-export function DailyNineYourNineRows({
+type YourNineRowsProps = DailyNineYourNineProps & { revealPlayers: boolean; initialExpandedAtBat?: number | null };
+
+export function DailyNineYourNineRows(props: YourNineRowsProps): JSX.Element {
+  return props.completedRefined && props.currentAtBatNumber === undefined
+    ? <CompletedBoxScore {...props} />
+    : <InteractiveYourNineRows {...props} />;
+}
+
+function getRowComparison(row: DailyNineScorecardRow, points: DailyScorecardPoints, comparisons: DailyNineScorecardComparisons, practiceOnly: boolean) {
+  const awardedPoints = points[row.pitchNumber];
+  const comparison = practiceOnly ? undefined : comparisons[row.pitchNumber];
+  const rawAverage = comparison?.status === 'success' && comparison.resolvedAtBatCount > 0
+    ? comparison.averagePoints : null;
+  const status = rawAverage === null || awardedPoints === undefined ? 'pending'
+    : awardedPoints > rawAverage ? 'above' : 'at-or-below';
+  const percentile = createDailyNineScorecardAtBatPercentile(awardedPoints, comparison) ?? '—';
+  return { awardedPoints, comparison, status, percentile };
+}
+
+/** The postgame box score is a static table; only terminal rows may reveal names. */
+function CompletedBoxScore({ rows, answers, points, comparisons, revealPlayers, practiceOnly = false }: YourNineRowsProps): JSX.Element {
+  return (
+    <table className="your-nine-stat-sheet" aria-label="Your Nine box score">
+      <thead>
+        <tr>
+          <th scope="col">Player</th>
+          <th scope="col">PTS</th>
+          {!practiceOnly && <><th scope="col">AVG</th><th scope="col" aria-label="Percentile">PCT</th></>}
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map(row => {
+          const { status, percentile } = getRowComparison(row, points, comparisons, practiceOnly);
+          const answer = revealPlayers ? answers[row.pitchNumber] : undefined;
+          return (
+            <tr key={row.pitchNumber} className={`your-nine-stat-row your-nine-row-${status}`}>
+              <th scope="row" aria-label={`At-bat ${row.pitchNumber}: ${answer || row.initials}, ${row.outcome}`}>
+                {answer ? <span className="your-nine-answer">{answer}</span> : row.initials}
+              </th>
+              <td className="your-nine-stat-points">{row.score}</td>
+              {!practiceOnly && <>
+                <td className="your-nine-stat-average">{row.average}</td>
+                <td className="your-nine-beat">{percentile}</td>
+              </>}
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  );
+}
+
+function InteractiveYourNineRows({
   rows, answers, points, comparisons, totalAtBats, currentAtBatNumber, currentAtBatInitials, revealPlayers,
   practiceOnly = false,
-  completedRefined = false,
   initialExpandedAtBat = null,
-}: DailyNineYourNineProps & { revealPlayers: boolean; initialExpandedAtBat?: number | null }): JSX.Element {
+}: YourNineRowsProps): JSX.Element {
   const [expandedAtBat, setExpandedAtBat] = useState<number | null>(initialExpandedAtBat);
   const distributionId = useId();
   // A local-game reset must not reopen a previously selected row on replay.
@@ -119,20 +170,12 @@ export function DailyNineYourNineRows({
   return (
     <div className="your-nine-list">
       {rows.map(row => {
-        const awardedPoints = points[row.pitchNumber];
-        const comparison = practiceOnly ? undefined : comparisons[row.pitchNumber];
-        const rawAverage = comparison?.status === 'success' && comparison.resolvedAtBatCount > 0
-          ? comparison.averagePoints : null;
-        const status = rawAverage === null || awardedPoints === undefined ? 'pending'
-          : awardedPoints > rawAverage ? 'above' : 'at-or-below';
+        const { awardedPoints, comparison, status, percentile } = getRowComparison(row, points, comparisons, practiceOnly);
         const fill = awardedPoints === undefined || MAX_POINTS_PER_AT_BAT <= 0 ? 0
           : Math.min(100, Math.max(0, (awardedPoints / MAX_POINTS_PER_AT_BAT) * 100));
-        const averageMarker = rawAverage !== null && Number.isFinite(rawAverage) && MAX_POINTS_PER_AT_BAT > 0
-          ? Math.min(100, Math.max(0, rawAverage / MAX_POINTS_PER_AT_BAT * 100)) : null;
         const answer = revealPlayers ? answers[row.pitchNumber] : undefined;
         const expanded = !practiceOnly && expandedAtBat === row.pitchNumber;
         const accessibleAverage = row.average === '—' ? 'unavailable' : `${row.average} points`;
-        const percentile = createDailyNineScorecardAtBatPercentile(awardedPoints, comparison) ?? '—';
         const accessiblePercentile = percentile === '—' ? 'percentile unavailable' : `${percentile} percentile`;
         const panelId = `${distributionId}-distribution-${row.pitchNumber}`;
         const state = expanded
@@ -156,7 +199,7 @@ export function DailyNineYourNineRows({
               onClick={practiceOnly ? undefined
                 : () => setExpandedAtBat(current => current === row.pitchNumber ? null : row.pitchNumber)}
             >
-              {completedRefined ? null : <span className="your-nine-ab">{String(row.pitchNumber).padStart(2, '0')}</span>}
+              <span className="your-nine-ab">{String(row.pitchNumber).padStart(2, '0')}</span>
               <span className="your-nine-row-main">
                 <span className="your-nine-result-line">
                   <span className="your-nine-player">
@@ -169,7 +212,7 @@ export function DailyNineYourNineRows({
                     )}
                   </span>
                   <span className="your-nine-outcome">
-                    <strong className={completedRefined ? `refined-reveal-outcome--${row.outcome.toLowerCase()}` : undefined}>{row.outcome}</strong>
+                    <strong>{row.outcome}</strong>
                     <span>{`${row.score} PTS`}</span>
                   </span>
                 </span>
@@ -177,9 +220,8 @@ export function DailyNineYourNineRows({
                   <span className="your-nine-avg">{`AVG ${row.average}`}</span>
                   <span className="your-nine-track" aria-hidden="true">
                     <span className="your-nine-fill" style={{ width: `${fill}%` }} />
-                    {completedRefined && averageMarker !== null ? <span className="your-nine-average-marker" style={{ left: `${averageMarker}%` }} /> : null}
                   </span>
-                  <strong className="your-nine-beat">{completedRefined ? percentile : percentile === '—' ? 'Percentile —' : `${percentile} Percentile`}</strong>
+                  <strong className="your-nine-beat">{percentile === '—' ? 'Percentile —' : `${percentile} Percentile`}</strong>
                 </span>}
               </span>
               {practiceOnly ? null : <span className="your-nine-expand-icon" aria-hidden="true">{expanded ? '−' : '+'}</span>}
