@@ -6,6 +6,13 @@ on:
   push:
     branches: [main]
 
+# Serialize metadata edits behind the original run so they can reuse it.
+# Only a new source head on a main-targeted PR cancels obsolete work.
+# Main pushes and protected-QA runs retain independent verification.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' && github.event.action == 'synchronize' }}
+
 jobs:
   documentation-impact:
     if: github.event_name == 'pull_request'
