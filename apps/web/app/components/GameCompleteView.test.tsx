@@ -43,7 +43,7 @@ describe('Recovery is restricted to actual saved-game restore failures', () => {
 });
 
 describe('Completed scorecard section order', () => {
-  it('shows an always-visible summary, collapsed sections, and the final histogram nested under Your Nine', () => {
+  it('shows an always-visible summary and share panel, collapsed scorecard and leaderboard, and the nested final histogram', () => {
     const html = renderToStaticMarkup(<GameCompleteView
       shareResult={{ ...shareResult, rulesetVersion: 'points-v4',
         points: { points: 4, maximumPoints: 36, atBatsCompleted: 9, totalAtBats: 9, completed: true } }}
@@ -58,6 +58,14 @@ describe('Completed scorecard section order', () => {
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
     expect(html).not.toContain('At-Bat Score Distribution');
     expect(html).not.toContain('aria-expanded="true"');
+    const share = html.slice(positions[positions.length - 1]);
+    expect(share).toContain('<h2 class="your-nine-heading">Share Result</h2>');
+    expect(share).not.toContain('aria-expanded=');
+    expect(share).not.toContain(' hidden');
+    expect(share).toContain('share-card-panel');
+    expect(share).toContain('share-text-lead');
+    expect(share).toContain('share-copy-inline');
+    expect(share).not.toContain('share-card-header');
     expect(html).toContain('your-nine-completed');
     expect(html).toContain("Today&#x27;s Top 10");
     expect(html).not.toContain('your-nine-ab');
