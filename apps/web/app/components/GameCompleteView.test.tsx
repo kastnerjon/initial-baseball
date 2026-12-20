@@ -180,10 +180,34 @@ describe('GameCompleteView comparison', () => {
     expect(html).toContain('>Percentile</span>');
     expect(html).toContain('>100th</strong>');
     expect(html).not.toContain('At or below AVG');
-    expect(html).toContain('Compared with 3 other completed results.');
+    expect(html).not.toContain('Compared with 3 other completed results.');
+    expect(html).not.toContain('completed-comparison-note');
+    expect(html).toContain('>36.0</strong>');
     expect(html).not.toContain('>Beat</span>');
     expect(html).not.toContain('BEAT 0%');
     expect(html).not.toContain('Jackie Robinson');
+  });
+
+  it('preserves comparison status messages when current results have no usable peer average', () => {
+    const cases: [NonNullable<Parameters<typeof GameCompleteView>[0]['comparison']>, string][] = [
+      [{ status: 'loading', ownPoints: 4 }, 'Loading comparison…'],
+      [{ status: 'unavailable', ownPoints: 4 }, 'Comparison unavailable'],
+      [{ status: 'success', ownPoints: 4, completedGameCount: 0,
+        averageTotalPoints: null, strictLowerFinishRate: null }, 'Waiting for another completed result'],
+      [{ status: 'success', ownPoints: 4, completedGameCount: 2,
+        averageTotalPoints: null, strictLowerFinishRate: null }, 'Comparison unavailable'],
+    ];
+    for (const [comparison, message] of cases) {
+      const html = renderToStaticMarkup(<GameCompleteView
+        shareResult={{ ...shareResult, rulesetVersion: 'points-v4',
+          points: { points: 4, maximumPoints: 36, atBatsCompleted: 9, totalAtBats: 9, completed: true } }}
+        shareText={shareText}
+        comparison={comparison}
+      />);
+      expect(html).toContain('completed-comparison-note');
+      expect(html).toContain(message);
+      expect(html).toContain('>4</strong>');
+    }
   });
 
   it('uses only Your Nine in points-v4 completion and preserves the spoiler-safe share card', () => {
