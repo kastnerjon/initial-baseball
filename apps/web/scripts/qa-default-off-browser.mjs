@@ -614,6 +614,8 @@ try {
       assert.ok(finishedPoints && Number.isFinite(Number(finishedPoints)),
         'The finished Daily must display an authoritative points total');
       assert.equal(await resultSummary.locator('.completed-comparison-tile').count(),3);
+      assert.equal(await resultSummary.locator('.completed-comparison-points-unit').isVisible(),false,
+        'Final Score displays only the numeric value');
       assert.equal(await resultSummary.locator('.completed-comparison-average-status').count(),0);
       const firstCompletedRow = completedNine.locator('.your-nine-row-toggle').first();
       await firstCompletedRow.focus();
