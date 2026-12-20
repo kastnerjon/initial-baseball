@@ -13,6 +13,8 @@ type DailyNineCompletedComparisonProps = {
 export function DailyNineCompletedComparison({ points, state, currentPointsV4 = false }: DailyNineCompletedComparisonProps): JSX.Element {
   const presentation = state.status === 'idle' ? null : createDailyNineCompletedComparisonPresentation(state);
   const inclusivePercentile = currentPointsV4 ? formatDailyNineCompletedPercentile(state) : null;
+  const hidePeerCount = currentPointsV4 && state.status === 'success'
+    && state.completedGameCount > 0 && state.averageTotalPoints !== null;
 
   return (
     <section className="completed-comparison" aria-label="Final score comparison" aria-live="polite">
@@ -40,10 +42,7 @@ export function DailyNineCompletedComparison({ points, state, currentPointsV4 = 
           ) : null}
         </div>
       </div>
-      {presentation === null ? null : <p className="completed-comparison-note">{
-        currentPointsV4 && state.status === 'success' && state.completedGameCount > 0 && state.averageTotalPoints !== null
-          ? 'Compared with ' + presentation.note + '.' : presentation.note
-      }</p>}
+      {presentation === null || hidePeerCount ? null : <p className="completed-comparison-note">{presentation.note}</p>}
     </section>
   );
 }
