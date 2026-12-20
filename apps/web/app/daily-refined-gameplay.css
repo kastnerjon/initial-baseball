@@ -346,31 +346,43 @@
   transform: translateY(1.5px) rotate(225deg);
 }
 .game-shell-completed-refined .your-nine-body { grid-template-columns: minmax(0, 1fr); margin-top: 0; padding-bottom: 12px; gap: 10px; }
-.your-nine-completed .your-nine-controls { padding: 0 0 5px; border: 0; }
+.your-nine-completed .your-nine-controls { padding: 0; border: 0; }
 .your-nine-completed .daily-nine-detail-reveal { min-height: 44px; }
-.your-nine-completed .your-nine-row-toggle {
-  grid-template-columns: minmax(0, 1fr) 10px; align-items: center; min-height: 44px; gap: 6px; padding: 7px 0;
+.your-nine-completed .your-nine-list { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.your-nine-completed .your-nine-row {
+  grid-template-columns: minmax(0, 1fr); border: 0;
+  border-radius: 12px; background: var(--refined-tile);
 }
-.your-nine-completed .your-nine-row-practice .your-nine-row-toggle { grid-template-columns: minmax(0, 1fr); }
+.your-nine-completed .your-nine-row-toggle {
+  grid-template-columns: minmax(0, 1fr) 10px; align-items: center; min-height: 58px;
+  gap: 8px; padding: 9px 12px; border-radius: 12px;
+}
+.your-nine-completed .your-nine-row-toggle:hover { background: #dce4d9; }
+.your-nine-completed .your-nine-row-practice .your-nine-row-toggle { grid-template-columns: minmax(0, 1fr); background: transparent; }
 .your-nine-completed .your-nine-row-main {
-  grid-template-columns: minmax(34px, 1fr) minmax(66px, 2.5fr) max-content max-content;
-  grid-template-rows: auto auto; align-items: center; gap: 2px 6px;
+  grid-template-columns: 53px minmax(0, 1fr) 58px;
+  grid-template-rows: auto auto; align-items: center; gap: 6px 8px;
 }
 .your-nine-completed .your-nine-result-line, .your-nine-completed .your-nine-comparison { display: contents; }
-.your-nine-completed .your-nine-player { grid-area: 1 / 1 / 3 / 2; font-size: 13px; }
-.your-nine-completed .your-nine-outcome { grid-area: 1 / 3 / 3 / 4; align-items: center; gap: 4px; }
-.your-nine-completed .your-nine-outcome strong {
-  min-width: 27px; padding: 3px 4px; border-radius: 8px;
-  font: 700 12px/1.3 var(--body-font); text-align: center;
+.your-nine-completed .your-nine-player {
+  grid-area: 1 / 1 / 2 / 3; font-size: 14px; display: block; overflow-wrap: anywhere;
 }
-.your-nine-completed .your-nine-outcome span { font-size: 10px; }
-.your-nine-completed .your-nine-avg { grid-area: 1 / 2; justify-self: center; font-size: 10px; }
-.your-nine-completed .your-nine-track { grid-area: 2 / 2; position: relative; overflow: visible; margin-bottom: 4px; }
+.your-nine-completed .your-nine-outcome { grid-area: 1 / 3; justify-self: end; }
+.your-nine-completed .your-nine-outcome > strong { display: none; }
+.your-nine-completed .your-nine-outcome > span {
+  color: var(--clubhouse-deep); font: 700 16px/1.2 var(--display-font);
+  font-variant-numeric: tabular-nums;
+}
+.your-nine-completed .your-nine-avg { grid-area: 2 / 1; font-size: 11px; }
+.your-nine-completed .your-nine-track {
+  grid-area: 2 / 2; position: relative; overflow: visible; height: 5px;
+  background: #d1dbd0; margin-inline: 2px;
+}
 .your-nine-completed .your-nine-average-marker {
   position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--clubhouse-deep);
   transform: translateX(-50%); pointer-events: none;
 }
-.your-nine-completed .your-nine-beat { grid-area: 1 / 4 / 3 / 5; font-size: 11px; text-align: right; }
+.your-nine-completed .your-nine-beat { grid-area: 2 / 3; font-size: 12px; text-align: right; }
 .your-nine-completed .your-nine-row-practice .your-nine-row-main { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto; }
 .your-nine-completed .your-nine-row-practice .your-nine-player { grid-area: 1 / 1; }
 .your-nine-completed .your-nine-row-practice .your-nine-outcome { grid-area: 1 / 2; }
@@ -385,6 +397,6 @@
 .game-shell-completed-refined .share-card-header { justify-content: flex-end; margin-bottom: 8px; }
 .game-shell-completed-refined .share-text { min-width: 0; max-width: 100%; box-sizing: border-box; overflow-x: auto; border: 0; border-radius: 8px; padding: 10px; }
 @media (max-width: 360px) {
-  .your-nine-completed .your-nine-row-main { grid-template-columns: minmax(31px, 1fr) minmax(60px, 2.5fr) max-content max-content; gap: 2px 4px; }
-  .your-nine-completed .your-nine-outcome { gap: 3px; }
+  .your-nine-completed .your-nine-row-toggle { padding-inline: 9px; }
+  .your-nine-completed .your-nine-row-main { gap: 6px; }
 }
