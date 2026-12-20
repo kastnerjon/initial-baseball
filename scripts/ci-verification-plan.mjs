@@ -83,8 +83,11 @@ export function hasFullMainProof(run, jobs, base) {
 // existing data construction/recovery, and clipboard handler; independent
 // review still evaluates privacy, authority, interaction and test adequacy.
 function splitOnce(source, marker) {
-  const parts = source.split(marker);
-  return parts.length === 2 ? parts : null;
+  const first = source.indexOf(marker);
+  // Advance by one character, not marker.length: adjacent markers can
+  // share a newline and must still count as ambiguous.
+  if (first < 0 || source.indexOf(marker, first + 1) !== -1) return null;
+  return [source.slice(0, first), source.slice(first + marker.length)];
 }
 function unchangedSide(before, after, marker, side) {
   const a = splitOnce(before, marker), b = splitOnce(after, marker);
@@ -102,7 +105,7 @@ export function hasCompletedUiBoundary(path, before, after) {
     const a = splitOnce(before, marker), b = splitOnce(after, marker);
     return a !== null && b !== null && a[0] === b[0]
       && a[1].endsWith(ending) && b[1].endsWith(ending)
-      && a[1].split(ending).length === 2 && b[1].split(ending).length === 2;
+      && splitOnce(a[1], ending) !== null && splitOnce(b[1], ending) !== null;
   }
   if (path.endsWith('/DailyShareCard.tsx')) {
     return unchangedSide(before, after, 'export function DailyShareCard(', 0)
