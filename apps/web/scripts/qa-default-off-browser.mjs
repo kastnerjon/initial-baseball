@@ -651,6 +651,33 @@ try {
       await shareSection.getByRole('button',{name:'Copy',exact:true}).waitFor();
       const shareText=await shareSection.locator('.share-text').textContent();
       assert.ok(shareText&&!shareText.includes(authorizedTerminalPlayer.displayName),'Share stays spoiler-free');
+      assert.equal(await resultSummary.getByRole('heading',{name:'Summary',exact:true}).count(),0,
+        'No visible redundant Summary heading; labeled region remains');
+      // Expanded share text contains a long, unbroken archive URL. It may scroll
+      // inside its own pre, but must never widen the results grid or displace Copy.
+      for (const width of [320,375,390,430,768,1280]) {
+        await page.setViewportSize({width,height:844});
+        const shareFits=await page.evaluate(()=>{
+          const shell=document.querySelector('.game-shell-completed-refined');
+          const region=shell.querySelector('[aria-label="Share Result"]');
+          const card=region.querySelector('.share-card');
+          const pre=card.querySelector('.share-text');
+          const copy=card.querySelector('.share-card-header button');
+          const section=shell.querySelector('.refined-results-summary');
+          const inside=(child,parent)=>{
+            const c=child.getBoundingClientRect(),p=parent.getBoundingClientRect();
+            return c.width>0&&c.left>=p.left-1&&c.right<=p.right+1;
+          };
+          return document.documentElement.scrollWidth<=innerWidth+1
+            && inside(region,shell)&&inside(card,region)&&inside(pre,card)&&inside(copy,card)
+            && Math.abs(card.getBoundingClientRect().right-section.getBoundingClientRect().right)<=1
+            && getComputedStyle(pre).overflowX==='auto';
+        });
+        assert.ok(shareFits,'Expanded Share Result and Copy stay in the results column at '+width);
+      }
+      if(resultViewport) await page.setViewportSize(resultViewport);
+      assert.equal(await shareSection.locator('.share-text').textContent(),shareText,
+        'Responsive containment preserves the full share text');
       // Final local persistence is independent of any hosted scoring backend.
       // Never print stored game state: it may contain signed checkpoints.
       await page.waitForFunction(() => {
