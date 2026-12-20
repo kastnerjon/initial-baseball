@@ -1,6 +1,6 @@
 /* Owner-approved open gameplay field. The status, clue and controls are
    distinct; no fixed-height viewport, spacer or scroll trap. */
-.daily-card:has(:is(.game-shell-refined, .game-shell-completed-refined)) { max-width: 760px; }
+.daily-card:has(:is(.game-shell-refined, .game-shell-completed-refined)) { max-width: 760px; --refined-section-space: 14px; }
 .daily-gameplay-header.daily-gameplay-header-refined {
   display: block;
   min-height: 0;
@@ -32,18 +32,19 @@
 .player-navigation-dropdown .player-navigation-brand { font-size: 24px; }
 .player-navigation-dropdown > a:not(.player-navigation-brand) { white-space: normal; overflow-wrap: normal; }
 .game-shell-refined { gap: clamp(10px, 1.6vh, 14px); }
-/* Move the status text toward the title without shrinking its 44px hit box.
-   Use only the title's last 10px of blank padding and the existing gap below
-   the rule. The title text, clues and expanded scorecard content stay clear. */
+/* Match the completed summary's whitespace above and below its tiles.
+   Keep the status labels centered and the disclosure target in normal flow. */
+.daily-card:has(> .daily-gameplay-header-refined .compact-puzzle-identity) .game-shell-refined .your-nine.your-nine-refined {
+  align-items: center; padding: 0;
+}
 .daily-card:has(> .daily-gameplay-header-refined .compact-puzzle-identity) .game-shell-refined .your-nine-refined .your-nine-header-heading {
-  margin-top: -10px; margin-bottom: -12px;
+  margin: 0;
 }
 .daily-card:has(> .daily-gameplay-header-refined .compact-puzzle-identity) .game-shell-refined .your-nine-refined .your-nine-header {
-  position: relative;
-  padding: max(0px, calc(44px - 1.4em - 14px)) 0 14px;
+  align-items: center; padding: var(--refined-section-space) 0;
 }
-.daily-card:has(> .daily-gameplay-header-refined .compact-puzzle-identity) .game-shell-refined .your-nine-refined .your-nine-header:focus-visible {
-  outline-offset: -2px;
+.daily-card:has(> .daily-gameplay-header-refined .compact-puzzle-identity) .game-shell-refined .your-nine-refined > :is(.your-nine-current-average, .at-bat-count) {
+  padding-bottom: 0;
 }
 .at-bat-card.at-bat-card-refined,
 .at-bat-card.at-bat-card-resolved-tiles {
@@ -323,12 +324,12 @@
 
 /* Completed points-v4: one open cream surface, the same sage tiles and
    disclosure chevrons as live play. Legacy and active rows stay unchanged. */
-.game-shell-completed-refined { --refined-tile: #e8ece1; grid-template-columns: minmax(0, 1fr); gap: 0; padding-block: 14px; }
+.game-shell-completed-refined { --refined-tile: #e8ece1; grid-template-columns: minmax(0, 1fr); gap: 0; padding-block: var(--refined-section-space); }
 .game-shell-completed-refined .your-nine-heading {
   font: 700 clamp(20px, 5.2vw, 24px)/1.2 var(--display-font);
   letter-spacing: -.025em;
 }
-.refined-results-summary { display: grid; gap: 10px; padding-bottom: 14px; }
+.refined-results-summary { display: grid; gap: 10px; padding-bottom: var(--refined-section-space); }
 /* Keep the named score region, without a redundant visual heading. */
 .refined-results-summary > .your-nine-heading { display: none; }
 .refined-results-summary .completed-comparison { gap: 8px; }
