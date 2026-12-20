@@ -614,6 +614,8 @@ try {
       assert.ok(finishedPoints && Number.isFinite(Number(finishedPoints)),
         'The finished Daily must display an authoritative points total');
       assert.equal(await resultSummary.locator('.completed-comparison-tile').count(),3);
+      assert.equal(await resultSummary.locator('.completed-comparison-points-unit').isVisible(),false,
+        'Final Score displays only the numeric value');
       assert.equal(await resultSummary.locator('.completed-comparison-average-status').count(),0);
       const firstCompletedRow = completedNine.locator('.your-nine-row-toggle').first();
       await firstCompletedRow.focus();
@@ -636,7 +638,18 @@ try {
           const histogram=shell.querySelector('.your-nine-completed .score-distribution-panel');
           return document.documentElement.scrollWidth<=innerWidth+1
             && cards.length===3&&cards.every(e=>e.scrollWidth<=e.clientWidth+1&&getComputedStyle(e).borderTopWidth==='0px')
-            && rows.length===9&&rows.every(e=>e.scrollWidth<=e.clientWidth+1&&e.getBoundingClientRect().height>=44)
+            && rows.length===9&&rows.every(e=>{
+              const name=e.querySelector('.your-nine-player'), points=e.querySelector('.your-nine-outcome > span');
+              const badge=e.querySelector('.your-nine-outcome > strong'), avg=e.querySelector('.your-nine-avg');
+              const track=e.querySelector('.your-nine-track'), percentile=e.querySelector('.your-nine-beat');
+              const n=name.getBoundingClientRect(), p=points.getBoundingClientRect();
+              const a=avg.getBoundingClientRect(), t=track.getBoundingClientRect(), q=percentile.getBoundingClientRect();
+              return e.scrollWidth<=e.clientWidth+1&&e.getBoundingClientRect().height>=44
+                && getComputedStyle(e.closest('.your-nine-row')).backgroundColor==='rgb(232, 236, 225)'
+                && getComputedStyle(badge).display==='none'&&p.width>0&&n.right<=p.left+1
+                && a.top>=n.bottom-1&&a.right<=t.left+1&&t.width>0&&t.right<=q.left+1
+                && q.width>0&&Math.abs(q.right-p.right)<=1;
+            })
             && histogram.getBoundingClientRect().top>=rows.at(-1).getBoundingClientRect().bottom
             && getComputedStyle(histogram).backgroundColor==='rgb(232, 236, 225)';
         });
@@ -651,6 +664,33 @@ try {
       await shareSection.getByRole('button',{name:'Copy',exact:true}).waitFor();
       const shareText=await shareSection.locator('.share-text').textContent();
       assert.ok(shareText&&!shareText.includes(authorizedTerminalPlayer.displayName),'Share stays spoiler-free');
+      assert.equal(await resultSummary.getByRole('heading',{name:'Summary',exact:true}).count(),0,
+        'No visible redundant Summary heading; labeled region remains');
+      // Expanded share text contains a long, unbroken archive URL. It may scroll
+      // inside its own pre, but must never widen the results grid or displace Copy.
+      for (const width of [320,375,390,430,768,1280]) {
+        await page.setViewportSize({width,height:844});
+        const shareFits=await page.evaluate(()=>{
+          const shell=document.querySelector('.game-shell-completed-refined');
+          const region=shell.querySelector('[aria-label="Share Result"]');
+          const card=region.querySelector('.share-card');
+          const pre=card.querySelector('.share-text');
+          const copy=card.querySelector('.share-card-header button');
+          const section=shell.querySelector('.refined-results-summary');
+          const inside=(child,parent)=>{
+            const c=child.getBoundingClientRect(),p=parent.getBoundingClientRect();
+            return c.width>0&&c.left>=p.left-1&&c.right<=p.right+1;
+          };
+          return document.documentElement.scrollWidth<=innerWidth+1
+            && inside(region,shell)&&inside(card,region)&&inside(pre,card)&&inside(copy,card)
+            && Math.abs(card.getBoundingClientRect().right-section.getBoundingClientRect().right)<=1
+            && getComputedStyle(pre).overflowX==='auto';
+        });
+        assert.ok(shareFits,'Expanded Share Result and Copy stay in the results column at '+width);
+      }
+      if(resultViewport) await page.setViewportSize(resultViewport);
+      assert.equal(await shareSection.locator('.share-text').textContent(),shareText,
+        'Responsive containment preserves the full share text');
       // Final local persistence is independent of any hosted scoring backend.
       // Never print stored game state: it may contain signed checkpoints.
       await page.waitForFunction(() => {
