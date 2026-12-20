@@ -101,9 +101,10 @@ export function GameCompleteView({
         </ResultsDisclosure>
       )}
       {performanceLayout ? (
-        <ResultsDisclosure title="Share Result" defaultOpen={false}>
-          <DailyShareCard shareText={shareCardText} showHeading={false} />
-        </ResultsDisclosure>
+        <section className="refined-share-result" aria-label="Share Result">
+          <h2 className="your-nine-heading">Share Result</h2>
+          <DailyShareCard shareText={shareCardText} showHeading={false} compact />
+        </section>
       ) : <DailyShareCard shareText={shareCardText} />}
     </div>
   );
