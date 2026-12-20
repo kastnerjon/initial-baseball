@@ -84,6 +84,26 @@ test('V4 isolates box score JSX and dedicated display tests from gameplay and au
   ]) assert.equal(hasCompletedUiBoundary(box,source,changed),false);
 });
 
+test('reviewed presentation ownership boundary avoids per-component policy edits', () => {
+  const root='apps/web/app/components/presentation/';
+  const leaf=root+'ResultSummary.tsx', testPath=root+'ResultSummary.test.tsx';
+  const cssPath=root+'ResultSummary.module.css';
+  const source="// CI_DISPLAY_ONLY\nimport type { JSX } from 'react';\nexport function ResultSummary({ label }: {label:string}): JSX.Element {\n  return (\n    <p>{label}</p>\n  );\n}\n";
+  assert.equal(classifyRawDiff(row(leaf)+row(testPath)+row(cssPath)),'focused-ui');
+  assert.equal(classifyRawDiff(row(cssPath)),'focused');
+  for(const diff of [row(leaf,'A'),row(leaf,'D'),row(testPath),row(testPath)+row(cssPath),
+    row(leaf)+row(root+'Other.test.tsx'),row(leaf)+row('apps/web/app/components/DailyNineYourNine.tsx'),
+    row(root+'nested/Other.tsx'),row(root+'index.ts'),row(root+'ResultSummary.css')])
+    assert.equal(classifyRawDiff(diff),'full');
+  const rendered=source.replace('<p>','<p className="compact">');
+  assert.equal(hasCompletedUiBoundary(leaf,source,rendered),true);
+  assert.equal(hasCompletedUiBoundary(leaf,source.replace('// CI_DISPLAY_ONLY\n',''),rendered),false);
+  assert.equal(hasCompletedUiBoundary(leaf,source,rendered.replace('import type','import')),false);
+  assert.equal(hasCompletedUiBoundary(leaf,source,rendered.replace('label:string','label:string; answers:string[]')),false);
+  assert.equal(hasCompletedUiBoundary(leaf,source,rendered+'export const sideEffect = 1;\n'),false);
+  assert.equal(selectPlan({...inputs,rawDiff:row(leaf),uiBoundaryProof:false}),'full');
+});
+
 test('fail closed on unknown, mixed, added, deleted, renamed, symlink and malformed paths', () => {
   for (const path of ['.github/workflows/ci.yml','scripts/ci-verification-plan.mjs','pnpm-lock.yaml',
     'apps/web/app/components/AtBatCard.tsx','supabase/migrations/new.sql','packages/baseball-data/data/players.json',
