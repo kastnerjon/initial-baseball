@@ -228,7 +228,7 @@ try {
         const nav=document.querySelector('.player-navigation');
         return {equalButtons: Math.abs(submit.width-hint.width)<=1&&Math.abs(hint.width-giveUp.width)<=1&&Math.abs(submit.height-hint.height)<=1&&Math.abs(hint.height-giveUp.height)<=1,
           titleBand:Math.abs(header.getBoundingClientRect().top-nav.getBoundingClientRect().bottom)<=1&&getComputedStyle(header).backgroundColor==='rgb(232, 236, 225)'&&getComputedStyle(header).borderRadius==='0px',
-          straightRule:getComputedStyle(document.querySelector('.your-nine-refined')).borderRadius==='0px'&&status.bottom-statusText.bottom<=6&&tracker.height>=44&&getComputedStyle(document.querySelector('.active-leaderboard-disclosure > summary')).borderLeftWidth==='0px',
+          straightRule:getComputedStyle(document.querySelector('.your-nine-refined')).borderRadius==='0px'&&Math.abs(status.bottom-statusText.bottom-15)<=2&&tracker.height>=44&&getComputedStyle(document.querySelector('.active-leaderboard-disclosure > summary')).borderLeftWidth==='0px',
           pageFits:document.documentElement.scrollWidth<=innerWidth+1,
           ordered:tracker.bottom<=clue.top&&clue.bottom<=actions.top&&guess.right<=hint.left&&hint.right<=giveUp.left,
           centered:Math.abs(avg.x+avg.width/2-(status.x+status.width/2))<=1 && tracker.right<=avg.left+1 && avg.right<=strikes.left+1,
@@ -277,7 +277,7 @@ try {
               && Math.abs(mid(text)-mid(avg))<=2&&Math.abs(mid(text)-mid(strikes))<=2
               && fontSize('.your-nine-at-bat')===fontSize('.your-nine-current-average')
               && fontSize('.your-nine-at-bat')===fontSize('.your-nine-refined .at-bat-count-label')
-              && status.bottom-text.bottom<=6&&text.top-band.bottom>=-1&&text.top-band.bottom<=7
+              && Math.abs(status.bottom-text.bottom-15)<=2&&Math.abs(text.top-band.bottom-14)<=2
               && tracker.height>=44&&tracker.top>=title.bottom-1&&tracker.bottom<=clue.top+1,
             footer:Math.abs(mid(score)-mid(leaders))<=1&&fontSize('.refined-game-total span')===fontSize('.refined-game-footer summary')};
         });
@@ -660,11 +660,22 @@ try {
       if(resultViewport) await page.setViewportSize(resultViewport);
       await revealToggle.click();
       const shareSection=page.getByRole('region',{name:'Share Result',exact:true});
-      const shareToggle=shareSection.getByRole('button',{name:'Share Result',exact:true});
-      assert.equal(await shareToggle.getAttribute('aria-expanded'),'false');
-      await shareToggle.click();
-      await shareSection.getByRole('button',{name:'Copy',exact:true}).waitFor();
+      assert.equal(await shareSection.getByRole('button',{name:'Share Result',exact:true}).count(),0,
+        'Share is permanently visible without a disclosure');
+      assert.equal(await shareSection.getByRole('heading',{name:'Share Result',exact:true}).count(),1);
+      const shareCopy=shareSection.getByRole('button',{name:'Copy',exact:true});
+      await shareCopy.waitFor();
+      assert.ok(await shareSection.locator('.share-text').isVisible(),'Share text is visible immediately');
       const shareText=await shareSection.locator('.share-text').textContent();
+      const completedSpacing=await page.evaluate(()=>{
+        const band=document.querySelector('.daily-gameplay-header-refined').getBoundingClientRect();
+        const metrics=document.querySelector('.refined-results-summary .completed-comparison-metrics').getBoundingClientRect();
+        const summary=document.querySelector('.refined-results-summary').getBoundingClientRect();
+        const comparison=document.querySelector('.refined-results-summary .completed-comparison').getBoundingClientRect();
+        return {above:metrics.top-band.bottom,below:summary.bottom-comparison.bottom};
+      });
+      assert.ok(Math.abs(completedSpacing.above-14)<=2&&Math.abs(completedSpacing.below-14)<=2,
+        'Completed score tiles retain the same 14px spacing as gameplay status');
       assert.ok(shareText&&!shareText.includes(authorizedTerminalPlayer.displayName),'Share stays spoiler-free');
       assert.equal(await resultSummary.getByRole('heading',{name:'Summary',exact:true}).count(),0,
         'No visible redundant Summary heading; labeled region remains');
@@ -677,22 +688,50 @@ try {
           const region=shell.querySelector('[aria-label="Share Result"]');
           const card=region.querySelector('.share-card');
           const pre=card.querySelector('.share-text');
-          const copy=card.querySelector('.share-card-header button');
+          const panel=card.querySelector('.share-card-panel');
+          const copy=panel.querySelector('.share-copy-inline');
+          const lead=pre.querySelector('.share-text-lead');
+          const copyRect=copy.getBoundingClientRect(),preRect=pre.getBoundingClientRect(),leadRect=lead.getBoundingClientRect();
           const section=shell.querySelector('.refined-results-summary');
           const inside=(child,parent)=>{
             const c=child.getBoundingClientRect(),p=parent.getBoundingClientRect();
             return c.width>0&&c.left>=p.left-1&&c.right<=p.right+1;
           };
           return document.documentElement.scrollWidth<=innerWidth+1
-            && inside(region,shell)&&inside(card,region)&&inside(pre,card)&&inside(copy,card)
+            && inside(region,shell)&&inside(card,region)&&inside(pre,card)&&inside(copy,panel)
             && Math.abs(card.getBoundingClientRect().right-section.getBoundingClientRect().right)<=1
+            && Math.abs(preRect.left-card.getBoundingClientRect().left)<=1
+            && Math.abs(preRect.right-card.getBoundingClientRect().right)<=1
+            && copyRect.top>=preRect.top&&copyRect.bottom<=preRect.bottom
+            && copyRect.width>=44&&copyRect.height>=44&&leadRect.right<=copyRect.left
+            && card.querySelector('.share-copy-status').getBoundingClientRect().height<=1
             && getComputedStyle(pre).overflowX==='auto';
         });
-        assert.ok(shareFits,'Expanded Share Result and Copy stay in the results column at '+width);
+        assert.ok(shareFits,'Always-visible share panel and inline Copy stay in the results column at '+width);
       }
       if(resultViewport) await page.setViewportSize(resultViewport);
       assert.equal(await shareSection.locator('.share-text').textContent(),shareText,
         'Responsive containment preserves the full share text');
+      // Mock the browser clipboard locally, never submit or print share content.
+      await page.evaluate(()=>{
+        Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+          writeText:async text=>{window.__qaShareCopied=text;}
+        }});
+      });
+      await shareCopy.focus();
+      await page.keyboard.press('Enter');
+      await shareSection.getByRole('button',{name:'Copied!',exact:true}).waitFor();
+      assert.equal(await page.evaluate(()=>window.__qaShareCopied),shareText,'Copy preserves exact spoiler-free payload');
+      assert.ok(await shareSection.getByRole('status').getByText('Result copied. No answers included.').isVisible());
+      await page.evaluate(()=>{
+        Object.defineProperty(navigator,'clipboard',{configurable:true,value:{
+          writeText:async()=>{throw new Error('QA clipboard denied');}
+        }});
+      });
+      await shareSection.getByRole('button',{name:'Copied!',exact:true}).click();
+      await shareSection.getByText('Could not copy. Select the text above to copy it manually.').waitFor();
+      assert.equal(await shareSection.locator('.share-text').textContent(),shareText);
+      await page.evaluate(()=>{delete navigator.clipboard;delete window.__qaShareCopied;});
       // Final local persistence is independent of any hosted scoring backend.
       // Never print stored game state: it may contain signed checkpoints.
       await page.waitForFunction(() => {

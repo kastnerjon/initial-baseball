@@ -1,6 +1,6 @@
 /* Owner-approved open gameplay field. The status, clue and controls are
    distinct; no fixed-height viewport, spacer or scroll trap. */
-.daily-card:has(:is(.game-shell-refined, .game-shell-completed-refined)) { max-width: 760px; }
+.daily-card:has(:is(.game-shell-refined, .game-shell-completed-refined)) { max-width: 760px; --refined-section-space: 14px; }
 .daily-gameplay-header.daily-gameplay-header-refined {
   display: block;
   min-height: 0;
@@ -32,18 +32,19 @@
 .player-navigation-dropdown .player-navigation-brand { font-size: 24px; }
 .player-navigation-dropdown > a:not(.player-navigation-brand) { white-space: normal; overflow-wrap: normal; }
 .game-shell-refined { gap: clamp(10px, 1.6vh, 14px); }
-/* Move the status text toward the title without shrinking its 44px hit box.
-   Use only the title's last 10px of blank padding and the existing gap below
-   the rule. The title text, clues and expanded scorecard content stay clear. */
+/* Match the completed summary's whitespace above and below its tiles.
+   Keep the status labels centered and the disclosure target in normal flow. */
+.daily-card:has(> .daily-gameplay-header-refined .compact-puzzle-identity) .game-shell-refined .your-nine.your-nine-refined {
+  align-items: center; padding: 0;
+}
 .daily-card:has(> .daily-gameplay-header-refined .compact-puzzle-identity) .game-shell-refined .your-nine-refined .your-nine-header-heading {
-  margin-top: -10px; margin-bottom: -12px;
+  margin: 0;
 }
 .daily-card:has(> .daily-gameplay-header-refined .compact-puzzle-identity) .game-shell-refined .your-nine-refined .your-nine-header {
-  position: relative;
-  padding: max(0px, calc(44px - 1.4em - 14px)) 0 14px;
+  align-items: center; padding: var(--refined-section-space) 0;
 }
-.daily-card:has(> .daily-gameplay-header-refined .compact-puzzle-identity) .game-shell-refined .your-nine-refined .your-nine-header:focus-visible {
-  outline-offset: -2px;
+.daily-card:has(> .daily-gameplay-header-refined .compact-puzzle-identity) .game-shell-refined .your-nine-refined > :is(.your-nine-current-average, .at-bat-count) {
+  padding-bottom: 0;
 }
 .at-bat-card.at-bat-card-refined,
 .at-bat-card.at-bat-card-resolved-tiles {
@@ -323,12 +324,12 @@
 
 /* Completed points-v4: one open cream surface, the same sage tiles and
    disclosure chevrons as live play. Legacy and active rows stay unchanged. */
-.game-shell-completed-refined { --refined-tile: #e8ece1; grid-template-columns: minmax(0, 1fr); gap: 0; padding-block: 14px; }
+.game-shell-completed-refined { --refined-tile: #e8ece1; grid-template-columns: minmax(0, 1fr); gap: 0; padding-block: var(--refined-section-space); }
 .game-shell-completed-refined .your-nine-heading {
   font: 700 clamp(20px, 5.2vw, 24px)/1.2 var(--display-font);
   letter-spacing: -.025em;
 }
-.refined-results-summary { display: grid; gap: 10px; padding-bottom: 14px; }
+.refined-results-summary { display: grid; gap: 10px; padding-bottom: var(--refined-section-space); }
 /* Keep the named score region, without a redundant visual heading. */
 .refined-results-summary > .your-nine-heading { display: none; }
 .refined-results-summary .completed-comparison { gap: 8px; }
@@ -406,10 +407,34 @@
 .your-nine-completed .score-distribution-panel > p { text-align: center; }
 .your-nine-completed .score-final-bar { fill: #a5baaa; }
 .your-nine-completed .score-final-bar:is(:hover, :focus-visible, .score-final-bar-active) { fill: #508368; }
-/* Contain the unbroken archive URL inside the selectable text scroller. */
-.game-shell-completed-refined .share-card { min-width: 0; max-width: 100%; box-sizing: border-box; padding: 12px; border-radius: 12px; background: var(--refined-tile); }
-.game-shell-completed-refined .share-card-header { justify-content: flex-end; margin-bottom: 8px; }
-.game-shell-completed-refined .share-text { min-width: 0; max-width: 100%; box-sizing: border-box; overflow-x: auto; border: 0; border-radius: 8px; padding: 10px; }
+/* One selectable text surface, with a compact inline copy action beside its
+   opening lines. Long URLs and table rows scroll internally, never the page. */
+.game-shell-completed-refined > .refined-share-result {
+  min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px;
+  border-top: 1px solid var(--line-soft); padding: 10px 0 0;
+}
+.refined-share-result > .your-nine-heading { margin: 0; }
+.refined-share-result .share-card-compact {
+  min-width: 0; max-width: 100%; padding: 0; background: transparent; border: 0;
+}
+.share-card-compact .share-card-panel { position: relative; min-width: 0; }
+.share-card-compact .share-text {
+  min-width: 0; max-width: 100%; box-sizing: border-box; overflow-x: auto;
+  border: 0; border-radius: 8px; padding: 10px; background: var(--refined-tile, #e8ece1);
+}
+.share-card-compact .share-text-lead {
+  display: inline-block; vertical-align: top; min-height: 44px;
+  max-width: calc(100% - 76px); white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.share-card-compact .share-copy-inline {
+  position: absolute; top: 4px; right: 4px; width: 72px; min-height: 44px;
+  padding: 0 4px; background: transparent; border: 0; border-radius: 6px;
+  font: 600 12px/1.2 var(--body-font, sans-serif); color: var(--clubhouse-deep);
+  text-decoration: underline; cursor: pointer;
+}
+.share-card-compact .share-copy-inline:focus-visible { outline: 2px solid var(--clubhouse); outline-offset: -2px; }
+.share-card-compact .share-copy-status { min-height: 0; margin: 0; }
+.share-card-compact .share-copy-status:not(:empty) { margin-top: 4px; }
 @media (max-width: 360px) {
   .your-nine-completed .your-nine-row-toggle { padding-inline: 9px; }
   .your-nine-completed .your-nine-row-main { gap: 6px; }
