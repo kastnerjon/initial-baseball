@@ -32,6 +32,19 @@
 .player-navigation-dropdown .player-navigation-brand { font-size: 24px; }
 .player-navigation-dropdown > a:not(.player-navigation-brand) { white-space: normal; overflow-wrap: normal; }
 .game-shell-refined { gap: clamp(10px, 1.6vh, 14px); }
+/* Move the status text toward the title without shrinking its 44px hit box.
+   Use only the title's last 10px of blank padding and the existing gap below
+   the rule. The title text, clues and expanded scorecard content stay clear. */
+.daily-card:has(> .daily-gameplay-header-refined .compact-puzzle-identity) .game-shell-refined .your-nine-refined .your-nine-header-heading {
+  margin-top: -10px; margin-bottom: -12px;
+}
+.daily-card:has(> .daily-gameplay-header-refined .compact-puzzle-identity) .game-shell-refined .your-nine-refined .your-nine-header {
+  position: relative;
+  padding: max(0px, calc(44px - 1.4em - 14px)) 0 14px;
+}
+.daily-card:has(> .daily-gameplay-header-refined .compact-puzzle-identity) .game-shell-refined .your-nine-refined .your-nine-header:focus-visible {
+  outline-offset: -2px;
+}
 .at-bat-card.at-bat-card-refined,
 .at-bat-card.at-bat-card-resolved-tiles {
   padding: 0; border: 0; border-radius: 0; background: transparent;
