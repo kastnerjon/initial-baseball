@@ -13,6 +13,7 @@ import { createDailyNineAtBatDistributionPresentation } from '../dailyNineAtBatD
 import { DailyNineAtBatDistribution } from './DailyNineAtBatDistribution';
 import { CountIndicator } from './CountIndicator';
 import { FinalScoreHistogram } from './FinalScoreHistogram';
+import { CompletedBoxScore, type CompletedBoxScoreRow } from './CompletedBoxScore';
 
 const MAX_POINTS_PER_AT_BAT = getDailyPointsRange(POINTS_V4_DAILY_RULESET_VERSION, 1)?.maximumPoints ?? 0;
 
@@ -103,7 +104,7 @@ type YourNineRowsProps = DailyNineYourNineProps & { revealPlayers: boolean; init
 
 export function DailyNineYourNineRows(props: YourNineRowsProps): JSX.Element {
   return props.completedRefined && props.currentAtBatNumber === undefined
-    ? <CompletedBoxScore {...props} />
+    ? <CompletedBoxScore rows={createCompletedBoxScoreRows(props)} practiceOnly={props.practiceOnly ?? false} />
     : <InteractiveYourNineRows {...props} />;
 }
 
@@ -112,43 +113,28 @@ function getRowComparison(row: DailyNineScorecardRow, points: DailyScorecardPoin
   const comparison = practiceOnly ? undefined : comparisons[row.pitchNumber];
   const rawAverage = comparison?.status === 'success' && comparison.resolvedAtBatCount > 0
     ? comparison.averagePoints : null;
-  const status = rawAverage === null || awardedPoints === undefined ? 'pending'
+  const status: CompletedBoxScoreRow['status'] = rawAverage === null || awardedPoints === undefined ? 'pending'
     : awardedPoints > rawAverage ? 'above' : 'at-or-below';
   const percentile = createDailyNineScorecardAtBatPercentile(awardedPoints, comparison) ?? '—';
   return { awardedPoints, comparison, status, percentile };
 }
 
-/** The postgame box score is a static table; only terminal rows may reveal names. */
-function CompletedBoxScore({ rows, answers, points, comparisons, revealPlayers, practiceOnly = false }: YourNineRowsProps): JSX.Element {
-  return (
-    <table className="your-nine-stat-sheet" aria-label="Your Nine box score">
-      <thead>
-        <tr>
-          <th scope="col">Player</th>
-          <th scope="col">PTS</th>
-          {!practiceOnly && <><th scope="col">AVG</th><th scope="col" aria-label="Percentile">PCT</th></>}
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map(row => {
-          const { status, percentile } = getRowComparison(row, points, comparisons, practiceOnly);
-          const answer = revealPlayers ? answers[row.pitchNumber] : undefined;
-          return (
-            <tr key={row.pitchNumber} className={`your-nine-stat-row your-nine-row-${status}`}>
-              <th scope="row" aria-label={`At-bat ${row.pitchNumber}: ${answer || row.initials}, ${row.outcome}`}>
-                {answer ? <span className="your-nine-answer">{answer}</span> : row.initials}
-              </th>
-              <td className="your-nine-stat-points">{row.score}</td>
-              {!practiceOnly && <>
-                <td className="your-nine-stat-average">{row.average}</td>
-                <td className="your-nine-beat">{percentile}</td>
-              </>}
-            </tr>
-          );
-        })}
-      </tbody>
-    </table>
-  );
+/** Keep name authorization and comparison suppression outside the renderer. */
+function createCompletedBoxScoreRows({ rows, answers, points, comparisons, revealPlayers, practiceOnly = false }: YourNineRowsProps): CompletedBoxScoreRow[] {
+  return rows.map(row => {
+    const { status, percentile } = getRowComparison(row, points, comparisons, practiceOnly);
+    const answer = revealPlayers ? answers[row.pitchNumber] : undefined;
+    const player = answer || row.initials;
+    return {
+      pitchNumber: row.pitchNumber,
+      player,
+      revealed: Boolean(answer),
+      accessibleLabel: `At-bat ${row.pitchNumber}: ${player}, ${row.outcome}`,
+      score: row.score,
+      status,
+      comparison: practiceOnly ? null : { average: row.average, percentile },
+    };
+  });
 }
 
 function InteractiveYourNineRows({
