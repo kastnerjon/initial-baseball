@@ -1,14 +1,20 @@
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
-// Narrow first rollout: known presentation surfaces and their existing browser
-// checks. Any new/renamed/deleted file, mode change, unknown path, dependency,
-// CI policy, safety harness or product/runtime code requires the full suite.
+// Known presentation surfaces only. Component changes require the complete
+// web test suite and conservative source-boundary evidence. Unknown paths,
+// changed gate/tooling inputs, modes, additions and deletions remain full.
 const CSS = new Set([
   'apps/web/app/daily-refined-gameplay.css',
   'apps/web/app/daily-your-nine.css',
 ]);
+const COMPLETED_UI = new Set([
+  'apps/web/app/components/DailyShareCard.tsx',
+  'apps/web/app/components/GameCompleteView.tsx',
+  'apps/web/app/components/DailyNineCompletedComparison.tsx',
+]);
 const ASSOCIATED = new Set([
+  'apps/web/app/components/GameCompleteView.test.tsx',
   'apps/web/scripts/qa-default-off-browser.mjs',
   'apps/web/scripts/qa-featured-navigation-browser.mjs',
   'docs/product/daily-inning-blueprint.md',
@@ -37,16 +43,19 @@ export function classifyRawDiff(raw) {
   if (typeof raw !== 'string' || !raw.endsWith('\0')) return 'full';
   const records = raw.slice(0, -1).split('\0');
   if (!records.length || records.length % 2 !== 0) return 'full';
-  let visual = false;
+  let visual = false, ui = false, uiTest = false;
   const seen = new Set();
   for (let i = 0; i < records.length; i += 2) {
     const [meta, path] = records.slice(i, i + 2);
     if (!/^:100644 100644 [0-9a-f]{40} [0-9a-f]{40} M$/.test(meta)
-        || seen.has(path) || (!CSS.has(path) && !ASSOCIATED.has(path))) return 'full';
+        || seen.has(path) || (!CSS.has(path) && !COMPLETED_UI.has(path) && !ASSOCIATED.has(path))) return 'full';
     seen.add(path);
     if (CSS.has(path)) visual = true;
+    if (COMPLETED_UI.has(path)) ui = true;
+    if (path === 'apps/web/app/components/GameCompleteView.test.tsx') uiTest = true;
   }
-  return visual ? 'focused' : 'full';
+  // Changed component assertions must run even when combined with CSS.
+  return ui ? 'focused-ui' : uiTest ? 'full' : visual ? 'focused' : 'full';
 }
 
 export function hasFullMainProof(run, jobs, base) {
@@ -65,14 +74,44 @@ export function hasFullMainProof(run, jobs, base) {
     && FULL_STEPS.every(name => job.steps.some(s => s.name === name));
 }
 
-export function selectPlan({ event, baseRef, base, head, checkout, parents, headTree, checkoutTree, rawDiff, proof }) {
+// This is deliberately conservative, not a semantic proof. Preserve imports,
+// existing data construction/recovery, and clipboard handler; independent
+// review still evaluates privacy, authority, interaction and test adequacy.
+function splitOnce(source, marker) {
+  const parts = source.split(marker);
+  return parts.length === 2 ? parts : null;
+}
+function unchangedSide(before, after, marker, side) {
+  const a = splitOnce(before, marker), b = splitOnce(after, marker);
+  return a !== null && b !== null && a[side] === b[side];
+}
+export function hasCompletedUiBoundary(path, before, after) {
+  if (!COMPLETED_UI.has(path) || typeof before !== 'string' || typeof after !== 'string') return false;
+  if (before === after) return true;
+  if (path.endsWith('/DailyShareCard.tsx')) {
+    return unchangedSide(before, after, 'export function DailyShareCard(', 0)
+      && unchangedSide(before, after, '  async function copy(): Promise<void> {', 1);
+  }
+  if (path.endsWith('/GameCompleteView.tsx')) {
+    // Only the final share rendering branch is eligible: do not skip full
+    // tests for changed comparison/scorecard/eligibility or recovery logic.
+    const marker = '      {performanceLayout ? (';
+    const a = before.split(marker), b = after.split(marker);
+    return a.length === 3 && b.length === 3 && a[0] === b[0] && a[1] === b[1]
+      && unchangedSide(before, after, '\n    </div>\n  );\n}\n\nexport function DailyActiveHintsRecovery(', 1);
+  }
+  return unchangedSide(before, after, "  const inclusivePercentile = currentPointsV4 ? formatDailyNineCompletedPercentile(state) : null;\n", 0);
+}
+
+export function selectPlan({ event, baseRef, base, head, checkout, parents, headTree, checkoutTree, rawDiff, proof, uiBoundaryProof, forceFull = false }) {
   if (event !== 'pull_request' || baseRef !== 'main' || !SHA.test(base ?? '')
       || !SHA.test(head ?? '') || !SHA.test(checkout ?? '')
       || !Array.isArray(parents) || parents.length !== 2
       || parents[0] !== base || parents[1] !== head
       || !SHA.test(headTree ?? '') || headTree !== checkoutTree
-      || classifyRawDiff(rawDiff) !== 'focused' || proof !== true) return 'full';
-  return 'focused';
+      || forceFull || proof !== true) return 'full';
+  const plan = classifyRawDiff(rawDiff);
+  return plan === 'focused-ui' && uiBoundaryProof !== true ? 'full' : plan;
 }
 
 function git(...args) {
@@ -88,7 +127,7 @@ function api(path) {
 export function main(env = process.env) {
   const { GITHUB_EVENT_NAME: event, CI_BASE_REF: baseRef, CI_BASE_SHA: base,
     CI_HEAD_SHA: head, GITHUB_REPOSITORY: repository } = env;
-  if (event !== 'pull_request' || baseRef !== 'main' || !SHA.test(base ?? '')
+  if (env.CI_FORCE_FULL === 'true' || event !== 'pull_request' || baseRef !== 'main' || !SHA.test(base ?? '')
       || !SHA.test(head ?? '') || !/^[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_.-]+$/.test(repository ?? '')) return 'full';
   try {
     const checkout = git('rev-parse', 'HEAD').trim();
@@ -98,8 +137,11 @@ export function main(env = process.env) {
     // --no-renames exposes both sides; --no-abbrev and NUL separators prevent
     // abbreviated hashes or unusual filenames from entering the allowlist.
     const rawDiff = git('diff', '--raw', '-z', '--no-abbrev', '--no-renames', base, checkout);
-    const inputs = {event, baseRef, base, head, checkout, parents, headTree, checkoutTree, rawDiff};
-    if (selectPlan({...inputs, proof:true}) !== 'focused') return 'full';
+    const candidate = classifyRawDiff(rawDiff);
+    const uiBoundaryProof = candidate === 'focused-ui' && [...COMPLETED_UI].every(path =>
+      hasCompletedUiBoundary(path, git('show', base + ':' + path), git('show', checkout + ':' + path)));
+    const inputs = {event, baseRef, base, head, checkout, parents, headTree, checkoutTree, rawDiff, uiBoundaryProof};
+    if (selectPlan({...inputs, proof:true}) === 'full') return 'full';
     const root = 'repos/' + repository + '/actions/';
     const response = api(root + 'workflows/ci.yml/runs?event=push&branch=main&status=success&head_sha=' + base + '&per_page=10');
     const runs = Array.isArray(response.workflow_runs) ? response.workflow_runs : [];
@@ -108,7 +150,7 @@ export function main(env = process.env) {
           || run.run_attempt < 1 || run.head_sha !== base) continue;
       const result = api(root + 'runs/' + run.id + '/attempts/' + run.run_attempt + '/jobs?per_page=100');
       if (hasFullMainProof(run, result.jobs, base)) {
-        console.error('Focused verification: exact full main baseline run ' + run.id + ', attempt ' + run.run_attempt);
+        console.error(candidate + ' verification: exact full main baseline run ' + run.id + ', attempt ' + run.run_attempt);
         return selectPlan({...inputs, proof:true});
       }
     }
