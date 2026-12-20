@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { classifyRawDiff, hasFullMainProof, selectPlan, main } from './ci-verification-plan.mjs';
+import { classifyRawDiff, hasFullMainProof, hasCompletedUiBoundary, selectPlan, main } from './ci-verification-plan.mjs';
 
 const base = 'a'.repeat(40), head = 'b'.repeat(40), checkout = 'c'.repeat(40), tree = 'd'.repeat(40);
 const css = 'apps/web/app/daily-refined-gameplay.css';
@@ -12,6 +12,50 @@ test('known presentation diff, browser assertions and handoff only', () => {
   assert.equal(classifyRawDiff(row(css) + row('apps/web/scripts/qa-default-off-browser.mjs') + row('tasks/todo.md')), 'focused');
   assert.equal(selectPlan(inputs), 'focused');
 });
+test('known completed UI plus CSS and related tests require the complete web suite', () => {
+  const share = 'apps/web/app/components/DailyShareCard.tsx';
+  const view = 'apps/web/app/components/GameCompleteView.tsx';
+  const comparison = 'apps/web/app/components/DailyNineCompletedComparison.tsx';
+  const tests = 'apps/web/app/components/GameCompleteView.test.tsx';
+  const rawDiff = row(share) + row(view) + row(comparison) + row(css)
+    + row(tests) + row('apps/web/scripts/qa-default-off-browser.mjs');
+  assert.equal(classifyRawDiff(rawDiff), 'focused-ui');
+  assert.equal(selectPlan({...inputs, rawDiff, uiBoundaryProof:true}), 'focused-ui');
+  assert.equal(selectPlan({...inputs, rawDiff}), 'full');
+  assert.equal(selectPlan({...inputs, rawDiff, uiBoundaryProof:false}), 'full');
+  assert.equal(selectPlan({...inputs, rawDiff, uiBoundaryProof:true, proof:false}), 'full');
+  assert.equal(selectPlan({...inputs, rawDiff, uiBoundaryProof:true, forceFull:true}), 'full');
+  assert.equal(selectPlan({...inputs, forceFull:true}), 'full');
+  assert.equal(classifyRawDiff(row(css)+row(tests)), 'full');
+  assert.equal(classifyRawDiff(row(share,'A')), 'full');
+  assert.equal(classifyRawDiff(rawDiff+row('apps/web/app/components/ResultsDisclosure.tsx')), 'full');
+  assert.equal(classifyRawDiff(rawDiff+row('apps/web/app/useDailyNineCompletedComparison.ts')), 'full');
+  assert.equal(main({GITHUB_EVENT_NAME:'pull_request',CI_FORCE_FULL:'true'}),'full');
+});
+
+test('completed UI boundary proof preserves imports, share payload, comparison inputs and recovery', () => {
+  const root = 'apps/web/app/components/';
+  const share = "import {useState} from 'react';\nexport function DailyShareCard(props) {\n  return <pre />;\n  async function copy(): Promise<void> { await clipboard.writeText(text); }\n}";
+  const view = "import React from 'react';\nexport function GameCompleteView() {\n const shareCardText = format(text);\n return <div>\n      {performanceLayout ? (<section />) : null}\n      {performanceLayout ? (<Share />) : null}\n    </div>\n  );\n}\n\nexport function DailyActiveHintsRecovery(props) { return <Reset />; }";
+  const comparison = "import React from 'react';\nexport function DailyNineCompletedComparison() {\n  const inclusivePercentile = currentPointsV4 ? formatDailyNineCompletedPercentile(state) : null;\n  return <p>note</p>;\n}";
+  for (const [name,before,after,unsafe] of [
+    ['DailyShareCard.tsx',share,share.replace('<pre />','<section />'),[
+      share.replace("from 'react'","from 'other'"),share.replace('writeText(text)','writeText(other)'),
+      share.replace('async function copy()', 'async function newCopy()')]],
+    ['GameCompleteView.tsx',view,view.replace('<Share />','<Share compact />'),[
+      view.replace('format(text)','format(other)'),view.replace('<section />','<Other />'),
+      view.replace('<Reset />','<Other />'), view.replace('export function DailyActiveHintsRecovery','const other = 1;\nexport function DailyActiveHintsRecovery')]],
+    ['DailyNineCompletedComparison.tsx',comparison,comparison.replace('<p>note</p>','<p />'),[
+      comparison.replace("from 'react'","from 'other'"),comparison.replace('formatDailyNineCompletedPercentile(state)','formatDailyNineCompletedPercentile(other)')]],
+  ]) {
+    assert.equal(hasCompletedUiBoundary(root+name,before,after),true,name);
+    assert.equal(hasCompletedUiBoundary(root+name,before,before),true,name);
+    for (const changed of unsafe) assert.equal(hasCompletedUiBoundary(root+name,before,changed),false,name);
+  }
+  assert.equal(hasCompletedUiBoundary(root+'AtBatCard.tsx',share,share),false);
+  assert.equal(hasCompletedUiBoundary(root+'DailyShareCard.tsx',null,share),false);
+});
+
 test('fail closed on unknown, mixed, added, deleted, renamed, symlink and malformed paths', () => {
   for (const path of ['.github/workflows/ci.yml','scripts/ci-verification-plan.mjs','pnpm-lock.yaml',
     'apps/web/app/components/AtBatCard.tsx','supabase/migrations/new.sql','packages/baseball-data/data/players.json',
