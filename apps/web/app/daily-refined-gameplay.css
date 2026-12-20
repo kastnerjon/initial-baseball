@@ -1,6 +1,6 @@
 /* Owner-approved open gameplay field. The status, clue and controls are
    distinct; no fixed-height viewport, spacer or scroll trap. */
-.daily-card:has(.game-shell-refined) { max-width: 760px; }
+.daily-card:has(:is(.game-shell-refined, .game-shell-completed-refined)) { max-width: 760px; }
 .daily-gameplay-header.daily-gameplay-header-refined {
   display: block;
   min-height: 0;
@@ -191,25 +191,25 @@
   padding-inline: 8px 0; border-left: 0;
   font-size: 13px; line-height: 1.4;
 }
-/* The expanded, read-only leaderboard uses the same visual vocabulary as clues. */
-.refined-game-footer .active-leaderboard-disclosure > .daily-nine-leaderboard {
+/* One refined leaderboard style for active and completed games. */
+:is(.refined-game-footer .active-leaderboard-disclosure, .game-shell-completed-refined) .daily-nine-leaderboard {
   margin-top: 8px; border: 0; border-radius: 12px;
   padding: 12px; gap: 8px; background: var(--refined-tile, #e8ece1);
 }
-.refined-game-footer .daily-nine-leaderboard-heading {
+:is(.refined-game-footer, .game-shell-completed-refined) .daily-nine-leaderboard-heading {
   display: grid; justify-content: center; justify-items: center; gap: 4px; text-align: center;
 }
-.refined-game-footer .daily-nine-leaderboard-heading h2 {
+:is(.refined-game-footer, .game-shell-completed-refined) .daily-nine-leaderboard-heading h2 {
   font-size: clamp(19px, 5vw, 24px);
 }
-.refined-game-footer .daily-nine-leaderboard-eyebrow { display: none; }
-.refined-game-footer .daily-nine-leaderboard-row {
+:is(.refined-game-footer, .game-shell-completed-refined) .daily-nine-leaderboard-eyebrow { display: none; }
+:is(.refined-game-footer, .game-shell-completed-refined) .daily-nine-leaderboard-row {
   grid-template-columns: 20px minmax(0, 1fr) auto;
   gap: 8px; padding: 9px 0; color: var(--clubhouse-deep);
 }
-.refined-game-footer .daily-nine-leaderboard-row:last-child { border-bottom: 0; }
-.refined-game-footer .daily-nine-leaderboard-note,
-.refined-game-footer .daily-nine-leaderboard-status { text-align: center; }
+:is(.refined-game-footer, .game-shell-completed-refined) .daily-nine-leaderboard-row:last-child { border-bottom: 0; }
+:is(.refined-game-footer, .game-shell-completed-refined) .daily-nine-leaderboard-note,
+:is(.refined-game-footer, .game-shell-completed-refined) .daily-nine-leaderboard-status { text-align: center; }
 @media (max-width: 365px) {
   .refined-game-total { font-size: 12px; gap: 3px 5px; }
   .refined-game-total strong { font-size: 20px; }
@@ -225,12 +225,12 @@
   font-size: 15px; font-weight: 700; letter-spacing: .035em;
   line-height: 1.4; text-transform: uppercase; text-align: center;
 }
-.at-bat-card-resolved-tiles .refined-reveal-outcome--hr { background: #184c35; color: #fff; }
-.at-bat-card-resolved-tiles .refined-reveal-outcome--3b { background: #a9cbb2; color: #16452d; }
-.at-bat-card-resolved-tiles .refined-reveal-outcome--2b { background: #e9c45e; color: #57410c; }
-.at-bat-card-resolved-tiles .refined-reveal-outcome--1b { background: #eee3b9; color: #61512a; }
-.at-bat-card-resolved-tiles .refined-reveal-outcome--bb { background: #e0e5df; color: #46594c; }
-.at-bat-card-resolved-tiles .refined-reveal-outcome--k { background: #eed6d0; color: #963e32; }
+:is(.at-bat-card-resolved-tiles, .your-nine-completed .your-nine-outcome) .refined-reveal-outcome--hr { background: #184c35; color: #fff; }
+:is(.at-bat-card-resolved-tiles, .your-nine-completed .your-nine-outcome) .refined-reveal-outcome--3b { background: #a9cbb2; color: #16452d; }
+:is(.at-bat-card-resolved-tiles, .your-nine-completed .your-nine-outcome) .refined-reveal-outcome--2b { background: #e9c45e; color: #57410c; }
+:is(.at-bat-card-resolved-tiles, .your-nine-completed .your-nine-outcome) .refined-reveal-outcome--1b { background: #eee3b9; color: #61512a; }
+:is(.at-bat-card-resolved-tiles, .your-nine-completed .your-nine-outcome) .refined-reveal-outcome--bb { background: #e0e5df; color: #46594c; }
+:is(.at-bat-card-resolved-tiles, .your-nine-completed .your-nine-outcome) .refined-reveal-outcome--k { background: #eed6d0; color: #963e32; }
 .at-bat-card-resolved-tiles .player-reveal-card { gap: 12px; min-width: 0; }
 .at-bat-card-resolved-tiles .player-reveal-heading { text-align: center; gap: 6px; }
 .at-bat-card-resolved-tiles .player-reveal-name {
@@ -306,4 +306,81 @@
 .player-navigation-inner:has(.player-navigation-help:not(:empty)) > a:not(.player-navigation-brand),
 .player-navigation-inner:has(.player-navigation-help:not(:empty)) > .featured-lineup-dropdown {
   flex: 1 1 auto; min-width: 0; text-align: center; white-space: normal; padding-inline: 3px;
+}
+
+/* Completed points-v4: one open cream surface, the same sage tiles and
+   disclosure chevrons as live play. Legacy and active rows stay unchanged. */
+.game-shell-completed-refined { --refined-tile: #e8ece1; gap: 0; padding-block: 14px; }
+.game-shell-completed-refined .your-nine-heading {
+  font: 700 clamp(20px, 5.2vw, 24px)/1.2 var(--display-font);
+  letter-spacing: -.025em;
+}
+.refined-results-summary { display: grid; gap: 10px; padding-bottom: 14px; }
+.refined-results-summary .completed-comparison { gap: 8px; }
+.refined-results-summary .completed-comparison-metrics { gap: 8px; }
+.refined-results-summary .completed-comparison-tile {
+  min-height: 98px; padding: 12px 5px; gap: 8px; align-items: center;
+  text-align: center; border: 0; border-radius: 12px; background: var(--refined-tile);
+}
+.refined-results-summary .completed-comparison-label { font-size: 11px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.refined-results-summary .completed-comparison-score-line { flex-direction: column; align-items: center; gap: 0; }
+.refined-results-summary .completed-comparison-score,
+.refined-results-summary .completed-comparison-value { font-size: clamp(26px, 7vw, 40px); overflow-wrap: anywhere; max-width: 100%; }
+.refined-results-summary .completed-comparison-note { border: 0; padding: 0; }
+.game-shell-completed-refined > .your-nine {
+  padding: 0; border: 0; border-radius: 0; border-top: 1px solid var(--line-soft); background: transparent;
+}
+.game-shell-completed-refined > .your-nine:last-child { border-bottom: 1px solid var(--line-soft); }
+.game-shell-completed-refined .your-nine-header { min-height: 48px; padding: 10px 0; align-items: center; }
+.game-shell-completed-refined .your-nine-disclosure-icon,
+.your-nine-completed .your-nine-expand-icon {
+  flex: none; width: 7px; height: 7px; font-size: 0; padding: 0;
+  color: var(--clubhouse-deep); border: solid currentColor; border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-1.5px) rotate(45deg);
+}
+.game-shell-completed-refined .your-nine-header[aria-expanded="true"] .your-nine-disclosure-icon,
+.your-nine-completed .your-nine-row-toggle[aria-expanded="true"] .your-nine-expand-icon {
+  transform: translateY(1.5px) rotate(225deg);
+}
+.game-shell-completed-refined .your-nine-body { margin-top: 0; padding-bottom: 12px; gap: 10px; }
+.your-nine-completed .your-nine-controls { padding: 0 0 5px; border: 0; }
+.your-nine-completed .daily-nine-detail-reveal { min-height: 44px; }
+.your-nine-completed .your-nine-row-toggle {
+  grid-template-columns: minmax(0, 1fr) 10px; align-items: center; min-height: 44px; gap: 6px; padding: 7px 0;
+}
+.your-nine-completed .your-nine-row-practice .your-nine-row-toggle { grid-template-columns: minmax(0, 1fr); }
+.your-nine-completed .your-nine-row-main {
+  grid-template-columns: minmax(34px, 1fr) minmax(66px, 2.5fr) max-content max-content;
+  grid-template-rows: auto auto; align-items: center; gap: 2px 6px;
+}
+.your-nine-completed .your-nine-result-line, .your-nine-completed .your-nine-comparison { display: contents; }
+.your-nine-completed .your-nine-player { grid-area: 1 / 1 / 3 / 2; font-size: 13px; }
+.your-nine-completed .your-nine-outcome { grid-area: 1 / 3 / 3 / 4; align-items: center; gap: 4px; }
+.your-nine-completed .your-nine-outcome strong {
+  min-width: 27px; padding: 3px 4px; border-radius: 8px;
+  font: 700 12px/1.3 var(--body-font); text-align: center;
+}
+.your-nine-completed .your-nine-outcome span { font-size: 10px; }
+.your-nine-completed .your-nine-avg { grid-area: 1 / 2; justify-self: center; font-size: 10px; }
+.your-nine-completed .your-nine-track { grid-area: 2 / 2; position: relative; overflow: visible; margin-bottom: 4px; }
+.your-nine-completed .your-nine-average-marker {
+  position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--clubhouse-deep);
+  transform: translateX(-50%); pointer-events: none;
+}
+.your-nine-completed .your-nine-beat { grid-area: 1 / 4 / 3 / 5; font-size: 11px; text-align: right; }
+.your-nine-completed .your-nine-row-practice .your-nine-row-main { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto; }
+.your-nine-completed .your-nine-row-practice .your-nine-player { grid-area: 1 / 1; }
+.your-nine-completed .your-nine-row-practice .your-nine-outcome { grid-area: 1 / 2; }
+.your-nine-completed .your-nine-distribution { margin: 0; padding: 12px; border: 0; border-radius: 12px; background: var(--refined-tile); }
+.your-nine-completed .score-distribution-panel { padding: 12px; border: 0; border-radius: 12px; background: var(--refined-tile); }
+.your-nine-completed .score-distribution-panel h2 { text-align: center; font-size: clamp(17px, 4.5vw, 21px); }
+.your-nine-completed .score-distribution-panel > p { text-align: center; }
+.your-nine-completed .score-final-bar { fill: #a5baaa; }
+.your-nine-completed .score-final-bar:is(:hover, :focus-visible, .score-final-bar-active) { fill: #508368; }
+.game-shell-completed-refined .share-card { padding: 12px; border-radius: 12px; background: var(--refined-tile); }
+.game-shell-completed-refined .share-card-header { justify-content: flex-end; margin-bottom: 8px; }
+.game-shell-completed-refined .share-text { border: 0; border-radius: 8px; padding: 10px; }
+@media (max-width: 360px) {
+  .your-nine-completed .your-nine-row-main { grid-template-columns: minmax(31px, 1fr) minmax(60px, 2.5fr) max-content max-content; gap: 2px 4px; }
+  .your-nine-completed .your-nine-outcome { gap: 3px; }
 }

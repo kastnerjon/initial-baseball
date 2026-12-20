@@ -1,5 +1,5 @@
 import type { JSX } from 'react';
-import { isDailyPointsRulesetVersion, POINTS_V4_DAILY_RULESET_VERSION, type DailyShareResult } from '@initial-baseball/shared';
+import { isDailyPointsRulesetVersion, type DailyShareResult } from '@initial-baseball/shared';
 import { PitchResultList } from './PitchResultList';
 import { DailyShareCard } from './DailyShareCard';
 import { DailyNineLeaderboard, type DailyNineLeaderboardProps } from './DailyNineLeaderboard';
@@ -9,7 +9,6 @@ import type { DailyNineScorecardComparisons } from '../useDailyNineScorecardComp
 import { createDailyNineScorecardShareText } from '../dailyNineScorecardComparisonPresentation';
 import { DailyNineCompletedComparison } from './DailyNineCompletedComparison';
 import { ScoreLine } from './ScoreLine';
-import { DailyNineScoreDistributionCharts } from './DailyNineScoreDistributionCharts';
 import { ResultsDisclosure } from './ResultsDisclosure';
 import { InningScoreboard, type InningScoreboardProps } from './InningScoreboard';
 import { isYourNineEnabled } from '../dailyNineYourNineLayout';
@@ -60,14 +59,12 @@ export function GameCompleteView({
         state={comparison} currentPointsV4={performanceLayout} />;
 
   return (
-    <div className="game-shell">
+    <div className={performanceLayout ? 'game-shell game-shell-completed-refined' : 'game-shell'}>
       {performanceLayout ? (
-        <ResultsDisclosure title="Summary">
-          <section className="complete-card complete-card-daily">
-            <h2>{'Daily #' + shareResult.puzzleNumber}</h2>
-            {scoreSummary}
-          </section>
-        </ResultsDisclosure>
+        <section className="refined-results-summary" aria-label="Summary">
+          <h2 className="your-nine-heading">Summary</h2>
+          {scoreSummary}
+        </section>
       ) : (
         <section className={isPointsGame ? 'complete-card complete-card-daily' : 'complete-card'}>
           <h2>{isPointsGame ? 'Daily #' + shareResult.puzzleNumber : 'Game Complete'}</h2>
@@ -84,6 +81,7 @@ export function GameCompleteView({
         answers={scorecardAnswers}
         {...(performanceLayout ? {
           performanceLayout,
+          completedRefined: true,
           puzzleNumber: shareResult.puzzleNumber,
           totalAtBats: shareResult.points.totalAtBats,
         } : {})}
@@ -98,18 +96,15 @@ export function GameCompleteView({
         emptyLabel="No at-bat results were recorded."
       />
       {leaderboard === undefined || practiceOnly ? null : (
-        <ResultsDisclosure title="Top 10">
-          <DailyNineLeaderboard key={leaderboard.puzzle.id} {...leaderboard} showHeading={false} />
+        <ResultsDisclosure title={performanceLayout ? 'Leaderboard' : 'Top 10'} defaultOpen={!performanceLayout}>
+          <DailyNineLeaderboard key={leaderboard.puzzle.id} {...leaderboard} showHeading={performanceLayout} />
         </ResultsDisclosure>
       )}
-      {shareResult.rulesetVersion === POINTS_V4_DAILY_RULESET_VERSION && !practiceOnly ? (
-        <DailyNineScoreDistributionCharts
-          points={atBatPoints} comparisons={atBatComparisons}
-          completedComparison={comparison}
-          initials={shareResult.pitchLines.map(line => line.initials)}
-        />
-      ) : null}
-      <DailyShareCard shareText={shareCardText} />
+      {performanceLayout ? (
+        <ResultsDisclosure title="Share Result" defaultOpen={false}>
+          <DailyShareCard shareText={shareCardText} showHeading={false} />
+        </ResultsDisclosure>
+      ) : <DailyShareCard shareText={shareCardText} />}
     </div>
   );
 }

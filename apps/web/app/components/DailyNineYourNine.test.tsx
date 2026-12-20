@@ -264,6 +264,29 @@ describe('Daily Nine Your Nine presentation', () => {
 });
 
 
+describe('refined completed Your Nine', () => {
+  it('preserves actual score fills, marks the raw average on the same scale, including zero, and omits unavailable markers', () => {
+    const { currentAtBatNumber, currentAtBatInitials, ...completed } = props;
+    const html = renderToStaticMarkup(<DailyNineYourNine {...completed}
+      totalAtBats={4} completedRefined completedComparison={{ status:'loading', ownPoints:6.5 }} />);
+    expect(html).toContain('your-nine-completed');
+    expect(html).not.toContain('your-nine-ab');
+    expect(html).not.toContain('your-nine-total');
+    expect(html).toContain('width:50%');
+    expect(html).toContain('left:31.25%');
+    expect(html).toContain('left:52.5%');
+    expect(html).toContain('left:0%');
+    expect((html.match(/class="your-nine-average-marker"/g) ?? []).length).toBe(3);
+    expect(html).toContain('refined-reveal-outcome--hr');
+    expect(html).toContain('refined-reveal-outcome--k');
+    expect(html).toContain('Reveal players');
+    expect(html).toContain('Final score distribution');
+    expect(html).not.toContain('Bryce Harper');
+    expect(html).not.toContain('Future answer must not appear');
+    expect(html).not.toContain('aria-expanded="true"');
+  });
+});
+
 describe('practice-only Your Nine results', () => {
   it('retains personal at-bat and total scores while hiding all competitive comparison widgets', () => {
     const html = renderToStaticMarkup(<DailyNineYourNine

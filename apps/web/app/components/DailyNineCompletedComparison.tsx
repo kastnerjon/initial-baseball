@@ -33,20 +33,17 @@ export function DailyNineCompletedComparison({ points, state, currentPointsV4 = 
           <strong className="completed-comparison-value">{currentPointsV4
             ? inclusivePercentile === null ? '—' : formatDailyNinePercentileOrdinal(Number(inclusivePercentile))
             : presentation?.beat ?? '—'}</strong>
-          {presentation?.averageStatus ? (
+          {!currentPointsV4 && presentation?.averageStatus ? (
             <span className={'completed-comparison-average-status completed-comparison-performance-' + presentation.averageStatus}>
               {presentation.statusLabel}
             </span>
           ) : null}
         </div>
       </div>
-      {currentPointsV4 ? (
-        <div className="completed-comparison-extra">
-          <span>BEAT <strong>{presentation?.beat ?? '—'}</strong></span>
-          <span>Percentile <strong>{inclusivePercentile === null ? '—' : formatDailyNinePercentileOrdinal(Number(inclusivePercentile))}</strong></span>
-        </div>
-      ) : null}
-      {presentation === null ? null : <p className="completed-comparison-note">{presentation.note}</p>}
+      {presentation === null ? null : <p className="completed-comparison-note">{
+        currentPointsV4 && state.status === 'success' && state.completedGameCount > 0 && state.averageTotalPoints !== null
+          ? 'Compared with ' + presentation.note + '.' : presentation.note
+      }</p>}
     </section>
   );
 }

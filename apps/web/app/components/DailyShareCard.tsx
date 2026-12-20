@@ -6,7 +6,7 @@ type ShareCopyState =
   | { status: 'idle' }
   | { status: 'copying' | 'copied' | 'error'; text: string };
 
-export function DailyShareCard({ shareText }: { shareText: string }): JSX.Element {
+export function DailyShareCard({ shareText, showHeading = true }: { shareText: string; showHeading?: boolean }): JSX.Element {
   const [copyState, setCopyState] = useState<ShareCopyState>({ status: 'idle' });
   const copying = copyState.status === 'copying';
   const copied = copyState.status === 'copied' && copyState.text === shareText;
@@ -15,8 +15,8 @@ export function DailyShareCard({ shareText }: { shareText: string }): JSX.Elemen
   return (
     <section className="share-card" aria-label="Spoiler-free share card">
       <div className="share-card-header">
-        <h2>Share result</h2>
-        <button type="button" className="button-secondary" onClick={() => { void copy(); }} disabled={copying}>
+        {showHeading ? <h2>Share result</h2> : null}
+        <button type="button" className={showHeading ? "button-secondary" : "button-primary"} onClick={() => { void copy(); }} disabled={copying}>
           {copied ? 'Copied!' : copying ? 'Copying…' : 'Copy'}
         </button>
       </div>

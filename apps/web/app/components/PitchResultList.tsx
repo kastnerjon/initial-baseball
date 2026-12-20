@@ -21,6 +21,7 @@ type PitchResultListProps = {
   totalPoints?: number;
   completedComparison?: DailyNineCompletedComparisonState;
   performanceLayout?: boolean;
+  completedRefined?: boolean;
   puzzleNumber?: number;
   totalAtBats?: number;
   currentAtBatNumber?: number | null;
@@ -40,6 +41,7 @@ export function PitchResultList({
   totalPoints,
   completedComparison,
   performanceLayout = false,
+  completedRefined = false,
   puzzleNumber,
   totalAtBats = 9,
   currentAtBatNumber,
@@ -59,6 +61,7 @@ export function PitchResultList({
       comparisons={comparisons}
       totalPoints={totalPoints ?? 0}
       totalAtBats={totalAtBats}
+      completedRefined={completedRefined}
       {...(completedComparison === undefined ? {} : { completedComparison })}
       {...(puzzleNumber === undefined ? {} : { puzzleNumber })}
       {...(currentAtBatNumber === undefined ? {} : { currentAtBatNumber })}
