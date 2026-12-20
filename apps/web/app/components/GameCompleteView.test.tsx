@@ -59,7 +59,7 @@ describe('Completed scorecard section order', () => {
     expect(html).not.toContain('At-Bat Score Distribution');
     expect(html).not.toContain('aria-expanded="true"');
     expect(html).toContain('your-nine-completed');
-    expect(html).toContain("Today's Top 10");
+    expect(html).toContain("Today&#x27;s Top 10");
     expect(html).not.toContain('your-nine-ab');
     expect(html).not.toContain('your-nine-total');
     expect(html).not.toContain('completed-comparison-extra');
