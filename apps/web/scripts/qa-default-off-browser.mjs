@@ -636,7 +636,18 @@ try {
           const histogram=shell.querySelector('.your-nine-completed .score-distribution-panel');
           return document.documentElement.scrollWidth<=innerWidth+1
             && cards.length===3&&cards.every(e=>e.scrollWidth<=e.clientWidth+1&&getComputedStyle(e).borderTopWidth==='0px')
-            && rows.length===9&&rows.every(e=>e.scrollWidth<=e.clientWidth+1&&e.getBoundingClientRect().height>=44)
+            && rows.length===9&&rows.every(e=>{
+              const name=e.querySelector('.your-nine-player'), points=e.querySelector('.your-nine-outcome > span');
+              const badge=e.querySelector('.your-nine-outcome > strong'), avg=e.querySelector('.your-nine-avg');
+              const track=e.querySelector('.your-nine-track'), percentile=e.querySelector('.your-nine-beat');
+              const n=name.getBoundingClientRect(), p=points.getBoundingClientRect();
+              const a=avg.getBoundingClientRect(), t=track.getBoundingClientRect(), q=percentile.getBoundingClientRect();
+              return e.scrollWidth<=e.clientWidth+1&&e.getBoundingClientRect().height>=44
+                && getComputedStyle(e.closest('.your-nine-row')).backgroundColor==='rgb(232, 236, 225)'
+                && getComputedStyle(badge).display==='none'&&p.width>0&&n.right<=p.left+1
+                && a.top>=n.bottom-1&&a.right<=t.left+1&&t.width>0&&t.right<=q.left+1
+                && q.width>0&&Math.abs(q.right-p.right)<=1;
+            })
             && histogram.getBoundingClientRect().top>=rows.at(-1).getBoundingClientRect().bottom
             && getComputedStyle(histogram).backgroundColor==='rgb(232, 236, 225)';
         });
