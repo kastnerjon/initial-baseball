@@ -1,8 +1,8 @@
 # Initial Baseball — Current Work
 
-## December 19 — results polish and component-focused CI
+## December 19 — static box score and V4 focused CI
 
-- #809 fully verified live, main CI 50570666439 SUCCESS. #810 merged 5e5d209b5d718b694e121717a1134b258cf4a0b2 with exact-head full CI and independent review/Preview passed; verify main CI 50578382548 and matching production dpl_JEDZ77BbxaYSA75CCM2VNeuvyrUj, then owner visual acceptance. Owner approved permanent compact Share Result and 14px status whitespace. #753: bounded completed-presentation component-focused policy (ci/focused-completed-ui) prepared separately while #810 runs; complete web suite and all build/browser/safety checks, exact trusted base and guarded source boundaries, full on uncertain or consequential changes. Integrate after #810 and prove actual focused-ui run; metadata-only split/cache deferred. Private Custom next, #781 pending, no activation approval.
+- #810 and #811 fully verified on main and public production; #811 full main CI 50580603682 SUCCESS, public dpl_x9L983Z71zocix1dqcV1oveDq5Ls READY. #812 static postgame box score merged c243f70919f11509ab0fbf42be8c12440e897337 after exact-head full CI 50582505857, independent clean review, exact Preview dpl_Db34xqC6oGJAjhGRHZ2zEFqARrAb and verified six changed blobs; postmerge CI 50583374496 and production dpl_4FHXD2A7EjbuSDoQDZ8XdDHLPSkF require final confirmation. Owner approved V4: isolate CompletedBoxScore into a pure display-only renderer receiving authorized formatted values; keep shared scorecard adapter and tests outside focused allowlist. Extend trusted classifier to its existing JSX return and dedicated display test only, with same exact base proof, full web tests, hidden-answer/build/browser/safety gates. V4 itself requires full exact-head CI, independent review and matching Preview, then main baseline; demonstrate actual focused-ui timings on next legitimate eligible change. No production writes, no branch-protection relaxation, no feature activation. Private Custom next; #781 pending; #753 metadata/cache follow-ups deferred.
 
 ## December 19 — unified completed results
 

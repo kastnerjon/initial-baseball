@@ -56,6 +56,34 @@ test('completed UI boundary proof preserves imports, share payload, comparison i
   assert.equal(hasCompletedUiBoundary(root+'DailyShareCard.tsx',null,share),false);
 });
 
+test('V4 isolates box score JSX and dedicated display tests from gameplay and authorization', () => {
+  const box = 'apps/web/app/components/CompletedBoxScore.tsx';
+  const testPath = 'apps/web/app/components/CompletedBoxScore.test.tsx';
+  const adapter = 'apps/web/app/components/DailyNineYourNine.tsx';
+  const adapterTests = 'apps/web/app/components/DailyNineYourNine.test.tsx';
+  const rawDiff = row(box) + row(testPath) + row(css);
+  assert.equal(classifyRawDiff(rawDiff), 'focused-ui');
+  assert.equal(selectPlan({...inputs, rawDiff, uiBoundaryProof:true}), 'focused-ui');
+  assert.equal(selectPlan({...inputs, rawDiff, uiBoundaryProof:false}), 'full');
+  assert.equal(selectPlan({...inputs, rawDiff, uiBoundaryProof:true, proof:false}), 'full');
+  assert.equal(selectPlan({...inputs, rawDiff, uiBoundaryProof:true, forceFull:true}), 'full');
+  for (const diff of [row(testPath), row(css)+row(testPath), rawDiff+row(adapter),
+    rawDiff+row(adapterTests), row(box,'A'), row(box,'D'), row(box,'M','100755')]) {
+    assert.equal(classifyRawDiff(diff), 'full');
+  }
+  const source = "import type { JSX } from 'react';\nexport type Row = Readonly<{player:string}>;\nexport function CompletedBoxScore({rows}: {rows:readonly Row[]}): JSX.Element {\n  return (\n    <table>{rows.map(row => <tr><td>{row.player}</td></tr>)}</table>\n  );\n}\n";
+  assert.equal(hasCompletedUiBoundary(box, source, source.replace('<table>', '<table className="compact">')),true);
+  for (const changed of [
+    source.replace("import type", "import"),
+    source.replace("player:string", "player:string; answer:string"),
+    source.replace("{rows}:","{rows, answers}:"),
+    source.replace("  return (", "  fetch('/api/daily');\n  return ("),
+    source.replace("  return (", "  return (\n  return ("),
+    source+"export const extra = 1;\n",
+    source.replace("  );\n}\n","  );\n}\n  );\n}\n"),
+  ]) assert.equal(hasCompletedUiBoundary(box,source,changed),false);
+});
+
 test('fail closed on unknown, mixed, added, deleted, renamed, symlink and malformed paths', () => {
   for (const path of ['.github/workflows/ci.yml','scripts/ci-verification-plan.mjs','pnpm-lock.yaml',
     'apps/web/app/components/AtBatCard.tsx','supabase/migrations/new.sql','packages/baseball-data/data/players.json',
