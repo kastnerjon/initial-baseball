@@ -756,8 +756,8 @@ try {
       await completedToggle.waitFor();
       assert.equal(await completedToggle.getAttribute('aria-expanded'),'false');
       await completedToggle.click();
-      await completedNine.locator('.your-nine-row').first().waitFor();
-      assert.equal(await completedNine.locator('.your-nine-row').count(), 9,
+      await boxScore.waitFor();
+      assert.equal(await boxScore.locator('tbody tr').count(), 9,
         'Reload must retain all nine resolved at-bat rows');
       assert.equal(await resultSummary.locator('.completed-comparison-score').textContent(),
         finishedPoints, 'Reload must preserve the exact completed points total');
