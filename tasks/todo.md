@@ -1,5 +1,9 @@
 # Initial Baseball — Current Work
 
+## December 19 — results polish and component-focused CI
+
+- #809 fully verified live, main CI 50570666439 SUCCESS. #810 merged 5e5d209b5d718b694e121717a1134b258cf4a0b2 with exact-head full CI and independent review/Preview passed; verify main CI 50578382548 and matching production dpl_JEDZ77BbxaYSA75CCM2VNeuvyrUj, then owner visual acceptance. Owner approved permanent compact Share Result and 14px status whitespace. #753: bounded completed-presentation component-focused policy (ci/focused-completed-ui) prepared separately while #810 runs; complete web suite and all build/browser/safety checks, exact trusted base and guarded source boundaries, full on uncertain or consequential changes. Integrate after #810 and prove actual focused-ui run; metadata-only split/cache deferred. Private Custom next, #781 pending, no activation approval.
+
 ## December 19 — unified completed results
 
 - #806 live and main CI 50555937479 SUCCESS; first focused CI 195s vs 466s (-58.1%). Owner approved unified results page: always-visible Summary, compact collapsed Your Nine with average markers and existing individual charts, nested final score distribution, shared leaderboard and collapsed share, remove duplicate statistics and combined AB chart. Preserve active/legacy/practice and submission behavior. Full required CI (new component interaction paths), targeted browser/component tests, review/Preview and live verification. Private Custom next product; #753 follow-ups remain, #781 pending, no activation authorization.
@@ -98,7 +102,7 @@ The entries below preserve prior work and decisions. Treat old release, review a
 - Extend the existing reviewed primary batch to commit an approved future prepared-lineup revision. Keep the roster and its archive copy atomic, with compare-and-set against the reviewed editorial revision and the existing Pacific date fence.
 - Verify the normal missing-date batch still works. Require independent review and isolated QA for stale approval, exact roster, released-date denial, and retry before authorizing the additive production migration. December 12 substitutions were canceled and are outside this work.
 
-## December 8 — prepared Daily integration candidate (ACTIVE)
+## December 8 — prepared Daily integration candidate (historical)
 
 - #764 merged as `d6f0fbc25ec83b0fcd3f6ac63fac73e28734f641`, all eight changed blobs equal reviewed HEAD 130095c; exact-head CI 48217203614, 48217360670, 48217628750 SUCCESS, Codex and CodeRabbit no actionable findings, Preview dpl_A3obgsPZbfsVZdeoH5tfGD4dGGG2 READY. No hosted migration/cutoff; verify main and exact production deployment.
 - This application candidate connects the existing editor and approved batch to revision-bound preparation; exact current and historical gameplay uses read-only prepared content under explicit `ORIGINAL_PRIMARY_RELEASE_MODE=prepared` and existing matching cutoff/reader settings. Discover uses scalar metadata projections; legacy paths remain default. Existing future edits return to draft and require Schedule again; neither a dataset deployment nor a scheduler may publish content. Tests and independent review pending; see #657.
