@@ -36,8 +36,7 @@ export function findReusableRun(env = process.env) {
     const headTree = git('rev-parse',head+'^{tree}').trim();
     const parents = git('rev-list','--parents','-n','1','HEAD').trim().split(' ').slice(1);
     const policyUnchanged = git('diff','--name-only',base,'HEAD','--','.github/workflows/',
-      'scripts/ci-verification-plan.mjs','scripts/ci-verification-topology.mjs',
-      'scripts/ci-verification-reuse.mjs','scripts/ci-verification-timing.mjs').trim() === '';
+      'scripts/ci-*').trim() === '';
     if (actualTree !== tree || !mayReuseMetadata({event,action,baseRef,base,head,tree,headTree,parents,policyUnchanged})) return '';
     const root = 'repos/'+repository+'/actions/';
     const result = api(root+'workflows/ci.yml/runs?event=pull_request&status=success&head_sha='+head+'&per_page=20');
