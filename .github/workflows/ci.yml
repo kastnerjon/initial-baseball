@@ -58,19 +58,20 @@ jobs:
           CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}
           CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           GH_TOKEN: ${{ github.token }}
+          CI_FORCE_FULL: ${{ contains(github.event.pull_request.body, 'CI-FULL-REQUIRED') }}
         run: |
           plan=full
           if [[ "$GITHUB_EVENT_NAME" == pull_request && "$CI_BASE_REF" == main && "$CI_BASE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
             if git show "$CI_BASE_SHA:scripts/ci-verification-plan.mjs" > "$RUNNER_TEMP/ci-verification-plan.mjs" 2>/dev/null; then
               candidate="$(node "$RUNNER_TEMP/ci-verification-plan.mjs")" || candidate=full
-              if [[ "$candidate" == focused ]]; then plan=focused; fi
+              if [[ "$CI_FORCE_FULL" != true && ( "$candidate" == focused || "$candidate" == focused-ui ) ]]; then plan="$candidate"; fi
             fi
           fi
           echo "Verification plan: $plan"
           echo "plan=$plan" >> "$GITHUB_OUTPUT"
       - run: pnpm install --frozen-lockfile
       - name: Test actual original-primary sealing migration in a fresh native PostgreSQL cluster
-        if: steps.verification.outputs.plan != 'focused'
+        if: steps.verification.outputs.plan == 'full'
         timeout-minutes: 3
         env:
           IB_DISPOSABLE_SEAL_PROOF: '1'
@@ -82,8 +83,17 @@ jobs:
           tar -xJf "$RUNNER_TEMP/seal-postgrest/archive.tar.xz" -C "$RUNNER_TEMP/seal-postgrest"
           IB_SEAL_POSTGREST_BIN="$RUNNER_TEMP/seal-postgrest/postgrest" pg_virtualenv node supabase/tests/original_primary_seal.mjs
       - run: pnpm typecheck
-      - if: steps.verification.outputs.plan != 'focused'
-        run: pnpm test
+      - name: Run pnpm test
+        if: steps.verification.outputs.plan != 'focused'
+        env:
+          CI_VERIFICATION_PLAN: ${{ steps.verification.outputs.plan }}
+        run: |
+          if [[ "$CI_VERIFICATION_PLAN" == focused-ui ]]; then
+            echo "Running complete web Vitest suite for completed presentation components"
+            pnpm --filter @initial-baseball/web exec vitest run
+          else
+            pnpm test
+          fi
       - name: Isolated QA readiness evaluator tests
         run: node --test scripts/qa-official-readiness.test.mjs
       - name: Verify isolated Custom QA startup and loopback-origin guards
@@ -101,10 +111,10 @@ jobs:
           node --test apps/web/scripts/qa-official-daily-isolation-safety.test.mjs
       - run: pnpm check:file-sizes
       - name: Generate current baseball data audit
-        if: steps.verification.outputs.plan != 'focused'
+        if: steps.verification.outputs.plan == 'full'
         run: pnpm data:audit
       - name: Upload current baseball data audit
-        if: steps.verification.outputs.plan != 'focused'
+        if: steps.verification.outputs.plan == 'full'
         uses: actions/upload-artifact@v4
         with:
           name: current-baseball-data-audit
@@ -113,15 +123,15 @@ jobs:
             packages/baseball-data/reports/current-data-audit.md
           if-no-files-found: error
       - name: Generate canonical identity candidates from reviewed Chadwick revision
-        if: steps.verification.outputs.plan != 'focused'
+        if: steps.verification.outputs.plan == 'full'
         run: pnpm data:identities
         env:
           GITHUB_TOKEN: ${{ github.token }}
       - name: Verify generated identities match reviewed snapshot
-        if: steps.verification.outputs.plan != 'focused'
+        if: steps.verification.outputs.plan == 'full'
         run: pnpm --filter @initial-baseball/baseball-data verify:canonical-identity-snapshot
       - name: Upload canonical identity candidates
-        if: steps.verification.outputs.plan != 'focused'
+        if: steps.verification.outputs.plan == 'full'
         uses: actions/upload-artifact@v4
         with:
           name: canonical-baseball-identities
@@ -141,7 +151,7 @@ jobs:
       - name: Generate canonical season cards
         run: pnpm --filter @initial-baseball/baseball-data generate:canonical-season-cards:strict
       - name: Exhaustively QA canonical season cards
-        if: steps.verification.outputs.plan != 'focused'
+        if: steps.verification.outputs.plan == 'full'
         run: pnpm --filter @initial-baseball/baseball-data qa:canonical-season-cards
       - name: Generate canonical career aggregates
         run: pnpm --filter @initial-baseball/baseball-data generate:canonical-career-aggregates:strict
@@ -154,10 +164,10 @@ jobs:
       - name: Generate canonical runtime payload
         run: pnpm --filter @initial-baseball/baseball-data generate:canonical-runtime-payload:strict
       - name: Verify canonical runtime consumer and representative records
-        if: steps.verification.outputs.plan != 'focused'
+        if: steps.verification.outputs.plan == 'full'
         run: pnpm --filter @initial-baseball/baseball-data qa:canonical-runtime-consumer
       - name: Exhaustively verify canonical Custom Lineup issuance compatibility
-        if: steps.verification.outputs.plan != 'focused'
+        if: steps.verification.outputs.plan == 'full'
         run: pnpm --filter @initial-baseball/web exec vitest run --config scripts/vitest.custom-issuability.config.ts
       - name: Upload canonical baseball data pipeline
         if: always()
@@ -186,19 +196,19 @@ jobs:
           pnpm --filter @initial-baseball/web build
 
       - name: Verify 15 private editions and recovery in disposable PostgreSQL
-        if: steps.verification.outputs.plan != 'focused'
+        if: steps.verification.outputs.plan == 'full'
         run: |
           npm install --prefix "$RUNNER_TEMP/batch-test" --ignore-scripts --no-package-lock @electric-sql/pglite@0.6.1
           DAILY_TEST_PGLITE_ROOT="$RUNNER_TEMP/batch-test" pnpm --filter @initial-baseball/web exec vitest run app/privateBatchIntegration.test.js app/officialDailyActiveResultsIntegration.test.js
 
       - name: Build isolated editor QA and verify the compiled route inventory
-        if: steps.verification.outputs.plan != 'focused'
+        if: steps.verification.outputs.plan == 'full'
         run: |
           pnpm --filter @initial-baseball/web exec next build editor-qa
           node apps/web/editor-qa/check-routes.mjs
 
       - name: Build isolated batch ingress QA and verify the compiled route inventory
-        if: steps.verification.outputs.plan != 'focused'
+        if: steps.verification.outputs.plan == 'full'
         run: |
           pnpm --filter @initial-baseball/web exec next build batch-ingress-qa
           node apps/web/batch-ingress-qa/check-routes.mjs
