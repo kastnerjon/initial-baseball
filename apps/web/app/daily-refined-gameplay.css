@@ -326,6 +326,7 @@
 }
 .refined-results-summary .completed-comparison-label { font-size: 11px; font-weight: 500; letter-spacing: 0; text-transform: none; }
 .refined-results-summary .completed-comparison-score-line { flex-direction: column; align-items: center; gap: 0; }
+.refined-results-summary .completed-comparison-points-unit { display: none; }
 .refined-results-summary .completed-comparison-score,
 .refined-results-summary .completed-comparison-value { font-size: clamp(26px, 7vw, 40px); overflow-wrap: anywhere; max-width: 100%; }
 .refined-results-summary .completed-comparison-note { border: 0; padding: 0; }
