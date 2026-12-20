@@ -406,10 +406,34 @@
 .your-nine-completed .score-distribution-panel > p { text-align: center; }
 .your-nine-completed .score-final-bar { fill: #a5baaa; }
 .your-nine-completed .score-final-bar:is(:hover, :focus-visible, .score-final-bar-active) { fill: #508368; }
-/* Contain the unbroken archive URL inside the selectable text scroller. */
-.game-shell-completed-refined .share-card { min-width: 0; max-width: 100%; box-sizing: border-box; padding: 12px; border-radius: 12px; background: var(--refined-tile); }
-.game-shell-completed-refined .share-card-header { justify-content: flex-end; margin-bottom: 8px; }
-.game-shell-completed-refined .share-text { min-width: 0; max-width: 100%; box-sizing: border-box; overflow-x: auto; border: 0; border-radius: 8px; padding: 10px; }
+/* One selectable text surface, with a compact inline copy action beside its
+   opening lines. Long URLs and table rows scroll internally, never the page. */
+.game-shell-completed-refined > .refined-share-result {
+  min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px;
+  border-top: 1px solid var(--line-soft); padding: 10px 0 0;
+}
+.refined-share-result > .your-nine-heading { margin: 0; }
+.refined-share-result .share-card-compact {
+  min-width: 0; max-width: 100%; padding: 0; background: transparent; border: 0;
+}
+.share-card-compact .share-card-panel { position: relative; min-width: 0; }
+.share-card-compact .share-text {
+  min-width: 0; max-width: 100%; box-sizing: border-box; overflow-x: auto;
+  border: 0; border-radius: 8px; padding: 10px; background: var(--refined-tile, #e8ece1);
+}
+.share-card-compact .share-text-lead {
+  display: inline-block; vertical-align: top; min-height: 44px;
+  max-width: calc(100% - 76px); white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.share-card-compact .share-copy-inline {
+  position: absolute; top: 4px; right: 4px; width: 72px; min-height: 44px;
+  padding: 0 4px; background: transparent; border: 0; border-radius: 6px;
+  font: 600 12px/1.2 var(--body-font, sans-serif); color: var(--clubhouse-deep);
+  text-decoration: underline; cursor: pointer;
+}
+.share-card-compact .share-copy-inline:focus-visible { outline: 2px solid var(--clubhouse); outline-offset: -2px; }
+.share-card-compact .share-copy-status { min-height: 0; margin: 0; }
+.share-card-compact .share-copy-status:not(:empty) { margin-top: 4px; }
 @media (max-width: 360px) {
   .your-nine-completed .your-nine-row-toggle { padding-inline: 9px; }
   .your-nine-completed .your-nine-row-main { gap: 6px; }
