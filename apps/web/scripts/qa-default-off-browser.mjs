@@ -597,15 +597,60 @@ try {
           'The resolved at-bat must not be lost when advancing');
         }
       }
-      await page.locator('.complete-card-daily h2').waitFor({ timeout: 15_000 });
+      const resultSummary = page.getByRole('region', {name:'Summary', exact:true});
+      await resultSummary.waitFor({ timeout: 15_000 });
       assert.equal(await page.getByText('Game recovery', { exact: true }).count(), 0, 'No completed-game reset');
-      await page.getByRole('region', { name: 'Your Nine at-bat results' }).waitFor();
-      await page.getByText('9 of 9 completed', { exact: true }).waitFor();
-      assert.equal(await page.locator('.your-nine-row').count(), 9,
+      const completedNine = page.getByRole('region', { name: 'Your Nine at-bat results' });
+      const completedToggle = completedNine.getByRole('button', {name:'Your Nine', exact:true});
+      assert.equal(await completedToggle.getAttribute('aria-expanded'),'false');
+      await completedToggle.click();
+      await completedNine.locator('.your-nine-row').first().waitFor();
+      assert.equal(await completedNine.locator('.your-nine-row').count(), 9,
         'A finished Daily must display every resolved at-bat row');
-      const finishedPoints = await page.locator('.your-nine-total strong').textContent();
-      assert.ok(finishedPoints && finishedPoints.includes('PTS'),
-        'The finished Daily must display a points total');
+      assert.equal(await completedNine.locator('.your-nine-ab').count(),0,'Batting order needs no duplicate numbering');
+      await completedNine.getByRole('region',{name:'Final score distribution',exact:true}).waitFor();
+      assert.equal(await page.getByRole('region',{name:'At-Bat Score Distribution',exact:true}).count(),0);
+      const finishedPoints = await resultSummary.locator('.completed-comparison-score').textContent();
+      assert.ok(finishedPoints && Number.isFinite(Number(finishedPoints)),
+        'The finished Daily must display an authoritative points total');
+      assert.equal(await resultSummary.locator('.completed-comparison-tile').count(),3);
+      assert.equal(await resultSummary.locator('.completed-comparison-average-status').count(),0);
+      const firstCompletedRow = completedNine.locator('.your-nine-row-toggle').first();
+      await firstCompletedRow.focus();
+      await page.keyboard.press('Enter');
+      assert.equal(await firstCompletedRow.getAttribute('aria-expanded'),'true');
+      await completedNine.getByRole('region',{name:'At-bat 1 score distribution',exact:true}).waitFor();
+      await page.keyboard.press('Enter');
+      assert.equal(await firstCompletedRow.getAttribute('aria-expanded'),'false');
+      const revealToggle = completedNine.getByRole('switch',{name:'Reveal players'});
+      assert.equal(await completedNine.locator('.your-nine-answer').count(),0);
+      await revealToggle.click();
+      assert.ok(await completedNine.locator('.your-nine-answer').count()>0,'Reveal authorized completed names');
+      const resultViewport=page.viewportSize();
+      for (const width of [320,375,390,430,768,1280]) {
+        await page.setViewportSize({width,height:844});
+        const layout=await page.evaluate(()=>{
+          const shell=document.querySelector('.game-shell-completed-refined');
+          const cards=[...shell.querySelectorAll('.completed-comparison-tile')];
+          const rows=[...shell.querySelectorAll('.your-nine-row-toggle')];
+          const histogram=shell.querySelector('.your-nine-completed .score-distribution-panel');
+          return document.documentElement.scrollWidth<=innerWidth+1
+            && cards.length===3&&cards.every(e=>e.scrollWidth<=e.clientWidth+1&&getComputedStyle(e).borderTopWidth==='0px')
+            && rows.length===9&&rows.every(e=>e.scrollWidth<=e.clientWidth+1&&e.getBoundingClientRect().height>=44)
+            && histogram.getBoundingClientRect().top>=rows.at(-1).getBoundingClientRect().bottom
+            && getComputedStyle(histogram).backgroundColor==='rgb(232, 236, 225)';
+        });
+        assert.ok(layout,'Completed rows, revealed names, summary and histogram fit at '+width);
+      }
+      if(resultViewport) await page.setViewportSize(resultViewport);
+      await revealToggle.click();
+      const shareSection=page.getByRole('region',{name:'Share Result',exact:true});
+      const shareToggle=shareSection.getByRole('button',{name:'Share Result',exact:true});
+      assert.equal(await shareToggle.getAttribute('aria-expanded'),'false');
+      await shareToggle.click();
+      await shareSection.getByRole('button',{name:'Copy',exact:true}).waitFor();
+      const shareText=await shareSection.locator('.share-text').textContent();
+      assert.ok(shareText&&!shareText.includes(authorizedTerminalPlayer.displayName),'Share stays spoiler-free');
       // Final local persistence is independent of any hosted scoring backend.
       // Never print stored game state: it may contain signed checkpoints.
       await page.waitForFunction(() => {
@@ -623,12 +668,14 @@ try {
       }, null, { timeout: 10_000 });
       await page.reload({ waitUntil: 'domcontentloaded' });
       await assertTutorialSeen(page);
-      await page.locator('.complete-card-daily h2').waitFor({ timeout: 15_000 });
-      await page.getByRole('region', { name: 'Your Nine at-bat results' }).waitFor();
-      await page.getByText('9 of 9 completed', { exact: true }).waitFor();
-      assert.equal(await page.locator('.your-nine-row').count(), 9,
+      await resultSummary.waitFor({ timeout: 15_000 });
+      await completedToggle.waitFor();
+      assert.equal(await completedToggle.getAttribute('aria-expanded'),'false');
+      await completedToggle.click();
+      await completedNine.locator('.your-nine-row').first().waitFor();
+      assert.equal(await completedNine.locator('.your-nine-row').count(), 9,
         'Reload must retain all nine resolved at-bat rows');
-      assert.equal(await page.locator('.your-nine-total strong').textContent(),
+      assert.equal(await resultSummary.locator('.completed-comparison-score').textContent(),
         finishedPoints, 'Reload must preserve the exact completed points total');
       assert.equal(await page.locator('.your-nine-refined .your-nine-at-bat').count(),
         0, 'Completed Daily must not reopen an unfinished at-bat after reload');

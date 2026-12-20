@@ -12,6 +12,7 @@ import { createDailyNineAtBatComparisonState } from '../dailyNineAtBatComparison
 import { createDailyNineAtBatDistributionPresentation } from '../dailyNineAtBatDistributionPresentation';
 import { DailyNineAtBatDistribution } from './DailyNineAtBatDistribution';
 import { CountIndicator } from './CountIndicator';
+import { FinalScoreHistogram } from './FinalScoreHistogram';
 
 const MAX_POINTS_PER_AT_BAT = getDailyPointsRange(POINTS_V4_DAILY_RULESET_VERSION, 1)?.maximumPoints ?? 0;
 
@@ -28,11 +29,13 @@ export type DailyNineYourNineProps = {
   currentAtBatNumber?: number | null;
   currentAtBatInitials?: string;
   strikeCount?: number;
+  /** Only the final results surface, not the in-game scorecard. */
+  completedRefined?: boolean;
 };
 
 export function DailyNineYourNine(props: DailyNineYourNineProps): JSX.Element {
   const [revealPlayers, setRevealPlayers] = useState(false);
-  const [expanded, setExpanded] = useState(props.currentAtBatNumber === undefined);
+  const [expanded, setExpanded] = useState(props.currentAtBatNumber === undefined && !props.completedRefined);
   const bodyId = useId();
   const active = props.currentAtBatNumber !== undefined;
   const current = props.currentAtBatNumber ?? props.rows.at(-1)?.pitchNumber ?? 1;
@@ -41,7 +44,7 @@ export function DailyNineYourNine(props: DailyNineYourNineProps): JSX.Element {
   const gameAverage = props.practiceOnly || props.completedComparison === undefined || props.completedComparison.status === 'idle'
     ? null : createDailyNineCompletedComparisonPresentation(props.completedComparison).average;
   return (
-    <section className={active ? "your-nine your-nine-refined" : "your-nine"} aria-label="Your Nine at-bat results">
+    <section className={active ? "your-nine your-nine-refined" : props.completedRefined ? "your-nine your-nine-completed" : "your-nine"} aria-label="Your Nine at-bat results">
       <h2 className="your-nine-header-heading">
       <button
         type="button"
@@ -51,7 +54,7 @@ export function DailyNineYourNine(props: DailyNineYourNineProps): JSX.Element {
         aria-controls={bodyId}
         onClick={() => setExpanded(current => !current)}
       >
-        {active ? <span className="your-nine-at-bat">{`At bat ${current} of ${props.totalAtBats}`}</span> : <>
+        {active ? <span className="your-nine-at-bat">{`At bat ${current} of ${props.totalAtBats}`}</span> : props.completedRefined ? <span className="your-nine-heading">Your Nine</span> : <>
         <span className="your-nine-title-group">
           {props.puzzleNumber === undefined ? null : (
             <span className="your-nine-kicker">{`DAILY #${props.puzzleNumber}`}</span>
@@ -89,6 +92,8 @@ export function DailyNineYourNine(props: DailyNineYourNineProps): JSX.Element {
           </label>
         </div>
         <DailyNineYourNineRows {...props} revealPlayers={revealPlayers} />
+        {props.completedRefined && !active && !props.practiceOnly && props.completedComparison !== undefined
+          ? <FinalScoreHistogram comparison={props.completedComparison} /> : null}
       </div>
     </section>
   );
@@ -97,6 +102,7 @@ export function DailyNineYourNine(props: DailyNineYourNineProps): JSX.Element {
 export function DailyNineYourNineRows({
   rows, answers, points, comparisons, totalAtBats, currentAtBatNumber, currentAtBatInitials, revealPlayers,
   practiceOnly = false,
+  completedRefined = false,
   initialExpandedAtBat = null,
 }: DailyNineYourNineProps & { revealPlayers: boolean; initialExpandedAtBat?: number | null }): JSX.Element {
   const [expandedAtBat, setExpandedAtBat] = useState<number | null>(initialExpandedAtBat);
@@ -121,6 +127,8 @@ export function DailyNineYourNineRows({
           : awardedPoints > rawAverage ? 'above' : 'at-or-below';
         const fill = awardedPoints === undefined || MAX_POINTS_PER_AT_BAT <= 0 ? 0
           : Math.min(100, Math.max(0, (awardedPoints / MAX_POINTS_PER_AT_BAT) * 100));
+        const averageMarker = rawAverage !== null && Number.isFinite(rawAverage) && MAX_POINTS_PER_AT_BAT > 0
+          ? Math.min(100, Math.max(0, rawAverage / MAX_POINTS_PER_AT_BAT * 100)) : null;
         const answer = revealPlayers ? answers[row.pitchNumber] : undefined;
         const expanded = !practiceOnly && expandedAtBat === row.pitchNumber;
         const accessibleAverage = row.average === '—' ? 'unavailable' : `${row.average} points`;
@@ -148,7 +156,7 @@ export function DailyNineYourNineRows({
               onClick={practiceOnly ? undefined
                 : () => setExpandedAtBat(current => current === row.pitchNumber ? null : row.pitchNumber)}
             >
-              <span className="your-nine-ab">{String(row.pitchNumber).padStart(2, '0')}</span>
+              {completedRefined ? null : <span className="your-nine-ab">{String(row.pitchNumber).padStart(2, '0')}</span>}
               <span className="your-nine-row-main">
                 <span className="your-nine-result-line">
                   <span className="your-nine-player">
@@ -161,7 +169,7 @@ export function DailyNineYourNineRows({
                     )}
                   </span>
                   <span className="your-nine-outcome">
-                    <strong>{row.outcome}</strong>
+                    <strong className={completedRefined ? `refined-reveal-outcome--${row.outcome.toLowerCase()}` : undefined}>{row.outcome}</strong>
                     <span>{`${row.score} PTS`}</span>
                   </span>
                 </span>
@@ -169,8 +177,9 @@ export function DailyNineYourNineRows({
                   <span className="your-nine-avg">{`AVG ${row.average}`}</span>
                   <span className="your-nine-track" aria-hidden="true">
                     <span className="your-nine-fill" style={{ width: `${fill}%` }} />
+                    {completedRefined && averageMarker !== null ? <span className="your-nine-average-marker" style={{ left: `${averageMarker}%` }} /> : null}
                   </span>
-                  <strong className="your-nine-beat">{percentile === '—' ? 'Percentile —' : `${percentile} Percentile`}</strong>
+                  <strong className="your-nine-beat">{completedRefined ? percentile : percentile === '—' ? 'Percentile —' : `${percentile} Percentile`}</strong>
                 </span>}
               </span>
               {practiceOnly ? null : <span className="your-nine-expand-icon" aria-hidden="true">{expanded ? '−' : '+'}</span>}

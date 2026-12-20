@@ -43,7 +43,7 @@ describe('Recovery is restricted to actual saved-game restore failures', () => {
 });
 
 describe('Completed scorecard section order', () => {
-  it('shows five default-open disclosures in the requested order, and lineup initials', () => {
+  it('shows an always-visible summary, collapsed sections, and the final histogram nested under Your Nine', () => {
     const html = renderToStaticMarkup(<GameCompleteView
       shareResult={{ ...shareResult, rulesetVersion: 'points-v4',
         points: { points: 4, maximumPoints: 36, atBatsCompleted: 9, totalAtBats: 9, completed: true } }}
@@ -53,12 +53,16 @@ describe('Completed scorecard section order', () => {
       leaderboard={{ puzzle: { id: 'daily-146', puzzleDate: '2026-10-11', puzzleNumber: 146 },
         completedAtBats: [], attemptId: null }}
     />);
-    const labels = ['Summary', 'Your Nine', 'Top 10', 'Final Score Distribution', 'At-Bat Score Distribution'];
-    const positions = labels.map(label => html.indexOf('>' + label + '</span>'));
+    const positions = ['aria-label="Summary"', 'Your Nine at-bat results', 'At-bat 1: JR', 'Final score distribution', 'aria-label="Leaderboard"', 'aria-label="Share Result"'].map(label => html.indexOf(label));
     expect(positions.every(pos => pos >= 0)).toBe(true);
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
-    expect((html.match(/aria-expanded="true"/g) ?? []).length).toBe(5);
-    expect(html).toContain('At-bat 1: </span>JR');
+    expect(html).not.toContain('At-Bat Score Distribution');
+    expect(html).not.toContain('aria-expanded="true"');
+    expect(html).toContain('your-nine-completed');
+    expect(html).toContain("Today&#x27;s Top 10");
+    expect(html).not.toContain('your-nine-ab');
+    expect(html).not.toContain('your-nine-total');
+    expect(html).not.toContain('completed-comparison-extra');
   });
 });
 
@@ -175,7 +179,8 @@ describe('GameCompleteView comparison', () => {
     />);
     expect(html).toContain('>Percentile</span>');
     expect(html).toContain('>100th</strong>');
-    expect(html).toContain('At or below AVG');
+    expect(html).not.toContain('At or below AVG');
+    expect(html).toContain('Compared with 3 other completed results.');
     expect(html).not.toContain('>Beat</span>');
     expect(html).not.toContain('BEAT 0%');
     expect(html).not.toContain('Jackie Robinson');
@@ -200,7 +205,7 @@ describe('GameCompleteView comparison', () => {
     );
     expect(html).toContain('Your Nine at-bat results');
     expect(html).toContain('Reveal players');
-    expect(html).toContain('1 of 9 completed');
+    expect(html).not.toContain('1 of 9 completed');
     expect(html).not.toContain('Daily Nine scoreboard');
     expect(html).not.toContain('Daily Nine detailed scoreboard');
     expect(html).not.toContain('Jackie Robinson');

@@ -1,6 +1,10 @@
 # Initial Baseball — Current Work
 
-## December 19 — focused CI acceptance
+## December 19 — unified completed results
+
+- #806 live and main CI 50555937479 SUCCESS; first focused CI 195s vs 466s (-58.1%). Owner approved unified results page: always-visible Summary, compact collapsed Your Nine with average markers and existing individual charts, nested final score distribution, shared leaderboard and collapsed share, remove duplicate statistics and combined AB chart. Preserve active/legacy/practice and submission behavior. Full required CI (new component interaction paths), targeted browser/component tests, review/Preview and live verification. Private Custom next product; #753 follow-ups remain, #781 pending, no activation authorization.
+
+## December 19 — focused CI acceptance (historical)
 
 - #805 integrated and full main baseline 50554127250 SUCCESS, live alias verified; #804 fully live and main CI passed. Owner-approved final compact inline action fix: 375–389px compact widths, fallback below 375px, preserve 16px full placeholder, 44px targets and existing behavior. First focused workflow benchmark, compare real elapsed times and verify actual selected plan and retained checks, independent final-head review/Preview and merge/live. No new UI scope. #753 metadata-only/cache/wider classifications follow; Private Custom next product, no activation authorization.
 
