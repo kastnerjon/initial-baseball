@@ -1,5 +1,9 @@
 # Initial Baseball — Start Here
 
+## December 21 — Private Custom final creator layout
+
+- #821 merged `833aad4f7222b841f4109b64d8ba4e39f0959f64` after exact-head CI 50726143649, clean Codex and READY Preview; main CI 50727034629 passed. Protected QA `d23b2a50ef3887de1ac879be6382f2a9cfffe362`, deployment `dpl_E9eJ8wLiBQfUXJeqPYxiPEy1xtfK` READY and stable alias verified; hosted creator 200, production creator/account 404. Owner's phone screenshot prompted final layout change: compact labelled player count at top, roster search, hints, then full-width name immediately above Save & share. Preserve existing naming validation, state, issuance, auth, drag and menu behavior. Require exact-head CI/review/Preview before integration. Next: verify final QA layout and physical iPhone interaction; finish fresh Google/email, guest score and rollback acceptance. Isolated `qa-custom-account` Environment credential is still missing; no production activation or DB changes authorized.
+
 ## December 20 ET — Private Custom builder verification
 
 - #820 owner-approved compact builder: inline slot search, inline career years, sage player-count and responsive numbered hint selectors; no change to issuance or gameplay. Existing main `71f28e0e0a201af8a149fbe649adb62e4485475f` and protected QA `4def21eb27437a2d4eb8d8fb709e205d5613a41b` verified. Initial candidate passed full CI, independent reviews and matching Preview, but the updated creator browser script was not invoked by CI. Require the existing credential-isolated Chromium creator regression as a named runtime step and include it in exact-run/full-main proof. Final-head review, full CI and Preview are mandatory before merge. Reuse isolated migration and hosted evidence; after integrated protected QA, finish device, Google/email, guest score and rollback acceptance. No production activation or database changes authorized.

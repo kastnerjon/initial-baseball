@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState, type Dispatch, type JSX, type ReactNode, type SetStateAction } from 'react';
+import React, { useEffect, useRef, useState, type Dispatch, type JSX, type SetStateAction } from 'react';
 import {
   chooseCustomLineupSlot, resizeCustomLineupSlots, swapCustomLineupSlots,
   type ChosenCustomNinePlayer, type CustomLineupSlots,
@@ -28,12 +28,11 @@ function yearLabel(candidate: Candidate): string {
 }
 
 /** Canonical search is provided by the existing game endpoint/engine, not the creator UI. */
-export function CustomLineupSlotPicker({ slots, setSlots, editable, searchFirst = false, nameField }: {
+export function CustomLineupSlotPicker({ slots, setSlots, editable, searchFirst = false }: {
   slots: CustomLineupSlots;
   setSlots: Dispatch<SetStateAction<CustomLineupSlots>>;
   editable: boolean;
   searchFirst?: boolean;
-  nameField?: ReactNode;
 }): JSX.Element {
   const [editing, setEditing] = useState<number | null>(null);
   const [swapFrom, setSwapFrom] = useState<number | null>(null);
@@ -220,7 +219,6 @@ export function CustomLineupSlotPicker({ slots, setSlots, editable, searchFirst 
   return (
     <div className={searchFirst ? "custom-lineup-slot-picker custom-lineup-search-first" : "custom-lineup-slot-picker"}>
       <div className={searchFirst ? "custom-lineup-builder-fields" : undefined}>
-      {nameField}
       <div className="custom-lineup-length">
         <label htmlFor="custom-lineup-length">{searchFirst ? 'Players' : 'Number of players'}</label>
         <select id="custom-lineup-length" aria-label={searchFirst ? 'Number of players' : undefined} value={slots.length} disabled={!editable}

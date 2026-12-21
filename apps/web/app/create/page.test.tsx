@@ -32,7 +32,9 @@ describe('default-off Custom creation screen', () => {
     expect(html).not.toContain('<h2>Batting order</h2>');
     expect(html).toContain('aria-label="Find a player"');
     expect((html.match(/type="search"/g) ?? []).length).toBe(1);
-    expect(html.indexOf('Lineup name')).toBeLessThan(html.indexOf('Batting order'));
+    expect(html.indexOf('Number of players')).toBeLessThan(html.indexOf('Batting order'));
+    expect(html.indexOf('Hint order')).toBeLessThan(html.indexOf('Lineup name'));
+    expect(html.indexOf('Lineup name')).toBeLessThan(html.indexOf('Save &amp; share'));
     expect(html.indexOf('Batting order')).toBeLessThan(html.indexOf('Find a player'));
     expect(html).toContain('data-inline-search="true"');
     expect(html).toContain('Save &amp; share');
