@@ -6,6 +6,7 @@ import { isFeaturedLineupTickerEnabled } from './featuredLineup';
 import { isOfficialDailyEditionChooserVisible } from './serverOfficialDailyEditionChoice';
 import { isOfficialDailyArchiveVisible } from './serverOfficialDailyArchiveSection';
 import { isCustomLineupV2GameplayTransportEnabled } from './serverCustomLineupV2GameplayHttp';
+import { isCustomBuilderVisualPreview } from './customBuilderVisualPreview';
 import './styles.css';
 import './daily-shell.css';
 import './daily-game.css';
@@ -34,7 +35,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }):
     <PlayerNavigation
       chooserAvailable={isOfficialDailyEditionChooserVisible()}
       archiveAvailable={isOfficialDailyArchiveVisible()}
-      createAvailable={process.env.CUSTOM_LINEUP_PUBLIC_CREATION_ENABLED === 'true' && isCustomLineupV2GameplayTransportEnabled()}
+      createAvailable={(process.env.CUSTOM_LINEUP_PUBLIC_CREATION_ENABLED === 'true' && isCustomLineupV2GameplayTransportEnabled()) || isCustomBuilderVisualPreview()}
       featuredAvailable={featuredAvailable}
     />
     {children}
