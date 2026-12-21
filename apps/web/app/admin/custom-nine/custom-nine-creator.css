@@ -49,9 +49,46 @@
 .custom-lineup-length { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .custom-lineup-length label { font-weight: 700; font-size: 14px; }
 .custom-lineup-length select { min-height: 44px; min-width: 88px; border: 1px solid var(--line); border-radius: 6px; background: white; font: inherit; padding: 8px; }
-.custom-lineup-hint-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; margin: 12px 0; min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 6px; }
-.custom-lineup-hint-choices > div { display: grid; gap: 4px; min-width: 0; }
-.custom-lineup-hint-choices select { width: 100%; min-height: 44px; border: 1px solid var(--line); border-radius: 6px; background: white; color: var(--ink); font: inherit; }
+.custom-lineup-hint-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.custom-lineup-hint-choices legend {
+  margin: 0 0 8px;
+  padding: 0;
+  color: var(--clubhouse-deep);
+  font: 700 21px/1.25 var(--display-font);
+}
+.custom-lineup-hint-choices > div {
+  min-width: 0;
+  padding: 7px 9px 0;
+  border-radius: 10px;
+  background: var(--surface-sage);
+}
+.custom-lineup-hint-choices label {
+  display: block;
+  color: var(--ink-soft);
+  font-size: 13px;
+  font-weight: 700;
+}
+.custom-lineup-hint-choices select {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--clubhouse-deep);
+  font: inherit;
+  font-size: 16px;
+}
+.custom-lineup-hint-choices select:disabled { opacity: .65; }
 .custom-lineup-slot-help { margin: 0; font-size: 13px; }
 .custom-lineup-slots { display: grid; gap: 8px; list-style: none; padding: 0; margin: 0; }
 .custom-lineup-slots > li { display: grid; grid-template-columns: 24px minmax(0,1fr) auto; align-items: start; gap: 8px; padding: 7px; border: 1px solid var(--line-soft); border-radius: 7px; min-width: 0; }

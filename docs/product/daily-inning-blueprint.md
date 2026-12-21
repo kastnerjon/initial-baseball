@@ -241,6 +241,8 @@ The authorized owner can open Attempt scores from the existing lineup dashboard 
 
 ## Visual system
 
+The public Custom creator begins with the lineup name, follows with player search and batting order, and ends with Hint order and Save & share. The hint order uses four compact sage tiles with numbered labels and native selectors. Short labels such as Decade and Debut year refer to the existing clue categories.
+
 See the [web visual system reference](../engineering/web-visual-system.md) for shared tokens, surface variants and visual acceptance.
 Sitewide readability guardrail: muted body/utility text should meet at least a 7:1 contrast ratio against the main paper and card surfaces; primary UI outlines, inputs, and progress/scoreboard boundaries should meet a 3:1 non-text contrast target where they convey structure or state. The green/cream palette remains, but use darker ink and stronger separators so meaning does not depend on subtle pale-on-pale distinctions. These are styling-token changes, not new game rules.
 

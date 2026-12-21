@@ -32,7 +32,7 @@ describe('default-off Custom creation screen', () => {
     expect(html).toContain('Batting order');
     expect(html).toContain('aria-label="Find a player"');
     expect((html.match(/type="search"/g) ?? []).length).toBe(1);
-    expect(html.indexOf('Find a player')).toBeLessThan(html.indexOf('Lineup name'));
+    expect(html.indexOf('Lineup name')).toBeLessThan(html.indexOf('Find a player'));
     expect(html).toContain('Save &amp; share');
     expect(html).toContain('disabled=""');
     expect(html).toContain('No account required');
