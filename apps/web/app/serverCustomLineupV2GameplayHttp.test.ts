@@ -12,6 +12,11 @@ vi.mock('./serverCustomLineupV2IncorrectGuesses', () => ({
 vi.mock('./serverCustomLineupV2CompletedAdmission', () => ({
   createServerCustomLineupV2CompletedAdmissionService: vi.fn(),
 }));
+vi.mock('./serverCustomLineupV2CompetitiveRead', () => ({
+  createServerCustomLineupV2CompetitiveRead: vi.fn(),
+  isCustomLineupV2CompetitiveReadEnabled: () => process.env.CUSTOM_LINEUP_V2_GAMEPLAY_TRANSPORT_ENABLED==='true'
+    && process.env.CUSTOM_LINEUP_V2_COMPARISON_READ_ENABLED==='true',
+}));
 vi.mock('./serverCustomLineupV2AccountCreatorExclusion', () => ({
   inspectCustomLineupV2AccountCreator: vi.fn(),
 }));
@@ -20,6 +25,7 @@ import { createServerCustomLineupV2AttemptBootstrap } from './serverCustomLineup
 import { createServerCustomLineupV2AttemptHintService } from './serverCustomLineupV2AttemptHints';
 import { createServerCustomLineupV2IncorrectGuessService } from './serverCustomLineupV2IncorrectGuesses';
 import { createServerCustomLineupV2CompletedAdmissionService } from './serverCustomLineupV2CompletedAdmission';
+import { createServerCustomLineupV2CompetitiveRead } from './serverCustomLineupV2CompetitiveRead';
 import { inspectCustomLineupV2AccountCreator } from './serverCustomLineupV2AccountCreatorExclusion';
 import { handleCustomLineupV2GameplayPost, isCustomLineupV2GameplayTransportEnabled }
   from './serverCustomLineupV2GameplayHttp';
@@ -40,7 +46,7 @@ const attempt = vi.fn();
 const submit = vi.fn();
 const actions = ['bootstrap', 'hint', 'resolve', 'submit'] as const;
 
-function send(action: typeof actions[number], options: RequestInit = {}, id=ID, suffix='') {
+function send(action: typeof actions[number] | 'comparison', options: RequestInit = {}, id=ID, suffix='') {
   return handleCustomLineupV2GameplayPost(
     new Request(URL.replace(ID,id) + action + suffix, {
       method: 'POST',
@@ -116,7 +122,7 @@ describe('off-by-default Custom v2 gameplay HTTP transport', () => {
       ...opening, attemptMode: 'reserved',
       attemptProgress: { strikeCount: 0, completedAtBats: [] },
     });
-    expect(bootstrap).toHaveBeenCalledWith(ID, cookie, URL + 'bootstrap', false);
+    expect(bootstrap).toHaveBeenCalledWith(ID, cookie, URL + 'bootstrap', false, false);
     bootstrap.mockResolvedValueOnce({
       kind: 'ready', bootstrap: { ...opening, progressionToken: 'signed-resumed',
         hintBundle: { pitchNumber: 1, revealedCount: 1,
@@ -161,7 +167,7 @@ describe('off-by-default Custom v2 gameplay HTTP transport', () => {
     const result = await send('bootstrap');
     expect(result.status).toBe(200);
     expect(await result.json()).toMatchObject({ attemptMode: 'creator_preview' });
-    expect(bootstrap).toHaveBeenCalledWith(ID, cookie, URL + 'bootstrap', true);
+    expect(bootstrap).toHaveBeenCalledWith(ID, cookie, URL + 'bootstrap', true, false);
     for (const action of ['submit', 'hint', 'resolve'] as const) {
       const blocked = await send(action);
       expect(blocked.status).toBe(403);
@@ -275,7 +281,7 @@ describe('off-by-default Custom v2 gameplay HTTP transport', () => {
     const wrong=await send('resolve', {body:JSON.stringify(body)});
     expect(await wrong.json()).toEqual({kind:'incorrect',strikeCount:1,
       progressionToken:'signed-wrong',revision:1});
-    expect(attempt).toHaveBeenCalledWith(ID,cookie,body);
+    expect(attempt).toHaveBeenCalledWith(ID,cookie,body,false);
     attempt.mockResolvedValueOnce({
       kind:'terminal',result:{kind:'correct',revealedCount:0,outcome:'HR',source:'initials'},
       reveal:{
@@ -357,5 +363,54 @@ describe('off-by-default Custom v2 gameplay HTTP transport', () => {
     const failure=await send('resolve',{body:JSON.stringify({progressionToken:'s',submittedPlayerId:player})});
     expect(failure.status).toBe(503);
     expect(await failure.text()).toBe('{"error":"session_unavailable"}');
+  });
+});
+
+describe('independently gated Custom comparison endpoint',()=>{
+  it('blocks disabled, foreign, query, body and owner requests before competitive reads',async()=>{
+    const read=vi.fn();
+    vi.mocked(createServerCustomLineupV2CompetitiveRead).mockReturnValue({read} as never);
+    vi.stubEnv('CUSTOM_LINEUP_V2_COMPARISON_READ_ENABLED','false');
+    expect((await send('comparison')).status).toBe(404);
+    expect(inspectCustomLineupV2AccountCreator).not.toHaveBeenCalled();
+    vi.stubEnv('CUSTOM_LINEUP_V2_COMPARISON_READ_ENABLED','true');
+    expect((await send('comparison',{headers:{origin:'https://evil.test'}})).status).toBe(403);
+    expect((await send('comparison',{},ID,'?submissionId=foreign')).status).toBe(400);
+    expect((await send('comparison',{body:'{}'})).status).toBe(400);
+    vi.mocked(inspectCustomLineupV2AccountCreator).mockResolvedValueOnce({owner:true,finish:r=>r});
+    expect((await send('comparison')).status).toBe(403);
+    expect(read).not.toHaveBeenCalled();
+  });
+  it('routes the active snapshot through the same guest boundary', async () => {
+    vi.stubEnv('CUSTOM_LINEUP_V2_COMPARISON_READ_ENABLED', 'true');
+    const snapshot = { atBatCount: 3, peerCount: 0, buckets: [], leaderboard: [] };
+    const read = vi.fn();
+    const readActive = vi.fn().mockResolvedValue({ kind: 'ready', snapshot });
+    vi.mocked(createServerCustomLineupV2CompetitiveRead).mockReturnValue({ read, readActive });
+    const headers = { 'x-ib-comparison': 'active-v1' };
+    const result = await send('comparison', { headers });
+    expect(result.headers.get('cache-control')).toBe('private, no-store');
+    expect(await result.json()).toEqual(snapshot);
+    expect(readActive).toHaveBeenCalledOnce();
+    expect(readActive).toHaveBeenCalledWith(ID, cookie);
+    expect(read).not.toHaveBeenCalled();
+    vi.mocked(inspectCustomLineupV2AccountCreator).mockResolvedValueOnce({ owner: true, finish: r => r });
+    expect((await send('comparison', { headers })).status).toBe(403);
+    expect(readActive).toHaveBeenCalledOnce();
+  });
+
+  it('returns one no-store snapshot for a signed eligible guest or a generic denial',async()=>{
+    vi.stubEnv('CUSTOM_LINEUP_V2_COMPARISON_READ_ENABLED','true');
+    const snapshot={atBatCount:1,ownPoints:4,ownRank:1,ownDisplayName:null,eligibleCount:1,
+      buckets:[],leaderboard:[{rank:1,points:4,displayName:null,isSelf:true}]};
+    const read=vi.fn().mockResolvedValueOnce({kind:'ready',snapshot})
+      .mockResolvedValueOnce({kind:'invalid_credential'});
+    vi.mocked(createServerCustomLineupV2CompetitiveRead).mockReturnValue({read} as never);
+    const result=await send('comparison');
+    expect(result.status).toBe(200);
+    expect(result.headers.get('cache-control')).toBe('private, no-store');
+    expect(await result.json()).toEqual(snapshot);
+    expect(read).toHaveBeenCalledWith(ID,cookie);
+    expect((await send('comparison')).status).toBe(403);
   });
 });

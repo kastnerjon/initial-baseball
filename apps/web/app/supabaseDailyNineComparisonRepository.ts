@@ -32,6 +32,8 @@ export class SupabaseDailyNineComparisonRepositoryError extends Error {
 type SupabaseDailyNineComparisonRepositoryOptions = {
   timings?: DailyNineComparisonStageTimings;
   now?: () => number;
+  /** Optional caller deadline for completed aggregate reads. */
+  signal?: AbortSignal;
 };
 
 export function createSupabaseDailyNineComparisonRepository(
@@ -74,10 +76,10 @@ export function createSupabaseDailyNineComparisonRepository(
 
     async readCompletedGames(key) {
       const { data, error } = await measureRpc(
-        async () => client.rpc(
-          COMPLETED_COMPARISON_FUNCTION,
-          completedParams(key),
-        ),
+        async () => {
+          const request = client.rpc(COMPLETED_COMPARISON_FUNCTION, completedParams(key));
+          return options.signal ? request.abortSignal(options.signal) : request;
+        },
       );
       if (error !== null) throwQueryError('read Daily Nine completed comparison', error);
       return measureDecode(() => decodeCompletedSource(data));

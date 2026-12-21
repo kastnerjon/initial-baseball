@@ -59,7 +59,8 @@ describe('Daily mode edition navigation', () => {
   it('keeps the primary gameplay and hides unlaunched chooser navigation', async () => {
     const html = renderToStaticMarkup(await DailyModePage({ rulesetVersion: 'points-v4' }));
     expect(html).toContain('primary-game');
-    expect(html).toContain('<h1><time dateTime="2026-12-06">12/6</time></h1>');
+    expect(html).toContain('<h1>Daily Nine</h1>');
+    expect(html).toContain('<time dateTime="2026-12-06">12/6/2026</time>');
     expect(html).not.toContain('<footer');
     expect(html).not.toContain('daily-brand-lockup');
     expect(html).not.toContain('All today’s lineups');
@@ -68,7 +69,8 @@ describe('Daily mode edition navigation', () => {
   it('uses one non-clickable puzzle heading and no redundant lineup link', async () => {
     const html = renderToStaticMarkup(await DailyModePage({ rulesetVersion: 'points-v4' }));
     expect(html).toContain('daily-masthead daily-masthead-compact');
-    expect(html).toContain('<h1><time dateTime="2026-12-06">12/6</time></h1>');
+    expect(html).toContain('<h1>Daily Nine</h1>');
+    expect(html).toContain('<time dateTime="2026-12-06">12/6/2026</time>');
     expect(html).not.toContain('<footer');
     expect(html).not.toContain('href="/daily/editions"');
     expect(html).not.toContain('All today’s lineups');
@@ -78,16 +80,16 @@ describe('Daily mode edition navigation', () => {
     expect(classic).toContain('<footer');
     expect(mocked.connection).not.toHaveBeenCalled();
   });
-  it('reads bounded selector metadata only when enabled and preserves the game', async () => {
+  it('does not read optional selector metadata even with chooser enabled and preserves the game', async () => {
     mocked.chooser.mockReturnValue(true);
     mocked.selector.mockResolvedValue({ puzzleDate: '2026-12-06', choices: [{ kind: 'named',
       puzzleId: 'daily-ed-v1-907f33db-c38f-43c3-8e6b-a3aaf19bbd08', puzzleNumber: 224, title: 'Retro',
       href: '/daily/editions/daily-ed-v1-907f33db-c38f-43c3-8e6b-a3aaf19bbd08?date=2026-12-06' }], moreHref: null });
     const html = renderToStaticMarkup(await DailyModePage({ rulesetVersion: 'points-v4' }));
-    expect(html).toContain('Switch lineups for 2026-12-06');
-    expect(html).toContain('Retro'); expect(html).toContain('primary-game');
+    expect(html).not.toContain('Switch lineups for 2026-12-06');
+    expect(html).not.toContain('Retro'); expect(html).toContain('primary-game');
     expect(mocked.connection).toHaveBeenCalledOnce();
-    expect(mocked.selector).toHaveBeenCalledWith('2026-12-06');
+    expect(mocked.selector).not.toHaveBeenCalled();
   });
   it('uses the permanent share only for a verified primary under the release gates', async () => {
     mocked.authoritative.mockReturnValue(true);

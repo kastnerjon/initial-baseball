@@ -31,8 +31,9 @@ export async function resolveCompletionDisplayAfterWrite(
 /** Only mounted after the server confirms atomic scoring admission, never as
  * a substitute for that admission. The name is optional and immutable.
  */
-export function CustomLineupCompletionDisplay({ puzzleId }: {
+export function CustomLineupCompletionDisplay({ puzzleId, onSaved }: {
   puzzleId: string;
+  onSaved?: () => void;
 }): JSX.Element {
   const client = useMemo(() => createCustomV2CompletionDisplayBrowserTransport(), []);
   const [view, setView] = useState<View>({ kind: 'loading' });
@@ -83,6 +84,7 @@ export function CustomLineupCompletionDisplay({ puzzleId }: {
         () => client.read(puzzleId, controller.signal));
       if (!controller.signal.aborted && generation.current === current) {
         setView({ kind: 'saved', display: stored });
+        onSaved?.();
       }
     }).catch(async () => {
       // An interrupted POST might have committed anyway, or a second tab may
@@ -91,7 +93,7 @@ export function CustomLineupCompletionDisplay({ puzzleId }: {
       try {
         const existing = await client.read(puzzleId, controller.signal);
         if (controller.signal.aborted || generation.current !== current) return;
-        if (existing !== null) { setView({ kind: 'saved', display: existing }); return; }
+        if (existing !== null) { setView({ kind: 'saved', display: existing }); onSaved?.(); return; }
       } catch {
         if (controller.signal.aborted || generation.current !== current) return;
       }
@@ -138,7 +140,7 @@ export function CustomLineupCompletionDisplay({ puzzleId }: {
       ) : (
         <>
           <p className="custom-lineup-muted">
-            Choose a display name or remain Anonymous. This does not create an account.
+            Choose a display name or remain Anonymous. Your name, if entered, appears on this lineup’s leaderboard. This does not create an account.
             Your first choice is permanent for this result.
           </p>
           <form onSubmit={event => { event.preventDefault(); saveNamed(); }}>

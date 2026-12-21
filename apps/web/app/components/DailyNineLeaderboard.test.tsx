@@ -1,7 +1,7 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { DailyNineLeaderboard } from './DailyNineLeaderboard';
+import { ActiveDailyNineLeaderboard, DailyNineLeaderboard } from './DailyNineLeaderboard';
 import { decodeDailyNineLeaderboard } from '../dailyNineLeaderboardClient';
 (globalThis as Record<string, unknown>).React = React;
 const puzzle = { id: 'daily-2026-10-08-editorial-v1', puzzleDate: '2026-10-08', puzzleNumber: 165 };
@@ -31,6 +31,16 @@ describe('Daily Nine leaderboard', () => {
     const completed = renderToStaticMarkup(<DailyNineLeaderboard puzzle={edition} officialEdition />);
     expect(completed).toContain('Submit score');
     expect(completed).toContain('Only your first attempt counts');
+  });
+  it('keeps a native collapsed active disclosure with a decorative chevron and read-only content', () => {
+    for (const officialEdition of [false, true]) {
+      const html = renderToStaticMarkup(<ActiveDailyNineLeaderboard puzzle={puzzle} officialEdition={officialEdition} />);
+      expect(html).toContain('<details class="game-disclosure active-leaderboard-disclosure">');
+      expect(html).toContain('<summary><span>Leaderboard</span>');
+      expect(html).toContain('class="active-leaderboard-chevron" aria-hidden="true"');
+      expect(html).not.toContain('Submit score');
+      expect(html).toContain('Top 10');
+    }
   });
   it('decodes ties while rejecting invalid leaderboard results', () => {
     expect(() => decodeDailyNineLeaderboard({ totalEntries:2, leaders:[

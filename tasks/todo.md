@@ -1,5 +1,86 @@
 # Initial Baseball — Current Work
 
+## December 20 — Private Custom integration
+
+- [ ] Verify the [bounded web visual foundation](../docs/engineering/web-visual-system.md) on the exact reviewed head, then integrate the Private Custom candidate on verified main. Preserve the protected account workflow and real hosted/device acceptance.
+
+## December 19 — CI execution architecture (#753)
+
+- #812 static postgame box score live, main c243f70919f11509ab0fbf42be8c12440e897337, full main CI 50583374496 SUCCESS. V4 #813 merged 856feb9ca416cafb9400a1c397a67b910ff68010 after P1 overlapping marker fix, final exact-head CI 50584051940 SUCCESS, independent review clean, exact Preview and tree; public production dpl_4nEtpe7pQK88JCanobk51i2mcGnc READY. Full main CI 50584901914 SUCCESS. Owner authorized comprehensive #753 optimization: parallel package/runtime lanes preserving required test aggregate and exact full proof; original exact-run metadata reuse with escalation; trusted exact-main canonical data cache with digest/path safety and fresh fallback; reviewed display-only ownership convention; safe obsolete-PR cancellation and timing summary. Current ci/parallel-verification-lanes candidate requires full exact-head CI, independent review, matching Preview and integrated tree, then full main proof. Demonstrate real focused path, exact metadata reuse, canonical cache hit/fallback and timings on next legitimate eligible change. No executable cache (browser downloads only ~8s of 41s install), no production writes/activation or protection changes. Private Custom next; #781 pending.
+- Deployment quota correction: #814 initial head 62190fb0395f14d51c57f904b5cd994f29173ca9 hit Vercel `api-deployments-free-per-day` (>100/day), with V4 production unchanged. V4 full main CI 50584901914 SUCCESS. Owner directed immediate fix: atomically publish coherent multi-file commits via Git objects and one leased ref update; reserve `wip-*` for no-auto-deploy iteration (root Vercel Git config), never merge WIP directly, preserve ordinary final-head Preview and main/protected QA. Verify actual behavior after quota permits; no assumption that this restores quota, no repeated deployment attempts.
+
+
+## December 19 — unified completed results
+
+- #806 live and main CI 50555937479 SUCCESS; first focused CI 195s vs 466s (-58.1%). Owner approved unified results page: always-visible Summary, compact collapsed Your Nine with average markers and existing individual charts, nested final score distribution, shared leaderboard and collapsed share, remove duplicate statistics and combined AB chart. Preserve active/legacy/practice and submission behavior. Full required CI (new component interaction paths), targeted browser/component tests, review/Preview and live verification. Private Custom next product; #753 follow-ups remain, #781 pending, no activation authorization.
+
+## December 19 — focused CI acceptance (historical)
+
+- #805 integrated and full main baseline 50554127250 SUCCESS, live alias verified; #804 fully live and main CI passed. Owner-approved final compact inline action fix: 375–389px compact widths, fallback below 375px, preserve 16px full placeholder, 44px targets and existing behavior. First focused workflow benchmark, compare real elapsed times and verify actual selected plan and retained checks, independent final-head review/Preview and merge/live. No new UI scope. #753 metadata-only/cache/wider classifications follow; Private Custom next product, no activation authorization.
+
+## December 19 — risk-based CI (#753, historical)
+
+- Owner directed execution now. #804 merged, final review/CI/Preview and tree verified; main CI/production alias pending (see #804). Implement narrowly allowlisted focused premerge verification with trusted base policy, exact full main baseline, full fallback, unchanged required check contexts, actual build/data materialization/browser checks. Full main and protected QA CI. Validate classifier/negative cases, exact-head full workflow review, controlled focused run and measured timing. Keep metadata-only split/cache/wider classification deferred until proven, no permission or branch protection changes. Private Custom next product priority; #781 pending.
+
+## December 19 — final alignment audit (historical)
+
+- #803 merged and live, main CI 50547383746 SUCCESS, matching alias verified; owner supplied actual mobile screenshot. Approved final presentation-only fixes for centered chevron/status/footer labels, shorter status/clue whitespace, Stats padding, visible 16px placeholder, equal buttons/gaps, matching gameplay disclosures. Reuse current browser test paths and preserve all gameplay behavior; exact-head review/CI/Preview and live verification. Next implement #753 per-change risk-based CI and operating standard; Private Custom remains next product stream, #781 pending, no activation authorization.
+
+## December 19 — final gameplay visual polish (historical)
+
+- #802 merged, exact-head CI 50544098469 SUCCESS, independent review/Preview passed, tree equality verified. Production READY with matching aliases; main CI verification pending. Owner approved compact sage expanded in-game leaderboard, scoped to refined gameplay, plus full-bleed sage title band against nav, straight tighter status divider, equal action buttons, no footer center divider; preserve all score/name/eligibility/identity contracts and completed results. Final-head CI/review/Preview and live verification. Private Custom follows; no activation authorization; #781 pending.
+
+## December 19 — Option B final gameplay status and footer (historical)
+
+- #801 fully deployed, main CI 50539712196 SUCCESS; owner confirmed live. Final Option B status row, existing exact-at-bat AVG, colored actions, total points + Leaderboard footer. Keep raw points, comparisons, eligibility and rules intact. Exact-head review/CI/Preview and verify main/live. Manual private Custom then public publishing, leagues, email-only free notifications before leagues (revised direction #478); internal dataset enrichment and separate H2H/native investigation. No activation authorization; #781 pending.
+
+## December 19 — compact actions and banner help (historical)
+
+- #800 production verified, main CI 50533979523 SUCCESS. Owner approved status/action/help rearrangement and six compact color-coded resolved outcome badges. Preserve confirmation, keyboard/tutorial, narrow layout, signed gameplay and scoring. Final-head independent review/CI/Preview and live verification. Private Custom next; no activation authorization. #781 pending.
+
+## December 19 — unified reveal page (historical)
+
+- #799 live, main CI 50511674763 SUCCESS, matching production alias verified. Owner approved matching Option A style on resolved points-v4 screen. Reuse scorecard header; centered outcome/name, full career tile grid, quiet details, peer tiles and next action. Preserve every configured career stat, season tables, practice, legacy, terminal/complete behavior and signed contracts. Exact-head independent review/CI/Preview, main and read-only production verification. #781 pending; no Custom activation.
+
+## December 19 — unified hint tiles / Option A (historical)
+
+- #798 live and main CI 50505611415 SUCCESS. Owner approved Option A compact top scorecard + points, centered initials, unified borderless tiles and placeholders, guess above secondary controls. Verify focused/native browser regression, independent exact-head review/CI/Preview, main and live layout; no scoring, data, flags or Custom activation. #781 pending.
+
+## December 19 — fixed hint card (historical)
+
+- #797 live, main `f698a0362e848a99c3390c32d27df6adf537a664`, CI 50445686574 SUCCESS, matching production alias verified. Owner approved smaller centered initials, four persistent masked/earned hint categories with boxed values, no hint counter. Preserve all other UI and gameplay contracts. Review exact head, CI/Preview, verify main/production and responsive read-only layout. No synthetic production gameplay or Custom activation. #781 pending.
+
+## December 18 — footer and stats polish (historical)
+
+- #796 merged `a831b686778579671227b328014d52f364b45e6a` after exact-head CI, independent review and Preview; verify matching production and restore auto-assignment. Owner approves only removal of ordinary reset, active Leaderboard disclosure styling, and compact earned Stats tiles. Preserve error recovery, full frozen clue text, existing gameplay/identity and #657/#783/#788. Complete focused/browser tests, final-head review, CI/Preview, safe merge and live read-only responsive verification. #781 pending; Private Custom follows, no activation authorization.
+
+## December 18 — unified navigation and inline date (historical)
+
+- Owner approved one green banner with IB, Today's Highlighted Lineups dropdown, Discover More Lineups and My Account; no secondary row. Date alongside title, preserve responsive wrapping, practice and identity. Verify native dropdown, gates, exact CI/Preview/review and live read-only layout. #792 main CI and production READY. #781 pending. Private Custom next after polish; no activation authorization.
+
+## December 18 — Highlighted Lineups polish (historical)
+
+- Owner approved separate, understated Highlighted Lineups row; selected green pill only, complete scrollable labels, fixed main nav. Focused identity/layout tests, independent review, exact CI/Preview, live six-width read-only verification. #791 heading live and main CI passed; #788 integrated and accepted. #781 remains pending. Private Custom next after polish; no production activation authorization.
+
+## December 18 — prior heading polish (historical)
+
+- Title-first official gameplay heading, smaller date, no date dropdown; preserve practice warning, exact identity, dated links and game results. Review, CI/Preview and live layout verification. Separately mock up higher-contrast, full-title featured tiles only after heading integration. #790 merged; verify main CI and deployed tree, #781 docs-only integration remains pending. Private Custom next after polish; no activation authorization.
+
+## December 18 — prior release priorities
+
+- #783 production banner verified; #657 genuine cohorts and public links verified. See [Start Here](../docs/START-HERE.md). Preserve private score identity and no synthetic production attempts.
+- #788: integrate and verify the read-only readiness procedure; 31 consecutive prepared dates through Jan17. Preserve QA-only replenishment and all existing review/release gates. Private Custom follows release acceptance; no production activation authorization.
+
+## Historical tasks and decisions — superseded by December 18 above
+
+The entries below preserve prior work and decisions. Treat old release, review and migration instructions as historical; consult the current checkpoint and linked issues for remaining work.
+
+## December 17 — release priorities (historical)
+
+- Primary #657: stored ranked eligibility cutover is live; first genuine post-cutover edition issued, await its real public release and genuine results/cohort acceptance; second genuine approved edition follows. Preserve production score/history and no synthetic play.
+- Secondary #783: #785 default-OFF navigation merged/verified; #786 private CAS editor and actual-admission preflight candidate under review. Finish exact final-head review/CI/Preview, integration and isolated hosted QA before separate production migration and activation approval. Follow [Start Here](../docs/START-HERE.md) and the [latest #783 issue checkpoint](https://github.com/kastnerjon/initial-baseball/issues/783). Initial extra Appreciated Mets only after genuine public admission; no fallback or automatic promotion. #781 documentation only; no Custom expansion until #657 accepted.
+
+
 ## Issuance-bound ranked eligibility
 
 - Home Run Kings was issued before its December 14 Pacific release. Verify a live ranked completion, exact-edition comparisons, leaderboard and Discover before production activation of the permanent path.
@@ -27,7 +108,7 @@
 - Extend the existing reviewed primary batch to commit an approved future prepared-lineup revision. Keep the roster and its archive copy atomic, with compare-and-set against the reviewed editorial revision and the existing Pacific date fence.
 - Verify the normal missing-date batch still works. Require independent review and isolated QA for stale approval, exact roster, released-date denial, and retry before authorizing the additive production migration. December 12 substitutions were canceled and are outside this work.
 
-## December 8 — prepared Daily integration candidate (ACTIVE)
+## December 8 — prepared Daily integration candidate (historical)
 
 - #764 merged as `d6f0fbc25ec83b0fcd3f6ac63fac73e28734f641`, all eight changed blobs equal reviewed HEAD 130095c; exact-head CI 48217203614, 48217360670, 48217628750 SUCCESS, Codex and CodeRabbit no actionable findings, Preview dpl_A3obgsPZbfsVZdeoH5tfGD4dGGG2 READY. No hosted migration/cutoff; verify main and exact production deployment.
 - This application candidate connects the existing editor and approved batch to revision-bound preparation; exact current and historical gameplay uses read-only prepared content under explicit `ORIGINAL_PRIMARY_RELEASE_MODE=prepared` and existing matching cutoff/reader settings. Discover uses scalar metadata projections; legacy paths remain default. Existing future edits return to draft and require Schedule again; neither a dataset deployment nor a scheduler may publish content. Tests and independent review pending; see #657.
@@ -250,10 +331,10 @@ Remaining tasks only; completed verification and production evidence are recorde
 
 ## 2. Remaining private Custom Lineups release gates
 
-- [ ] Verify signed creator-to-friend gameplay through the *deployed* protected QA origin; GitHub Actions signed Chromium evidence runs against a local Next server, not the live Vercel ingress. Do not treat GET smoke as this acceptance.
-- [ ] Provide testers a current, expiring authenticated isolated-QA Preview share link at the time of physical acceptance; never commit bearer links to Git. Vercel Sandbox Chromium automation remains blocked on Hobby through November 1; use physical QA or a separately reviewed credential-safe runner.
-- [ ] Complete creator and friend gameplay on actual iPhone Safari and Android Chrome using the protected isolated-QA link: player search, hints, navigation, sharing, owner-code separation, scoring, results, refresh and usability. Chromium tests do not count as physical-device acceptance.
-- [ ] After the authenticated creator, guest friend-play and other gates pass, run the controlled production Custom flag rollout. Verify issuance, gameplay/scoring, completion admission, database integrity, runtime errors and a new enabled-feature rollback path. The disabled-feature rollback drill does not prove rollback safety after Custom is enabled. Preserve both flags OFF until the rollout criteria are met.
+- [ ] Verify the integrated Custom source with independent exact-head review, full CI and matching nonproduction Preview after #814 and the bounded #815 foundation. Reconcile isolated QA schema and apply only reviewed, missing migrations in dependency order. Verify grants, historic layouts and creator-exclusion readback.
+- [ ] Run `QA Custom account browser regression` on trusted main after isolated schema reconciliation. The workflow uses the restricted `qa-custom-account` Environment, production-mode Next on loopback, and real isolated Supabase Auth and database. Verify restored creator draft, second-device My Creations and credit controls, anonymous and signed-in friend play, signed hint refresh, immutable results, exact-lineup rankings and creator exclusion.
+- [ ] Verify the configured provider redirects and real email delivery plus creator/friend gameplay, sharing, resume and results through the protected gameplay QA origin on iPhone Safari and Android Chrome. Use an expiring QA access link when needed. Keep provider credentials, browser sessions and access links outside Git.
+- [ ] Rehearse closing issuance with existing play and results available. Keep a reader and validator compatible with already-issued first-season hints. After explicit authorization, verify the controlled production canary, scoring admission, exclusion, operational errors and Daily health.
 
 ## 3. Next product milestone — shared Lineup Play gameplay and completion design
 

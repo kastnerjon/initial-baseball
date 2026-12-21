@@ -1,6 +1,6 @@
 import type { StatsHintConfig } from './stats.js';
 
-export type HintType = 'main_decade' | 'teams' | 'position' | 'stats';
+export type HintType = 'main_decade' | 'teams' | 'position' | 'stats' | 'debut_year';
 
 export type HitResult = 'triple' | 'double' | 'single' | 'walk';
 

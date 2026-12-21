@@ -1,14 +1,17 @@
+import { readCustomLineupHints, usesDefaultCustomLineupHints } from '../../customCreationRules';
 import type { CustomLineupStrikeLimit } from '@initial-baseball/daily';
+import type { HintType } from '@initial-baseball/shared';
 import type { CustomLineupSlots } from './customNineCreatorSelection';
 
 export const CUSTOM_LINEUP_DRAFT_KEY = 'initial-baseball-custom-creator-draft-v1';
-export type CustomLineupDraft = Readonly<{ title: string; slots: CustomLineupSlots; strikeLimit: CustomLineupStrikeLimit }>;
+export type CustomLineupDraft = Readonly<{ title: string; slots: CustomLineupSlots; strikeLimit: CustomLineupStrikeLimit; hintTypes?: readonly HintType[] }>;
 
 /** Browser session-only draft. Never persists hints, owner codes, answers for unselected players, or credentials. */
 export function parseCustomLineupDraft(value: unknown): CustomLineupDraft | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const draft = value as Record<string, unknown>;
-  if (Object.keys(draft).some(key => key !== 'title' && key !== 'slots' && key !== 'strikeLimit')
+  if (Object.keys(draft).some(key => key !== 'title' && key !== 'slots' && key !== 'strikeLimit'
+      && key !== 'hintOrder' && key !== 'hintTypes')
     || !Object.hasOwn(draft, 'title') || !Object.hasOwn(draft, 'slots')
     || typeof draft.title !== 'string'
     || draft.title.length > 100 || !Array.isArray(draft.slots)
@@ -36,5 +39,8 @@ export function parseCustomLineupDraft(value: unknown): CustomLineupDraft | null
       playerId: player.playerId, displayName: player.displayName, label: player.label,
     });
   }
-  return { title: draft.title, slots, strikeLimit };
+  const hints = readCustomLineupHints(draft);
+  if (hints === null) return null;
+  return { title: draft.title, slots, strikeLimit,
+    ...(usesDefaultCustomLineupHints(hints) ? {} : { hintTypes: hints }) };
 }

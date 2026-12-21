@@ -76,6 +76,12 @@ function setup(n: number, strikeLimit: 1 | 2 | 3 = 3) {
 }
 
 describe('private Custom Lineup v2 hint CAS', () => {
+  it('rejects a previously marked creator even after signout, before revealing a hint', async () => {
+    const s=setup(5);
+    s.replace({...s.read()!,creatorSeen:true});
+    expect(await s.service.reveal(ID,cookie,INITIAL)).toEqual({kind:'invalid_credential'});
+    expect(s.repository.advanceHint).not.toHaveBeenCalled();
+  });
   it.each([1, 2, 3] as const)('uses immutable cap %i when loading private saved attempts', async strikeLimit => {
     const s = setup(5, strikeLimit);
     const result = await s.service.reveal(ID, cookie, INITIAL);

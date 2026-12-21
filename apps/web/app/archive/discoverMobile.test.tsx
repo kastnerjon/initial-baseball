@@ -6,6 +6,7 @@ import { DiscoverSearchControls, discoverSearchUrl } from './DiscoverSearchContr
 import { OfficialDiscoverRows, officialDiscoverStatus, type OfficialDiscoverRow } from './OfficialDiscoverRows';
 import { parseDiscoverFilter, discoverPath } from '../officialDiscoverQuery';
 import type { BrowserCompletedGameHistory } from '../browserCompletedGameHistory';
+import { compareDiscoverRows, discoverDifficulty, nextDiscoverSort, type DiscoverSortRow } from './discoverTableModel';
 
 const date = '2026-12-06', id = 'daily-ed-v1-907f33db-c38f-43c3-8e6b-a3aaf19bbd08';
 const row: OfficialDiscoverRow = { date, href: '/daily/editions/' + id + '?date=' + date,
@@ -37,7 +38,8 @@ describe('mobile Discover', () => {
   it('renders short dates, exact links and compact practice labels', () => {
     const html = renderToStaticMarkup(<OfficialDiscoverRows compact rows={[{ ...row, status: 'Practice · no competitive score' }]} />);
     expect(html).toContain('>12/6</time>'); expect(html).toContain('href="' + row.href + '"');
-    expect(html).toContain('>Practice</span>'); expect(html).toContain('Practice · no competitive score');
+    expect(html).toContain('>Practice</a>'); expect(html).toContain('Practice · no competitive score');
+    expect(html).toContain('Avg Score'); expect(html).toContain('Percentile');
   });
   it('uses exact local evidence only, with completion preferred over resume', () => {
     const game = { mode: 'Daily', rulesetVersion: 'points-v4', puzzleId: id, puzzleDate: date, puzzleNumber: 224 };
@@ -49,5 +51,28 @@ describe('mobile Discover', () => {
     expect(officialDiscoverStatus({ ...row, identity: { ...row.identity!, puzzleId: 'sibling' } }, history, new Set([id]))).toBe('Play');
     expect(officialDiscoverStatus({ date, href: '/', title: 'Main lineup', status: 'Play / resume' }, history, new Set([id]))).toBe('Play');
     expect(officialDiscoverStatus({ ...row, status: 'Practice · no competitive score' }, history, new Set([id]))).toBe('Practice');
+  });
+});
+
+const modelRow = (values: Partial<DiscoverSortRow> = {}): DiscoverSortRow => ({
+  date: '2026-12-16', title: 'Daily Nine', plays: 0, average: null, difficulty: null, result: null, percentile: null, ...values,
+});
+describe('Discover table display rules', () => {
+  it('classifies exact boundaries including fractional averages and zero', () => {
+    expect([0, 11.9, 12, 24, 24.9, 25, 36, null].map(discoverDifficulty))
+      .toEqual(['Hard', 'Hard', 'Medium', 'Medium', 'Medium', 'Easy', 'Easy', null]);
+  });
+  it('sorts numerically in either direction and keeps missing results last', () => {
+    for (const column of ['plays', 'average', 'result', 'percentile'] as const) {
+      const entries = [modelRow({ [column]: null }), modelRow({ [column]: 2 }), modelRow({ [column]: 10 }), modelRow({ [column]: 0 })];
+      expect([...entries].sort((a,b) => compareDiscoverRows(a,b,{column,ascending:false})).map(r=>r[column])).toEqual([10,2,0,null]);
+      expect([...entries].sort((a,b) => compareDiscoverRows(a,b,{column,ascending:true})).map(r=>r[column])).toEqual([0,2,10,null]);
+    }
+  });
+  it('orders difficulty by meaning, not alphabetical spelling, and toggles direction', () => {
+    const entries = [modelRow({difficulty:'Hard'}), modelRow({difficulty:'Medium'}), modelRow({difficulty:'Easy'}), modelRow()];
+    expect(entries.sort((a,b)=>compareDiscoverRows(a,b,{column:'difficulty',ascending:true})).map(r=>r.difficulty)).toEqual(['Easy','Medium','Hard',null]);
+    expect(nextDiscoverSort({column:'date',ascending:false},'title')).toEqual({column:'title',ascending:true});
+    expect(nextDiscoverSort({column:'title',ascending:true},'title')).toEqual({column:'title',ascending:false});
   });
 });

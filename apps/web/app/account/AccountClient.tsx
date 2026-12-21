@@ -22,8 +22,7 @@ export default function AccountClient({ status }: { status?: string | undefined 
     </> : <>
       <p>Sign in to save and share a Custom Lineup. You can still play Daily Nine and issued Custom games as a guest.</p>
       <form method="post" action="/api/account/auth/start">
-        <button name="provider" value="google" type="submit">Continue with Google</button>{' '}
-        <button name="provider" value="apple" type="submit">Continue with Apple</button>
+        <button name="provider" value="google" type="submit">Continue with Google</button>
       </form>
       <form method="post" action="/api/account/auth/start">
         <input type="hidden" name="provider" value="email" />

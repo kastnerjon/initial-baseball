@@ -100,8 +100,10 @@ describe('default-OFF exact-ID official Daily practice page', () => {
     const preview = renderToStaticMarkup(await OfficialDailyPracticePage(input()));
     expect(mocked.title).toHaveBeenCalledWith({}, ID, DATE);
     expect(preview).toContain('October Classics');
-    expect(preview).toContain('<time dateTime="2026-11-06">11/6</time>');
-    expect(mocked.selector).toHaveBeenCalledWith(DATE);
+    expect(preview).toContain('<time dateTime="2026-11-06">11/6/2026</time>');
+    expect(mocked.selector).not.toHaveBeenCalled();
+    expect(preview).toContain('<h1>October Classics</h1>');
+    expect(preview).not.toContain('Switch lineups for');
     expect(preview).toContain('Opening your scorecard');
     expect(mocked.createRuntime).not.toHaveBeenCalled();
     vi.stubEnv('VERCEL_ENV', 'production');
@@ -117,6 +119,28 @@ describe('default-OFF exact-ID official Daily practice page', () => {
     vi.stubEnv('OFFICIAL_DAILY_COMPETITIVE_PRODUCTION_PUZZLE_IDS', 'daily-ed-v1-2a65c93c-3f36-4f4b-853f-92e85bb81648');
     expect(renderToStaticMarkup(await OfficialDailyPracticePage(input()))).toContain('shared-daily-game');
     expect(mocked.createRuntime).toHaveBeenCalledTimes(3);
+  });
+  it('provides exact server-rendered operator admission only for released bound-mode themed editions', async () => {
+    enable();
+    vi.stubEnv('VERCEL_ENV', 'production');
+    vi.stubEnv('OFFICIAL_DAILY_ISSUANCE_BOUND_COMPETITION_ENABLED', 'true');
+    vi.stubEnv('OFFICIAL_DAILY_EDITION_COMPETITIVE_HTTP_ENABLED', 'true');
+    vi.stubEnv('OFFICIAL_DAILY_COMPETITIVE_PRODUCTION_ENABLED', 'true');
+    const edition = { puzzleId: ID, puzzleDate: DATE, title: 'October Classics', editionNumber: 2, competitionMode: 'ranked' };
+    mocked.title.mockResolvedValue(edition);
+    const ranked = renderToStaticMarkup(await OfficialDailyPracticePage(input()));
+    expect(ranked).toContain(`data-featured-admission="named" data-featured-puzzle-id="${ID}" data-featured-puzzle-date="${DATE}" data-featured-play-mode="ranked"`);
+    expect(mocked.createRuntime).not.toHaveBeenCalled();
+    vi.stubEnv('OFFICIAL_DAILY_COMPETITIVE_PRODUCTION_ENABLED', 'false');
+    await expect(OfficialDailyPracticePage(input())).rejects.toThrow('NOT_FOUND');
+    mocked.title.mockResolvedValue({ ...edition, competitionMode: 'legacy-practice' });
+    const practice = renderToStaticMarkup(await OfficialDailyPracticePage(input()));
+    expect(practice).toContain('data-featured-play-mode="practice"');
+    mocked.title.mockResolvedValue({ ...edition, editionNumber: 1, competitionMode: 'legacy-practice' });
+    expect(renderToStaticMarkup(await OfficialDailyPracticePage(input()))).not.toContain('data-featured-admission');
+    vi.stubEnv('OFFICIAL_DAILY_ISSUANCE_BOUND_COMPETITION_ENABLED', 'false');
+    mocked.title.mockResolvedValue(edition);
+    expect(renderToStaticMarkup(await OfficialDailyPracticePage(input()))).not.toContain('data-featured-admission');
   });
   it('refuses unpublished links before opening a scorecard or practice runtime', async () => {
     enable();
@@ -191,7 +215,7 @@ describe('default-OFF exact-ID official Daily practice page', () => {
     expect(mocked.createRuntime).toHaveBeenCalledWith(ID);
     expect(mocked.createRuntime.mock.results[0]?.value.getBootstrap).toHaveBeenCalledWith(DATE);
     expect(mocked.dailyGame).toHaveBeenCalledWith(expect.objectContaining({
-      officialEditionPractice: true, archivePath: URL, initialProgressionToken: 'signed-token',
+      officialEditionPractice: true, editionTitle: 'October Classics', archivePath: URL, initialProgressionToken: 'signed-token',
       puzzle: expect.objectContaining({ id: ID }),
     }));
   });
@@ -199,8 +223,10 @@ describe('default-OFF exact-ID official Daily practice page', () => {
     enable();
     vi.mocked(isOfficialDailyEditionChooserVisible).mockReturnValue(true);
     const html = renderToStaticMarkup(await OfficialDailyPracticePage(input()));
-    expect(html).toContain('<h1><time dateTime="2026-11-06">11/6</time></h1>');
-    expect(html).toContain('October Classics · Practice');
+    expect(html).toContain('<h1>October Classics</h1>');
+    expect(html).toContain('<time dateTime="2026-11-06">11/6/2026</time>');
+    expect(html).toContain('Practice — scores are not submitted');
+    expect(html).not.toContain('Switch lineups for');
     expect(html).toContain('data-testid="how-to"');
     expect(html).not.toContain('href="/daily/editions"');
     expect(html).not.toContain('href="/archive"');

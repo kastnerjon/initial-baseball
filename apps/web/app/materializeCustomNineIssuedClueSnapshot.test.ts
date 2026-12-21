@@ -28,6 +28,19 @@ describe('Custom Nine canonical player and clue materialization', () => {
     expect(() => materializeCustomLineupV2IssuedClueSnapshot(['absent-id'], resolve)).toThrow();
   });
 
+  it('freezes the same ordered recipe per batter using canonical first seasons', () => {
+    const ids = IDS.slice(0, 3);
+    const hints = ['debut_year', 'position', 'teams', 'main_decade'] as const;
+    const firstSeason = (id: string) => 1990 + ids.indexOf(id);
+    const snapshot = materializeCustomLineupV2IssuedClueSnapshot(ids, resolve, undefined, hints, firstSeason);
+    expect(snapshot.hintLayout.map(hint => hint.hintType)).toEqual(hints);
+    expect(snapshot.pitches.map(pitch => pitch.hintValues)).toEqual(ids.map((id, index) => [
+      String(1990 + index), resolve(id)?.primaryPosition, resolve(id)?.teamsDisplay, resolve(id)?.mainDecade,
+    ]));
+    expect(() => materializeCustomLineupV2IssuedClueSnapshot(ids, resolve, undefined, hints, () => undefined))
+      .toThrow('Custom Lineup first-season clue is unavailable.');
+  });
+
   it('freezes the exact four existing Daily hint categories and values in selected order', () => {
     const order = [...IDS].reverse();
     const resolvePlayer = vi.fn(resolve);
