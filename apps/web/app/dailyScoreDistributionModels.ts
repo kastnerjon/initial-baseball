@@ -8,7 +8,6 @@ import { createDailyNineScorecardAtBatBeat, createDailyNineScorecardAtBatPercent
 const outcomes = ['K', 'BB', '1B', '2B', '3B', 'HR'] as const;
 const values = outcomes.map(outcome => getDailyOutcomePoints(V4, outcome));
 const abRange = getDailyPointsRange(V4, 1)!;
-const finalRange = getDailyPointsRange(V4, 9)!;
 export const scoreValueLabels = values;
 
 export function validScoreHistogram(bins: number[] | undefined, count: number, length: number): bins is number[] {
@@ -57,13 +56,17 @@ export function createAtBatDistributionModels(points: DailyScorecardPoints, comp
   });
 }
 
-export function createFinalDistributionModel(state: DailyNineCompletedComparisonState) {
+export function createFinalDistributionModel(state: DailyNineCompletedComparisonState, totalAtBats = 9) {
+  const range = Number.isInteger(totalAtBats) && totalAtBats >= 1 && totalAtBats <= 10
+    ? getDailyPointsRange(V4, totalAtBats) : null;
+  const finalRange = range ?? getDailyPointsRange(V4, 9)!;
   const base = {
     own: state.status === 'idle' ? null : state.ownPoints, count: 0,
     min: finalRange.minimumPoints, max: finalRange.maximumPoints, step: finalRange.step,
     bins: [] as { score: number; count: number; percent: number; height: number }[],
     markerIndex: null as number | null,
   };
+  if (range === null) return { ...base, status: 'unavailable' as const };
   if (state.status === 'idle' || state.status === 'loading') return { ...base, status: 'loading' as const };
   if (state.status !== 'success' || state.rulesetVersion !== V4) return { ...base, status: 'unavailable' as const };
   const length = 1 + (finalRange.maximumPoints - finalRange.minimumPoints) / finalRange.step;

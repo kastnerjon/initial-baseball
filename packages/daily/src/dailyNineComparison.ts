@@ -185,7 +185,7 @@ export function deriveDailyNineCompletedComparison<
   return { ...key, ...distribution };
 }
 
-function deriveScoreDistribution(
+export function deriveScoreDistribution(
   rulesetVersion: DailyNineComparisonRulesetVersion,
   totalAtBats: number,
   source: DailyNineCompletedComparisonSource,
@@ -278,7 +278,7 @@ export function getDailyNineInclusiveAtBatPercentile(
   }, userPoints, 1, true);
 }
 
-function comparisonRate(
+export function comparisonRate(
   comparison: Pick<DailyNineCompletedComparison,
     'completedGameCount' | 'scoreHistogram' | 'rulesetVersion'>,
   userPoints: number,

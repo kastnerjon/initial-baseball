@@ -30,6 +30,8 @@ export type DailyNineYourNineProps = {
   currentAtBatNumber?: number | null;
   currentAtBatInitials?: string;
   strikeCount?: number;
+  strikeLimit?: number;
+  heading?: string;
   /** Only the final results surface, not the in-game scorecard. */
   completedRefined?: boolean;
 };
@@ -45,7 +47,7 @@ export function DailyNineYourNine(props: DailyNineYourNineProps): JSX.Element {
   const gameAverage = props.practiceOnly || props.completedComparison === undefined || props.completedComparison.status === 'idle'
     ? null : createDailyNineCompletedComparisonPresentation(props.completedComparison).average;
   return (
-    <section className={active ? "your-nine your-nine-refined" : props.completedRefined ? "your-nine your-nine-completed" : "your-nine"} aria-label="Your Nine at-bat results">
+    <section className={active ? "your-nine your-nine-refined" : props.completedRefined ? "your-nine your-nine-completed" : "your-nine"} aria-label={(props.heading ?? 'Your Nine') + ' at-bat results'}>
       <h2 className="your-nine-header-heading">
       <button
         type="button"
@@ -55,12 +57,12 @@ export function DailyNineYourNine(props: DailyNineYourNineProps): JSX.Element {
         aria-controls={bodyId}
         onClick={() => setExpanded(current => !current)}
       >
-        {active ? <span className="your-nine-at-bat">{`At bat ${current} of ${props.totalAtBats}`}</span> : props.completedRefined ? <span className="your-nine-heading">Your Nine</span> : <>
+        {active ? <span className="your-nine-at-bat">{`At bat ${current} of ${props.totalAtBats}`}</span> : props.completedRefined ? <span className="your-nine-heading">{props.heading ?? 'Your Nine'}</span> : <>
         <span className="your-nine-title-group">
           {props.puzzleNumber === undefined ? null : (
             <span className="your-nine-kicker">{`DAILY #${props.puzzleNumber}`}</span>
           )}
-          <span className="your-nine-heading">Your Nine</span>
+          <span className="your-nine-heading">{props.heading ?? 'Your Nine'}</span>
           <span className="your-nine-progress">
             {`${props.rows.length} of ${props.totalAtBats} completed`}
           </span>
@@ -73,7 +75,7 @@ export function DailyNineYourNine(props: DailyNineYourNineProps): JSX.Element {
       </button>
       </h2>
       {active && props.currentAtBatNumber !== null && !props.practiceOnly && <span className="your-nine-current-average" aria-label={`Current at-bat average: ${currentAverage === null ? 'unavailable' : currentAverage + ' points'}`}>AVG <strong>{currentAverage ?? '—'}</strong></span>}
-      {active && props.currentAtBatNumber !== null && props.strikeCount !== undefined && <CountIndicator label="Strikes" filledCount={props.strikeCount} total={3} />}
+      {active && props.currentAtBatNumber !== null && props.strikeCount !== undefined && <CountIndicator label="Strikes" filledCount={props.strikeCount} total={props.strikeLimit ?? 3} />}
       <div id={bodyId} className="your-nine-body" hidden={!expanded}>
         {active && <div className="your-nine-expanded-summary">
           {props.puzzleNumber !== undefined && <span>{`DAILY #${props.puzzleNumber}`}</span>}
@@ -81,7 +83,7 @@ export function DailyNineYourNine(props: DailyNineYourNineProps): JSX.Element {
           {gameAverage !== null && <span>{`GAME AVG ${gameAverage}`}</span>}
           <strong>{formatDailyScorecardPoints(props.totalPoints)} PTS</strong>
         </div>}
-        <div className="your-nine-controls">
+        {(!props.heading || Object.keys(props.answers).length > 0) && <div className="your-nine-controls">
           <label className="daily-nine-detail-reveal">
             <span>Reveal players</span>
             <input
@@ -91,10 +93,10 @@ export function DailyNineYourNine(props: DailyNineYourNineProps): JSX.Element {
               onChange={() => setRevealPlayers(current => !current)}
             />
           </label>
-        </div>
+        </div>}
         <DailyNineYourNineRows {...props} revealPlayers={revealPlayers} />
         {props.completedRefined && !active && !props.practiceOnly && props.completedComparison !== undefined
-          ? <FinalScoreHistogram comparison={props.completedComparison} /> : null}
+          ? <FinalScoreHistogram comparison={props.completedComparison} totalAtBats={props.totalAtBats} /> : null}
       </div>
     </section>
   );

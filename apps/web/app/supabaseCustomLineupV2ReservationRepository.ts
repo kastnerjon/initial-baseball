@@ -48,6 +48,14 @@ export async function markCustomLineupV2CreatorSeen(
   }
 }
 
+/** Each accepted action and each newly committed local hint count once.
+ * Only the signed-transition service may supply a nonzero hint delta. */
+function revisionAfterAction(priorRevision: number, additionalHints: number): number {
+  if (!Number.isInteger(additionalHints) || additionalHints < 0 || additionalHints > 4
+    || priorRevision > Number.MAX_SAFE_INTEGER - 1 - additionalHints) throw invalid();
+  return priorRevision + 1 + additionalHints;
+}
+
 /** Immutable-N v2 reservation only. No v1 nine-only CAS completion method is exposed. */
 export function createSupabaseCustomLineupV2ReservationRepository(
   client: SupabaseClient, immutableAtBatCount: number, cap: 1 | 2 | 3 = 3,
@@ -73,8 +81,10 @@ export function createSupabaseCustomLineupV2ReservationRepository(
   }
   return {
     getByKey,
-    /** Nonterminal CAS for one hint or wrong guess; preserves immutable terminal facts. */
-    async advanceHint(expected: CustomNineAttemptState, successorToken: string): Promise<
+    /** Nonterminal CAS for one hint or wrong guess; optionally account for
+     * server-verified local checkpoints committed with a wrong guess. */
+    async advanceHint(expected: CustomNineAttemptState, successorToken: string,
+      additionalHints = 0): Promise<
       | { status: 'advanced'; state: CustomNineAttemptState }
       | { status: 'conflict' }
     > {
@@ -84,13 +94,15 @@ export function createSupabaseCustomLineupV2ReservationRepository(
         current_progression_token: expected.currentProgressionToken,
         terminal_at_bats: expected.terminalAtBats, status: expected.status,
         created_at: expected.createdAt, updated_at: expected.updatedAt,
-        completed_at: expected.completedAt,
+        completed_at: expected.completedAt, creator_seen: expected.creatorSeen === true,
       }, { challengeId: expected.challengeId, browserKeyDigest: expected.browserKeyDigest });
-      if (prior.status !== 'active' || prior.revision >= Number.MAX_SAFE_INTEGER) throw invalid();
+      if (prior.creatorSeen === true) return { status: 'conflict' };
+      const nextRevision = revisionAfterAction(prior.revision, additionalHints);
+      if (prior.status !== 'active') throw invalid();
       requireCustomNineProgressionToken(successorToken);
       if (successorToken === prior.currentProgressionToken) throw invalid();
       const result = await query(() => client.from(TABLE).update({
-        revision: prior.revision + 1,
+        revision: nextRevision,
         current_progression_token: successorToken,
         updated_at: new Date().toISOString(),
       }).eq('challenge_id', prior.challengeId)
@@ -98,11 +110,11 @@ export function createSupabaseCustomLineupV2ReservationRepository(
         .eq('attempt_id', prior.attemptId)
         .eq('revision', prior.revision)
         .eq('current_progression_token', prior.currentProgressionToken)
-        .eq('status', 'active').select(COLUMNS).maybeSingle());
+        .eq('status', 'active').eq('creator_seen', false).select(COLUMNS).maybeSingle());
       if (result.error !== null) throw failure();
       if (result.data === null) return { status: 'conflict' };
       const next = decode(result.data, prior);
-      if (next.attemptId !== prior.attemptId || next.revision !== prior.revision + 1
+      if (next.attemptId !== prior.attemptId || next.revision !== nextRevision
         || next.currentProgressionToken !== successorToken || next.status !== 'active'
         || next.completedAt !== null
         || JSON.stringify(next.terminalAtBats) !== JSON.stringify(prior.terminalAtBats)) throw invalid();
@@ -114,6 +126,7 @@ export function createSupabaseCustomLineupV2ReservationRepository(
     async advanceTerminal(
       expected: CustomNineAttemptState, successorToken: string,
       terminalAtBat: import('@initial-baseball/shared').DailyCompletedAtBat,
+      additionalHints = 0,
     ): Promise<
       | { status: 'advanced'; state: CustomNineAttemptState }
       | { status: 'conflict' }
@@ -124,9 +137,11 @@ export function createSupabaseCustomLineupV2ReservationRepository(
         current_progression_token: expected.currentProgressionToken,
         terminal_at_bats: expected.terminalAtBats, status: expected.status,
         created_at: expected.createdAt, updated_at: expected.updatedAt,
-        completed_at: expected.completedAt,
+        completed_at: expected.completedAt, creator_seen: expected.creatorSeen === true,
       }, { challengeId: expected.challengeId, browserKeyDigest: expected.browserKeyDigest });
-      if (prior.status !== 'active' || prior.revision >= Number.MAX_SAFE_INTEGER) throw invalid();
+      if (prior.creatorSeen === true) return { status: 'conflict' };
+      const nextRevision = revisionAfterAction(prior.revision, additionalHints);
+      if (prior.status !== 'active' || additionalHints > terminalAtBat.hintsRevealed) throw invalid();
       requireCustomNineProgressionToken(successorToken);
       if (successorToken === prior.currentProgressionToken) throw invalid();
       const facts = normalizeCustomNineAttemptFacts(
@@ -136,7 +151,7 @@ export function createSupabaseCustomLineupV2ReservationRepository(
       const completed = facts.length === immutableAtBatCount;
       const now = new Date().toISOString();
       const result = await query(() => client.from(TABLE).update({
-        revision: prior.revision + 1,
+        revision: nextRevision,
         current_progression_token: successorToken,
         terminal_at_bats: facts,
         status: completed ? 'completed' : 'active',
@@ -147,11 +162,11 @@ export function createSupabaseCustomLineupV2ReservationRepository(
         .eq('attempt_id', prior.attemptId)
         .eq('revision', prior.revision)
         .eq('current_progression_token', prior.currentProgressionToken)
-        .eq('status', 'active').select(COLUMNS).maybeSingle());
+        .eq('status', 'active').eq('creator_seen', false).select(COLUMNS).maybeSingle());
       if (result.error !== null) throw failure();
       if (result.data === null) return { status: 'conflict' };
       const next = decode(result.data, prior);
-      if (next.attemptId !== prior.attemptId || next.revision !== prior.revision + 1
+      if (next.attemptId !== prior.attemptId || next.revision !== nextRevision
         || next.currentProgressionToken !== successorToken
         || next.status !== (completed ? 'completed' : 'active')
         || (completed ? next.completedAt === null : next.completedAt !== null)

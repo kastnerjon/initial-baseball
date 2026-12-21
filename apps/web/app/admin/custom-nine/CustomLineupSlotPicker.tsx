@@ -169,7 +169,9 @@ export function CustomLineupSlotPicker({ slots, setSlots, editable, searchFirst 
               setSwapFrom(null);
             }
           }}>
-          {Array.from({ length: 10 }, (_, i) => (
+          {searchFirst && (slots.length < 3 || slots.length > 9)
+            ? <option disabled value={slots.length}>{slots.length} (old draft)</option> : null}
+          {Array.from({ length: 10 }, (_, i) => searchFirst && (i < 2 || i > 8) ? null : (
             <option key={i + 1} value={i + 1}
               disabled={searchFirst && slots.slice(i + 1).some(Boolean)}>{i + 1}</option>
           ))}

@@ -37,12 +37,13 @@ const DEFAULT: Dependencies = {
 
 export type CustomLineupV2IncorrectGuessResult =
   | { kind: 'not_found' | 'invalid_credential' | 'invalid_progression' | 'completed' | 'conflict' }
-  | { kind: 'incorrect'; progressionToken: string; revision: number; strikeCount: 1 | 2 }
+  | { kind: 'incorrect'; progressionToken: string; revision: number; strikeCount: 1 | 2;
+      hintBundle?: import('./dailyRuntimeContracts').DailyHintBundle }
   | { kind: 'terminal';
       result: Extract<Awaited<ReturnType<ReturnType<typeof createDailyRuntimeService>['resolveAtBat']>>['result'], { kind: 'correct' | 'strikeout' }>;
       reveal: NonNullable<Awaited<ReturnType<ReturnType<typeof createDailyRuntimeService>['resolveAtBat']>>['reveal']>;
       progressionToken: string; revision: number; completed: boolean;
-      hintBundle: ReturnType<typeof projectCustomNineAttemptHintBundle> | null };
+      hintBundle: import('./dailyRuntimeContracts').DailyHintBundle | null };
 
 function validScope(claims: DailyProgressionClaims, id: string, n: number, cap: 1 | 2 | 3): boolean {
   return claims.version === 1 && claims.rulesetVersion === 'points-v4'
@@ -66,7 +67,7 @@ export function createServerCustomLineupV2IncorrectGuessService({
   environment = process.env, dependencies = DEFAULT,
 }: { environment?: Record<string, string | undefined>; dependencies?: Dependencies } = {}) {
   return {
-    async attempt(puzzleId: unknown, cookieHeader: string | null, request: unknown)
+    async attempt(puzzleId: unknown, cookieHeader: string | null, request: unknown, localHints = false)
       : Promise<CustomLineupV2IncorrectGuessResult> {
       if (typeof puzzleId !== 'string') return { kind: 'not_found' };
       try { validateCustomLineupPuzzleId(puzzleId); }
@@ -109,10 +110,26 @@ export function createServerCustomLineupV2IncorrectGuessService({
       const state = await repository.getByKey({
         challengeId: puzzleId, browserKeyDigest: browser.browserKeyDigest,
       });
-      if (state === null) return { kind: 'invalid_credential' };
+      if (state === null || state.creatorSeen === true) return { kind: 'invalid_credential' };
       if (state.status === 'completed') return { kind: 'completed' };
-      if (state.currentProgressionToken !== token) return { kind: 'conflict' };
-      if (!validCustomLineupV2SavedHistory(state, before, challenge)) return { kind: 'invalid_progression' };
+      // A Daily current-batter checkpoint may advance only hint depth. Compare
+      // it to the actual durable anchor, not merely to a valid signed puzzle.
+      // All newly revealed hints and the guess must win one original-state CAS.
+      let durableClaims: DailyProgressionClaims;
+      try { durableClaims = tokens.verify(state.currentProgressionToken); }
+      catch (error) {
+        if (error instanceof DailyProgressionTokenError) return { kind: 'invalid_progression' };
+        throw error;
+      }
+      if (!validScope(durableClaims, puzzleId, n, challenge.strikeLimit)
+        || !validCustomLineupV2SavedHistory(state, durableClaims, challenge)) {
+        return { kind: 'invalid_progression' };
+      }
+      const additionalHints = before.revealCount - durableClaims.revealCount;
+      if (additionalHints < 0
+        || tokens.sign({ ...durableClaims, revealCount: before.revealCount }) !== token) {
+        return { kind: 'conflict' };
+      }
 
       const puzzle = materializeCustomNineSessionPuzzle(challenge, dependencies.resolvePlayer);
       const runtime = createDailyRuntimeService({
@@ -143,15 +160,16 @@ export function createServerCustomLineupV2IncorrectGuessService({
       try { after = tokens.verify(resolved.progressionToken); }
       catch { throw new Error('Invalid Custom v2 signed successor.'); }
       if (resolved.result.kind === 'incorrect') {
-        if (giveUp || resolved.reveal !== null
+        if (resolved.hintBundle === null || giveUp || resolved.reveal !== null
           || !exactIncorrectStep(before, after)
           || resolved.result.strikeCount !== after.strikeCount) {
           throw new Error('Invalid Custom v2 signed incorrect successor.');
         }
-        const committed = await repository.advanceHint(state, resolved.progressionToken);
+        const committed = await repository.advanceHint(state, resolved.progressionToken, additionalHints);
         if (committed.status === 'conflict') return { kind: 'conflict' };
         return {
-          kind: 'incorrect', progressionToken: committed.state.currentProgressionToken,
+          kind: 'incorrect', ...(localHints ? { hintBundle: resolved.hintBundle } : {}),
+          progressionToken: committed.state.currentProgressionToken,
           revision: committed.state.revision, strikeCount: after.strikeCount as 1 | 2,
         };
       }
@@ -184,14 +202,14 @@ export function createServerCustomLineupV2IncorrectGuessService({
       if (!normalizeDailyTerminalAtBat(fact, {
         pitchNumber: before.pitchNumber, initials: frozenPitch.initials,
       }, challenge.strikeLimit).ok) throw new Error('Invalid Custom v2 terminal fact.');
-      const committed = await repository.advanceTerminal(state, resolved.progressionToken, fact);
+      const committed = await repository.advanceTerminal(state, resolved.progressionToken, fact, additionalHints);
       if (committed.status === 'conflict') return { kind: 'conflict' };
       return {
         kind: 'terminal', result, reveal: resolved.reveal,
         progressionToken: committed.state.currentProgressionToken,
         revision: committed.state.revision, completed: final,
-        hintBundle: resolved.hintBundle === null
-          ? null : projectCustomNineAttemptHintBundle(resolved.hintBundle),
+        hintBundle: resolved.hintBundle === null || localHints
+          ? resolved.hintBundle : projectCustomNineAttemptHintBundle(resolved.hintBundle),
       };
     },
   };

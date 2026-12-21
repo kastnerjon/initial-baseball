@@ -1,4 +1,4 @@
--- Rollback-only hosted verification AFTER the Custom v2 issued-table migration.
+-- Rollback-only hosted verification after the Custom v2 issued-table and first-season validator migrations.
 -- Synthetic challenge rows must never persist; review this before execution.
 begin;
 
@@ -15,6 +15,7 @@ declare
   v_invalid_ids jsonb;
   v_v2_ids jsonb;
   v_v2_snapshot jsonb;
+  v_custom_recipe jsonb;
 begin
   select count(*) into v_current_count
   from public.custom_nine_issued_challenges;
@@ -120,8 +121,23 @@ begin
       raise exception 'Unsupported Custom fallback accepted';
     end if;
   end loop;
+  v_custom_recipe := jsonb_set(v_v2_snapshot, '{hintLayout,0}',
+    '{"slot":1,"hintType":"debut_year","displayLabel":"First MLB season"}'::jsonb);
+  for v_n in 0..9 loop
+    v_custom_recipe := jsonb_set(v_custom_recipe, array['pitches', v_n::text, 'hintValues','0'], '"1999"'::jsonb);
+  end loop;
+  if not public.custom_lineup_v2_issued_shape_valid(v_v2_ids, v_custom_recipe)
+    or public.custom_lineup_v2_issued_shape_valid(v_v2_ids,
+      jsonb_set(v_custom_recipe, '{pitches,0,hintValues,0}', '"1990s"'::jsonb))
+    or public.custom_lineup_v2_issued_shape_valid(v_v2_ids,
+      jsonb_set(v_custom_recipe, '{hintLayout,1,hintType}', '"debut_year"'::jsonb)) then
+    raise exception 'Unexpected first-season Custom clue validation';
+  end if;
+  insert into public.custom_nine_issued_challenges(
+    puzzle_id, schema_version, ruleset_version, canonical_player_ids, clue_snapshot, issued_at
+  ) values('custom-lineup-v2-' || gen_random_uuid()::text, 2, 'points-v4', v_v2_ids, v_custom_recipe, now());
   if (select count(*) from public.custom_nine_issued_challenges)
-    <> v_current_count + 11 then
+    <> v_current_count + 12 then
     raise exception 'Unexpected Custom fixture row count';
   end if;
   if has_table_privilege('anon','public.custom_nine_issued_challenges','select')

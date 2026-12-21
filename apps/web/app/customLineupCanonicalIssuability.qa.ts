@@ -15,6 +15,7 @@ describe('post-generation canonical Custom Lineup issuance invariant', () => {
     expect(uniqueIds.size).toBe(candidates.length);
 
     let issued = 0;
+    const firstSeasonRecipe = ['debut_year', 'teams', 'position', 'stats'] as const;
     const failures: string[] = [];
     for (const candidate of candidates) {
       try {
@@ -23,6 +24,14 @@ describe('post-generation canonical Custom Lineup issuance invariant', () => {
           || snapshot.pitches[0]?.canonicalPlayerId !== candidate.id
           || snapshot.pitches[0]?.hintValues.length !== 4) {
           throw new Error('Immutable snapshot does not match the submitted canonical identity');
+        }
+        const firstSeasonSnapshot = materializeCustomLineupV2IssuedClueSnapshot(
+          [candidate.id], undefined, undefined, firstSeasonRecipe,
+        );
+        if (firstSeasonSnapshot.hintLayout[0]?.hintType !== 'debut_year'
+          || typeof candidate.firstYear !== 'number'
+          || firstSeasonSnapshot.pitches[0]?.hintValues[0] !== String(candidate.firstYear)) {
+          throw new Error('First-season clue does not match the canonical search record');
         }
         issued++;
       } catch (error) {

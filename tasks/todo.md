@@ -331,10 +331,10 @@ Remaining tasks only; completed verification and production evidence are recorde
 
 ## 2. Remaining private Custom Lineups release gates
 
-- [ ] Verify signed creator-to-friend gameplay through the *deployed* protected QA origin; GitHub Actions signed Chromium evidence runs against a local Next server, not the live Vercel ingress. Do not treat GET smoke as this acceptance.
-- [ ] Provide testers a current, expiring authenticated isolated-QA Preview share link at the time of physical acceptance; never commit bearer links to Git. Vercel Sandbox Chromium automation remains blocked on Hobby through November 1; use physical QA or a separately reviewed credential-safe runner.
-- [ ] Complete creator and friend gameplay on actual iPhone Safari and Android Chrome using the protected isolated-QA link: player search, hints, navigation, sharing, owner-code separation, scoring, results, refresh and usability. Chromium tests do not count as physical-device acceptance.
-- [ ] After the authenticated creator, guest friend-play and other gates pass, run the controlled production Custom flag rollout. Verify issuance, gameplay/scoring, completion admission, database integrity, runtime errors and a new enabled-feature rollback path. The disabled-feature rollback drill does not prove rollback safety after Custom is enabled. Preserve both flags OFF until the rollout criteria are met.
+- [ ] Verify the integrated Custom source with independent exact-head review, full CI and matching nonproduction Preview after #814 and the bounded #815 foundation. Reconcile isolated QA schema and apply only reviewed, missing migrations in dependency order. Verify grants, historic layouts and creator-exclusion readback.
+- [ ] Run `QA Custom account browser regression` on trusted main after isolated schema reconciliation. The workflow uses the restricted `qa-custom-account` Environment, production-mode Next on loopback, and real isolated Supabase Auth and database. Verify restored creator draft, second-device My Creations and credit controls, anonymous and signed-in friend play, signed hint refresh, immutable results, exact-lineup rankings and creator exclusion.
+- [ ] Verify the configured provider redirects and real email delivery plus creator/friend gameplay, sharing, resume and results through the protected gameplay QA origin on iPhone Safari and Android Chrome. Use an expiring QA access link when needed. Keep provider credentials, browser sessions and access links outside Git.
+- [ ] Rehearse closing issuance with existing play and results available. Keep a reader and validator compatible with already-issued first-season hints. After explicit authorization, verify the controlled production canary, scoring admission, exclusion, operational errors and Daily health.
 
 ## 3. Next product milestone — shared Lineup Play gameplay and completion design
 

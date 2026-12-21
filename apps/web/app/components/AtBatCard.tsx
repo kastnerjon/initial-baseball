@@ -30,6 +30,7 @@ type AtBatCardProps = {
   requestError: string | null;
   comparison: DailyNineAtBatComparisonState;
   practiceOnly?: boolean;
+  hintLayout?: readonly { hintType: string; displayLabel: string }[];
   terminalAwardedPoints: number | null;
   nextActionLabel?: string;
   onQueryChange: (query: string) => void;
@@ -49,6 +50,7 @@ export function AtBatCard({
   requestError,
   comparison,
   practiceOnly = false,
+  hintLayout = DEFAULT_ALPHA_SETTINGS.hintConfig,
   terminalAwardedPoints,
   nextActionLabel = 'Next At Bat',
   onQueryChange,
@@ -72,6 +74,7 @@ export function AtBatCard({
       setResults([]);
       return;
     }
+    setResults([]);
     const controller = new AbortController();
     const timer = globalThis.setTimeout(() => {
       void fetch(`/api/players/search?q=${encodeURIComponent(query)}`, { signal: controller.signal })
@@ -79,9 +82,9 @@ export function AtBatCard({
           if (!response.ok) throw new Error(`Search failed with ${response.status}.`);
           return response.json() as Promise<{ results?: PlayerSearchResult[] }>;
         })
-        .then((payload) => setResults(Array.isArray(payload.results) ? payload.results.slice(0, 5) : []))
+        .then((payload) => !controller.signal.aborted && setResults(Array.isArray(payload.results) ? payload.results.slice(0, 5) : []))
         .catch((error: unknown) => {
-          if (!(error instanceof DOMException && error.name === 'AbortError')) setResults([]);
+          if (!controller.signal.aborted && !(error instanceof DOMException && error.name === 'AbortError')) setResults([]);
         });
     }, 120);
     return () => {
@@ -181,7 +184,7 @@ export function AtBatCard({
       </div>}
       {refined ? <div className="refined-clue">
         {initials}
-        <FixedDailyHintCard revealedHints={state.revealedHints.slice(0, state.revealCount)} />
+        <FixedDailyHintCard layout={hintLayout} revealedHints={state.revealedHints.slice(0, state.revealCount)} />
       </div> : <>
         {initials}
         <section className="hint-block" aria-label="Revealed hints">
@@ -230,10 +233,10 @@ function formatRevealOutcome(outcome: string): string {
 
 /** Fixed public categories, not a preview of the unrevealed clue payload.
  * The existing signed reveal action is the sole way values enter this view. */
-function FixedDailyHintCard({ revealedHints }: { revealedHints: DailyAtBatUiState['revealedHints'] }): JSX.Element {
+function FixedDailyHintCard({ layout, revealedHints }: { layout: NonNullable<AtBatCardProps['hintLayout']>; revealedHints: DailyAtBatUiState['revealedHints'] }): JSX.Element {
   return <section className="hint-block hint-block-daily-nine" aria-label="Hints">
     <div className="hint-list">
-      {DEFAULT_ALPHA_SETTINGS.hintConfig.map(({ hintType, displayLabel }) => {
+      {layout.map(({ hintType, displayLabel }) => {
         const hint = revealedHints.find(item => item.hintType === hintType);
         const stats = hintType === 'stats';
         return <div key={hintType} className={`hint-slot hint-slot-${hintType}${hint ? ' revealed-hint' : ' masked-hint'}`}>

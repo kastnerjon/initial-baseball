@@ -1,4 +1,7 @@
 import 'server-only';
+import { signHintCheckpoints } from './dailyRuntimeService';
+import { getCanonicalDailyPlayer } from './canonicalDailyPlayerLookup';
+import type { DailyScorecardAnswers } from './dailyScorecard';
 import { cloneCustomLineupIssuedChallenge, validateCustomLineupPuzzleId,
   type CustomLineupIssuedChallenge } from '@initial-baseball/daily';
 import type { DailyCompletedAtBat } from '@initial-baseball/shared';
@@ -25,6 +28,7 @@ type Dependencies = {
   repository: (env: Record<string, string | undefined>, n: number, cap: 1 | 2 | 3) => Ledger;
   readChallenge: (id: string, env: Record<string, string | undefined>) => Promise<CustomLineupIssuedChallenge | null>;
   getSecret: (env: Record<string, string | undefined>) => string;
+  resolveName: (id: string) => string | null;
 };
 const DEFAULT: Dependencies = {
   opening: (id, env) => createServerCustomLineupV2BootstrapService({ environment: env }).bootstrap(id),
@@ -32,6 +36,10 @@ const DEFAULT: Dependencies = {
   readChallenge: (id, env) =>
     createSupabaseCustomLineupV2IssuedReader(createServerSupabaseClient(env)).getById(id),
   getSecret: getDailyProgressionSecret,
+  resolveName: id => {
+    const player = getCanonicalDailyPlayer(id);
+    return player ? player.displayName || player.fullName : null;
+  },
 };
 export type CustomLineupV2AttemptProgress = Readonly<{
   strikeCount: DailyProgressionClaims['strikeCount'];
@@ -40,10 +48,11 @@ export type CustomLineupV2AttemptProgress = Readonly<{
 type Result =
   | { kind: 'not_found' | 'invalid_credential' }
   | { kind: 'completed'; atBats: Opening['atBats']; strikeLimit: Opening['strikeLimit'];
-      completedAtBats: readonly DailyCompletedAtBat[]; revision: number; completedAt: string }
+      completedAtBats: readonly DailyCompletedAtBat[]; revision: number; completedAt: string;
+      resolvedAnswers?: DailyScorecardAnswers }
   | { kind: 'preview'; bootstrap: Opening }
   | { kind: 'ready'; bootstrap: Opening; setCookie: string | null;
-      attemptProgress: CustomLineupV2AttemptProgress };
+      attemptProgress: CustomLineupV2AttemptProgress; resolvedAnswers?: DailyScorecardAnswers };
 
 /**
  * Private first-attempt reservation and durable, read-only continuation.
@@ -55,7 +64,7 @@ export function createServerCustomLineupV2AttemptBootstrap({
 }: { environment?: Record<string, string | undefined>; dependencies?: Dependencies } = {}) {
   return {
     async bootstrap(puzzleId: unknown, cookieHeader: string | null, requestUrl: string,
-      verifiedOwner = false): Promise<Result> {
+      verifiedOwner = false, localHints = false): Promise<Result> {
       if (typeof puzzleId !== 'string') return { kind: 'not_found' };
       try { validateCustomLineupPuzzleId(puzzleId); } catch { return { kind: 'not_found' }; }
       const secret = dependencies.getSecret(environment);
@@ -116,13 +125,13 @@ export function createServerCustomLineupV2AttemptBootstrap({
         && saved.terminalAtBats.length === 0
         && saved.currentProgressionToken === opening.progressionToken) {
         return {
-          kind: 'ready', bootstrap: redacted, setCookie: issued?.setCookie ?? null,
+          kind: 'ready', bootstrap: localHints ? opening : redacted, setCookie: issued?.setCookie ?? null,
           attemptProgress: { strikeCount: 0, completedAtBats: [] },
         };
       }
 
       // Read the frozen challenge only for saved progress. Neither the issued
-      // answers nor unused hints may cross the private bootstrap boundary.
+      // answers nor future batters’ hints may cross the private bootstrap boundary.
       const row = await dependencies.readChallenge(puzzleId, environment);
       if (row === null) throw new Error('Custom v2 saved challenge unavailable.');
       const challenge = cloneCustomLineupIssuedChallenge(row);
@@ -136,11 +145,20 @@ export function createServerCustomLineupV2AttemptBootstrap({
       }
 
       const completedAtBats = saved.terminalAtBats.map(fact => ({ ...fact }));
+      // Only committed terminal rows authorize display names. This uses the
+      // already-warmed canonical index, not another database read or reveal shard.
+      const resolvedAnswers: DailyScorecardAnswers = {};
+      if (localHints) for (const fact of completedAtBats) {
+        const id = challenge.canonicalPlayerIds[fact.pitchNumber - 1];
+        const name = id ? dependencies.resolveName(id) : null;
+        if (name && name.trim() && name.length <= 200) resolvedAnswers[fact.pitchNumber] = name;
+      }
+      const answerProjection = localHints ? { resolvedAnswers } : {};
       if (saved.status === 'completed') {
         if (saved.completedAt === null) throw new Error('Custom v2 completion timestamp missing.');
         return {
           kind: 'completed', atBats: redacted.atBats, strikeLimit: redacted.strikeLimit,
-          completedAtBats, revision: saved.revision, completedAt: saved.completedAt,
+          completedAtBats, revision: saved.revision, completedAt: saved.completedAt, ...answerProjection,
         };
       }
 
@@ -148,7 +166,7 @@ export function createServerCustomLineupV2AttemptBootstrap({
       if (!active) throw new Error('Custom v2 active batter unavailable.');
       const revealedHints: Opening['hintBundle']['hints'] =
         challenge.clueSnapshot.hintLayout.flatMap((slot, index) => {
-          if (slot.slot > claims.revealCount) return [];
+          if (!localHints && slot.slot > claims.revealCount) return [];
           const value = active.hintValues[index];
           if (value === undefined) throw new Error('Custom v2 frozen hint unavailable.');
           return [{
@@ -162,10 +180,11 @@ export function createServerCustomLineupV2AttemptBootstrap({
           ...redacted, progressionToken: saved.currentProgressionToken,
           hintBundle: {
             pitchNumber: claims.pitchNumber, revealedCount: claims.revealCount,
-            hints: revealedHints, checkpoints: [],
+            hints: revealedHints,
+            checkpoints: localHints ? signHintCheckpoints(revealedHints, claims, tokens) : [],
           },
         },
-        attemptProgress: { strikeCount: claims.strikeCount, completedAtBats },
+        attemptProgress: { strikeCount: claims.strikeCount, completedAtBats }, ...answerProjection,
       };
     },
   };
