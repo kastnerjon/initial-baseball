@@ -205,6 +205,8 @@ async function run() {
       const nameField = page.getByLabel('Lineup name');
       assert.ok((await nameField.boundingBox()).y < (await search.boundingBox()).y,
         'Lineup name must appear before player search');
+      assert.equal(await page.locator('.custom-lineup-slots [data-inline-search] input[type="search"]').count(), 1);
+      assert.equal(await page.getByRole('link', { name: 'Back to Daily Nine' }).count(), 0);
       if (n === 3) {
         const firstHint = page.getByLabel('Hint 1', { exact: true });
         assert.equal(await firstHint.locator('option:checked').textContent(), 'Decade');
@@ -225,7 +227,8 @@ async function run() {
         await choose(page, candidates[i]);
         if (i < n - 1) {
           assert.equal(await search.inputValue(), '');
-          assert.equal(await search.evaluate(input => input === document.activeElement), true);
+          await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Find a player');
+          assert.equal(await page.locator('.custom-lineup-slots > li[data-inline-search]').getAttribute('data-lineup-slot'), String(i + 1));
         }
         if (i === 0 && n > 1) {
           await search.fill(candidates[0].displayName);
@@ -238,6 +241,9 @@ async function run() {
       if (n === 3) {
         await page.setViewportSize({ width: 390, height: 844 });
         const roster = page.locator('.custom-lineup-slots');
+        const career = roster.locator('.custom-lineup-career-years').first();
+        assert.equal(await career.evaluate(el => getComputedStyle(el).display), 'inline');
+        assert.ok((await career.innerText()).includes('–'));
         await roster.evaluate(list => list.scrollIntoView({ block: 'center' }));
         const secondHandle = page.getByRole('button', { name: /Reorder .*slot 2/ });
         const from = await secondHandle.boundingBox();
@@ -262,16 +268,25 @@ async function run() {
         await page.getByLabel('Actions for slot 2: ' + candidates[1].displayName).click();
         const tray = await roster.locator('.custom-lineup-action-tray:visible').boundingBox();
         const list = await roster.boundingBox();
-        assert.ok(tray && list && tray.width >= list.width - 2, 'Actions must span the roster row');
+        assert.ok(tray && list && tray.width >= list.width - 12, 'Actions must span the compact roster row interior');
         await page.getByRole('button', { name: 'Replace', exact: true }).click();
         const cancelReplacement = page.getByRole('button', { name: 'Cancel replacement' });
         await cancelReplacement.waitFor();
+        assert.equal(await page.locator('.custom-lineup-slots > li[data-lineup-slot="1"] input[type="search"]').count(), 1);
         for (const width of widths) {
           await page.setViewportSize({ width, height: 844 });
           const target = await cancelReplacement.boundingBox();
           assert.ok(target && target.width >= 44 && target.height >= 44,
             'Replacement cancel target must be at least 44px at width=' + width);
         }
+        await cancelReplacement.click();
+        assert.equal(await search.count(), 0, 'Cancel replacement must restore a complete lineup');
+        const originalSlot = page.getByRole('button', { name: 'Change player in slot 2' });
+        assert.ok((await originalSlot.innerText()).includes(candidates[1].displayName));
+        await originalSlot.click();
+        await search.press('Escape');
+        assert.equal(await search.count(), 0, 'Escape must restore the original player');
+        await originalSlot.click();
         await choose(page, candidates[9]);
         await page.getByLabel('Actions for slot 2: ' + candidates[9].displayName).click();
         await page.getByRole('button', { name: 'Replace', exact: true }).click();
@@ -287,6 +302,7 @@ async function run() {
           .includes(candidates[n - 1].displayName));
       }
       assert.equal(await page.getByRole('button', { name: 'Save & share' }).isEnabled(), true);
+      assert.equal(await search.count(), 0, 'A complete lineup must not leave a standalone search');
       for (const width of widths) {
         await page.setViewportSize({ width, height: 844 });
         const size = await page.evaluate(() => ({
@@ -300,6 +316,9 @@ async function run() {
         const hintLabels = [1, 2, 3, 4].map(i => page.getByLabel('Hint ' + i, { exact: true }));
         for (const width of [320, 1280]) {
           await page.setViewportSize({ width, height: 844 });
+          const positions = await Promise.all(hintLabels.map(hint => hint.boundingBox()));
+          assert.ok(positions.every(p => p && p.height >= 44));
+          assert.equal(positions[0].y === positions[2].y, width === 1280, 'Hint row must adapt to available width');
           await hintLabels[1].focus();
           await page.keyboard.press('Shift+Tab');
           for (const hint of hintLabels) {

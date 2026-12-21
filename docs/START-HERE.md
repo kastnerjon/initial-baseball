@@ -1,5 +1,9 @@
 # Initial Baseball — Start Here
 
+## December 20 ET — Private Custom builder verification
+
+- #820 owner-approved compact builder: inline slot search, inline career years, sage player-count and responsive numbered hint selectors; no change to issuance or gameplay. Existing main `71f28e0e0a201af8a149fbe649adb62e4485475f` and protected QA `4def21eb27437a2d4eb8d8fb709e205d5613a41b` verified. Initial candidate passed full CI, independent reviews and matching Preview, but the updated creator browser script was not invoked by CI. Require the existing credential-isolated Chromium creator regression as a named runtime step and include it in exact-run/full-main proof. Final-head review, full CI and Preview are mandatory before merge. Reuse isolated migration and hosted evidence; after integrated protected QA, finish device, Google/email, guest score and rollback acceptance. No production activation or database changes authorized.
+
 ## December 20 ET — web visual foundation and Custom handoff
 
 - #814 merged at `6ce89e8db8a0ea5333d14c3f0c318e29e34775fa` after successful exact-head CI, review and Preview. Track main CI and production readback in #814.

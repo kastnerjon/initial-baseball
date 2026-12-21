@@ -374,6 +374,10 @@ jobs:
         env:
           IB_DEFAULT_OFF_SMOKE_PLAYWRIGHT_MODULE: /tmp/ib-default-off-smoke/node_modules/playwright/index.mjs
         run: node scripts/qa-my-creations-pagination-browser.mjs
+      - name: Verify public Custom creator interaction in native Chromium
+        env:
+          CUSTOM_CREATOR_BROWSER_QA_PLAYWRIGHT_MODULE: /tmp/ib-default-off-smoke/node_modules/playwright/index.mjs
+        run: node apps/web/scripts/qa-custom-creator-browser.mjs
 
   # Keep the existing required check name. Never let a skipped, cancelled,
   # missing or failed lane count as successful verification.
