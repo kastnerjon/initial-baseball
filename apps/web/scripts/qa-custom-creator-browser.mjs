@@ -207,6 +207,14 @@ async function run() {
         'Lineup name must appear before player search');
       assert.equal(await page.locator('.custom-lineup-slots [data-inline-search] input[type="search"]').count(), 1);
       assert.equal(await page.getByRole('link', { name: 'Back to Daily Nine' }).count(), 0);
+      assert.equal(await page.getByRole('heading', { name: 'Batting order' }).count(), 0);
+      assert.equal(await page.getByText('0 of ' + n, { exact: true }).count(), 0);
+      const length = await page.getByLabel('Number of players').boundingBox();
+      const name = await nameField.boundingBox();
+      assert.ok(length && name && length.width >= 44 && length.width <= 80 && length.height >= 44);
+      assert.equal(length.height, name.height);
+      const legend = await page.locator('.custom-lineup-hint-choices legend').boundingBox();
+      assert.ok(legend && legend.width <= 1 && legend.height <= 1, 'Legend should be visually hidden but accessible');
       if (n === 3) {
         const firstHint = page.getByLabel('Hint 1', { exact: true });
         assert.equal(await firstHint.locator('option:checked').textContent(), 'Decade');
@@ -220,7 +228,7 @@ async function run() {
         await matches.waitFor();
         assert.equal(await matches.getByRole('listitem').count(), 10);
         assert.equal(await matches.evaluate(list => list.scrollHeight > list.clientHeight), true);
-        assert.ok((await page.getByRole('heading', { name: 'Batting order' }).boundingBox()).y < 844,
+        assert.ok((await page.getByRole('list', { name: 'Batting order' }).boundingBox()).y < 844,
           'A long result list pushed the batting order below the mobile viewport');
       }
       for (let i = 0; i < n; i++) {
@@ -245,7 +253,8 @@ async function run() {
         assert.equal(await career.evaluate(el => getComputedStyle(el).display), 'inline');
         assert.ok((await career.innerText()).includes('–'));
         await roster.evaluate(list => list.scrollIntoView({ block: 'center' }));
-        const secondHandle = page.getByRole('button', { name: /Reorder .*slot 2/ });
+        assert.equal(await roster.locator('.custom-lineup-drag-handle').count(), 0);
+        const secondHandle = page.getByLabel('Actions for slot 2: ' + candidates[1].displayName);
         const from = await secondHandle.boundingBox();
         const to = await roster.locator(':scope > li').first().boundingBox();
         assert.ok(from && to && from.width >= 44 && from.height >= 44);
@@ -260,10 +269,11 @@ async function run() {
         } finally {
           await touch.detach();
         }
-        const moved = page.getByRole('button', { name: 'Reorder ' + candidates[1].displayName + ', slot 1. Use up or down arrow.' });
+        const moved = page.getByLabel('Actions for slot 1: ' + candidates[1].displayName);
         await moved.waitFor();
+        assert.equal(await roster.locator('details[open]').count(), 0, 'Dragging must not open an action tray');
         await moved.press('ArrowDown');
-        await page.getByRole('button', { name: 'Reorder ' + candidates[1].displayName + ', slot 2. Use up or down arrow.' }).waitFor();
+        await page.getByLabel('Actions for slot 2: ' + candidates[1].displayName).waitFor();
 
         await page.getByLabel('Actions for slot 2: ' + candidates[1].displayName).click();
         const tray = await roster.locator('.custom-lineup-action-tray:visible').boundingBox();
