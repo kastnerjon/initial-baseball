@@ -210,9 +210,33 @@ async function run() {
           hints.boundingBox(), nameField.boundingBox(), save.boundingBox(),
         ]);
         assert.ok(count && playerSearch && hintGrid && name && saveButton);
+        const masthead = await page.locator('.custom-lineup-masthead').evaluate(el => {
+          const style = getComputedStyle(el);
+          const heading = el.querySelector('h1');
+          return { text: heading.textContent, align: style.textAlign, background: style.backgroundColor,
+            sage: getComputedStyle(document.documentElement).getPropertyValue('--surface-sage').trim(),
+            shadow: style.boxShadow, radius: style.borderRadius };
+        });
+        assert.equal(masthead.text, 'Create a Lineup');
+        assert.equal(masthead.align, 'center');
+        assert.equal(masthead.radius, '0px');
+        assert.notEqual(masthead.shadow, 'none');
+        assert.equal(await page.locator('.custom-lineup-step-heading > span').count(), 0);
         assert.ok(count.y < playerSearch.y && playerSearch.y < hintGrid.y);
-        assert.ok(hintGrid.y + hintGrid.height <= name.y && name.y + name.height <= saveButton.y,
-          'Name must follow hints and precede Save & share');
+        const [picker, nameGroup, action] = await Promise.all([
+          page.locator('.custom-lineup-slot-picker').boundingBox(),
+          page.locator('.custom-lineup-name').boundingBox(),
+          page.locator('.custom-nine-create-action > p').first().boundingBox(),
+        ]);
+        assert.ok(picker && nameGroup && action);
+        assert.ok(hintGrid.y - (picker.y + picker.height) >= 39,
+          'Player selection and hints need clear section separation');
+        assert.ok(nameGroup.y - (hintGrid.y + hintGrid.height) >= 39,
+          'Hints and naming need clear section separation');
+        assert.ok(saveButton.y - (name.y + name.height) >= 39,
+          'Naming and Save & share need clear separation');
+        assert.ok(action.y - (saveButton.y + saveButton.height) >= 12,
+          'Helper text needs breathing room below the primary action');
         assert.ok(count.width >= 44 && count.width <= 80 && count.height >= 44);
         assert.ok(name.height >= 44);
         assert.ok(Math.abs(name.x - saveButton.x) <= 1 && Math.abs(name.width - saveButton.width) <= 1,
@@ -230,7 +254,9 @@ async function run() {
       assert.equal(await page.getByRole('heading', { name: 'Batting order' }).count(), 0);
       assert.equal(await page.getByText('0 of ' + n, { exact: true }).count(), 0);
       const legend = await page.locator('.custom-lineup-hint-choices legend').boundingBox();
-      assert.ok(legend && legend.width <= 1 && legend.height <= 1, 'Legend should be visually hidden but accessible');
+      assert.ok(legend && legend.height >= 20, 'Choose hints step must be visible');
+      assert.equal(await page.getByRole('heading', { name: 'Choose players' }).count(), 1);
+      assert.equal(await page.getByRole('heading', { name: 'Name your lineup' }).count(), 1);
       if (n === 3) {
         const firstHint = page.getByLabel('Hint 1', { exact: true });
         assert.equal(await firstHint.locator('option:checked').textContent(), 'Decade');
@@ -348,7 +374,16 @@ async function run() {
           await page.setViewportSize({ width, height: 844 });
           const positions = await Promise.all(hintLabels.map(hint => hint.boundingBox()));
           assert.ok(positions.every(p => p && p.height >= 44));
-          assert.equal(positions[0].y === positions[2].y, width === 1280, 'Hint row must adapt to available width');
+          for (let i = 1; i < positions.length; i++) {
+            assert.ok(positions[i].y >= positions[i - 1].y + positions[i - 1].height + 4,
+              'Hint selectors must stack in reveal order at every viewport');
+            assert.ok(Math.abs(positions[i].x - positions[0].x) <= 1 && Math.abs(positions[i].width - positions[0].width) <= 1,
+              'Hint rows must align');
+          }
+          const labels = await page.locator('.custom-lineup-hint-choices label').evaluateAll(elements =>
+            elements.map(el => ({ text: el.textContent, width: el.getBoundingClientRect().width, height: el.getBoundingClientRect().height })));
+          assert.deepEqual(labels.map(el => el.text), ['Hint 1', 'Hint 2', 'Hint 3', 'Hint 4']);
+          assert.ok(labels.every(el => el.width >= 60 && el.height >= 16), 'All hint numbers must be visibly labelled');
           await hintLabels[1].focus();
           await page.keyboard.press('Shift+Tab');
           for (const hint of hintLabels) {
