@@ -230,7 +230,9 @@ async function run() {
       assert.equal(await page.getByRole('heading', { name: 'Batting order' }).count(), 0);
       assert.equal(await page.getByText('0 of ' + n, { exact: true }).count(), 0);
       const legend = await page.locator('.custom-lineup-hint-choices legend').boundingBox();
-      assert.ok(legend && legend.width <= 1 && legend.height <= 1, 'Legend should be visually hidden but accessible');
+      assert.ok(legend && legend.height >= 20, 'Choose hints step must be visible');
+      assert.equal(await page.getByRole('heading', { name: 'Choose players' }).count(), 1);
+      assert.equal(await page.getByRole('heading', { name: 'Name your lineup' }).count(), 1);
       if (n === 3) {
         const firstHint = page.getByLabel('Hint 1', { exact: true });
         assert.equal(await firstHint.locator('option:checked').textContent(), 'Decade');

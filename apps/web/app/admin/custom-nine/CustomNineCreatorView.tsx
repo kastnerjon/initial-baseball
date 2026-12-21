@@ -57,12 +57,14 @@ function playerLabel(player: SearchCandidate): string {
 
 /** Reuses the exact tested ordered picker for admin and no-sign-in creators. */
 export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, audience = 'admin',
-  variableStrikesAvailable = false }: {
+  variableStrikesAvailable = false, visualOnly = false }: {
   mode?: 'v1' | 'v2';
   gameplayAvailable?: boolean;
   audience?: 'admin' | 'public';
   /** Do not enable until server issuance and client progression accept this rule. */
   variableStrikesAvailable?: boolean;
+  /** Credential-free protected visual review; never issue a challenge. */
+  visualOnly?: boolean;
 } = {}): JSX.Element {
   const isV2 = mode === 'v2';
   const isPublic = audience === 'public' && isV2;
@@ -161,7 +163,7 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
   }
 
   async function issue(): Promise<void> {
-    if (!draftEditable || !validSelection || (isPublic && !titleValid)) return;
+    if (visualOnly || !draftEditable || !validSelection || (isPublic && !titleValid)) return;
     await issueGate.current.run(async () => {
       setIssuing(true);
       setIssueError(null);
@@ -246,7 +248,7 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
         ) : null}
         <h1>{isPublic ? 'Create a Lineup' : isV2 ? 'Create a Custom Lineup' : 'Create a Custom Nine'}</h1>
         <p>{isPublic
-          ? 'Choose 3–9 players. Sign in to save and share.'
+          ? 'Build a custom 3–9 player lineup to play and share with friends.'
           : isV2
           ? 'Choose 1–10 different canonical players in batting order. Players and clues are frozen when issued.'
           : 'Select exactly nine different canonical players in batting order. Players and their clues are frozen when you issue the challenge.'}</p>
@@ -343,8 +345,8 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
           ) : null}
         </div>
         </>}
-        {isPublic ? <fieldset disabled={!draftEditable} className="custom-lineup-hint-choices">
-          <legend>Hint order</legend>
+        {isPublic ? <fieldset disabled={!draftEditable} className="custom-lineup-hint-choices" aria-label="Hint order">
+          <legend className="custom-lineup-step-heading"><span aria-hidden="true">2</span>Choose hints</legend>
           {hintTypes.map((type, index) => <div key={index}>
             <label htmlFor={'custom-lineup-hint-' + index}>Hint {index + 1}</label>
             <select id={'custom-lineup-hint-' + index} value={type} onChange={event => {
@@ -363,10 +365,11 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
         </fieldset> : null}
         {isPublic ? (
           <div className="custom-lineup-name">
+            <h2 className="custom-lineup-step-heading"><span aria-hidden="true">3</span>Name your lineup</h2>
             <label htmlFor="custom-lineup-puzzle-title">Lineup name</label>
             <input id="custom-lineup-puzzle-title" type="text"
               autoComplete="off" maxLength={60} value={title} disabled={!draftEditable}
-              placeholder="Name your lineup"
+              placeholder="e.g. 2000s Legends"
               onChange={event => {
                 if ('value' in event.target && typeof event.target.value === 'string') {
                   setTitle(event.target.value);
@@ -377,14 +380,15 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
           </div>
         ) : null}
         <div className="custom-nine-create-action">
-          <button type="button" disabled={!validSelection || !draftEditable || (isPublic && !titleValid)}
+          <button type="button" disabled={visualOnly || !validSelection || !draftEditable || (isPublic && !titleValid)}
             onClick={() => { void issue(); }}>
             {issuing ? (isPublic ? 'Saving lineup…' : 'Creating challenge…') : isPublic ? 'Save & share' : 'Issue immutable challenge'}
           </button>
           {isPublic && createdId === null && !validSelection ? (
             <p>Fill {openSlots} more {openSlots === 1 ? 'spot' : 'spots'} to continue.</p>
           ) : null}
-          <p>{isPublic ? 'Friends can play from your link. No account required.' : 'Admin-only staging. Issuing does not activate public competitive participation.'}</p>
+          {visualOnly ? <p role="status">Visual preview only. Saving is disabled.</p> : null}
+          <p>{isPublic ? 'Sign in to save and share. Friends can play from your link. No account required.' : 'Admin-only staging. Issuing does not activate public competitive participation.'}</p>
           {issueError !== null ? <p role="alert">{issueError}</p> : null}
           {isPublic && needsSignIn && createdId === null
             ? <p><a href="/account">Sign in to save this lineup</a></p> : null}

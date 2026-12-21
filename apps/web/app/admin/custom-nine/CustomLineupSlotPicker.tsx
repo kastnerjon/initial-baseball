@@ -171,7 +171,7 @@ export function CustomLineupSlotPicker({ slots, setSlots, editable, searchFirst 
     <div className="custom-lineup-slot-search">
       <input ref={searchInput} type="search" autoComplete="off" autoFocus={!searchFirst} maxLength={100} disabled={!canSearch}
         aria-label={searchFirst ? 'Find a player' : 'Search player for slot ' + ((target ?? 0) + 1)}
-        placeholder={searchFirst ? 'Search player' : 'Search player name'} value={query}
+        placeholder={searchFirst ? 'Search for a player' : 'Search player name'} value={query}
         onChange={event => {
           if ('value' in event.target && typeof event.target.value === 'string') {
             setQuery(event.target.value); setResults([]);
@@ -219,6 +219,7 @@ export function CustomLineupSlotPicker({ slots, setSlots, editable, searchFirst 
   return (
     <div className={searchFirst ? "custom-lineup-slot-picker custom-lineup-search-first" : "custom-lineup-slot-picker"}>
       <div className={searchFirst ? "custom-lineup-builder-fields" : undefined}>
+      {searchFirst ? <h2 className="custom-lineup-step-heading"><span aria-hidden="true">1</span>Choose players</h2> : null}
       <div className="custom-lineup-length">
         <label htmlFor="custom-lineup-length">{searchFirst ? 'Players' : 'Number of players'}</label>
         <select id="custom-lineup-length" aria-label={searchFirst ? 'Number of players' : undefined} value={slots.length} disabled={!editable}
@@ -255,7 +256,7 @@ export function CustomLineupSlotPicker({ slots, setSlots, editable, searchFirst 
             className={swapFrom === index ? 'custom-lineup-swap-source' : ''}
             data-inline-search={searchFirst && target === index ? true : undefined}
             data-empty={searchFirst && !player ? true : undefined}>
-            <span className="custom-nine-slot-number">{index + 1}.</span>
+            <span className="custom-nine-slot-number">{index + 1}{searchFirst ? '' : '.'}</span>
             <div className="custom-lineup-slot-main">
               {(searchFirst ? target === index : editing === index) && editable ? (
                 search

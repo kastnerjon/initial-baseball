@@ -27,6 +27,9 @@ describe('default-off Custom creation screen', () => {
     expect(html).toContain('Create a Lineup');
     expect(html).not.toContain('Back to Daily Nine');
     expect(html).toContain('Lineup name');
+    expect(html).toContain('Choose players');
+    expect(html).toContain('Choose hints');
+    expect(html).toContain('Name your lineup');
     expect(html).not.toContain('0 of 9');
     expect(html).toContain('aria-label="Batting order"');
     expect(html).not.toContain('<h2>Batting order</h2>');
@@ -44,6 +47,27 @@ describe('default-off Custom creation screen', () => {
     expect(html).not.toContain('Admin-only staging');
     expect(html).not.toContain('href="/custom/');
     expect(html).not.toContain('Strikes per out');
+  });
+
+  it('allows only the dedicated credential-free Vercel preview, never production activation', () => {
+    vi.stubEnv('CUSTOM_LINEUP_PUBLIC_CREATION_ENABLED', '');
+    vi.stubEnv('CUSTOM_LINEUP_V2_GAMEPLAY_TRANSPORT_ENABLED', '');
+    vi.stubEnv('CUSTOM_LINEUP_VISUAL_PREVIEW', 'true');
+    vi.stubEnv('VERCEL_GIT_COMMIT_REF', 'feat/custom-builder-visual');
+    vi.stubEnv('VERCEL_ENV', 'production');
+    expect(() => CreateLineupPage()).toThrow('NEXT_NOT_FOUND');
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    vi.stubEnv('VERCEL_GIT_COMMIT_REF', 'main');
+    expect(() => CreateLineupPage()).toThrow('NEXT_NOT_FOUND');
+    vi.stubEnv('VERCEL_GIT_COMMIT_REF', 'feat/custom-builder-visual');
+    const html = renderToStaticMarkup(<CreateLineupPage />);
+    expect(html).toContain('Visual preview only. Saving is disabled.');
+    expect(html).toContain('disabled=""');
+    vi.stubEnv('CUSTOM_LINEUP_PUBLIC_CREATION_ENABLED', 'true');
+    expect(() => CreateLineupPage()).toThrow('NEXT_NOT_FOUND');
+    vi.stubEnv('CUSTOM_LINEUP_PUBLIC_CREATION_ENABLED', '');
+    vi.stubEnv('CUSTOM_LINEUP_V2_GAMEPLAY_TRANSPORT_ENABLED', 'true');
+    expect(() => CreateLineupPage()).toThrow('NEXT_NOT_FOUND');
   });
 
   it.each(['', 'false', 'TRUE', ' true'])(
