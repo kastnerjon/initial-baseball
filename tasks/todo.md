@@ -2,6 +2,8 @@
 
 ## December 20 — Private Custom integration
 
+- [ ] Verify the public creator batting-order refresh on the protected QA build. Check touch drag, page scroll away from the handle, Move to, and saved order on an actual iPhone; keep the existing release gates.
+
 - [ ] Verify the [bounded web visual foundation](../docs/engineering/web-visual-system.md) on the exact reviewed head, then integrate the Private Custom candidate on verified main. Preserve the protected account workflow and real hosted/device acceptance.
 
 ## December 19 — CI execution architecture (#753)
