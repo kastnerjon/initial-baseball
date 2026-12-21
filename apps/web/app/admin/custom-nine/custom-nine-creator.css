@@ -219,18 +219,20 @@
   background: transparent;
   gap: 18px;
 }
-.custom-lineup-builder-fields { display: grid; grid-template-columns: minmax(0, 1fr) 72px; gap: 10px; align-items: start; }
-.custom-lineup-builder-fields .custom-lineup-name { position: relative; }
-.custom-lineup-builder-fields .custom-lineup-name label {
+.custom-lineup-builder-fields { display: flex; justify-content: flex-end; }
+.custom-lineup-public-creator .custom-lineup-name { position: relative; min-width: 0; }
+.custom-lineup-public-creator .custom-lineup-name label {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
-.custom-lineup-builder-fields .custom-lineup-name input { min-height: 48px; font-size: 16px; }
-.custom-lineup-builder-fields .custom-lineup-length, .custom-lineup-hint-choices > div {
+.custom-lineup-public-creator .custom-lineup-name input { min-height: 48px; font-size: 16px; }
+.custom-lineup-builder-fields .custom-lineup-length { position: relative; justify-content: flex-end; gap: 8px; color: var(--clubhouse-deep); }
+.custom-lineup-builder-fields .custom-lineup-length label { color: var(--ink-soft); font-size: 14px; }
+.custom-lineup-hint-choices > div {
   position: relative; display: block; min-width: 0; padding: 0;
   border-radius: 10px; background: var(--surface-sage); color: var(--clubhouse-deep);
 }
-.custom-lineup-builder-fields .custom-lineup-length label, .custom-lineup-hint-choices label {
+.custom-lineup-hint-choices label {
   position: absolute; inset: 8px auto auto 10px; pointer-events: none;
   font-size: 13px; font-weight: 700; color: var(--ink-soft);
 }
@@ -264,13 +266,12 @@
 .custom-lineup-search-first .custom-lineup-player-actions summary[data-reorderable]:active { cursor: grabbing; }
 .custom-lineup-search-first .custom-lineup-slot-search > input { font-size: 16px; padding: 8px; box-sizing: border-box; }
 .custom-lineup-search-first .custom-lineup-slot-search ul { max-height: min(32vh, 260px); }
-.custom-lineup-public-creator .custom-lineup-length label,
 .custom-lineup-public-creator .custom-lineup-hint-choices legend {
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip-path: inset(50%); white-space: nowrap;
 }
-.custom-lineup-builder-fields .custom-lineup-length select { min-height: 48px; padding: 0 28px 0 12px; }
-.custom-lineup-builder-fields .custom-lineup-length::after { top: 18px; right: 12px; }
+.custom-lineup-builder-fields .custom-lineup-length select { width: 72px; min-height: 44px; padding: 0 28px 0 12px; background: var(--surface-sage); }
+.custom-lineup-builder-fields .custom-lineup-length::after { top: 16px; right: 12px; }
 .custom-lineup-public-creator .custom-lineup-hint-choices { position: relative; }
 .custom-lineup-public-creator .custom-lineup-hint-choices select { min-height: 54px; padding-top: 22px; padding-bottom: 5px; }
 .custom-lineup-public-creator .custom-lineup-hint-choices label { inset: 6px auto auto 10px; font-size: 12px; }
