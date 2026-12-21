@@ -60,6 +60,7 @@ const FULL_LANES = Object.freeze({
     'Verify competitive Daily response-loss recovery in real WebKit',
     'Verify Custom completion display component with simulated HTTP in Chromium',
     'Verify mounted My Creations pagination and account switching in Chromium',
+    'Verify public Custom creator interaction in native Chromium',
   ],
   test: ['Verify required verification lanes', 'Summarize CI timing'],
 });
