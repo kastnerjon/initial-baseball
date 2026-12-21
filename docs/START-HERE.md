@@ -1,5 +1,10 @@
 # Initial Baseball — Start Here
 
+## December 20 ET — web visual foundation and Custom handoff
+
+- #814 merged at `6ce89e8db8a0ea5333d14c3f0c318e29e34775fa` after successful exact-head CI, review and Preview. Track main CI and production readback in #814.
+- Use the [web visual system](engineering/web-visual-system.md) and [audit log](https://github.com/kastnerjon/initial-baseball/issues/815) for the bounded visual foundation and the subsequent Private Custom integration.
+
 ## December 19 ET — long-term CI execution architecture (#753 ACTIVE)
 
 - #812 static postgame box score live, main c243f70919f11509ab0fbf42be8c12440e897337, full main CI 50583374496 SUCCESS. V4 #813 merged 856feb9ca416cafb9400a1c397a67b910ff68010 after P1 overlapping marker fix, final exact-head CI 50584051940 SUCCESS, independent review clean, exact Preview and tree; public production dpl_4nEtpe7pQK88JCanobk51i2mcGnc READY. Full main CI 50584901914 SUCCESS. Owner authorized comprehensive #753 optimization: parallel package/runtime lanes preserving required test aggregate and exact full proof; original exact-run metadata reuse with escalation; trusted exact-main canonical data cache with digest/path safety and fresh fallback; reviewed display-only ownership convention; safe obsolete-PR cancellation and timing summary. Current ci/parallel-verification-lanes candidate requires full exact-head CI, independent review, matching Preview and integrated tree, then full main proof. Demonstrate real focused path, exact metadata reuse, canonical cache hit/fallback and timings on next legitimate eligible change. No executable cache (browser downloads only ~8s of 41s install), no production writes/activation or protection changes. Private Custom next; #781 pending.
