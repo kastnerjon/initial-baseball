@@ -546,7 +546,26 @@ try {
         await assertHintDepth(page, 0);
         if (atBat === 2) {
           const maskedHeight = (await page.locator('.refined-clue').boundingBox()).height;
-          const maskedTiles = await page.locator('.hint-slot').evaluateAll(tiles=>tiles.map(e=>e.getBoundingClientRect().height));
+          // Keep the ordinary reserved-height contract, but distinguish
+          // intrinsic long career clues from gratuitous layout shifts.
+          // Geometry only: never log clue strings or signed state.
+          const readTiles = () => page.locator('.refined-clue .hint-slot').evaluateAll(tiles =>
+            tiles.map(tile => {
+              const rect = tile.getBoundingClientRect();
+              const style = getComputedStyle(tile);
+              const label = tile.querySelector('.hint-label');
+              const content = tile.querySelector('.hint-slot-content');
+              const px = value => parseFloat(value) || 0;
+              const required = label.getBoundingClientRect().height + content.getBoundingClientRect().height
+                + px(style.rowGap) + px(style.paddingTop) + px(style.paddingBottom)
+                + px(style.borderTopWidth) + px(style.borderBottomWidth);
+              return { top: rect.top, height: rect.height, required,
+                fits: content.scrollHeight <= content.clientHeight + 1
+                  && content.scrollWidth <= content.clientWidth + 1
+                  && [...content.querySelectorAll('.hint-value, .hint-stat-tile, dt, dd')]
+                    .every(e => e.scrollHeight <= e.clientHeight + 1 && e.scrollWidth <= e.clientWidth + 1) };
+            }));
+          const maskedTiles = await readTiles();
           for (let n = 1; n <= 4; n++) {
             await page.getByRole('button', { name: 'Reveal hint', exact: true }).click();
             await assertHintDepth(page, n);
@@ -555,9 +574,30 @@ try {
           }
           assert.ok(await page.getByRole('button', {name:'All Hints Revealed',exact:true}).isDisabled());
           const revealedHeight = (await page.locator('.refined-clue').boundingBox()).height;
-          assert.ok(Math.abs(revealedHeight - maskedHeight) <= 2, 'Ordinary hints must retain reserved clue height');
-          const earnedTiles = await page.locator('.hint-slot').evaluateAll(tiles=>tiles.map(e=>e.getBoundingClientRect().height));
-          assert.ok(earnedTiles.every((h,i)=>Math.abs(h-maskedTiles[i])<=2),'Each ordinary hint tile retains its reserved height');
+          const earnedTiles = await readTiles();
+          assert.equal(earnedTiles.length, maskedTiles.length);
+          const rows = [];
+          for (const [i, tile] of maskedTiles.entries()) {
+            const existing = rows.find(row => Math.abs(row.top - tile.top) <= 1);
+            if (existing) existing.indices.push(i);
+            else rows.push({ top: tile.top, indices: [i] });
+          }
+          let requiredGrowth = 0;
+          for (const row of rows) {
+            const reserved = Math.max(...row.indices.map(i => maskedTiles[i].height));
+            const intrinsic = Math.max(...row.indices.map(i => earnedTiles[i].required));
+            const expected = Math.max(reserved, intrinsic);
+            requiredGrowth += expected - reserved;
+            for (const i of row.indices) {
+              assert.ok(earnedTiles[i].fits, 'Revealed hint must not clip or overflow');
+              assert.ok(Math.abs(earnedTiles[i].height - expected) <= 2,
+                'Ordinary hint tiles retain height; long hints expand only as required: '
+                + JSON.stringify({ slot: i, reserved, intrinsic, actual: earnedTiles[i].height }));
+            }
+          }
+          assert.ok(Math.abs(revealedHeight - maskedHeight - requiredGrowth) <= 2 * rows.length,
+            'Clue height may grow only for intrinsic long hint content: '
+            + JSON.stringify({ maskedHeight, revealedHeight, requiredGrowth }));
           const statHint = page.locator('.revealed-hint').filter({ has: page.locator('.hint-label', { hasText: /^Stats$/ }) });
           assert.equal(await statHint.count(), 1, 'Fourth earned clue is Stats');
           assert.ok(await statHint.locator('.hint-stat-tile').count() > 0
