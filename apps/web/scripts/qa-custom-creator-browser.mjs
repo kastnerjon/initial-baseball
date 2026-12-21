@@ -200,19 +200,35 @@ async function run() {
       assert.equal(await page.locator('#custom-lineup-length').inputValue(), '9');
       assert.equal(await page.getByRole('button', { name: 'Save & share' }).isDisabled(), true);
       await page.locator('#custom-lineup-length').selectOption(String(n));
-      await page.locator('#custom-lineup-puzzle-title').fill('Browser QA ' + n);
       const search = page.getByRole('searchbox', { name: 'Find a player' });
       const nameField = page.getByLabel('Lineup name');
-      assert.ok((await nameField.boundingBox()).y < (await search.boundingBox()).y,
-        'Lineup name must appear before player search');
+      const hints = page.locator('.custom-lineup-hint-choices');
+      const save = page.getByRole('button', { name: 'Save & share' });
+      const assertLayout = async () => {
+        const [count, playerSearch, hintGrid, name, saveButton] = await Promise.all([
+          page.getByLabel('Number of players').boundingBox(), search.boundingBox(),
+          hints.boundingBox(), nameField.boundingBox(), save.boundingBox(),
+        ]);
+        assert.ok(count && playerSearch && hintGrid && name && saveButton);
+        assert.ok(count.y < playerSearch.y && playerSearch.y < hintGrid.y);
+        assert.ok(hintGrid.y + hintGrid.height <= name.y && name.y + name.height <= saveButton.y,
+          'Name must follow hints and precede Save & share');
+        assert.ok(count.width >= 44 && count.width <= 80 && count.height >= 44);
+        assert.ok(name.height >= 44);
+        assert.ok(Math.abs(name.x - saveButton.x) <= 1 && Math.abs(name.width - saveButton.width) <= 1,
+          'Name and Save & share must align');
+      };
+      await assertLayout();
+      if (n === 3) {
+        for (const width of widths) {
+          await page.setViewportSize({ width, height: 844 });
+          await assertLayout();
+        }
+      }
       assert.equal(await page.locator('.custom-lineup-slots [data-inline-search] input[type="search"]').count(), 1);
       assert.equal(await page.getByRole('link', { name: 'Back to Daily Nine' }).count(), 0);
       assert.equal(await page.getByRole('heading', { name: 'Batting order' }).count(), 0);
       assert.equal(await page.getByText('0 of ' + n, { exact: true }).count(), 0);
-      const length = await page.getByLabel('Number of players').boundingBox();
-      const name = await nameField.boundingBox();
-      assert.ok(length && name && length.width >= 44 && length.width <= 80 && length.height >= 44);
-      assert.equal(length.height, name.height);
       const legend = await page.locator('.custom-lineup-hint-choices legend').boundingBox();
       assert.ok(legend && legend.width <= 1 && legend.height <= 1, 'Legend should be visually hidden but accessible');
       if (n === 3) {
@@ -311,8 +327,12 @@ async function run() {
         assert.ok((await page.locator('.custom-lineup-slots > li').first().innerText())
           .includes(candidates[n - 1].displayName));
       }
-      assert.equal(await page.getByRole('button', { name: 'Save & share' }).isEnabled(), true);
       assert.equal(await search.count(), 0, 'A complete lineup must not leave a standalone search');
+      assert.equal(await save.isDisabled(), true, 'Complete unnamed lineup must not be issued');
+      await nameField.fill('ab');
+      assert.equal(await save.isDisabled(), true, 'Invalid name must not enable issuance');
+      await nameField.fill('Browser QA ' + n);
+      assert.equal(await save.isEnabled(), true);
       for (const width of widths) {
         await page.setViewportSize({ width, height: 844 });
         const size = await page.evaluate(() => ({
