@@ -2,7 +2,7 @@ import type { JSX } from 'react';
 import { notFound } from 'next/navigation';
 import { headers } from 'next/headers';
 import AccountClient from './AccountClient';
-import { creatorAuthEnvironment, creatorAuthPageHostAllowed } from '../serverCreatorAccountAuth';
+import { creatorAuthEnvironment, creatorAuthPageHostAllowed, creatorEmailOtpEnabled } from '../serverCreatorAccountAuth';
 
 export const dynamic = 'force-dynamic';
 
@@ -10,5 +10,5 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const config = creatorAuthEnvironment();
   if (!config || !creatorAuthPageHostAllowed(config, (await headers()).get('host'))) notFound();
   const { status } = await searchParams;
-  return <AccountClient status={status} />;
+  return <AccountClient status={status} emailOtpEnabled={creatorEmailOtpEnabled()} />;
 }

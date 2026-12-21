@@ -2,8 +2,8 @@
 
 ## December 21 — Account and private Custom release
 
-- [ ] Review and verify the account/My Creations visual alignment candidate; retain existing provider forms and ownership/guest contracts. Full exact-head CI, independent review and Preview before integration.
-- [ ] Resolve universal email-code delivery with owner approval of sender/SMTP or a deliberate provider-scope decision. Existing automated isolated account suite passed; actual email delivery remains open.
+- [ ] Verify #826 account/My Creations visual alignment and the owner-approved Google-only sign-in. Verify default-off email routes, isolated QA fixture opt-in, full exact-head CI, independent code/security review and matching Preview.
+- [ ] Future email-code rollout requires an approved sender, six-digit templates for first-time and returning players, and real inbox delivery/verification in isolated QA. Google-only release does not depend on sender setup.
 - [ ] Complete protected hosted persistence, creator-to-guest sharing, physical iPhone Safari and issuance rollback, then request explicit production approval. Account-linked score history and synced stats follow.
 
 ## December 20 — Private Custom integration

@@ -13,6 +13,7 @@ function request(body: string, origin = ORIGIN) {
 }
 beforeEach(() => {
   vi.stubEnv('CREATOR_AUTH_ENABLED', 'true');
+  vi.stubEnv('CREATOR_AUTH_EMAIL_OTP_ENABLED', undefined);
   vi.stubEnv('CREATOR_AUTH_SITE_URL', ORIGIN);
   vi.stubEnv('SUPABASE_URL', 'https://qa.supabase.co');
   vi.stubEnv('SUPABASE_PUBLISHABLE_KEY', 'sb_publishable_test');
@@ -32,7 +33,14 @@ describe('auth start', () => {
     signInWithOAuth.mockResolvedValue({ data: { url: 'https://evil.example/auth/v1/authorize' }, error: null });
     expect((await POST(request('provider=google'))).headers.get('location')).toBe(`${ORIGIN}/account?status=unavailable`);
   });
+  it('keeps email and Apple out of default Google-only sign-in', async () => {
+    expect((await POST(request('provider=email&email=a%40b.co'))).status).toBe(404);
+    expect((await POST(request('provider=apple'))).headers.get('location')).toBe(`${ORIGIN}/account?status=invalid`);
+    expect(signInWithOtp).not.toHaveBeenCalled();
+    expect(signInWithOAuth).not.toHaveBeenCalled();
+  });
   it('uses OTP without revealing whether the address exists or provider accepted it', async () => {
+    vi.stubEnv('CREATOR_AUTH_EMAIL_OTP_ENABLED', 'true');
     signInWithOtp.mockResolvedValue({ error: { message: 'rate limit' } });
     const response = await POST(request('provider=email&email=a%40b.co'));
     expect(response.headers.get('location')).toBe(`${ORIGIN}/account?status=sent`);

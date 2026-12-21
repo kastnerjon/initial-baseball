@@ -24,7 +24,7 @@ const bundle = await build({
       import { createRoot } from 'react-dom/client';
       import App from './app/account/creations/MyCreationsClient';
       import Account from './app/account/AccountClient';
-      createRoot(document.getElementById('root')).render(location.pathname === '/account' ? <Account /> : <App />);`,
+      createRoot(document.getElementById('root')).render(location.pathname === '/account' ? <Account emailOtpEnabled={location.hash === '#email-otp'} /> : <App />);`,
     resolveDir: webRoot, loader: 'tsx',
   },
   bundle: true, write: false, platform: 'browser', format: 'iife',
@@ -143,7 +143,8 @@ try {
   }
   assert.equal(scenarios, 8);
   for (const width of [320, 390, 1280]) {
-    for (const signedIn of [false, true]) {
+    for (const state of ['guest', 'email-otp', 'signed-in']) {
+      const signedIn = state === 'signed-in';
       const context = await browser.newContext({ viewport: { width, height: 900 }, serviceWorkers: 'block' });
       try {
         await context.route('**/*', route => {
@@ -153,7 +154,7 @@ try {
           return route.continue();
         });
         const page = await context.newPage();
-        await page.goto(base + '/account');
+        await page.goto(base + (state === 'email-otp' ? '/account#email-otp' : '/account'));
         if (signedIn) {
           await page.getByRole('link', { name: 'My Creations', exact: true }).waitFor();
           assert.equal(await page.getByRole('link', { name: 'My Creations' }).getAttribute('href'), '/account/creations');
@@ -161,15 +162,21 @@ try {
         } else {
           await page.getByRole('button', { name: 'Continue with Google' }).waitFor();
           assert.equal(await page.getByRole('button', { name: 'Continue with Google' }).getAttribute('value'), 'google');
-          assert.equal(await page.locator('form[action="/api/account/auth/start"]').count(), 2);
-          assert.equal(await page.locator('form[action="/api/account/auth/verify"] input[name=token]').getAttribute('pattern'), '[0-9]{6}');
-          assert.equal(await page.locator('form[method=post]').count(), 3);
+          if (state === 'email-otp') {
+            assert.equal(await page.locator('form[action="/api/account/auth/start"]').count(), 2);
+            assert.equal(await page.locator('form[action="/api/account/auth/verify"] input[name=token]').getAttribute('pattern'), '[0-9]{6}');
+            assert.equal(await page.locator('form[method=post]').count(), 3);
+          } else {
+            assert.equal(await page.locator('form[method=post]').count(), 1);
+            assert.equal(await page.locator('form[action="/api/account/auth/start"]').count(), 1);
+            assert.equal(await page.locator('input[name="email"], input[name="token"]').count(), 0);
+          }
         }
         await assertLayout(page);
       } finally { await context.close(); }
     }
   }
-  console.log('PASS Account: signed-in and guest presentation at 320px/390px/1280px; native form contracts retained.');
+  console.log('PASS Account: Google-only guest, opt-in email, and signed-in presentation at 320px/390px/1280px.');
   console.log('PASS My Creations: 8 mounted Chromium pagination/account-switch scenarios at 390px/1280px.');
   console.log('Synthetic loopback HTTP only; hosted Auth, Supabase and physical-device acceptance are NOT established.');
 } finally {

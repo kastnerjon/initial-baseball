@@ -1,7 +1,10 @@
 'use client';
 import React, { useEffect, useState, type JSX } from 'react';
 
-export default function AccountClient({ status }: { status?: string | undefined }): JSX.Element {
+export default function AccountClient({ status, emailOtpEnabled = false }: {
+  status?: string | undefined;
+  emailOtpEnabled?: boolean;
+}): JSX.Element {
   const [accountId, setAccountId] = useState<string | null | undefined>();
   useEffect(() => {
     fetch('/api/account/session')
@@ -12,35 +15,35 @@ export default function AccountClient({ status }: { status?: string | undefined 
   return <main className="creator-account-page">
     <header className="creator-account-masthead"><h1>Initial Baseball account</h1></header>
     <div className="creator-account-content">
-    {status === 'sent' && <p>If the address is eligible, a sign-in code has been sent. Enter it below.</p>}
-    {status === 'invalid' && <p>That sign-in attempt could not be verified. Please try again.</p>}
-    {status === 'unavailable' && <p>Sign-in is temporarily unavailable. Please try again later.</p>}
-    {accountId === undefined ? <p>Checking account…</p> : accountId ? <>
-      <p>Signed in. Return to your Custom Lineup draft to save and share it when creation is enabled.</p>
-      <div className="creator-account-actions">
-        <a className="creator-account-primary" href="/create">Return to Custom Lineup draft</a>
-        <a className="creator-account-secondary" href="/account/creations">My Creations</a>
-        <form method="post" action="/api/account/auth/signout"><button className="creator-account-secondary" type="submit">Sign out</button></form>
-      </div>
-    </> : <>
-      <p>Sign in to save and share a Custom Lineup. You can still play Daily Nine and issued Custom games as a guest.</p>
-      <form method="post" action="/api/account/auth/start">
-        <button className="creator-account-primary" name="provider" value="google" type="submit">Continue with Google</button>
-      </form>
-      <section className="creator-account-email" aria-label="Sign in with email">
-      <h2>Or sign in with email</h2>
-      <form method="post" action="/api/account/auth/start">
-        <input type="hidden" name="provider" value="email" />
-        <label>Email <input name="email" type="email" autoComplete="email" required maxLength={254} /></label>
-        <button className="creator-account-secondary" type="submit">Send code</button>
-      </form>
-      <form method="post" action="/api/account/auth/verify">
-        <label>Email <input name="email" type="email" autoComplete="email" required maxLength={254} /></label>
-        <label>Six-digit code <input name="token" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" required /></label>
-        <button className="creator-account-primary" type="submit">Verify code</button>
-      </form>
-      </section>
-    </>}
+      {emailOtpEnabled && status === 'sent' && <p>If the address is eligible, a sign-in code has been sent. Enter it below.</p>}
+      {status === 'invalid' && <p>That sign-in attempt could not be verified. Please try again.</p>}
+      {status === 'unavailable' && <p>Sign-in is temporarily unavailable. Please try again later.</p>}
+      {accountId === undefined ? <p>Checking account…</p> : accountId ? <>
+        <p>Signed in. Return to your Custom Lineup draft to save and share it when creation is enabled.</p>
+        <div className="creator-account-actions">
+          <a className="creator-account-primary" href="/create">Return to Custom Lineup draft</a>
+          <a className="creator-account-secondary" href="/account/creations">My Creations</a>
+          <form method="post" action="/api/account/auth/signout"><button className="creator-account-secondary" type="submit">Sign out</button></form>
+        </div>
+      </> : <>
+        <p>Sign in to save and share a Custom Lineup. You can still play Daily Nine and issued Custom games as a guest.</p>
+        <form method="post" action="/api/account/auth/start">
+          <button className="creator-account-primary" name="provider" value="google" type="submit">Continue with Google</button>
+        </form>
+        {emailOtpEnabled && <section className="creator-account-email" aria-label="Sign in with email">
+          <h2>Or sign in with email</h2>
+          <form method="post" action="/api/account/auth/start">
+            <input type="hidden" name="provider" value="email" />
+            <label>Email <input name="email" type="email" autoComplete="email" required maxLength={254} /></label>
+            <button className="creator-account-secondary" type="submit">Send code</button>
+          </form>
+          <form method="post" action="/api/account/auth/verify">
+            <label>Email <input name="email" type="email" autoComplete="email" required maxLength={254} /></label>
+            <label>Six-digit code <input name="token" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" required /></label>
+            <button className="creator-account-primary" type="submit">Verify code</button>
+          </form>
+        </section>}
+      </>}
     </div>
   </main>;
 }

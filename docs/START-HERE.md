@@ -1,8 +1,9 @@
 # Initial Baseball — Start Here
 
-## December 21 — Account visual alignment and remaining release gates
+## December 21 — Private Custom Google-only canary
 
-- Main baseline `ebd0b1ceaca6e20ffa1e768fd29841f1fafa55e0`, CI 50908946073 passed; isolated account browser workflow 50910738110 passed. Exact production source and protected QA deployments READY at the baseline; see [#441 handoff](https://github.com/kastnerjon/initial-baseball/issues/441#issuecomment-7928916255). This candidate aligns Account/My Creations presentation only; provider routes, ownership, pagination and sharing unchanged. Final independent review, full exact-head CI and Preview required. Supabase built-in SMTP is team-only and limited; retain approved Google/email scope pending owner decision about a production-capable sender. No production activation authorized. Hosted persistence, creator-to-guest, physical iPhone Safari and rollback remain required.
+- The owner approved Google-only for now and deferred the sending-domain purchase. Keep email-code capability behind the default-off server switch `CREATOR_AUTH_EMAIL_OTP_ENABLED`. The sign-in screen, email start and email verification require that switch. Google is the only OAuth provider exposed by the app. The isolated loopback QA harness explicitly opts into email verification for its existing admin-generated fixture codes. Enabling real email remains a separate decision after a sender and genuine inbox delivery are verified.
+- PR #826 aligns Account and My Creations with the approved builder. Existing Google OAuth, account IDs, ownership, guest access and Custom gameplay continue through the existing paths. Baseline main `ebd0b1ceaca6e20ffa1e768fd29841f1fafa55e0`, full CI 50908946073; QA Auth/DB browser workflow 50910738110 passed. Prior hosted Google sign-in and My Creations were confirmed. Require final-head independent code and security review, full CI, matching Preview, integrated hosted Google persistence, creator-to-guest acceptance, physical iPhone Safari and issuance-only rollback. No production activation authorized. [Prior handoff](https://github.com/kastnerjon/initial-baseball/issues/441#issuecomment-7928916255).
 
 ## December 21 — Private Custom real account regression
 

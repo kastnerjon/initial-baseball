@@ -7,6 +7,10 @@ const NO_STORE = 'private, no-store';
 
 type CookieChange = Parameters<SetAllCookies>[0][number];
 
+export function creatorEmailOtpEnabled(): boolean {
+  return process.env.CREATOR_AUTH_EMAIL_OTP_ENABLED === 'true';
+}
+
 /** Account auth is a separate, default-off server boundary; never use the service-role key here. */
 export function creatorAuthEnvironment() {
   const site = process.env.CREATOR_AUTH_SITE_URL;
