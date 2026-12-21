@@ -1,9 +1,16 @@
 'use client';
 import React, { useEffect, useState, type JSX } from 'react';
 
-export default function AccountClient({ status, emailOtpEnabled = false }: {
+const PROVIDER_LABELS = {
+  google: 'Continue with Google',
+  azure: 'Continue with Microsoft',
+  'custom:yahoo': 'Continue with Yahoo',
+} as const;
+
+export default function AccountClient({ status, emailOtpEnabled = false, oauthProviders = ['google'] }: {
   status?: string | undefined;
   emailOtpEnabled?: boolean;
+  oauthProviders?: ReadonlyArray<keyof typeof PROVIDER_LABELS>;
 }): JSX.Element {
   const [accountId, setAccountId] = useState<string | null | undefined>();
   useEffect(() => {
@@ -28,7 +35,7 @@ export default function AccountClient({ status, emailOtpEnabled = false }: {
       </> : <>
         <p>Sign in to save and share a Custom Lineup. You can still play Daily Nine and issued Custom games as a guest.</p>
         <form method="post" action="/api/account/auth/start">
-          <button className="creator-account-primary" name="provider" value="google" type="submit">Continue with Google</button>
+          {oauthProviders.map(provider => <button key={provider} className="creator-account-primary" name="provider" value={provider} type="submit">{PROVIDER_LABELS[provider]}</button>)}
         </form>
         {emailOtpEnabled && <section className="creator-account-email" aria-label="Sign in with email">
           <h2>Or sign in with email</h2>

@@ -7,6 +7,14 @@ const NO_STORE = 'private, no-store';
 
 type CookieChange = Parameters<SetAllCookies>[0][number];
 
+/** Shared server-side admission for the page and auth start route. */
+export function creatorOAuthProviders(): Array<'google' | 'azure' | 'custom:yahoo'> {
+  const providers: Array<'google' | 'azure' | 'custom:yahoo'> = ['google'];
+  if (process.env.CREATOR_AUTH_MICROSOFT_ENABLED === 'true') providers.push('azure');
+  if (process.env.CREATOR_AUTH_YAHOO_ENABLED === 'true') providers.push('custom:yahoo');
+  return providers;
+}
+
 export function creatorEmailOtpEnabled(): boolean {
   return process.env.CREATOR_AUTH_EMAIL_OTP_ENABLED === 'true';
 }

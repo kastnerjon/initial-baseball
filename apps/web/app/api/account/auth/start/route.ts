@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { creatorAuthClient, creatorAuthConfiguration, creatorAuthForm, creatorAuthResponse, creatorEmailOtpEnabled, sameOriginPost } from '../../../../serverCreatorAccountAuth';
+import { creatorAuthClient, creatorAuthConfiguration, creatorAuthForm, creatorAuthResponse, creatorEmailOtpEnabled, creatorOAuthProviders, sameOriginPost } from '../../../../serverCreatorAccountAuth';
 
 export async function POST(request: NextRequest) {
   const config = creatorAuthConfiguration(request);
@@ -13,10 +13,15 @@ export async function POST(request: NextRequest) {
   if (provider === 'email' && !creatorEmailOtpEnabled()) {
     return creatorAuthResponse(NextResponse.json({ error: 'not_found' }, { status: 404 }));
   }
-  if (provider === 'google') {
+  const oauthProvider = creatorOAuthProviders().find(allowed => allowed === provider);
+  if (oauthProvider) {
+    if (form.has('email')) return creatorAuthResponse(NextResponse.redirect(`${config.origin}/account?status=invalid`, 303));
     const auth = creatorAuthClient(request, config);
     const { data, error } = await auth.client.auth.signInWithOAuth({
-      provider, options: { redirectTo: `${config.origin}/auth/callback` },
+      provider: oauthProvider, options: {
+        redirectTo: `${config.origin}/auth/callback`,
+        ...(oauthProvider === 'azure' ? { scopes: 'email' } : {}),
+      },
     }).catch(() => ({ data: { url: null }, error: true }));
     let redirect: URL | null = null;
     try { redirect = data.url ? new URL(data.url) : null; } catch { /* invalid provider URL */ }

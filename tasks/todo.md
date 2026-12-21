@@ -2,8 +2,9 @@
 
 ## December 21 — Account and private Custom release
 
-- [ ] Verify #826 account/My Creations visual alignment and the owner-approved Google-only sign-in. Verify default-off email routes, isolated QA fixture opt-in, full exact-head CI, independent code/security review and matching Preview.
-- [ ] Future email-code rollout requires an approved sender, six-digit templates for first-time and returning players, and real inbox delivery/verification in isolated QA. Google-only release does not depend on sender setup.
+- [ ] Verify #826 account/My Creations visual alignment and the owner-approved Google/Microsoft/Yahoo sign-in. Verify default-off optional provider admission and email routes, isolated QA fixture opt-in, full exact-head CI, independent code/security review and matching Preview.
+- [ ] Future email-code rollout requires an approved sender, six-digit templates for first-time and returning players, and real inbox delivery/verification in isolated QA. Social-provider release does not depend on sender setup.
+- [ ] Register separate Microsoft and Yahoo QA OAuth apps, configure verified-email-safe provider settings in isolated Supabase, enable the matching app switches only in QA, and verify hosted sign-in, safe identity linking, durable sessions and sign-out for each before production approval.
 - [ ] Complete protected hosted persistence, creator-to-guest sharing, physical iPhone Safari and issuance rollback, then request explicit production approval. Account-linked score history and synced stats follow.
 
 ## December 20 — Private Custom integration
