@@ -223,3 +223,59 @@
   font: inherit;
 }
 .custom-lineup-name p { margin: 0; }
+
+/* Public builder: compact scorebook canvas, one inline player search, shared sage selectors. */
+.custom-lineup-public-creator { gap: 18px; }
+.custom-lineup-public-creator header p { margin: 6px 0 0; }
+.custom-lineup-public-creator > section[aria-label="Build your lineup"] {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  gap: 18px;
+}
+.custom-lineup-builder-fields { display: grid; grid-template-columns: minmax(0, 1fr) 104px; gap: 10px; align-items: start; }
+.custom-lineup-builder-fields .custom-lineup-name { position: relative; }
+.custom-lineup-builder-fields .custom-lineup-name label {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+.custom-lineup-builder-fields .custom-lineup-name input { min-height: 64px; font-size: 16px; }
+.custom-lineup-builder-fields .custom-lineup-length, .custom-lineup-hint-choices > div {
+  position: relative; display: block; min-width: 0; padding: 0;
+  border-radius: 10px; background: var(--surface-sage); color: var(--clubhouse-deep);
+}
+.custom-lineup-builder-fields .custom-lineup-length label, .custom-lineup-hint-choices label {
+  position: absolute; inset: 8px auto auto 10px; pointer-events: none;
+  font-size: 13px; font-weight: 700; color: var(--ink-soft);
+}
+.custom-lineup-builder-fields .custom-lineup-length select, .custom-lineup-hint-choices select {
+  display: block; box-sizing: border-box; appearance: none; width: 100%; min-width: 0;
+  min-height: 64px; padding: 25px 26px 7px 10px; border: 0; border-radius: 10px;
+  background: transparent; color: var(--clubhouse-deep); font: inherit; font-size: 16px;
+  cursor: pointer;
+}
+.custom-lineup-builder-fields .custom-lineup-length::after, .custom-lineup-hint-choices > div::after {
+  content: ""; position: absolute; right: 12px; top: 38px; width: 7px; height: 7px;
+  border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(45deg); pointer-events: none;
+}
+.custom-lineup-search-first .custom-lineup-slots { gap: 6px; border: 0; }
+.custom-lineup-search-first .custom-lineup-slots > li {
+  padding: 4px; border: 1px solid var(--line-soft); border-radius: 8px;
+  background: var(--paper-light);
+}
+.custom-lineup-search-first .custom-lineup-slots > li[data-drop-target] { background: var(--surface-sage); }
+.custom-lineup-search-first .custom-lineup-slots > li[data-inline-search] .custom-lineup-slot-main,
+.custom-lineup-search-first .custom-lineup-slots > li[data-empty] .custom-lineup-slot-main { grid-column: 2 / -1; }
+.custom-lineup-search-first .custom-lineup-slot-main { align-self: start; }
+.custom-lineup-search-first .custom-lineup-slots > li[data-inline-search] .custom-lineup-order { align-self: start; }
+.custom-lineup-search-first .custom-lineup-order > .custom-nine-slot-number:only-child { margin-left: 44px; }
+.custom-lineup-search-first .custom-lineup-select-slot > span { font-weight: 500; }
+.custom-lineup-search-first .custom-lineup-select-slot { padding: 8px 2px; font-size: 15px; }
+.custom-lineup-search-first .custom-lineup-select-slot > .custom-lineup-career-years { display: inline; font-size: 13px; font-weight: 400; white-space: nowrap; }
+.custom-lineup-search-first .custom-lineup-player-actions summary { inset: 4px 4px auto auto; }
+.custom-lineup-search-first .custom-lineup-slot-search > input { font-size: 16px; padding: 8px; box-sizing: border-box; }
+.custom-lineup-search-first .custom-lineup-slot-search ul { max-height: min(32vh, 260px); }
+@media (min-width: 560px) {
+  .custom-lineup-hint-choices { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}

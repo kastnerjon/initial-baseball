@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useRef, useState, type Dispatch, type JSX, type SetStateAction } from 'react';
+import React, { useEffect, useRef, useState, type Dispatch, type JSX, type ReactNode, type SetStateAction } from 'react';
 import {
   chooseCustomLineupSlot, resizeCustomLineupSlots, swapCustomLineupSlots,
   type ChosenCustomNinePlayer, type CustomLineupSlots,
@@ -28,11 +28,12 @@ function yearLabel(candidate: Candidate): string {
 }
 
 /** Canonical search is provided by the existing game endpoint/engine, not the creator UI. */
-export function CustomLineupSlotPicker({ slots, setSlots, editable, searchFirst = false }: {
+export function CustomLineupSlotPicker({ slots, setSlots, editable, searchFirst = false, nameField }: {
   slots: CustomLineupSlots;
   setSlots: Dispatch<SetStateAction<CustomLineupSlots>>;
   editable: boolean;
   searchFirst?: boolean;
+  nameField?: ReactNode;
 }): JSX.Element {
   const [editing, setEditing] = useState<number | null>(null);
   const [swapFrom, setSwapFrom] = useState<number | null>(null);
@@ -44,6 +45,7 @@ export function CustomLineupSlotPicker({ slots, setSlots, editable, searchFirst 
   const list = useRef<HTMLOListElement>(null);
   const drag = useRef<{ x: number; y: number; frame: number } | null>(null);
   const searchInput = useRef<HTMLInputElement | null>(null);
+  const focusAfterSearch = useRef<number | null>(null);
   const firstEmpty = slots.indexOf(null);
   const target = editing ?? (searchFirst && firstEmpty >= 0 ? firstEmpty : null);
   const canSearch = target !== null && editable;
@@ -79,13 +81,24 @@ export function CustomLineupSlotPicker({ slots, setSlots, editable, searchFirst 
   }, [query, canSearch]);
 
   useEffect(() => {
-    if (searchFirst && editing !== null && editable) searchInput.current?.focus();
-  }, [searchFirst, editing, editable]);
+    if (!searchFirst || !editable || focusAfterSearch.current === null) return;
+    const previous = focusAfterSearch.current;
+    focusAfterSearch.current = null;
+    if (target !== null) searchInput.current?.focus();
+    else list.current?.querySelector<HTMLButtonElement>(
+      '[data-lineup-slot="' + previous + '"] .custom-lineup-select-slot',
+    )?.focus();
+  }, [searchFirst, target, slots, editable]);
 
   function cancelSearch(): void {
     setEditing(null);
     setQuery('');
     setResults([]);
+  }
+
+  function finishSearch(): void {
+    if (searchFirst && target !== null) focusAfterSearch.current = target;
+    cancelSearch();
   }
 
   function pressSlot(index: number): void {
@@ -95,10 +108,11 @@ export function CustomLineupSlotPicker({ slots, setSlots, editable, searchFirst 
       setSwapFrom(null);
       return;
     }
+    if (searchFirst && target === index) { searchInput.current?.focus(); return; }
+    if (searchFirst) focusAfterSearch.current = index;
     setEditing(searchFirst && !slots[index] ? null : index);
     setQuery('');
     setResults([]);
-    if (searchFirst) searchInput.current?.focus();
   }
 
   function movePlayer(playerId: string, destination: number): void {
@@ -148,21 +162,25 @@ export function CustomLineupSlotPicker({ slots, setSlots, editable, searchFirst 
     setSlots(current => chooseCustomLineupSlot(current, editing ?? current.indexOf(null), {
       playerId: candidate.playerId, displayName: candidate.displayName, label,
     }));
-    cancelSearch();
-    if (searchFirst) searchInput.current?.focus();
+    finishSearch();
   }
 
   const search = (
     <div className="custom-lineup-slot-search">
       <input ref={searchInput} type="search" autoComplete="off" autoFocus={!searchFirst} maxLength={100} disabled={!canSearch}
         aria-label={searchFirst ? 'Find a player' : 'Search player for slot ' + ((target ?? 0) + 1)}
-        placeholder={canSearch ? 'Search player name' : 'Lineup complete'} value={query}
+        placeholder={searchFirst ? 'Search player' : 'Search player name'} value={query}
         onChange={event => {
           if ('value' in event.target && typeof event.target.value === 'string') {
             setQuery(event.target.value); setResults([]);
           }
         }}
-        onKeyDown={event => { if (event.key === 'Escape') cancelSearch(); }} />
+        onKeyDown={event => {
+          if (event.key === 'Escape') {
+            if (editing !== null) finishSearch();
+            else cancelSearch();
+          }
+        }} />
       {canSearch && busy ? <p role="status">Searching…</p> : null}
       {canSearch && error ? <p role="status">Player search unavailable. Try again.</p> : null}
       {canSearch && query.trim().length >= 2 && !busy && !error && results.length === 0
@@ -189,7 +207,7 @@ export function CustomLineupSlotPicker({ slots, setSlots, editable, searchFirst 
         </ul>
       ) : null}
       {(!searchFirst || editing !== null) && editable ? (
-      <button type="button" className="custom-lineup-cancel" onClick={cancelSearch}>
+      <button type="button" className="custom-lineup-cancel" onClick={finishSearch}>
           {searchFirst ? 'Cancel replacement' : 'Cancel'}
         </button>
       ) : null}
@@ -198,13 +216,11 @@ export function CustomLineupSlotPicker({ slots, setSlots, editable, searchFirst 
 
   return (
     <div className={searchFirst ? "custom-lineup-slot-picker custom-lineup-search-first" : "custom-lineup-slot-picker"}>
-      {searchFirst ? <>
-        {editing !== null ? <p role="status">Replacing player in slot {editing + 1}</p> : null}
-        {search}
-      </> : null}
+      <div className={searchFirst ? "custom-lineup-builder-fields" : undefined}>
+      {nameField}
       <div className="custom-lineup-length">
-        <label htmlFor="custom-lineup-length">Number of players</label>
-        <select id="custom-lineup-length" value={slots.length} disabled={!editable}
+        <label htmlFor="custom-lineup-length">{searchFirst ? 'Players' : 'Number of players'}</label>
+        <select id="custom-lineup-length" aria-label={searchFirst ? 'Number of players' : undefined} value={slots.length} disabled={!editable}
           onChange={event => {
             if ('value' in event.target && typeof event.target.value === 'string') {
               const chosenLength = Number(event.target.value);
@@ -220,6 +236,7 @@ export function CustomLineupSlotPicker({ slots, setSlots, editable, searchFirst 
               disabled={searchFirst && slots.slice(i + 1).some(Boolean)}>{i + 1}</option>
           ))}
         </select>
+      </div>
       </div>
       {searchFirst ? (
         <div className="custom-nine-creator-heading">
@@ -239,7 +256,9 @@ export function CustomLineupSlotPicker({ slots, setSlots, editable, searchFirst 
             value={searchFirst ? index + 1 : undefined}
             data-lineup-slot={searchFirst ? index : undefined}
             data-drop-target={dropSlot === index ? true : undefined}
-            className={swapFrom === index ? 'custom-lineup-swap-source' : ''}>
+            className={swapFrom === index ? 'custom-lineup-swap-source' : ''}
+            data-inline-search={searchFirst && target === index ? true : undefined}
+            data-empty={searchFirst && !player ? true : undefined}>
             {searchFirst ? (
               <div className="custom-lineup-order">
                 {player && editable && slots.filter(Boolean).length > 1 ? (
@@ -282,7 +301,7 @@ export function CustomLineupSlotPicker({ slots, setSlots, editable, searchFirst 
               </div>
             ) : <span className="custom-nine-slot-number">{index + 1}.</span>}
             <div className="custom-lineup-slot-main">
-              {!searchFirst && editing === index && editable ? (
+              {(searchFirst ? target === index : editing === index) && editable ? (
                 search
               ) : (
                 <button type="button" className="custom-lineup-select-slot" disabled={!editable}
@@ -292,13 +311,13 @@ export function CustomLineupSlotPicker({ slots, setSlots, editable, searchFirst 
                   onClick={() => pressSlot(index)}>
                   {player ? searchFirst && player.label.startsWith(player.displayName + ' · ') ? <>
                     <span>{player.displayName}</span>
-                    <small>{player.label.slice(player.displayName.length + 3)}</small>
-                  </> : player.label : <span className="custom-nine-slot-empty">{searchFirst ? 'Next player' : 'Search for a player…'}</span>}
+                    <small className="custom-lineup-career-years"> ({player.label.slice(player.displayName.length + 3)})</small>
+                  </> : player.label : <span className="custom-nine-slot-empty">{searchFirst ? 'Add player' : 'Search for a player…'}</span>}
                   {swapFrom !== null && index !== swapFrom ? <small>Swap here</small> : null}
                 </button>
               )}
             </div>
-            {searchFirst && player && editable ? (
+            {searchFirst && player && editable && editing !== index ? (
               <details className="custom-lineup-player-actions">
                 <summary aria-label={'Actions for slot ' + (index + 1) + ': ' + player.displayName}>⋯</summary>
                 <div className="custom-lineup-action-tray">
