@@ -8,10 +8,11 @@ import { createServerCustomLineupV2AttemptBootstrap } from './serverCustomLineup
 import { createServerCustomLineupV2AttemptHintService } from './serverCustomLineupV2AttemptHints';
 import { createServerCustomLineupV2IncorrectGuessService } from './serverCustomLineupV2IncorrectGuesses';
 import { createServerCustomLineupV2CompletedAdmissionService } from './serverCustomLineupV2CompletedAdmission';
+import { createServerCustomLineupV2CompetitiveRead, isCustomLineupV2CompetitiveReadEnabled } from './serverCustomLineupV2CompetitiveRead';
 import { inspectCustomLineupV2AccountCreator } from './serverCustomLineupV2AccountCreatorExclusion';
 
 const HEADERS = { 'cache-control': 'private, no-store', 'vary': 'Cookie' } as const;
-type Action = 'bootstrap' | 'hint' | 'resolve' | 'submit';
+type Action = 'bootstrap' | 'hint' | 'resolve' | 'submit' | 'comparison';
 type Context = { params: Promise<{ puzzleId: string }> };
 
 export function isCustomLineupV2GameplayTransportEnabled(
@@ -52,10 +53,11 @@ async function dispatchCustomLineupV2Action(
   request: Request, puzzleId: string, cookie: string | null,
   action: Action, verifiedOwner: boolean,
 ): Promise<Response> {
+    const localHints = request.headers.get('x-ib-hints') === 'current-v1';
     if (action === 'bootstrap') {
       if (await hasUnexpectedCustomNinePostBody(request)) return response('invalid_request', 400);
       const result = await createServerCustomLineupV2AttemptBootstrap()
-        .bootstrap(puzzleId, cookie, request.url, verifiedOwner);
+        .bootstrap(puzzleId, cookie, request.url, verifiedOwner, localHints);
       switch (result.kind) {
         case 'not_found':
         case 'invalid_credential': return serviceError(result.kind);
@@ -66,6 +68,7 @@ async function dispatchCustomLineupV2Action(
           const r = Response.json({
             ...result.bootstrap, attemptMode: 'reserved',
             attemptProgress: result.attemptProgress,
+            ...(localHints && result.resolvedAnswers ? { resolvedAnswers: result.resolvedAnswers } : {}),
           }, { headers: HEADERS });
           if (result.setCookie !== null) r.headers.set('set-cookie', result.setCookie);
           return r;
@@ -74,8 +77,19 @@ async function dispatchCustomLineupV2Action(
           attemptMode: 'completed', atBats: result.atBats,
           strikeLimit: result.strikeLimit, completedAtBats: result.completedAtBats,
           revision: result.revision, completedAt: result.completedAt,
+          ...(localHints && result.resolvedAnswers ? { resolvedAnswers: result.resolvedAnswers } : {}),
         }, { headers: HEADERS });
       }
+    }
+    if (action === 'comparison') {
+      if (await hasUnexpectedCustomNinePostBody(request)) return response('invalid_request',400);
+      const comparison = createServerCustomLineupV2CompetitiveRead();
+      const result = request.headers.get('x-ib-comparison') === 'active-v1'
+        ? await comparison.readActive(puzzleId, cookie)
+        : await comparison.read(puzzleId, cookie);
+      if (result.kind==='disabled') return response('not_found',404);
+      if (result.kind!=='ready') return serviceError(result.kind);
+      return Response.json(result.snapshot,{headers:HEADERS});
     }
     if (action === 'submit') {
       if (await hasUnexpectedCustomNinePostBody(request)) return response('invalid_request', 400);
@@ -104,12 +118,13 @@ async function dispatchCustomLineupV2Action(
     const guess = resolveBody(body);
     if (guess === null) return response('invalid_request', 400);
     const result = await createServerCustomLineupV2IncorrectGuessService()
-      .attempt(puzzleId, cookie, guess);
+      .attempt(puzzleId, cookie, guess, localHints);
     if (result.kind !== 'incorrect' && result.kind !== 'terminal') {
       return serviceError(result.kind);
     }
     if (result.kind === 'incorrect') return Response.json({
-      kind: 'incorrect', strikeCount: result.strikeCount, revision: result.revision,
+      kind: 'incorrect', ...(localHints ? { hintBundle: result.hintBundle } : {}),
+      strikeCount: result.strikeCount, revision: result.revision,
       progressionToken: result.progressionToken,
     }, { headers: HEADERS });
     return Response.json({
@@ -129,7 +144,8 @@ export async function handleCustomLineupV2GameplayPost(
   request: Request, context: Context, action: Action,
 ): Promise<Response> {
   // Gate all actions before inspecting a body, cookie or contacting persistence.
-  if (!isCustomLineupV2GameplayTransportEnabled()) return response('not_found', 404);
+  if (!isCustomLineupV2GameplayTransportEnabled()
+    || (action==='comparison' && !isCustomLineupV2CompetitiveReadEnabled())) return response('not_found',404);
   if (request.headers.get('origin') !== new URL(request.url).origin) {
     return response('forbidden', 403);
   }

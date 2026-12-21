@@ -3,11 +3,12 @@ import React, { useState, type JSX } from 'react';
 import type { DailyNineCompletedComparisonState } from '../useDailyNineCompletedComparison';
 import { createFinalDistributionModel } from '../dailyScoreDistributionModels';
 
-export function FinalScoreHistogram({ comparison, showHeading = true }: { comparison: DailyNineCompletedComparisonState; showHeading?: boolean }): JSX.Element {
-  const model = createFinalDistributionModel(comparison);
+export function FinalScoreHistogram({ comparison, showHeading = true, totalAtBats = 9 }: { comparison: DailyNineCompletedComparisonState; showHeading?: boolean; totalAtBats?: number }): JSX.Element {
+  const model = createFinalDistributionModel(comparison, totalAtBats);
   const [selectedScore, setSelectedScore] = useState<number | null>(null);
   const selected = model.status === 'ready'
     ? model.bins.find(bin => bin.score === selectedScore) ?? null : null;
+  const graphWidth = model.bins.length * 10;
   const markerX = ((model.markerIndex ?? 0) + 0.5) * 10;
   const markerPercent = model.status === 'ready' ? ((model.markerIndex ?? 0) + 0.5) * 100 / model.bins.length : 0;
   return (
@@ -23,8 +24,8 @@ export function FinalScoreHistogram({ comparison, showHeading = true }: { compar
       ) : (
         <>
           <div className="score-final-graph">
-            <svg viewBox="0 0 730 150" role="group" aria-label={'Completed scores from ' + model.min + ' through ' + model.max + ', ' + model.count + ' other games'} preserveAspectRatio="none">
-              <line x1="0" x2="730" y1="132" y2="132" className="score-final-baseline" />
+            <svg viewBox={`0 0 ${graphWidth} 150`} role="group" aria-label={'Completed scores from ' + model.min + ' through ' + model.max + ', ' + model.count + ' other games'} preserveAspectRatio="none">
+              <line x1="0" x2={graphWidth} y1="132" y2="132" className="score-final-baseline" />
               {model.bins.map((bin, index) => bin.count === 0 ? null : (
                 <rect key={bin.score} x={index * 10 + 1} y={132 - bin.height}
                   width="8" height={bin.height} rx="1" className={selectedScore === bin.score ? 'score-final-bar score-final-bar-active' : 'score-final-bar'}

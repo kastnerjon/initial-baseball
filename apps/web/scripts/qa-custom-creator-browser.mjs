@@ -129,7 +129,12 @@ async function run() {
     await page.route('**/api/custom-lineup/create', route => {
       attempted++;
       const body = route.request().postDataJSON();
-      assert.deepEqual(Object.keys(body).sort(), ['canonicalPlayerIds', 'title']);
+      if (body.canonicalPlayerIds.length === 9) {
+        assert.deepEqual(Object.keys(body).sort(), ['canonicalPlayerIds', 'hintTypes', 'title']);
+        assert.deepEqual(body.hintTypes, ['position', 'teams', 'debut_year', 'stats']);
+      } else {
+        assert.deepEqual(Object.keys(body).sort(), ['canonicalPlayerIds', 'title']);
+      }
       assert.equal(body.title, 'Browser QA ' + body.canonicalPlayerIds.length);
       assert.equal(new Set(body.canonicalPlayerIds).size, body.canonicalPlayerIds.length);
       const expected = candidates.slice(0, body.canonicalPlayerIds.length).map(p => p.playerId);
@@ -137,7 +142,7 @@ async function run() {
         expected.unshift(expected.pop());
       }
       assert.deepEqual(body.canonicalPlayerIds, expected, 'Incorrect issued batting order');
-      if (body.canonicalPlayerIds.length === 1 && !rateLimitedOnce) {
+      if (body.canonicalPlayerIds.length === 6 && !rateLimitedOnce) {
         rateLimitedOnce = true;
         return route.fulfill({
           status: 429, contentType: 'application/json',
@@ -153,7 +158,7 @@ async function run() {
           body: JSON.stringify({ error: 'immutable_conflict' }),
         });
       }
-      if (body.canonicalPlayerIds.length === 2 && !unavailableOnce) {
+      if (body.canonicalPlayerIds.length === 7 && !unavailableOnce) {
         unavailableOnce = true;
         return route.fulfill({
           status: 503, contentType: 'application/json',
@@ -188,7 +193,7 @@ async function run() {
       });
     });
 
-    for (let n = 1; n <= 10; n++) {
+    for (let n = 3; n <= 9; n++) {
       const response = await page.goto(server.url + '/create', { waitUntil: 'networkidle' });
       assert.equal(response.status(), 200);
       assert.equal(await page.locator('.custom-lineup-slots > li').count(), 1);
@@ -197,7 +202,7 @@ async function run() {
       await page.locator('#custom-lineup-length').selectOption(String(n));
       await page.locator('#custom-lineup-puzzle-title').fill('Browser QA ' + n);
       const search = page.getByRole('searchbox', { name: 'Find a player' });
-      if (n === 1) {
+      if (n === 6) {
         await page.setViewportSize({ width: 390, height: 844 });
         await search.fill('many');
         const matches = page.getByRole('list', { name: 'Matching players' });
@@ -224,6 +229,14 @@ async function run() {
       if (n === 3) {
         await page.getByLabel('Actions for slot 2: ' + candidates[1].displayName).click();
         await page.getByRole('button', { name: 'Replace', exact: true }).click();
+        const cancelReplacement = page.getByRole('button', { name: 'Cancel replacement' });
+        await cancelReplacement.waitFor();
+        for (const width of widths) {
+          await page.setViewportSize({ width, height: 844 });
+          const target = await cancelReplacement.boundingBox();
+          assert.ok(target && target.width >= 44 && target.height >= 44,
+            'Replacement cancel target must be at least 44px at width=' + width);
+        }
         await choose(page, candidates[9]);
         await page.getByLabel('Actions for slot 2: ' + candidates[9].displayName).click();
         await page.getByRole('button', { name: 'Replace', exact: true }).click();
@@ -248,7 +261,28 @@ async function run() {
         assert.ok(size.scroll <= size.client + 1,
           'Overflow at N=' + n + ', width=' + width + ': ' + JSON.stringify(size));
       }
-      if (n === 1) {
+      if (n === 3) {
+        const hintLabels = [1, 2, 3, 4].map(i => page.getByLabel('Hint ' + i, { exact: true }));
+        for (const width of [320, 1280]) {
+          await page.setViewportSize({ width, height: 844 });
+          await hintLabels[1].focus();
+          await page.keyboard.press('Shift+Tab');
+          for (const hint of hintLabels) {
+            const ring = await hint.evaluate(el => {
+              const style = getComputedStyle(el);
+              return {
+                visible: el.matches(':focus-visible'),
+                width: style.outlineWidth,
+                style: style.outlineStyle,
+              };
+            });
+            assert.deepEqual(ring, { visible: true, width: '2px', style: 'solid' },
+              'Keyboard focus ring missing from a hint selector at width=' + width);
+            await page.keyboard.press('Tab');
+          }
+        }
+      }
+      if (n === 6) {
         await page.getByRole('button', { name: 'Save & share' }).click();
         const limitError = page.locator('.custom-nine-create-action [role="alert"]');
         await limitError.waitFor();
@@ -257,9 +291,9 @@ async function run() {
         assert.equal(await page.getByText('Challenge issued.').count(), 0);
         assert.equal(await page.getByText(ownerCode, { exact: true }).count(), 0);
         assert.ok((await page.locator('.custom-lineup-slots > li').first().innerText())
-          .includes(candidates[0].displayName), 'Rate limit erased the creator draft');
+          .includes(candidates[n - 1].displayName), 'Rate limit erased the creator draft');
       }
-      if (n === 2 || n === 3 || n === 4) {
+      if (n === 7 || n === 3 || n === 4) {
         const attemptsBefore = attempted;
         await page.getByRole('button', { name: 'Save & share' }).click();
         const warning = page.locator('.custom-nine-create-action [role="alert"]');
@@ -291,10 +325,14 @@ async function run() {
           .includes(candidates[n - 1].displayName), '409 rejection erased the draft');
       }
       if (n === 9) {
+        await page.getByLabel('Hint 1', { exact: true }).selectOption('debut_year');
+        await page.getByLabel('Hint 3', { exact: true }).selectOption('debut_year');
+        assert.equal(await page.getByLabel('Hint 1', { exact: true }).inputValue(), 'position');
         await page.getByRole('button', { name: 'Save & share' }).click();
         await page.getByRole('link', { name: 'Sign in to save this lineup' }).waitFor();
         await page.reload({ waitUntil: 'networkidle' });
         assert.equal(await page.locator('#custom-lineup-puzzle-title').inputValue(), 'Browser QA 9');
+        assert.equal(await page.getByLabel('Hint 3', { exact: true }).inputValue(), 'debut_year');
         assert.ok((await page.locator('.custom-lineup-slots > li').first().innerText())
           .includes(candidates[8].displayName), 'Sign-in gate erased the ordered draft');
       }
@@ -319,8 +357,8 @@ async function run() {
       }
       console.log('PASS ' + n + ' slots: pre/post-issue six-width layout, search, move and owner isolation');
     }
-    assert.equal(issued, 10);
-    assert.equal(attempted, 16,
+    assert.equal(issued, 7);
+    assert.equal(attempted, 13,
       'Auth, rate limits, conflicts and ambiguous results must preserve manual retry');
     assert.equal(unavailableOnce, true);
     assert.equal(immutableConflictOnce, true);
@@ -329,7 +367,7 @@ async function run() {
     assert.equal(rateLimitedOnce, true);
     assert.equal(signInOnce, true);
     assert.deepEqual(browserErrors, []);
-    console.log('PASS all 1–10, definitive 409, 429 retry and ambiguous 503/unreadable-201/failed-fetch manual retry: local mocked browser acceptance only');
+    console.log('PASS all 3–9, definitive 409, 429 retry and ambiguous 503/unreadable-201/failed-fetch manual retry: local mocked browser acceptance only');
   } finally {
     if (browser) await browser.close();
     if (server) stop(server.child);

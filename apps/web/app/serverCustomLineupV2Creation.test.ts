@@ -53,7 +53,7 @@ describe('private Custom Lineup v2 issuance', () => {
     for (const cap of [1, 2] as const) {
       const { service, dependencies, insertIfAbsent } = setup();
       await expect(service.issueForAccount(
-        { canonicalPlayerIds: players(2), strikeLimit: cap }, 'Future setting',
+        { canonicalPlayerIds: players(3), strikeLimit: cap }, 'Future setting',
         '123e4567-e89b-42d3-a456-426614174099',
       )).rejects.toMatchObject({ kind: 'invalid_selection' });
       expect(dependencies.materializeClues).not.toHaveBeenCalled();
@@ -65,15 +65,15 @@ describe('private Custom Lineup v2 issuance', () => {
     const { service, insertIfAbsent } = setup({ ...ENV, CUSTOM_LINEUP_VARIABLE_STRIKES_ENABLED: 'true' });
     const accountId = '123e4567-e89b-42d3-a456-426614174099';
     expect(await service.issueForAccount(
-      { canonicalPlayerIds: players(2), strikeLimit }, 'Future setting', accountId,
+      { canonicalPlayerIds: players(3), strikeLimit }, 'Future setting', accountId,
     )).toEqual({ puzzleId: ID });
     expect(insertIfAbsent).toHaveBeenCalledWith(
-      expect.objectContaining({ strikeLimit, canonicalPlayerIds: players(2) }),
+      expect.objectContaining({ strikeLimit, canonicalPlayerIds: players(3) }),
       'Future setting', undefined, accountId,
     );
     if (strikeLimit !== 3) {
       const old = setup({ ...ENV, CUSTOM_LINEUP_VARIABLE_STRIKES_ENABLED: 'true' });
-      await expect(old.service.issueAnonymous({ canonicalPlayerIds: players(2), strikeLimit },
+      await expect(old.service.issueAnonymous({ canonicalPlayerIds: players(3), strikeLimit },
         'Anonymous test')).rejects.toMatchObject({ kind: 'invalid_selection' });
       expect(old.insertIfAbsent).not.toHaveBeenCalled();
     }
@@ -83,14 +83,14 @@ describe('private Custom Lineup v2 issuance', () => {
     for (const strikeLimit of [null, undefined, 0, 4, -1, '2', 1.5, false]) {
       const { service, dependencies } = setup({ ...ENV, CUSTOM_LINEUP_VARIABLE_STRIKES_ENABLED: 'true' });
       await expect(service.issueForAccount(
-        { canonicalPlayerIds: players(1), strikeLimit }, 'Valid title',
+        { canonicalPlayerIds: players(3), strikeLimit }, 'Valid title',
         '123e4567-e89b-42d3-a456-426614174099',
       )).rejects.toMatchObject({ kind: 'invalid_selection' });
       expect(dependencies.materializeClues).not.toHaveBeenCalled();
       expect(dependencies.createSupabaseClient).not.toHaveBeenCalled();
     }
     const { service, dependencies } = setup({ ...ENV, CUSTOM_LINEUP_VARIABLE_STRIKES_ENABLED: 'true' });
-    await expect(service.issueForAccount({ canonicalPlayerIds: players(1), strikeLimit: 2,
+    await expect(service.issueForAccount({ canonicalPlayerIds: players(3), strikeLimit: 2,
       creatorAccountId: 'spoofed' }, 'Valid title',
       '123e4567-e89b-42d3-a456-426614174099',
     )).rejects.toMatchObject({ kind: 'invalid_selection' });
@@ -99,7 +99,7 @@ describe('private Custom Lineup v2 issuance', () => {
 
   it('defaults omitted strikes to three even while the variable gate is enabled', async () => {
     const { service, insertIfAbsent } = setup({ ...ENV, CUSTOM_LINEUP_VARIABLE_STRIKES_ENABLED: 'true' });
-    await service.issueForAccount({ canonicalPlayerIds: players(1) }, 'Old draft',
+    await service.issueForAccount({ canonicalPlayerIds: players(3) }, 'Old draft',
       '123e4567-e89b-42d3-a456-426614174099');
     expect(insertIfAbsent).toHaveBeenCalledWith(
       expect.objectContaining({ strikeLimit: 3 }), 'Old draft', undefined,
@@ -118,7 +118,7 @@ describe('private Custom Lineup v2 issuance', () => {
     });
     expect(stored?.clueSnapshot.pitches.map(p => p.canonicalPlayerId)).toEqual(ids);
     expect(Object.isFrozen(stored?.clueSnapshot.pitches[0]?.hintValues)).toBe(true);
-    expect(dependencies.materializeClues).toHaveBeenCalledWith(ids);
+    expect(dependencies.materializeClues).toHaveBeenCalledWith(ids, ['main_decade', 'teams', 'position', 'stats']);
     expect(dependencies.createRepository).toHaveBeenCalledTimes(1);
     expect(JSON.stringify(result)).not.toContain('HR 300');
     expect(JSON.stringify(result)).not.toContain('player-');
@@ -136,7 +136,7 @@ describe('private Custom Lineup v2 issuance', () => {
     const { service, insertIfAbsent, dependencies } = setup();
     const accountId = '123e4567-e89b-42d3-a456-426614174099';
     const result = await service.issueForAccount(
-      { canonicalPlayerIds: players(10) }, '  Historical   Dodgers ', accountId,
+      { canonicalPlayerIds: players(9) }, '  Historical   Dodgers ', accountId,
     );
     expect(result).toEqual({ puzzleId: ID });
     expect(insertIfAbsent).toHaveBeenCalledWith(
@@ -153,14 +153,14 @@ describe('private Custom Lineup v2 issuance', () => {
       '123e4567-e89b-42d3-7456-426614174099', '123e4567-e89b-42d3-c456-426614174099']) {
       const { service, dependencies } = setup();
       await expect(service.issueForAccount(
-        { canonicalPlayerIds: players(1) }, 'Valid Title', accountId,
+        { canonicalPlayerIds: players(3) }, 'Valid Title', accountId,
       )).rejects.toMatchObject({ kind: 'invalid_selection' });
       expect(dependencies.materializeClues).not.toHaveBeenCalled();
       expect(dependencies.createSupabaseClient).not.toHaveBeenCalled();
     }
     const { service, dependencies } = setup();
     await expect(service.issueForAccount(
-      { canonicalPlayerIds: players(1) }, '<script>', '123e4567-e89b-42d3-a456-426614174099',
+      { canonicalPlayerIds: players(3) }, '<script>', '123e4567-e89b-42d3-a456-426614174099',
     )).rejects.toMatchObject({ kind: 'invalid_selection' });
     expect(dependencies.materializeClues).not.toHaveBeenCalled();
   });
@@ -284,4 +284,18 @@ describe('private Custom Lineup v2 issuance', () => {
     await expect(service.issue({ canonicalPlayerIds: players(1) }))
       .rejects.toMatchObject({ kind: 'immutable_conflict' });
   });
+});
+
+it.each([1,2,10])('restricts new account lineups of size %i before materialization',async n=>{
+ const {service,dependencies}=setup();
+ await expect(service.issueForAccount({canonicalPlayerIds:players(n)},'New lineup',
+   '123e4567-e89b-42d3-a456-426614174099')).rejects.toMatchObject({kind:'invalid_selection'});
+ expect(dependencies.materializeClues).not.toHaveBeenCalled();
+});
+
+it('preserves the position-first draft preset in the new recipe contract',async()=>{
+ const {service,dependencies}=setup();
+ await service.issueForAccount({canonicalPlayerIds:players(3),hintOrder:'position-first'},
+   'New lineup','123e4567-e89b-42d3-a456-426614174099');
+ expect(dependencies.materializeClues).toHaveBeenCalledWith(players(3), ['position','main_decade','teams','stats']);
 });

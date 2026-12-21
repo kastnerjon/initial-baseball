@@ -12,7 +12,7 @@ const KEY={challengeId:ID,browserKeyDigest:DIGEST};
 const row=()=>({challenge_id:ID,browser_key_digest:DIGEST,
  attempt_id:'123e4567-e89b-42d3-a456-426614174010',
  revision:0,current_progression_token:TOKEN,terminal_at_bats:[],
- status:'active',completed_at:null,created_at:DATE,updated_at:DATE});
+ status:'active',completed_at:null,created_at:DATE,updated_at:DATE,creator_seen:false});
 function fakeDb(){
  const map=new Map<string,Record<string,unknown>>();
  const from=vi.fn((_table:string)=>({
@@ -122,10 +122,10 @@ describe('v2 hint-only revision CAS', () => {
   const repo=createSupabaseCustomLineupV2ReservationRepository(client,n);
   const expected=decodeCustomLineupV2AttemptRow(data,n);
   const results=await Promise.all([
-    repo.advanceHint(expected,'next.signed.token'),repo.advanceHint(expected,'other.signed.token'),
+    repo.advanceHint(expected,'next.signed.token',2),repo.advanceHint(expected,'other.signed.token',2),
   ]);
   expect(results.map(result=>result.status).sort()).toEqual(['advanced','conflict']);
-  expect(current.revision).toBe(1);
+  expect(current.revision).toBe(3);
   expect(current.status).toBe('active');
   expect(current.terminal_at_bats).toEqual([]);
   expect(current.completed_at).toBeNull();
@@ -138,7 +138,36 @@ describe('v2 hint-only revision CAS', () => {
   const expected=decodeCustomLineupV2AttemptRow(row(),5);
   await expect(repo.advanceHint(expected,TOKEN)).rejects.toMatchObject({kind:'invalid-row'});
   await expect(repo.advanceHint({...expected,revision:-1},'next')).rejects.toMatchObject({kind:'invalid-row'});
+  for(const extra of [-1,5,1.5,NaN,Infinity])
+    await expect(repo.advanceHint(expected,'next',extra)).rejects.toMatchObject({kind:'invalid-row'});
+  await expect(repo.advanceHint({...expected,revision:Number.MAX_SAFE_INTEGER-1},'next',1))
+    .rejects.toMatchObject({kind:'invalid-row'});
   expect(update).not.toHaveBeenCalled();
+ });
+});
+
+describe('v2 sticky creator exclusion at the mutation boundary',()=>{
+ it('rejects a creator mark that wins after the original read, for hints and terminal actions',async()=>{
+  const before=decodeCustomLineupV2AttemptRow(row(),3);
+  const current={...row(),creator_seen:true} as Record<string,unknown>;
+  const update=vi.fn((_payload:Record<string,unknown>)=>{
+   const predicates:Record<string,unknown>={};
+   const builder={eq:(key:string,value:unknown)=>{predicates[key]=value;return builder;},
+    select:()=>({maybeSingle:async()=>{
+     expect(predicates.creator_seen).toBe(false);
+     return {data:Object.entries(predicates).every(([key,value])=>current[key]===value)?current:null,error:null};
+    }})};return builder;
+  });
+  const repo=createSupabaseCustomLineupV2ReservationRepository(
+   {from:()=>({update})} as unknown as SupabaseClient,3);
+  const fact={pitchNumber:1,initials:'P1',outcome:'HR' as const,
+   hintsRevealed:0 as const,wrongGuesses:0 as const,resolution:'correct' as const};
+  await expect(repo.advanceHint(before,'signed.next')).resolves.toEqual({status:'conflict'});
+  await expect(repo.advanceTerminal(before,'signed.next',fact)).resolves.toEqual({status:'conflict'});
+  const marked={...before,creatorSeen:true as const};
+  await expect(repo.advanceHint(marked,'signed.next')).resolves.toEqual({status:'conflict'});
+  await expect(repo.advanceTerminal(marked,'signed.next',fact)).resolves.toEqual({status:'conflict'});
+  expect(update).toHaveBeenCalledTimes(2);
  });
 });
 
@@ -158,14 +187,16 @@ describe('v2 exact-N terminal CAS',()=>{
   const repo=createSupabaseCustomLineupV2ReservationRepository(
     {from:()=>({update})} as unknown as SupabaseClient,n);
   const expected=decodeCustomLineupV2AttemptRow(data,n);
-  const fact={pitchNumber:1,initials:'P1',outcome:'HR' as const,
-    hintsRevealed:0 as const,wrongGuesses:0 as const,resolution:'correct' as const};
+  const fact={pitchNumber:1,initials:'P1',outcome:'2B' as const,
+    hintsRevealed:2 as const,wrongGuesses:0 as const,resolution:'correct' as const};
+  await expect(repo.advanceTerminal(expected,'signed.invalid.successor',fact,3))
+    .rejects.toMatchObject({kind:'invalid-row'});
   const pair=await Promise.all([
-    repo.advanceTerminal(expected,'signed.correct.successor',fact),
-    repo.advanceTerminal(expected,'signed.alternate.successor',fact),
+    repo.advanceTerminal(expected,'signed.correct.successor',fact,2),
+    repo.advanceTerminal(expected,'signed.alternate.successor',fact,2),
   ]);
   expect(pair.map(x=>x.status).sort()).toEqual(['advanced','conflict']);
-  expect(current.revision).toBe(1);
+  expect(current.revision).toBe(3);
   expect((current.terminal_at_bats as unknown[]).length).toBe(1);
   expect(current.status).toBe(n===1?'completed':'active');
   expect(current.completed_at===null).toBe(n!==1);

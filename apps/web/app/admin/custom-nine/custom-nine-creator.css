@@ -28,7 +28,7 @@
 .custom-nine-created { display: grid; gap: 12px; background: #eaf1ec; padding: 16px; border-radius: 8px; min-width: 0; }
 .custom-nine-created code { display: block; overflow-wrap: anywhere; font-size: 12px; }
 .custom-nine-created button { justify-self: start; min-height: 44px; padding: 9px 14px; border-radius: 6px; border: 1px solid var(--clubhouse-deep); color: var(--clubhouse-deep); background: transparent; cursor: pointer; }
-.custom-nine-creator button:focus-visible, .custom-nine-creator input:focus-visible { outline: 2px solid var(--clubhouse); outline-offset: 2px; }
+.custom-nine-creator button:focus-visible, .custom-nine-creator input:focus-visible, .custom-lineup-hint-choices select:focus-visible { outline: 2px solid var(--clubhouse); outline-offset: 2px; }
 @media (max-width: 540px) {
   .custom-nine-creator { padding: 16px 12px 52px; }
   .custom-nine-creator-card { padding: 15px 12px; }
@@ -49,6 +49,9 @@
 .custom-lineup-length { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .custom-lineup-length label { font-weight: 700; font-size: 14px; }
 .custom-lineup-length select { min-height: 44px; min-width: 88px; border: 1px solid var(--line); border-radius: 6px; background: white; font: inherit; padding: 8px; }
+.custom-lineup-hint-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 12px; margin: 12px 0; min-width: 0; padding: 10px; border: 1px solid var(--line); border-radius: 6px; }
+.custom-lineup-hint-choices > div { display: grid; gap: 4px; min-width: 0; }
+.custom-lineup-hint-choices select { width: 100%; min-height: 44px; border: 1px solid var(--line); border-radius: 6px; background: white; color: var(--ink); font: inherit; }
 .custom-lineup-slot-help { margin: 0; font-size: 13px; }
 .custom-lineup-slots { display: grid; gap: 8px; list-style: none; padding: 0; margin: 0; }
 .custom-lineup-slots > li { display: grid; grid-template-columns: 24px minmax(0,1fr) auto; align-items: start; gap: 8px; padding: 7px; border: 1px solid var(--line-soft); border-radius: 7px; min-width: 0; }
@@ -68,6 +71,7 @@
 .custom-lineup-slot-search li span, .custom-lineup-slot-search li small { color: var(--ink-soft); font-size: 12px; }
 .custom-lineup-slot-search li button:disabled { opacity: .5; cursor: not-allowed; }
 .custom-lineup-cancel { justify-self: start; min-height: 40px; padding: 6px 0; border: 0; background: transparent; color: var(--clubhouse-deep); text-decoration: underline; cursor: pointer; }
+.custom-lineup-search-first .custom-lineup-cancel { min-height: 44px; }
 .custom-lineup-slot-picker button:focus-visible, .custom-lineup-slot-picker select:focus-visible { outline: 2px solid var(--clubhouse); outline-offset: 2px; }
 @media (max-width: 540px) {
   .custom-lineup-slots > li { grid-template-columns: 20px minmax(0,1fr) auto; padding: 5px; gap: 5px; }

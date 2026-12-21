@@ -1,0 +1,71 @@
+// @vitest-environment jsdom
+import React,{act} from 'react';
+import {createRoot} from 'react-dom/client';
+import {afterEach,expect,it,vi} from 'vitest';
+import {CustomLineupCompletedResults} from './CustomLineupCompletedResults';
+import type {DailyCompletedAtBat} from '@initial-baseball/shared';
+
+const ID='custom-lineup-v2-123e4567-e89b-42d3-a456-426614174000';
+const atBats=[{pitchNumber:1,initials:'AB'}];
+const completedAtBats:DailyCompletedAtBat[]=[{...atBats[0]!,outcome:'HR',hintsRevealed:0,wrongGuesses:0,resolution:'correct'}];
+const snapshot=(name:string|null)=>({atBatCount:1,ownPoints:4,ownRank:1,ownDisplayName:name,eligibleCount:2,
+ buckets:[{pitchNumber:0,points:2,count:1},{pitchNumber:1,points:2,count:1}],
+ leaderboard:[{rank:1,points:4,displayName:name,isSelf:true},{rank:2,points:2,displayName:'Friend',isSelf:false}]});
+afterEach(()=>vi.unstubAllGlobals());
+it('does not fetch before admission; renders one cohort and refreshes after immutable name choice',async()=>{
+ vi.stubGlobal('React',React);
+ vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT',true);
+ let reads=0;let saved=false;
+ vi.stubGlobal('fetch',async (url:string,init:RequestInit)=>{
+  if(url.endsWith('/comparison')) {reads++;expect(init.body).toBeUndefined();return Response.json(snapshot(saved?'Guest':null));}
+  if(url.endsWith('/completion/display')){
+   if(init.method==='POST'){expect(JSON.parse(String(init.body))).toEqual({mode:'named',displayName:'Guest'});saved=true;return Response.json({status:'created'});}
+   return Response.json(saved?{status:'saved',mode:'named',displayName:'Guest'}:{status:'not_set'});
+  }
+  throw new Error('Unexpected fetch');
+ });
+ const host=document.createElement('div');document.body.append(host);const root=createRoot(host);
+ const render=(admission:'saving'|'saved')=>root.render(<CustomLineupCompletedResults puzzleId={ID} atBats={atBats}
+   completedAtBats={completedAtBats} answers={{1:'PRIVATE ANSWER'}} strikeLimit={3} admission={admission}
+   retryAdmission={()=>{}} comparisonEnabled completionDisplayEnabled/>);
+ try {
+  await act(async()=>render('saving'));
+  expect(reads).toBe(0);
+  await act(async()=>render('saved'));
+  expect(reads).toBe(1);
+  expect(host.textContent).toContain('Your rank: #1 of 2');
+  expect(host.textContent).toContain('Anonymous (you)');
+  expect(host.textContent).toContain('100th');
+  expect(host.textContent).not.toContain('PRIVATE ANSWER');
+  const input=host.querySelector<HTMLInputElement>('#custom-lineup-result-name')!;
+  await act(async()=>{
+   Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(input,'Guest');
+   input.dispatchEvent(new Event('input',{bubbles:true}));
+  });
+  await act(async()=>host.querySelector('form')!.dispatchEvent(new Event('submit',{bubbles:true,cancelable:true})));
+  expect(reads).toBe(2);
+  expect(host.textContent).toContain('Guest (you)');
+  expect(host.textContent).toContain('Name saved: Guest');
+ } finally {act(()=>root.unmount());host.remove();}
+});
+it('aborts a superseded read and leaves the first score visible if comparison fails',async()=>{
+ vi.stubGlobal('React',React);vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT',true);
+ const signals:AbortSignal[]=[];let complete:(r:Response)=>void=()=>{};
+ vi.stubGlobal('fetch',(_url:string,init:RequestInit)=>{
+  signals.push(init.signal!);
+  if(signals.length===1)return new Promise<Response>(resolve=>{complete=resolve;});
+  return Promise.resolve(Response.json({}, {status:503}));
+ });
+ const host=document.createElement('div');document.body.append(host);const root=createRoot(host);
+ const render=(id:string)=>root.render(<CustomLineupCompletedResults puzzleId={id} atBats={atBats} completedAtBats={completedAtBats}
+   answers={{}} strikeLimit={3} admission="saved" retryAdmission={()=>{}} comparisonEnabled completionDisplayEnabled={false}/>);
+ try{
+  await act(async()=>render(ID));
+  await act(async()=>render('custom-lineup-v2-123e4567-e89b-42d3-a456-426614174001'));
+  expect(signals[0]?.aborted).toBe(true);
+  expect(host.textContent).toContain('Leaderboard unavailable');
+  await act(async()=>complete(Response.json(snapshot('Old name'))));
+  expect(host.textContent).not.toContain('Old name');
+  expect(host.textContent).toContain('4 / 4 pts');
+ }finally{act(()=>root.unmount());host.remove();}
+});

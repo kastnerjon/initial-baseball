@@ -31,9 +31,9 @@ export async function serveFixture(bundle, n, headersFirst = false, malformedFir
     wrongGuesses: 0, resolution: 'correct' }));
   function payload(key) {
     const state = ledger.get(key);
-    if (state.completed) return { attemptMode: 'completed', atBats,
+    if (state.completed) return { attemptMode: 'completed', atBats, strikeLimit: 3,
       completedAtBats: facts, revision: n, completedAt: '2026-10-22T12:00:00Z' };
-    return { attemptMode: 'reserved', puzzleId, rulesetVersion: 'points-v4', atBats,
+    return { attemptMode: 'reserved', puzzleId, rulesetVersion: 'points-v4', atBats, strikeLimit: 3,
       progressionToken: 'SIMULATED-' + key + '-' + state.strikes,
       hintBundle: { pitchNumber: 1, revealedCount: 0, hints: [], checkpoints: [] },
       attemptProgress: { strikeCount: state.strikes, completedAtBats: [] } };

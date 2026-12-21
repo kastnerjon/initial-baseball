@@ -1,0 +1,80 @@
+'use client';
+
+import React, { useCallback,useEffect,useState,type JSX } from 'react';
+import type { DailyCompletedAtBat } from '@initial-baseball/shared';
+import type { CustomLineupV2PublicAtBat } from '../customLineupV2BrowserTransport';
+import type { DailyScorecardAnswers } from '../dailyScorecard';
+import { createDailyScorecardPoints } from '../dailyScorecard';
+import type { DailyNineCompletedComparisonState } from '../useDailyNineCompletedComparison';
+import type { CustomCompetitiveSnapshot } from '../customCompetitiveSnapshot';
+import { createCustomCompetitivePresentation } from '../customCompetitivePresentation';
+import { readCustomCompetitiveSnapshot } from '../customCompetitiveBrowserTransport';
+import { CustomLineupScorecard } from './CustomLineupScorecard';
+import { CustomLineupCompletionDisplay } from './CustomLineupCompletionDisplay';
+import { DailyShareCard } from '../components/DailyShareCard';
+import { CustomLineupLeaderboard } from './CustomLineupLeaderboard';
+import { ResultsDisclosure } from '../components/ResultsDisclosure';
+import { createCustomLineupResultShareText } from './customLineupResultShare';
+
+type Props={
+  puzzleId:string; atBats:readonly CustomLineupV2PublicAtBat[];
+  completedAtBats:readonly DailyCompletedAtBat[]; answers:DailyScorecardAnswers;
+  strikeLimit:number; admission:'idle'|'saving'|'saved'|'error';
+  retryAdmission:()=>void; comparisonEnabled:boolean; completionDisplayEnabled:boolean;
+};
+type ReadState={kind:'loading'|'unavailable'}|{kind:'ready';snapshot:CustomCompetitiveSnapshot;
+  presentation:ReturnType<typeof createCustomCompetitivePresentation>};
+export function CustomLineupCompletedResults(props:Props): JSX.Element {
+  const {puzzleId,atBats,completedAtBats,answers,strikeLimit,admission,retryAdmission,
+    comparisonEnabled,completionDisplayEnabled}=props;
+  const score=Object.values(createDailyScorecardPoints([...completedAtBats],'points-v4')).reduce((a,b)=>a+b,0);
+  const canRead=comparisonEnabled && admission==='saved';
+  const [revision,setRevision]=useState(0);
+  const refresh=useCallback(()=>setRevision(value=>value+1),[]);
+  const [origin,setOrigin]=useState('');
+  useEffect(()=>{ setOrigin((globalThis as { location?:{origin:string} }).location?.origin ?? ''); },[]);
+  const shareText=admission==='saved'?createCustomLineupResultShareText(puzzleId,origin,atBats.length,completedAtBats):null;
+  const identity=puzzleId+':'+atBats.length+':'+score;
+  const [read,setRead]=useState<{identity:string;revision:number; state:ReadState}|null>(null);
+  useEffect(()=>{
+    if(!canRead) { setRead(null); return; }
+    const controller=new AbortController();
+    setRead({identity,revision,state:{kind:'loading'}});
+    void readCustomCompetitiveSnapshot(puzzleId,controller.signal).then(snapshot=>{
+      // Verify immutable N and own score and all histogram totals before display.
+      const presentation=createCustomCompetitivePresentation(snapshot,atBats.length,score);
+      if(!controller.signal.aborted) setRead({identity,revision,state:{kind:'ready',snapshot,presentation}});
+    }).catch(()=>{
+      if(!controller.signal.aborted) setRead({identity,revision,state:{kind:'unavailable'}});
+    });
+    return ()=>controller.abort();
+  },[canRead,puzzleId,atBats.length,score,revision,identity]);
+  const state=canRead && read?.identity===identity && read.revision===revision ? read.state : null;
+  const presentation=state?.kind==='ready'?state.presentation:null;
+  const comparison:DailyNineCompletedComparisonState|undefined=!comparisonEnabled?undefined:
+    presentation?.completed ?? {status:admission==='error'||state?.kind==='unavailable'?'unavailable':'loading',ownPoints:score};
+  return <>
+    <CustomLineupScorecard atBats={atBats} completedAtBats={completedAtBats} currentPitch={null}
+      strikeLimit={strikeLimit} answers={answers}
+      {...(comparison===undefined?{}:{completedComparison:comparison})}
+      {...(presentation===null?{}:{comparisons:presentation.comparisons})}/>
+    <section className="custom-lineup-finished">
+      <p aria-live="polite">{admission==='saved'?'Result saved.':admission==='saving'?'Saving your result…':
+        admission==='error'?'Could not save the result yet.':'Result complete.'}</p>
+      {admission==='error' && <button type="button" className="custom-lineup-secondary" onClick={retryAdmission}>Retry saving result</button>}
+    </section>
+    {canRead && <ResultsDisclosure title="Leaderboard" defaultOpen={false}>
+      <CustomLineupLeaderboard
+        snapshot={state?.kind === 'ready' ? state.snapshot : undefined}
+        status={state?.kind === 'unavailable' ? 'unavailable' : 'loading'}
+        refresh={refresh} />
+    </ResultsDisclosure>}
+    {completionDisplayEnabled && admission==='saved' &&
+      <CustomLineupCompletionDisplay key={puzzleId} puzzleId={puzzleId} onSaved={refresh}/>}
+    {shareText!==null && <ResultsDisclosure title="Share Result" defaultOpen={false}>
+      <div><p>Includes the private friend link. Anyone with that link can play.</p>
+        <DailyShareCard shareText={shareText} showHeading={false} compact/>
+      </div>
+    </ResultsDisclosure>}
+  </>;
+}

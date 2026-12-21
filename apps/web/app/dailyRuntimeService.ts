@@ -165,15 +165,7 @@ function buildDailyRuntimeService(
         hintValue,
       };
     });
-    const checkpoints = hints
-      .filter(hint => hint.slot > authorized.claims.revealCount)
-      .map(hint => ({
-        revealedCount: hint.slot as DailyRevealCount,
-        progressionToken: progressionTokens.sign({
-          ...authorized.claims,
-          revealCount: hint.slot as DailyProgressionClaims['revealCount'],
-        }),
-      }));
+    const checkpoints = signHintCheckpoints(hints, authorized.claims, progressionTokens);
     return {
       pitchNumber: authorized.pitch.pitchNumber,
       revealedCount: authorized.claims.revealCount,
@@ -394,4 +386,18 @@ function incrementOutCount(
   value: DailyProgressionClaims['outCount'],
 ): DailyProgressionClaims['outCount'] {
   return Math.min(value + 1, 3) as DailyProgressionClaims['outCount'];
+}
+
+/** Only sign slots following the verified, active batter's durable depth. */
+export function signHintCheckpoints(hints: DailyHintBundle['hints'],
+  claims: DailyProgressionClaims, progressionTokens: DailyProgressionTokenCodec) {
+  return hints
+      .filter(hint => hint.slot > claims.revealCount)
+      .map(hint => ({
+        revealedCount: hint.slot as DailyRevealCount,
+        progressionToken: progressionTokens.sign({
+          ...claims,
+          revealCount: hint.slot as DailyProgressionClaims['revealCount'],
+        }),
+      }));
 }

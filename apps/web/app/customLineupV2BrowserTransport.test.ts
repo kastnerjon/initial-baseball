@@ -29,13 +29,13 @@ type BootstrapLocks = NonNullable<Parameters<typeof createCustomLineupV2BrowserT
 const immediateLocks = {
   request: async (_name: string, _options: {mode:'exclusive'}, task: () => Promise<unknown>) => task(),
 } as unknown as BootstrapLocks;
-function setup(replies:Response[]) {
+function setup(replies:Response[], localHints=false) {
   const request=vi.fn(async (_url:string,_init:RequestInit)=>{
     const response=replies.shift();
     if(!response)throw Error('No reply');
     return response;
   });
-  return {request,client:createCustomLineupV2BrowserTransport(request, immediateLocks)};
+  return {request,client:createCustomLineupV2BrowserTransport(request, immediateLocks, localHints)};
 }
 const URL='/api/custom-lineup/challenges/'+ID+'/attempt/';
 
@@ -87,6 +87,18 @@ describe('Custom Lineup v2 strict browser transport, 1–10',()=>{
     });
     expect(actual).not.toHaveProperty('progressionToken');
     expect(JSON.stringify(actual)).not.toContain('PRIVATE_ANSWER');
+  });
+
+  it('recovers only authorized completed names with local-hint opt-in',async()=>{
+    const completed={attemptMode:'completed',strikeLimit:3,atBats:pitches(1),
+      completedAtBats:[fact(0)],revision:1,completedAt:'2026-10-15T12:00:00Z',
+      resolvedAnswers:{1:'Resolved Player'}};
+    expect(await setup([ok(completed)],true).client.bootstrap(ID)).toEqual(completed);
+    for(const resolvedAnswers of [{2:'Future Player'},{1:''},{1:{playerId:'private'}}]) {
+      await expect(setup([ok({...completed,resolvedAnswers})],true).client.bootstrap(ID))
+        .rejects.toMatchObject({kind:'invalid_response'});
+    }
+    await expect(setup([ok(completed)]).client.bootstrap(ID)).rejects.toMatchObject({kind:'invalid_response'});
   });
 
   it('allows a noncompetitive creator preview but no attempt-progress authority',async()=>{

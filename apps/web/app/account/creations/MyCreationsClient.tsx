@@ -1,6 +1,9 @@
 'use client';
 import React, { useEffect, useRef, useState, type JSX } from 'react';
 import { parseCustomLineupTitle } from '@initial-baseball/shared';
+import { CreatorAttributionEditor } from './CreatorAttributionEditor';
+import { creationShareUrl } from '../../customLineupShareUrl';
+export { creationShareUrl } from '../../customLineupShareUrl';
 
 type Creation = Readonly<{ puzzleId: string; title: string; issuedAt: string }>;
 type CreationsPage = Readonly<{
@@ -40,20 +43,9 @@ export function appendCreationsPage(
   return [...previous, ...next.creations.filter(item => !seen.has(item.puzzleId))];
 }
 
-/** Build only same-origin guest play links from verified immutable Custom IDs. */
-export function creationShareUrl(puzzleId: string, origin: string): string | null {
-  if (!ID.test(puzzleId)) return null;
-  try {
-    const parsed = new URL(origin);
-    if (parsed.origin !== origin || (parsed.protocol !== 'https:'
-      && !(parsed.protocol === 'http:' && parsed.hostname === 'localhost'))) return null;
-    return parsed.origin + '/custom/' + encodeURIComponent(puzzleId);
-  } catch { return null; }
-}
-
 /** Safe, metadata-only row, also independently rendered in privacy regression tests. */
-export function CreationRow({ creation, copyStatus, onCopy }: {
-  creation: Creation; copyStatus: CopyStatus; onCopy: (id: string) => void;
+export function CreationRow({ creation, copyStatus, onCopy, attributionEnabled = false }: {
+  creation: Creation; copyStatus: CopyStatus; onCopy: (id: string) => void; attributionEnabled?: boolean;
 }): JSX.Element {
   return <li>
     <strong>{creation.title}</strong>
@@ -66,10 +58,11 @@ export function CreationRow({ creation, copyStatus, onCopy }: {
       <span role="status">{copyStatus.ok
         ? ' Link copied.' : ' Copy unavailable; open the friend link and copy its address.'}</span>
     ) : null}
+    {attributionEnabled && <CreatorAttributionEditor puzzleId={creation.puzzleId}/>}
   </li>;
 }
 
-export default function MyCreationsClient(): JSX.Element {
+export default function MyCreationsClient({attributionEnabled=false}:{attributionEnabled?:boolean}={}): JSX.Element {
   const [creations, setCreations] = useState<readonly Creation[] | null>(null);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [error, setError] = useState<'sign-in' | 'unavailable' | 'account-changed' | null>(null);
@@ -170,7 +163,7 @@ export default function MyCreationsClient(): JSX.Element {
     {creations?.length === 0 ? <p>No saved lineups yet.</p> : null}
     {creations && creations.length > 0 ? <ol>
       {creations.map(creation => <CreationRow key={creation.puzzleId}
-        creation={creation} copyStatus={copyStatus}
+        creation={creation} copyStatus={copyStatus} attributionEnabled={attributionEnabled}
         onCopy={id => { void copyFriendLink(id); }} />)}
     </ol> : null}
     {nextCursor && error === null ? <p>
