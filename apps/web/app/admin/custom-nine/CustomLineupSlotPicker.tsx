@@ -44,6 +44,8 @@ export function CustomLineupSlotPicker({ slots, setSlots, editable, searchFirst 
   const [dropSlot, setDropSlot] = useState<number | null>(null);
   const list = useRef<HTMLOListElement>(null);
   const drag = useRef<{ x: number; y: number; frame: number } | null>(null);
+  const dragStart = useRef<{ pointerId: number; x: number; y: number } | null>(null);
+  const suppressActionClick = useRef(false);
   const searchInput = useRef<HTMLInputElement | null>(null);
   const focusAfterSearch = useRef<number | null>(null);
   const firstEmpty = slots.indexOf(null);
@@ -148,6 +150,7 @@ export function CustomLineupSlotPicker({ slots, setSlots, editable, searchFirst 
   function stopDrag(): void {
     if (drag.current) window.cancelAnimationFrame(drag.current.frame);
     drag.current = null;
+    dragStart.current = null;
     setDropSlot(null);
   }
 
@@ -238,19 +241,14 @@ export function CustomLineupSlotPicker({ slots, setSlots, editable, searchFirst 
         </select>
       </div>
       </div>
-      {searchFirst ? (
-        <div className="custom-nine-creator-heading">
-          <h2>Batting order</h2>
-          <span role="status">{slots.filter(Boolean).length} of {slots.length}</span>
-        </div>
-      ) : <p className="custom-lineup-slot-help">Search each spot to choose a player. Use Swap to exchange two spots.</p>}
+      {!searchFirst ? <p className="custom-lineup-slot-help">Search each spot to choose a player. Use Swap to exchange two spots.</p> : null}
       {swapFrom !== null ? (
         <div className="custom-lineup-swap-notice" role="status">
           Choose another spot to swap with #{swapFrom + 1}.
           <button type="button" onClick={() => setSwapFrom(null)}>Cancel swap</button>
         </div>
       ) : null}
-      <ol className="custom-lineup-slots" ref={list}>
+      <ol className="custom-lineup-slots" aria-label={searchFirst ? "Batting order" : undefined} ref={list}>
         {slots.map((player, index) => (!searchFirst || player || index === firstEmpty) ? (
           <li key={searchFirst ? player?.playerId ?? 'empty-' + index : index}
             value={searchFirst ? index + 1 : undefined}
@@ -259,47 +257,7 @@ export function CustomLineupSlotPicker({ slots, setSlots, editable, searchFirst 
             className={swapFrom === index ? 'custom-lineup-swap-source' : ''}
             data-inline-search={searchFirst && target === index ? true : undefined}
             data-empty={searchFirst && !player ? true : undefined}>
-            {searchFirst ? (
-              <div className="custom-lineup-order">
-                {player && editable && slots.filter(Boolean).length > 1 ? (
-                  <button type="button" className="custom-lineup-drag-handle"
-                    aria-label={'Reorder ' + player.displayName + ', slot ' + (index + 1) + '. Use up or down arrow.'}
-                    onKeyDown={event => {
-                      if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
-                      event.preventDefault();
-                      const destination = index + (event.key === 'ArrowUp' ? -1 : 1);
-                      if (slots[destination]) movePlayer(player.playerId, destination);
-                    }}
-                    onPointerDown={event => {
-                      if (!event.isPrimary || event.button !== 0) return;
-                      event.currentTarget.setPointerCapture(event.pointerId);
-                      setDropSlot(index);
-                    }}
-                    onPointerMove={event => {
-                      if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
-                      const { clientX: x, clientY: y } = event;
-                      if (drag.current) {
-                        drag.current.x = x;
-                        drag.current.y = y;
-                      } else {
-                        drag.current = { x, y, frame: window.requestAnimationFrame(trackDrag) };
-                      }
-                    }}
-                    onPointerUp={event => {
-                      if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
-                      const destination = slotAtPointer(event.clientX, event.clientY);
-                      if (destination !== null && slots[destination] && destination !== index) {
-                        movePlayer(player.playerId, destination);
-                      }
-                      stopDrag();
-                    }}
-                    onLostPointerCapture={stopDrag}>
-                    <span aria-hidden="true">⠿</span>
-                  </button>
-                ) : null}
-                <span className="custom-nine-slot-number">{index + 1}.</span>
-              </div>
-            ) : <span className="custom-nine-slot-number">{index + 1}.</span>}
+            <span className="custom-nine-slot-number">{index + 1}.</span>
             <div className="custom-lineup-slot-main">
               {(searchFirst ? target === index : editing === index) && editable ? (
                 search
@@ -319,7 +277,55 @@ export function CustomLineupSlotPicker({ slots, setSlots, editable, searchFirst 
             </div>
             {searchFirst && player && editable && editing !== index ? (
               <details className="custom-lineup-player-actions">
-                <summary aria-label={'Actions for slot ' + (index + 1) + ': ' + player.displayName}>⋯</summary>
+                <summary aria-label={'Actions for slot ' + (index + 1) + ': ' + player.displayName}
+                  aria-description="Tap for player actions. Drag or use up and down arrows to reorder."
+                  title="Drag to reorder; tap for actions"
+                  data-reorderable={slots.filter(Boolean).length > 1 ? true : undefined}
+                  onKeyDown={event => {
+                    if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return;
+                    event.preventDefault();
+                    const destination = index + (event.key === 'ArrowUp' ? -1 : 1);
+                    if (slots[destination]) movePlayer(player.playerId, destination);
+                  }}
+                  onPointerDown={event => {
+                    if (!event.isPrimary || event.button !== 0) return;
+                    suppressActionClick.current = false;
+                    if (slots.filter(Boolean).length < 2) return;
+                    dragStart.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+                    event.currentTarget.setPointerCapture(event.pointerId);
+                  }}
+                  onPointerMove={event => {
+                    const start = dragStart.current;
+                    if (!start || start.pointerId !== event.pointerId
+                      || !event.currentTarget.hasPointerCapture(event.pointerId)) return;
+                    const { clientX: x, clientY: y } = event;
+                    if (drag.current) {
+                      drag.current.x = x;
+                      drag.current.y = y;
+                    } else if (Math.hypot(x - start.x, y - start.y) >= 6) {
+                      suppressActionClick.current = true;
+                      drag.current = { x, y, frame: window.requestAnimationFrame(trackDrag) };
+                    }
+                  }}
+                  onPointerUp={event => {
+                    if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+                    if (drag.current) {
+                      const destination = slotAtPointer(event.clientX, event.clientY);
+                      if (destination !== null && slots[destination] && destination !== index) {
+                        movePlayer(player.playerId, destination);
+                      }
+                    }
+                    stopDrag();
+                  }}
+                  onPointerCancel={stopDrag}
+                  onLostPointerCapture={stopDrag}
+                  onClick={event => {
+                    if (suppressActionClick.current && event.detail !== 0) {
+                      event.preventDefault();
+                      event.stopPropagation();
+                    }
+                    suppressActionClick.current = false;
+                  }}>⋯</summary>
                 <div className="custom-lineup-action-tray">
                   <button type="button" className="custom-lineup-action-replace" onClick={() => pressSlot(index)}>Replace</button>
                   <label>

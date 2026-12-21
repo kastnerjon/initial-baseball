@@ -27,8 +27,9 @@ describe('default-off Custom creation screen', () => {
     expect(html).toContain('Create a Lineup');
     expect(html).not.toContain('Back to Daily Nine');
     expect(html).toContain('Lineup name');
-    expect(html).toContain('0 of 9');
-    expect(html).toContain('Batting order');
+    expect(html).not.toContain('0 of 9');
+    expect(html).toContain('aria-label="Batting order"');
+    expect(html).not.toContain('<h2>Batting order</h2>');
     expect(html).toContain('aria-label="Find a player"');
     expect((html.match(/type="search"/g) ?? []).length).toBe(1);
     expect(html.indexOf('Lineup name')).toBeLessThan(html.indexOf('Batting order'));
