@@ -1,5 +1,7 @@
 # Initial Baseball — Agent Operating Manual
 
+For web presentation work, use the [web visual system](docs/engineering/web-visual-system.md) and record observed drift in [#815](https://github.com/kastnerjon/initial-baseball/issues/815).
+
 Read this before touching code. This repository is maintained primarily through AI-assisted development, so architectural discipline must be explicit rather than assumed.
 
 ## Standing philosophy: think deeply, engineer rigorously, execute autonomously
