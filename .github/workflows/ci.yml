@@ -6,6 +6,13 @@ on:
   push:
     branches: [main]
 
+# Serialize metadata edits behind the original run so they can reuse it.
+# Only a new source head on a main-targeted PR cancels obsolete work.
+# Main pushes and protected-QA runs retain independent verification.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' && format('pr-{0}', github.event.pull_request.number) || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == 'main' && github.event.action == 'synchronize' }}
+
 jobs:
   documentation-impact:
     if: github.event_name == 'pull_request'
@@ -33,11 +40,86 @@ jobs:
           PR_BODY: ${{ github.event.pull_request.body }}
         run: node scripts/check-docs-impact.mjs
 
-  test:
+  verification-plan:
     runs-on: ubuntu-24.04
     permissions:
       contents: read
       actions: read
+    outputs:
+      plan: ${{ steps.verification.outputs.plan }}
+      source: ${{ steps.verification.outputs.source }}
+      proof-run: ${{ steps.verification.outputs.proof-run }}
+      base: ${{ steps.verification.outputs.base }}
+      head: ${{ steps.verification.outputs.head }}
+      tree: ${{ steps.verification.outputs.tree }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test verification classifier
+        run: node --test scripts/ci-verification-plan.test.mjs
+      - name: Test parallel verification proof and gate
+        run: node --test scripts/ci-verification-topology.test.mjs
+      - name: Test exact-run metadata evidence
+        run: node --test scripts/ci-verification-reuse.test.mjs
+      - name: Test canonical data evidence and archive safety
+        run: |
+          node --test scripts/ci-runtime-cache.test.mjs
+          python3 scripts/ci-runtime-cache-test.py
+      - name: Determine verification scope from trusted base
+        id: verification
+        env:
+          CI_PR_ACTION: ${{ github.event.action }}
+          CI_PR_NUMBER: ${{ github.event.pull_request.number }}
+          CI_BASE_REF: ${{ github.event.pull_request.base.ref }}
+          CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ github.token }}
+          CI_FORCE_FULL: ${{ contains(github.event.pull_request.body, 'CI-FULL-REQUIRED') }}
+        run: |
+          plan=full
+          if [[ "$GITHUB_EVENT_NAME" == pull_request && "$CI_BASE_REF" == main && "$CI_BASE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            if git show "$CI_BASE_SHA:scripts/ci-verification-plan.mjs" > "$RUNNER_TEMP/ci-verification-plan.mjs" 2>/dev/null; then
+              # New trusted classifier imports its proof contract from the same base.
+              git show "$CI_BASE_SHA:scripts/ci-verification-topology.mjs" > "$RUNNER_TEMP/ci-verification-topology.mjs" 2>/dev/null || rm -f "$RUNNER_TEMP/ci-verification-topology.mjs"
+              candidate="$(node "$RUNNER_TEMP/ci-verification-plan.mjs")" || candidate=full
+              if [[ "$CI_FORCE_FULL" != true && ( "$candidate" == focused || "$candidate" == focused-ui ) ]]; then plan="$candidate"; fi
+            fi
+          fi
+          tree="$(git rev-parse 'HEAD^{tree}')"
+          base="$GITHUB_SHA"
+          head="$GITHUB_SHA"
+          source=original
+          proof_run=
+          if [[ "$GITHUB_EVENT_NAME" == pull_request && "$CI_BASE_SHA" =~ ^[0-9a-f]{40}$ && "$CI_HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            base="$CI_BASE_SHA"
+            head="$CI_HEAD_SHA"
+            if [[ "$CI_PR_ACTION" == edited && "$CI_BASE_REF" == main ]] &&
+                git show "$CI_BASE_SHA:scripts/ci-verification-reuse.mjs" > "$RUNNER_TEMP/ci-verification-reuse.mjs" 2>/dev/null; then
+              proof_run="$(CI_PLAN="$plan" CI_CURRENT_TREE="$tree" node "$RUNNER_TEMP/ci-verification-reuse.mjs")" || proof_run=
+              if [[ "$proof_run" =~ ^[1-9][0-9]*$ ]]; then source=reuse; else proof_run=; fi
+            fi
+          fi
+          echo "Verification plan: $plan; evidence: $source"
+          if [[ "$source" == reuse ]]; then echo "Reusing original exact run $proof_run"; fi
+          {
+            echo "plan=$plan"
+            echo "source=$source"
+            echo "proof-run=$proof_run"
+            echo "base=$base"
+            echo "head=$head"
+            echo "tree=$tree"
+          } >> "$GITHUB_OUTPUT"
+
+  package-checks:
+    needs: verification-plan
+    if: needs.verification-plan.outputs.source == 'original'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
         with:
@@ -49,29 +131,9 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-      - name: Test verification classifier
-        run: node --test scripts/ci-verification-plan.test.mjs
-      - name: Determine verification scope from trusted base
-        id: verification
-        env:
-          CI_BASE_REF: ${{ github.event.pull_request.base.ref }}
-          CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-          GH_TOKEN: ${{ github.token }}
-          CI_FORCE_FULL: ${{ contains(github.event.pull_request.body, 'CI-FULL-REQUIRED') }}
-        run: |
-          plan=full
-          if [[ "$GITHUB_EVENT_NAME" == pull_request && "$CI_BASE_REF" == main && "$CI_BASE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
-            if git show "$CI_BASE_SHA:scripts/ci-verification-plan.mjs" > "$RUNNER_TEMP/ci-verification-plan.mjs" 2>/dev/null; then
-              candidate="$(node "$RUNNER_TEMP/ci-verification-plan.mjs")" || candidate=full
-              if [[ "$CI_FORCE_FULL" != true && ( "$candidate" == focused || "$candidate" == focused-ui ) ]]; then plan="$candidate"; fi
-            fi
-          fi
-          echo "Verification plan: $plan"
-          echo "plan=$plan" >> "$GITHUB_OUTPUT"
       - run: pnpm install --frozen-lockfile
       - name: Test actual original-primary sealing migration in a fresh native PostgreSQL cluster
-        if: steps.verification.outputs.plan == 'full'
+        if: needs.verification-plan.outputs.plan == 'full'
         timeout-minutes: 3
         env:
           IB_DISPOSABLE_SEAL_PROOF: '1'
@@ -84,9 +146,9 @@ jobs:
           IB_SEAL_POSTGREST_BIN="$RUNNER_TEMP/seal-postgrest/postgrest" pg_virtualenv node supabase/tests/original_primary_seal.mjs
       - run: pnpm typecheck
       - name: Run pnpm test
-        if: steps.verification.outputs.plan != 'focused'
+        if: needs.verification-plan.outputs.plan != 'focused'
         env:
-          CI_VERIFICATION_PLAN: ${{ steps.verification.outputs.plan }}
+          CI_VERIFICATION_PLAN: ${{ needs.verification-plan.outputs.plan }}
         run: |
           if [[ "$CI_VERIFICATION_PLAN" == focused-ui ]]; then
             echo "Running complete web Vitest suite for completed presentation components"
@@ -110,11 +172,37 @@ jobs:
           node --check apps/web/scripts/qa-official-daily-competitive-recovery-browser.mjs
           node --test apps/web/scripts/qa-official-daily-isolation-safety.test.mjs
       - run: pnpm check:file-sizes
+
+  runtime-checks:
+    needs: verification-plan
+    if: needs.verification-plan.outputs.source == 'original'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9.15.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Prepare runtime workspace dependencies
+        run: |
+          pnpm --filter @initial-baseball/shared build
+          pnpm --filter @initial-baseball/engine build
+          pnpm --filter @initial-baseball/baseball-data build
+          pnpm --filter @initial-baseball/daily build
       - name: Generate current baseball data audit
-        if: steps.verification.outputs.plan == 'full'
+        if: needs.verification-plan.outputs.plan == 'full'
         run: pnpm data:audit
       - name: Upload current baseball data audit
-        if: steps.verification.outputs.plan == 'full'
+        if: needs.verification-plan.outputs.plan == 'full'
         uses: actions/upload-artifact@v4
         with:
           name: current-baseball-data-audit
@@ -123,15 +211,15 @@ jobs:
             packages/baseball-data/reports/current-data-audit.md
           if-no-files-found: error
       - name: Generate canonical identity candidates from reviewed Chadwick revision
-        if: steps.verification.outputs.plan == 'full'
+        if: needs.verification-plan.outputs.plan == 'full'
         run: pnpm data:identities
         env:
           GITHUB_TOKEN: ${{ github.token }}
       - name: Verify generated identities match reviewed snapshot
-        if: steps.verification.outputs.plan == 'full'
+        if: needs.verification-plan.outputs.plan == 'full'
         run: pnpm --filter @initial-baseball/baseball-data verify:canonical-identity-snapshot
       - name: Upload canonical identity candidates
-        if: steps.verification.outputs.plan == 'full'
+        if: needs.verification-plan.outputs.plan == 'full'
         uses: actions/upload-artifact@v4
         with:
           name: canonical-baseball-identities
@@ -139,38 +227,70 @@ jobs:
           if-no-files-found: error
       - name: Materialize reviewed identity snapshot for runtime pipeline
         run: pnpm --filter @initial-baseball/baseball-data materialize:reviewed-canonical-identities
+      - name: Restore exact-main canonical data or regenerate
+        id: runtime-cache
+        env:
+          CI_PLAN: ${{ needs.verification-plan.outputs.plan }}
+          CI_BASE_REF: ${{ github.event.pull_request.base.ref }}
+          CI_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          CI_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          CI_FORCE_FULL: ${{ contains(github.event.pull_request.body, 'CI-FULL-REQUIRED') }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mode=fresh
+          if [[ ( "$CI_PLAN" == focused || "$CI_PLAN" == focused-ui ) && "$CI_BASE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+            if git show "$CI_BASE_SHA:scripts/ci-runtime-cache.mjs" > "$RUNNER_TEMP/ci-runtime-cache.mjs" 2>/dev/null &&
+               git show "$CI_BASE_SHA:scripts/ci-runtime-cache.py" > "$RUNNER_TEMP/ci-runtime-cache.py" 2>/dev/null &&
+               git show "$CI_BASE_SHA:scripts/ci-verification-plan.mjs" > "$RUNNER_TEMP/ci-verification-plan.mjs" 2>/dev/null &&
+               git show "$CI_BASE_SHA:scripts/ci-verification-topology.mjs" > "$RUNNER_TEMP/ci-verification-topology.mjs" 2>/dev/null; then
+              mode="$(node "$RUNNER_TEMP/ci-runtime-cache.mjs")"
+            fi
+          fi
+          [[ "$mode" == fresh || "$mode" == exact-main ]]
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+      - name: Record runtime-data evidence ${{ steps.runtime-cache.outputs.mode }}
+        run: echo 'Canonical data provenance recorded.'
       - name: Generate Lahman-first canonical universe
+        if: steps.runtime-cache.outputs.mode == 'fresh'
         run: pnpm --filter @initial-baseball/baseball-data generate:canonical-universe:strict
       - name: Generate canonical Lahman season facts
+        if: steps.runtime-cache.outputs.mode == 'fresh'
         run: |
           mkdir -p packages/baseball-data/reports/canonical-season-facts
           set -o pipefail
           pnpm --filter @initial-baseball/baseball-data generate:canonical-season-facts:strict 2>&1 | tee packages/baseball-data/reports/canonical-season-facts/generator.log
       - name: Generate canonical player-season aggregates
+        if: steps.runtime-cache.outputs.mode == 'fresh'
         run: pnpm --filter @initial-baseball/baseball-data generate:canonical-season-aggregates:strict
       - name: Generate canonical season cards
+        if: steps.runtime-cache.outputs.mode == 'fresh'
         run: pnpm --filter @initial-baseball/baseball-data generate:canonical-season-cards:strict
       - name: Exhaustively QA canonical season cards
-        if: steps.verification.outputs.plan == 'full'
+        if: needs.verification-plan.outputs.plan == 'full'
         run: pnpm --filter @initial-baseball/baseball-data qa:canonical-season-cards
       - name: Generate canonical career aggregates
+        if: steps.runtime-cache.outputs.mode == 'fresh'
         run: pnpm --filter @initial-baseball/baseball-data generate:canonical-career-aggregates:strict
       - name: Generate canonical career cards
+        if: steps.runtime-cache.outputs.mode == 'fresh'
         run: pnpm --filter @initial-baseball/baseball-data generate:canonical-career-cards:strict
       - name: Generate canonical season enrichment
+        if: steps.runtime-cache.outputs.mode == 'fresh'
         run: pnpm --filter @initial-baseball/baseball-data generate:canonical-season-enrichment:strict
       - name: Generate canonical career enrichment
+        if: steps.runtime-cache.outputs.mode == 'fresh'
         run: pnpm --filter @initial-baseball/baseball-data generate:canonical-career-enrichment:strict
       - name: Generate canonical runtime payload
+        if: steps.runtime-cache.outputs.mode == 'fresh'
         run: pnpm --filter @initial-baseball/baseball-data generate:canonical-runtime-payload:strict
       - name: Verify canonical runtime consumer and representative records
-        if: steps.verification.outputs.plan == 'full'
+        if: needs.verification-plan.outputs.plan == 'full'
         run: pnpm --filter @initial-baseball/baseball-data qa:canonical-runtime-consumer
       - name: Exhaustively verify canonical Custom Lineup issuance compatibility
-        if: steps.verification.outputs.plan == 'full'
+        if: needs.verification-plan.outputs.plan == 'full'
         run: pnpm --filter @initial-baseball/web exec vitest run --config scripts/vitest.custom-issuability.config.ts
       - name: Upload canonical baseball data pipeline
-        if: always()
+        if: success() && steps.runtime-cache.outputs.mode == 'fresh'
         uses: actions/upload-artifact@v4
         with:
           name: canonical-baseball-data
@@ -196,19 +316,19 @@ jobs:
           pnpm --filter @initial-baseball/web build
 
       - name: Verify 15 private editions and recovery in disposable PostgreSQL
-        if: steps.verification.outputs.plan == 'full'
+        if: needs.verification-plan.outputs.plan == 'full'
         run: |
           npm install --prefix "$RUNNER_TEMP/batch-test" --ignore-scripts --no-package-lock @electric-sql/pglite@0.6.1
           DAILY_TEST_PGLITE_ROOT="$RUNNER_TEMP/batch-test" pnpm --filter @initial-baseball/web exec vitest run app/privateBatchIntegration.test.js app/officialDailyActiveResultsIntegration.test.js
 
       - name: Build isolated editor QA and verify the compiled route inventory
-        if: steps.verification.outputs.plan == 'full'
+        if: needs.verification-plan.outputs.plan == 'full'
         run: |
           pnpm --filter @initial-baseball/web exec next build editor-qa
           node apps/web/editor-qa/check-routes.mjs
 
       - name: Build isolated batch ingress QA and verify the compiled route inventory
-        if: steps.verification.outputs.plan == 'full'
+        if: needs.verification-plan.outputs.plan == 'full'
         run: |
           pnpm --filter @initial-baseball/web exec next build batch-ingress-qa
           node apps/web/batch-ingress-qa/check-routes.mjs
@@ -254,3 +374,35 @@ jobs:
         env:
           IB_DEFAULT_OFF_SMOKE_PLAYWRIGHT_MODULE: /tmp/ib-default-off-smoke/node_modules/playwright/index.mjs
         run: node scripts/qa-my-creations-pagination-browser.mjs
+
+  # Keep the existing required check name. Never let a skipped, cancelled,
+  # missing or failed lane count as successful verification.
+  test:
+    if: always()
+    needs: [verification-plan, package-checks, runtime-checks]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Verify required verification lanes
+        env:
+          CI_PLAN: ${{ needs.verification-plan.outputs.plan }}
+          CI_PLAN_RESULT: ${{ needs.verification-plan.result }}
+          CI_PACKAGE_RESULT: ${{ needs.package-checks.result }}
+          CI_RUNTIME_RESULT: ${{ needs.runtime-checks.result }}
+          CI_EVIDENCE_SOURCE: ${{ needs.verification-plan.outputs.source }}
+          CI_EVIDENCE_RUN: ${{ needs.verification-plan.outputs.proof-run }}
+        run: node scripts/ci-verification-topology.mjs
+      - name: Record ${{ needs.verification-plan.outputs.source }} verification ${{ needs.verification-plan.outputs.plan }} ${{ needs.verification-plan.outputs.base }} ${{ needs.verification-plan.outputs.head }} ${{ needs.verification-plan.outputs.tree }}
+        run: echo 'Exact verification evidence recorded.'
+      - name: Summarize CI timing
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CI_PLAN: ${{ needs.verification-plan.outputs.plan }}
+        run: node scripts/ci-verification-timing.mjs

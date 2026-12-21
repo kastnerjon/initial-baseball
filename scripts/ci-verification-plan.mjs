@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
+import { hasFullParallelProof } from './ci-verification-topology.mjs';
 
 // Known presentation surfaces only. Component changes require the complete
 // web test suite and conservative source-boundary evidence. Unknown paths,
@@ -26,6 +27,18 @@ const ASSOCIATED = new Set([
   'docs/START-HERE.md',
   'tasks/todo.md',
 ]);
+// New display-only leaves opt in at their first full-reviewed introduction.
+// Only an existing regular file under this reserved ownership boundary can
+// qualify. The trusted base must already contain the reviewed pure contract.
+const PRESENTATION_DIR = 'apps/web/app/components/presentation/';
+const presentationComponent = path => path.startsWith(PRESENTATION_DIR)
+  && /^[A-Z][A-Za-z0-9]*\.tsx$/.test(path.slice(PRESENTATION_DIR.length));
+const presentationTest = path => path.startsWith(PRESENTATION_DIR)
+  && /^[A-Z][A-Za-z0-9]*\.test\.tsx$/.test(path.slice(PRESENTATION_DIR.length));
+const presentationCss = path => path.startsWith(PRESENTATION_DIR)
+  && /^[A-Z][A-Za-z0-9]*\.module\.css$/.test(path.slice(PRESENTATION_DIR.length));
+const isCompletedUi = path => COMPLETED_UI.has(path) || presentationComponent(path);
+const isCss = path => CSS.has(path) || presentationCss(path);
 const SHA = /^[0-9a-f]{40}$/;
 const FULL_STEPS = [
   'Test actual original-primary sealing migration in a fresh native PostgreSQL cluster',
@@ -50,15 +63,18 @@ export function classifyRawDiff(raw) {
   if (!records.length || records.length % 2 !== 0) return 'full';
   let visual = false, ui = false, uiTest = false;
   const seen = new Set();
+  const displayTests = [];
   for (let i = 0; i < records.length; i += 2) {
     const [meta, path] = records.slice(i, i + 2);
     if (!/^:100644 100644 [0-9a-f]{40} [0-9a-f]{40} M$/.test(meta)
-        || seen.has(path) || (!CSS.has(path) && !COMPLETED_UI.has(path) && !ASSOCIATED.has(path))) return 'full';
+        || seen.has(path) || (!isCss(path) && !isCompletedUi(path) && !ASSOCIATED.has(path) && !presentationTest(path))) return 'full';
     seen.add(path);
-    if (CSS.has(path)) visual = true;
-    if (COMPLETED_UI.has(path)) ui = true;
-    if (UI_TESTS.has(path)) uiTest = true;
+    if (isCss(path)) visual = true;
+    if (isCompletedUi(path)) ui = true;
+    if (UI_TESTS.has(path) || presentationTest(path)) uiTest = true;
+    if (presentationTest(path)) displayTests.push(path);
   }
+  if (displayTests.some(path => !seen.has(path.replace(/\.test\.tsx$/, '.tsx')))) return 'full';
   // Changed component assertions must run even when combined with CSS.
   return ui ? 'focused-ui' : uiTest ? 'full' : visual ? 'focused' : 'full';
 }
@@ -69,6 +85,8 @@ export function hasFullMainProof(run, jobs, base) {
       || run.status !== 'completed' || run.conclusion !== 'success'
       || !Number.isSafeInteger(run.id) || !Number.isSafeInteger(run.run_attempt)
       || run.run_attempt < 1 || !Array.isArray(jobs)) return false;
+  if (jobs.some(j => ['verification-plan','package-checks','runtime-checks'].includes(j.name)))
+    return hasFullParallelProof(run,jobs,base);
   const candidates = jobs.filter(j => j.name === 'test');
   if (candidates.length !== 1) return false;
   const job = candidates[0];
@@ -94,9 +112,10 @@ function unchangedSide(before, after, marker, side) {
   return a !== null && b !== null && a[side] === b[side];
 }
 export function hasCompletedUiBoundary(path, before, after) {
-  if (!COMPLETED_UI.has(path) || typeof before !== 'string' || typeof after !== 'string') return false;
+  if (!isCompletedUi(path) || typeof before !== 'string' || typeof after !== 'string') return false;
+  if (presentationComponent(path) && !before.startsWith("// CI_DISPLAY_ONLY\nimport type { JSX } from 'react';\n")) return false;
   if (before === after) return true;
-  if (path.endsWith('/CompletedBoxScore.tsx')) {
+  if (path.endsWith('/CompletedBoxScore.tsx') || presentationComponent(path)) {
     // Only the existing JSX return is eligible. Keep the type-only imports,
     // display model and function signature fixed. The upstream authorization
     // adapter and its integration tests are intentionally not allowlisted.
@@ -157,7 +176,8 @@ export function main(env = process.env) {
     // abbreviated hashes or unusual filenames from entering the allowlist.
     const rawDiff = git('diff', '--raw', '-z', '--no-abbrev', '--no-renames', base, checkout);
     const candidate = classifyRawDiff(rawDiff);
-    const uiBoundaryProof = candidate === 'focused-ui' && [...COMPLETED_UI].every(path =>
+    const changedUi = rawDiff.slice(0, -1).split('\0').filter((_,i) => i % 2 === 1).filter(isCompletedUi);
+    const uiBoundaryProof = candidate === 'focused-ui' && changedUi.length > 0 && changedUi.every(path =>
       hasCompletedUiBoundary(path, git('show', base + ':' + path), git('show', checkout + ':' + path)));
     const inputs = {event, baseRef, base, head, checkout, parents, headTree, checkoutTree, rawDiff, uiBoundaryProof};
     if (selectPlan({...inputs, proof:true}) === 'full') return 'full';
