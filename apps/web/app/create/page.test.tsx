@@ -24,7 +24,10 @@ describe('default-off Custom creation screen', () => {
     vi.stubEnv('CUSTOM_LINEUP_V2_GAMEPLAY_TRANSPORT_ENABLED', 'true');
     vi.stubEnv('CUSTOM_LINEUP_VARIABLE_STRIKES_ENABLED', '');
     const html = renderToStaticMarkup(<CreateLineupPage />);
-    expect(html).toContain('Create a Lineup');
+    expect(html).toContain('<div class="custom-lineup-masthead"><h1>Create a Lineup</h1></div>');
+    expect(html).toContain('Build a 3–9 player lineup to share with friends.');
+    expect(html).not.toContain('class="custom-lineup-step-heading"><span');
+    for (let i = 1; i <= 4; i++) expect(html).toContain('>Hint ' + i + '</label>');
     expect(html).not.toContain('Back to Daily Nine');
     expect(html).toContain('Lineup name');
     expect(html).toContain('Choose players');

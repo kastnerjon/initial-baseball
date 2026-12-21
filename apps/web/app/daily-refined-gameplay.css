@@ -13,13 +13,15 @@
 .page-shell:has(> .daily-card > .daily-gameplay-header-refined .compact-puzzle-identity):not(:has(.daily-mode-nav)) {
   padding-top: 0; border-top-width: 0;
 }
-.daily-gameplay-header.daily-gameplay-header-refined:has(.compact-puzzle-identity) {
+.daily-gameplay-header.daily-gameplay-header-refined:has(.compact-puzzle-identity),
+.custom-lineup-masthead {
   margin: 0; padding: 12px 0;
   background: var(--surface-sage); box-shadow: 0 0 0 100vmax var(--surface-sage);
   clip-path: inset(0 -100vmax); border-radius: 0;
 }
-.compact-puzzle-identity { justify-content: center; text-align: center; }
-.compact-puzzle-identity h1, .compact-puzzle-identity .compact-puzzle-meta {
+.compact-puzzle-identity, .custom-lineup-masthead { justify-content: center; text-align: center; }
+.compact-puzzle-identity h1, .compact-puzzle-identity .compact-puzzle-meta,
+.custom-lineup-public-creator .custom-lineup-masthead h1 {
   color: var(--clubhouse-deep);
   font: 700 clamp(18px, 4.8vw, 26px)/1.2 var(--display-font);
   letter-spacing: -.025em;

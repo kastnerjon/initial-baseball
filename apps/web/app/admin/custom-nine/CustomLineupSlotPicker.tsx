@@ -219,7 +219,7 @@ export function CustomLineupSlotPicker({ slots, setSlots, editable, searchFirst 
   return (
     <div className={searchFirst ? "custom-lineup-slot-picker custom-lineup-search-first" : "custom-lineup-slot-picker"}>
       <div className={searchFirst ? "custom-lineup-builder-fields" : undefined}>
-      {searchFirst ? <h2 className="custom-lineup-step-heading"><span aria-hidden="true">1</span>Choose players</h2> : null}
+      {searchFirst ? <h2 className="custom-lineup-step-heading">Choose players</h2> : null}
       <div className="custom-lineup-length">
         <label htmlFor="custom-lineup-length">{searchFirst ? 'Players' : 'Number of players'}</label>
         <select id="custom-lineup-length" aria-label={searchFirst ? 'Number of players' : undefined} value={slots.length} disabled={!editable}

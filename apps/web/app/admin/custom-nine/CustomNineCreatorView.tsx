@@ -246,9 +246,10 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
         {!isPublic ? (
           <p className="eyebrow">Authorized operations · {isV2 ? 'Custom Lineup v2' : 'Staged Custom Nine'}</p>
         ) : null}
-        <h1>{isPublic ? 'Create a Lineup' : isV2 ? 'Create a Custom Lineup' : 'Create a Custom Nine'}</h1>
+        {isPublic ? <div className="custom-lineup-masthead"><h1>Create a Lineup</h1></div>
+          : <h1>{isV2 ? 'Create a Custom Lineup' : 'Create a Custom Nine'}</h1>}
         <p>{isPublic
-          ? 'Build a custom 3–9 player lineup to play and share with friends.'
+          ? 'Build a 3–9 player lineup to share with friends.'
           : isV2
           ? 'Choose 1–10 different canonical players in batting order. Players and clues are frozen when issued.'
           : 'Select exactly nine different canonical players in batting order. Players and their clues are frozen when you issue the challenge.'}</p>
@@ -346,7 +347,7 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
         </div>
         </>}
         {isPublic ? <fieldset disabled={!draftEditable} className="custom-lineup-hint-choices" aria-label="Hint order">
-          <legend className="custom-lineup-step-heading"><span aria-hidden="true">2</span>Choose hints</legend>
+          <legend className="custom-lineup-step-heading">Choose hints</legend>
           {hintTypes.map((type, index) => <div key={index}>
             <label htmlFor={'custom-lineup-hint-' + index}>Hint {index + 1}</label>
             <select id={'custom-lineup-hint-' + index} value={type} onChange={event => {
@@ -365,7 +366,7 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
         </fieldset> : null}
         {isPublic ? (
           <div className="custom-lineup-name">
-            <h2 className="custom-lineup-step-heading"><span aria-hidden="true">3</span>Name your lineup</h2>
+            <h2 className="custom-lineup-step-heading">Name your lineup</h2>
             <label htmlFor="custom-lineup-puzzle-title">Lineup name</label>
             <input id="custom-lineup-puzzle-title" type="text"
               autoComplete="off" maxLength={60} value={title} disabled={!draftEditable}
