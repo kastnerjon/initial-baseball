@@ -360,7 +360,7 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
         </div>
         </>}
         {isPublic ? <fieldset disabled={!draftEditable} className="custom-lineup-hint-choices">
-          <legend>Hints for every player</legend>
+          <legend>Hint order</legend>
           {hintTypes.map((type, index) => <div key={index}>
             <label htmlFor={'custom-lineup-hint-' + index}>Hint {index + 1}</label>
             <select id={'custom-lineup-hint-' + index} value={type} onChange={event => {
