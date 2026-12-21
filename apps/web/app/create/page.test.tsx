@@ -25,14 +25,15 @@ describe('default-off Custom creation screen', () => {
     vi.stubEnv('CUSTOM_LINEUP_VARIABLE_STRIKES_ENABLED', '');
     const html = renderToStaticMarkup(<CreateLineupPage />);
     expect(html).toContain('Create a Lineup');
-    expect(html).toContain('href="/"');
-    expect(html).toContain('Back to Daily Nine');
+    expect(html).not.toContain('Back to Daily Nine');
     expect(html).toContain('Lineup name');
     expect(html).toContain('0 of 9');
     expect(html).toContain('Batting order');
     expect(html).toContain('aria-label="Find a player"');
     expect((html.match(/type="search"/g) ?? []).length).toBe(1);
-    expect(html.indexOf('Lineup name')).toBeLessThan(html.indexOf('Find a player'));
+    expect(html.indexOf('Lineup name')).toBeLessThan(html.indexOf('Batting order'));
+    expect(html.indexOf('Batting order')).toBeLessThan(html.indexOf('Find a player'));
+    expect(html).toContain('data-inline-search="true"');
     expect(html).toContain('Save &amp; share');
     expect(html).toContain('disabled=""');
     expect(html).toContain('No account required');

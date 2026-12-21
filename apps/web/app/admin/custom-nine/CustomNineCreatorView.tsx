@@ -239,25 +239,23 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
   const openSlots = slots.filter(player => player === null).length;
 
   return (
-    <main className="custom-nine-creator">
+    <main className={isPublic ? "custom-nine-creator custom-lineup-public-creator" : "custom-nine-creator"}>
       <header>
         {!isPublic ? (
           <p className="eyebrow">Authorized operations · {isV2 ? 'Custom Lineup v2' : 'Staged Custom Nine'}</p>
         ) : null}
         <h1>{isPublic ? 'Create a Lineup' : isV2 ? 'Create a Custom Lineup' : 'Create a Custom Nine'}</h1>
         <p>{isPublic
-          ? 'Choose 3–9 different players. Sign in when you’re ready to save and share.'
+          ? 'Choose 3–9 players. Sign in to save and share.'
           : isV2
           ? 'Choose 1–10 different canonical players in batting order. Players and clues are frozen when issued.'
           : 'Select exactly nine different canonical players in batting order. Players and their clues are frozen when you issue the challenge.'}</p>
-        {isPublic ? <>
-          <p><a href="/">Back to Daily Nine</a></p>
-        </> : <>
+        {!isPublic ? <>
           <p><a href="/admin/daily">Back to Daily administration</a></p>
           <p><a href={isV2 ? '/admin/custom-nine' : '/admin/custom-lineup'}>
             {isV2 ? 'Legacy Custom Nine creator' : 'Custom Lineup 1–10 creator'}
           </a></p>
-        </>}
+        </> : null}
       </header>
       {isPublic && !validCreationLength(slots.length) ? <p role="status">
         Choose 3–9 slots to save this draft. Remove extra players first.
@@ -287,12 +285,13 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
           <h2 id="custom-nine-lineup-heading">Your lineup</h2>
           <span>{isV2 ? slots.filter(Boolean).length : players.length} / {isV2 ? slots.length : maximumPlayers} chosen</span>
         </div> : null}
-        {isPublic ? (
+        {isV2 ? <CustomLineupSlotPicker slots={slots} setSlots={setSlots} editable={draftEditable}
+          searchFirst={isPublic} nameField={isPublic ? (
           <div className="custom-lineup-name">
             <label htmlFor="custom-lineup-puzzle-title">Lineup name</label>
             <input id="custom-lineup-puzzle-title" type="text"
               autoComplete="off" maxLength={60} value={title} disabled={!draftEditable}
-              placeholder="e.g. 1998 Yankees Legends"
+              placeholder="Lineup name"
               onChange={event => {
                 if ('value' in event.target && typeof event.target.value === 'string') {
                   setTitle(event.target.value);
@@ -301,8 +300,7 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
             {title.length > 0 && !titleValid
               ? <p role="status">Use a name of 3–60 visible characters.</p> : null}
           </div>
-        ) : null}
-        {isV2 ? <CustomLineupSlotPicker slots={slots} setSlots={setSlots} editable={draftEditable} searchFirst={isPublic} /> : <>
+        ) : undefined} /> : <>
         <ol className="custom-nine-creator-players">
           {Array.from({ length: displayedSlots }, (_, index) => {
             const player = players[index];
