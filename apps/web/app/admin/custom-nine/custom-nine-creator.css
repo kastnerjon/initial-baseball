@@ -217,7 +217,7 @@
   border: 0;
   border-radius: 0;
   background: transparent;
-  gap: 18px;
+  gap: 30px;
 }
 .custom-lineup-builder-fields { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .custom-lineup-step-heading { display: flex; align-items: center; gap: 8px; margin: 0; color: var(--clubhouse-deep); font-family: inherit; font-size: 19px; line-height: 1.2; font-weight: 700; }
@@ -289,6 +289,7 @@
 .custom-lineup-public-creator .custom-lineup-hint-choices > div { border: 1px solid var(--line-soft); border-radius: 8px; }
 .custom-lineup-public-creator .custom-lineup-hint-choices select { min-height: 44px; padding: 0 26px 0 10px; font-weight: 600; font-size: 16px; }
 .custom-lineup-public-creator .custom-lineup-hint-choices > div::after { top: 16px; right: 10px; }
+.custom-lineup-public-creator .custom-nine-create-action { gap: 13px; }
 .custom-lineup-public-creator .custom-nine-create-action > button { display: flex; align-items: center; justify-content: center; gap: 12px; border-radius: 9px; }
 .custom-lineup-public-creator .custom-nine-create-action > button::after { content: ""; width: 7px; height: 7px; border: solid currentColor; border-width: 2px 2px 0 0; transform: rotate(45deg); }
 @media (min-width: 560px) {

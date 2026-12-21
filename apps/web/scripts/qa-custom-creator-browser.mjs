@@ -211,8 +211,20 @@ async function run() {
         ]);
         assert.ok(count && playerSearch && hintGrid && name && saveButton);
         assert.ok(count.y < playerSearch.y && playerSearch.y < hintGrid.y);
-        assert.ok(hintGrid.y + hintGrid.height <= name.y && name.y + name.height <= saveButton.y,
-          'Name must follow hints and precede Save & share');
+        const [picker, nameGroup, action] = await Promise.all([
+          page.locator('.custom-lineup-slot-picker').boundingBox(),
+          page.locator('.custom-lineup-name').boundingBox(),
+          page.locator('.custom-nine-create-action > p').first().boundingBox(),
+        ]);
+        assert.ok(picker && nameGroup && action);
+        assert.ok(hintGrid.y - (picker.y + picker.height) >= 29,
+          'Player selection and hints need clear section separation');
+        assert.ok(nameGroup.y - (hintGrid.y + hintGrid.height) >= 29,
+          'Hints and naming need clear section separation');
+        assert.ok(saveButton.y - (name.y + name.height) >= 29,
+          'Naming and Save & share need clear separation');
+        assert.ok(action.y - (saveButton.y + saveButton.height) >= 12,
+          'Helper text needs breathing room below the primary action');
         assert.ok(count.width >= 44 && count.width <= 80 && count.height >= 44);
         assert.ok(name.height >= 44);
         assert.ok(Math.abs(name.x - saveButton.x) <= 1 && Math.abs(name.width - saveButton.width) <= 1,
