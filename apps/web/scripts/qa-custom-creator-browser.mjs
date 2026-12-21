@@ -202,6 +202,15 @@ async function run() {
       await page.locator('#custom-lineup-length').selectOption(String(n));
       await page.locator('#custom-lineup-puzzle-title').fill('Browser QA ' + n);
       const search = page.getByRole('searchbox', { name: 'Find a player' });
+      const nameField = page.getByLabel('Lineup name');
+      assert.ok((await nameField.boundingBox()).y < (await search.boundingBox()).y,
+        'Lineup name must appear before player search');
+      if (n === 3) {
+        const firstHint = page.getByLabel('Hint 1', { exact: true });
+        assert.equal(await firstHint.locator('option:checked').textContent(), 'Decade');
+        await firstHint.selectOption({ label: 'Debut year' });
+        await firstHint.selectOption({ label: 'Decade' });
+      }
       if (n === 6) {
         await page.setViewportSize({ width: 390, height: 844 });
         await search.fill('many');

@@ -287,6 +287,21 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
           <h2 id="custom-nine-lineup-heading">Your lineup</h2>
           <span>{isV2 ? slots.filter(Boolean).length : players.length} / {isV2 ? slots.length : maximumPlayers} chosen</span>
         </div> : null}
+        {isPublic ? (
+          <div className="custom-lineup-name">
+            <label htmlFor="custom-lineup-puzzle-title">Lineup name</label>
+            <input id="custom-lineup-puzzle-title" type="text"
+              autoComplete="off" maxLength={60} value={title} disabled={!draftEditable}
+              placeholder="e.g. 1998 Yankees Legends"
+              onChange={event => {
+                if ('value' in event.target && typeof event.target.value === 'string') {
+                  setTitle(event.target.value);
+                }
+              }} />
+            {title.length > 0 && !titleValid
+              ? <p role="status">Use a name of 3–60 visible characters.</p> : null}
+          </div>
+        ) : null}
         {isV2 ? <CustomLineupSlotPicker slots={slots} setSlots={setSlots} editable={draftEditable} searchFirst={isPublic} /> : <>
         <ol className="custom-nine-creator-players">
           {Array.from({ length: displayedSlots }, (_, index) => {
@@ -357,26 +372,11 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
               }));
             }}>
               {CUSTOM_LINEUP_HINT_OPTIONS.map(hint => <option key={hint.hintType} value={hint.hintType}>
-                {hint.displayLabel}
+                {hint.hintType === 'main_decade' ? 'Decade' : hint.hintType === 'debut_year' ? 'Debut year' : hint.displayLabel}
               </option>)}
             </select>
           </div>)}
         </fieldset> : null}
-        {isPublic ? (
-          <div className="custom-lineup-name">
-            <label htmlFor="custom-lineup-puzzle-title">Lineup name</label>
-            <input id="custom-lineup-puzzle-title" type="text"
-              autoComplete="off" maxLength={60} value={title} disabled={!draftEditable}
-              placeholder="e.g. 1998 Yankees Legends"
-              onChange={event => {
-                if ('value' in event.target && typeof event.target.value === 'string') {
-                  setTitle(event.target.value);
-                }
-              }} />
-            {title.length > 0 && !titleValid
-              ? <p role="status">Use a name of 3–60 visible characters.</p> : null}
-          </div>
-        ) : null}
         <div className="custom-nine-create-action">
           <button type="button" disabled={!validSelection || !draftEditable || (isPublic && !titleValid)}
             onClick={() => { void issue(); }}>
