@@ -227,7 +227,33 @@ async function run() {
         }
       }
       if (n === 3) {
+        await page.setViewportSize({ width: 390, height: 844 });
+        const roster = page.locator('.custom-lineup-slots');
+        await roster.evaluate(list => list.scrollIntoView({ block: 'center' }));
+        const secondHandle = page.getByRole('button', { name: /Reorder .*slot 2/ });
+        const from = await secondHandle.boundingBox();
+        const to = await roster.locator(':scope > li').first().boundingBox();
+        assert.ok(from && to && from.width >= 44 && from.height >= 44);
+        const start = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
+        const end = { x: start.x, y: to.y + to.height / 2 };
+        const touch = await page.context().newCDPSession(page);
+        try {
+          await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] });
+          await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [end] });
+          await roster.locator(':scope > li[data-lineup-slot="0"][data-drop-target]').waitFor();
+          await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        } finally {
+          await touch.detach();
+        }
+        const moved = page.getByRole('button', { name: 'Reorder ' + candidates[1].displayName + ', slot 1. Use up or down arrow.' });
+        await moved.waitFor();
+        await moved.press('ArrowDown');
+        await page.getByRole('button', { name: 'Reorder ' + candidates[1].displayName + ', slot 2. Use up or down arrow.' }).waitFor();
+
         await page.getByLabel('Actions for slot 2: ' + candidates[1].displayName).click();
+        const tray = await roster.locator('.custom-lineup-action-tray:visible').boundingBox();
+        const list = await roster.boundingBox();
+        assert.ok(tray && list && tray.width >= list.width - 2, 'Actions must span the roster row');
         await page.getByRole('button', { name: 'Replace', exact: true }).click();
         const cancelReplacement = page.getByRole('button', { name: 'Cancel replacement' });
         await cancelReplacement.waitFor();
