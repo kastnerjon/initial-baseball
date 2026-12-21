@@ -1,5 +1,11 @@
 # Initial Baseball — Current Work
 
+## December 21 — Account and private Custom release
+
+- [ ] Review and verify the account/My Creations visual alignment candidate; retain existing provider forms and ownership/guest contracts. Full exact-head CI, independent review and Preview before integration.
+- [ ] Resolve universal email-code delivery with owner approval of sender/SMTP or a deliberate provider-scope decision. Existing automated isolated account suite passed; actual email delivery remains open.
+- [ ] Complete protected hosted persistence, creator-to-guest sharing, physical iPhone Safari and issuance rollback, then request explicit production approval. Account-linked score history and synced stats follow.
+
 ## December 20 — Private Custom integration
 
 - [ ] Verify the public creator batting-order refresh on the protected QA build. Check touch drag, page scroll away from the handle, Move to, and saved order on an actual iPhone; keep the existing release gates.

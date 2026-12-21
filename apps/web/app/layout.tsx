@@ -19,6 +19,7 @@ import './daily-your-nine.css';
 import './daily-responsive.css';
 import './daily-refined-gameplay.css';
 import './archive/discover.css';
+import './account/creator-account.css';
 
 export const metadata: Metadata = {
   title: 'Initial Baseball',
