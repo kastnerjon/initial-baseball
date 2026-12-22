@@ -1,5 +1,12 @@
 # Initial Baseball — Current Work
 
+## December 21 — Account and private Custom release
+
+- [ ] Verify #826 account/My Creations visual alignment and the owner-approved Google/Microsoft/Yahoo sign-in. Verify default-off optional provider admission and email routes, isolated QA fixture opt-in, full exact-head CI, independent code/security review and matching Preview.
+- [ ] Future email-code rollout requires an approved sender, six-digit templates for first-time and returning players, and real inbox delivery/verification in isolated QA. Social-provider release does not depend on sender setup.
+- [ ] Microsoft QA app registration and Azure provider settings are reported saved by the owner in isolated Supabase. Verify real hosted Microsoft sign-in, verified email, expected existing-account UUID/linking, session persistence and sign-out. Register/configure the separate Yahoo QA OIDC app/provider, then enable each matching server switch only in isolated QA and verify before production approval. Keep both production provider switches off.
+- [ ] Complete protected hosted persistence, creator-to-guest sharing, physical iPhone Safari and issuance rollback, then request explicit production approval. Account-linked score history and synced stats follow.
+
 ## December 20 — Private Custom integration
 
 - [ ] Verify the public creator batting-order refresh on the protected QA build. Check touch drag, page scroll away from the handle, Move to, and saved order on an actual iPhone; keep the existing release gates.
