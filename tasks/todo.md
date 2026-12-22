@@ -3,8 +3,9 @@
 ## December 22 ET — Account profile and verified result ownership
 
 - [x] #829 production migration, merged source, exact CI, protected QA and production activation configuration verified; fixed Dec23 Pacific cutover. Observe first actual eligible result after rollover; retain guarded rollback.
-- [ ] #477 private account nickname and independent Anonymous preference: default-off candidate, exact final review/CI/Preview, isolated migration/authenticated hosted acceptance, explicit production approval.
-- [ ] Secure immutable account-result association, then alias projection and account-linked first eligible leaderboard admission, unified cross-device Results/Stats, creator analytics. No legacy auto-import, practice or competition-gate changes.
+- [x] #831 private account nickname and independent Anonymous preference live; final reviews, full CI, isolated real Auth/browser, production migration/activation/rollback and owner save verified. No linked scores yet.
+- [ ] #477 Custom v2 prospective private account-result association: source candidate, rollback-only SQL passed; full CI/review/Preview, isolated migration and authenticated browser/hosted acceptance, explicit production approval. Shared browser active account-bound attempt requires same verified account; default-off/unverified progress permanently retires ownership without deleting scores. No historical claim.
+- [ ] Primary/original Daily attempt-scoped account proof and immutable result ownership; then public current nickname/Anonymous projection, first eligible account/puzzle/ruleset claim, unified cross-device Results/Stats and creator analytics. No legacy auto-import, practice or competition-gate changes.
 
 ## December 21 ET — Live Custom and unified account experience
 
