@@ -1,14 +1,23 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
-import type { JSX } from 'react';
+import { useSyncExternalStore, type JSX } from 'react';
 import { FeaturedLineupDropdown } from './FeaturedLineupNavigation';
 
-type Props = { chooserAvailable: boolean; archiveAvailable: boolean; createAvailable: boolean; featuredAvailable?: boolean; accountAvailable?: boolean; customAvailable?: boolean };
+type Props = { chooserAvailable: boolean; archiveAvailable: boolean; createAvailable: boolean; featuredAvailable?: boolean; accountOrigin?: string | null; customAvailable?: boolean };
+
+// A document's origin is fixed for its lifetime. Do not read request headers in
+// the root layout (which would turn static Daily pages into dynamic renders).
+// The server snapshot safely retains device-local history until hydration.
+function subscribeToOrigin(): () => void { return () => {}; }
+function readBrowserOrigin(): string | null { return globalThis.location?.origin ?? null; }
+function noBrowserOrigin(): null { return null; }
 
 /** Shared player routes only; admin and OAuth callback routes stay untouched. */
-export function PlayerNavigation({ chooserAvailable, archiveAvailable, createAvailable, featuredAvailable = false, accountAvailable = false, customAvailable = false }: Props): JSX.Element | null {
+export function PlayerNavigation({ chooserAvailable, archiveAvailable, createAvailable, featuredAvailable = false, accountOrigin = null, customAvailable = false }: Props): JSX.Element | null {
   const path = usePathname();
+  const origin = useSyncExternalStore(subscribeToOrigin, readBrowserOrigin, noBrowserOrigin);
+  const accountAvailable = accountOrigin !== null && origin === accountOrigin;
   const account = path === '/account' || path === '/account/creations';
   const custom = typeof path === 'string' && /^\/custom\/custom-lineup-v2-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(path);
   if (!path || !(path === '/' || path === '/classic' || path === '/results'

@@ -8,8 +8,8 @@ vi.mock('next/navigation', () => ({ usePathname: () => state.path }));
 (globalThis as Record<string, unknown>).React = React;
 
 describe('Shared player navigation', () => {
-  const render = (chooserAvailable = false, archiveAvailable = false, createAvailable = false, accountAvailable = false, customAvailable = false) =>
-    renderToStaticMarkup(<PlayerNavigation {...{ chooserAvailable, archiveAvailable, createAvailable, accountAvailable, customAvailable }} />);
+  const render = (chooserAvailable = false, archiveAvailable = false, createAvailable = false, accountOrigin: string | null = null, customAvailable = false) =>
+    renderToStaticMarkup(<PlayerNavigation {...{ chooserAvailable, archiveAvailable, createAvailable, accountOrigin, customAvailable }} />);
 
   it('preserves gated destinations and does not link to unavailable creation', () => {
     state.path = '/';
@@ -34,30 +34,24 @@ describe('Shared player navigation', () => {
   it('keeps admin, callback and invalid Custom paths outside player navigation', () => {
     for (const path of ['/admin/daily/editions','/admin/auth','/auth/callback','/custom/example']) {
       state.path = path;
-      expect(render(true, true, true, true, true)).toBe('');
+      expect(render(true, true, true, 'https://game.example', true)).toBe('');
     }
   });
-  it('uses the account hub only when auth is configured; retains local results fallback', () => {
+  it('retains the local results destination in the server snapshot until origin is known', () => {
     state.path = '/';
     expect(render()).toContain('href="/results">My Account');
-    expect(render(true, true, true, true)).toContain('href="/account">My Account');
-    for (const path of ['/account', '/account/creations']) {
-      state.path = path;
-      expect(render(true, true, false, true)).toContain('href="/account" aria-current="' + (path === '/account' ? 'page' : 'location') + '">My Account');
-      expect(render(true, true, false, false)).toBe('');
-    }
+    expect(render(true, true, true, 'https://game.example')).toContain('href="/results">My Account');
     state.path = '/results';
-    expect(render()).toContain('href="/results" aria-current="page">My Account');
-    expect(render(true, true, false, true)).toContain('href="/account" aria-current="location">My Account');
+    expect(render(true, true, false, 'https://game.example')).toContain('href="/results" aria-current="page">My Account');
   });
 
   it('shows shared navigation on exact Custom gameplay URLs independent of issuance', () => {
     state.path = '/custom/custom-lineup-v2-907f33db-c38f-43c3-8e6b-a3aaf19bbd08';
-    expect(render(true, true, true, true, false)).toBe('');
-    const markup = render(true, true, false, true, true);
-    expect(markup).toContain('href="/account">My Account');
+    expect(render(true, true, true, null, false)).toBe('');
+    const markup = render(true, true, false, null, true);
+    expect(markup).toContain('href="/results">My Account');
     expect(markup).toContain('href="/archive">Discover');
     expect(markup).not.toContain('href="/create"');
-    expect(render(true, true, true, true, true)).toContain('href="/create">Create');
+    expect(render(true, true, true, null, true)).toContain('href="/create">Create');
   });
 });

@@ -33,13 +33,14 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }): JSX.Element {
   const featuredAvailable = isFeaturedLineupTickerEnabled();
+  const accountOrigin = creatorAuthEnvironment()?.origin ?? null;
   const content = <>
     <PlayerNavigation
       chooserAvailable={isOfficialDailyEditionChooserVisible()}
       archiveAvailable={isOfficialDailyArchiveVisible()}
       createAvailable={(process.env.CUSTOM_LINEUP_PUBLIC_CREATION_ENABLED === 'true' && isCustomLineupV2GameplayTransportEnabled()) || isCustomBuilderVisualPreview()}
       featuredAvailable={featuredAvailable}
-      accountAvailable={creatorAuthEnvironment() !== null}
+      accountOrigin={accountOrigin}
       customAvailable={isCustomLineupV2GameplayTransportEnabled()}
     />
     {children}
