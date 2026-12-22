@@ -75,9 +75,11 @@
 
 .daily-gameplay-header {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
+  /* Reserve room for the full standard title and its adjacent date. */
+  grid-template-columns: minmax(0, 22rem) minmax(0, 1fr) auto;
   column-gap: clamp(14px, 3vw, 32px);
 }
+.daily-gameplay-header .daily-gameplay-identity { min-width: 0; }
 .daily-gameplay-header .daily-gameplay-help {
   grid-column: 3;
 }
@@ -91,7 +93,7 @@
   width: clamp(24px, 3.5vw, 42px);
   height: clamp(24px, 3.5vw, 42px);
 }
-@media (max-width: 640px) {
+@media (max-width: 850px) {
   .daily-gameplay-header {
     grid-template-columns: minmax(0, 1fr) auto;
     row-gap: 10px;

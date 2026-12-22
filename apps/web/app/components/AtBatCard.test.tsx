@@ -1,10 +1,9 @@
 import React from 'react';
 import { readFileSync } from 'node:fs';
 import type { CanonicalRevealViewModel } from '../canonicalRevealViewModel';
-import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { DailyNineAtBatComparisonState } from '../dailyNineAtBatComparisonState';
-import { AtBatCard } from './AtBatCard';
+import { renderCard } from './AtBatCard.test-fixtures';
 
 (globalThis as Record<string, unknown>).React = React;
 
@@ -27,56 +26,63 @@ describe('AtBatCard pending resolution feedback', () => {
     expect(html).not.toContain('Score:');
   });
 
-  it('moves the live v4 score into the card header and removes the question prompt', () => {
+  it('leaves the active score to the shared scorecard header and removes the question prompt', () => {
     const html = renderCard({ requestPending: false, giveUpPending: false,
-      rulesetVersion: 'points-v4', cumulativePoints: 4.5 });
-    expect(html).toContain('Score: 4.5');
-    expect(html).toContain('aria-live="polite"');
-    expect(html).toContain('aria-atomic="true"');
+      rulesetVersion: 'points-v4' });
+    expect(html).not.toContain('Score: 4.5');
+    expect(html).not.toContain('class="pitch-meta');
     expect(html).not.toContain('Who is the player?');
-    expect(html).toContain('aria-label="0 of 3 strikes"');
+    expect(html).not.toContain('of 3 strikes');
   });
 
-  it('shows the updated cumulative v4 score while an at-bat is resolved', () => {
+  it('keeps resolved v4 outcome visible and cumulative score in the shared scorecard', () => {
     const html = renderCard({ requestPending: false, giveUpPending: false,
-      rulesetVersion: 'points-v4', cumulativePoints: 8.5,
+      rulesetVersion: 'points-v4',
       submittedResult: { kind: 'strikeout', revealedCount: 0,
         strikeCount: 3, outcome: 'K', source: 'strikeout' } });
-    expect(html).toContain('Score: 8.5');
-    expect(html).toContain('aria-live="polite"');
-    expect(html).toContain('aria-atomic="true"');
+    expect(html).not.toContain('class="pitch-meta');
+    expect(html).not.toContain('of 3 strikes');
+    expect(html).toContain('aria-live="polite">Strikeout</p>');
     expect(html).not.toContain('Who is the player?');
   });
 
   it.each(['points-v4', 'points-v3', 'classic-inning-v1'] as const)(
     'protects Give Up in the %s at-bat before a terminal request', rulesetVersion => {
       const html = renderCard({ requestPending: false, giveUpPending: false, rulesetVersion });
-      expect(html).toContain('class="give-up-confirmation"');
+      if (rulesetVersion === 'points-v4') expect(html).toContain('aria-expanded="false"');
+      else expect(html).toContain('class="give-up-confirmation"');
       expect(html).toContain('Give up</button>');
       expect(html).not.toContain('Yes, give up');
       expect(html).not.toContain('Are you sure?');
     },
   );
 
-  it('groups Reveal Next Hint beside Submit Guess without moving Give up', () => {
+  it('puts Submit inside search with Hint and Give up in the same action row', () => {
     const html = renderCard({
       requestPending: false, giveUpPending: false,
       rulesetVersion: 'points-v4', selectedPlayerId: 'player-id',
     });
-    const hintSection = html.slice(html.indexOf('aria-label="Revealed hints"'), html.indexOf('</section>') + 10);
-    expect(hintSection).not.toContain('button-hint');
-    const actions = html.slice(html.indexOf('class="at-bat-actions"'));
-    expect(actions).toContain('class="at-bat-actions-right"');
-    expect(actions.indexOf('Give up')).toBeLessThan(actions.indexOf('Reveal Next Hint'));
-    expect(actions.indexOf('Reveal Next Hint')).toBeLessThan(actions.indexOf('Submit Guess'));
-    expect(html).toContain('aria-label="0 of 3 strikes"');
+    expect(html).toContain('class="refined-guess-bar"');
+    expect(html).toContain('placeholder="Guess the player"');
+    expect(html).toContain('class="refined-clue"');
+    expect(html).toContain('aria-label="Hints"');
+    expect(html).not.toMatch(/Hints \d of 4/);
+    expect((html.match(/ masked-hint"/g) ?? []).length).toBe(4);
+    expect(html.indexOf('class="initials-block"')).toBeLessThan(html.indexOf('aria-label="Hints"'));
+    const actions = html.slice(html.indexOf('class="at-bat-actions refined-actions"'));
+    expect(actions).not.toContain('of 3 strikes');
+    expect(actions).toContain('aria-label="Reveal hint">Hint</button>');
+    expect(actions).toContain('Give up');
+    expect(actions).toContain('Submit Guess');
+    expect(actions.indexOf('refined-guess-bar')).toBeLessThan(actions.indexOf('Submit Guess'));
+    expect(actions.indexOf('Submit Guess')).toBeLessThan(actions.indexOf('aria-label="Reveal hint"'));
     expect(html).not.toContain('Know it already?');
   });
 
   it('preserves hint limits, v3 cost label and pending disabled states', () => {
     const exhausted = renderCard({ requestPending: false, giveUpPending: false,
       rulesetVersion: 'points-v4', revealCount: 4 });
-    expect(exhausted).toMatch(/disabled=""[^>]*>All Hints Revealed<\/button>/);
+    expect(exhausted).toMatch(/disabled=""[^>]*aria-label="All Hints Revealed"[^>]*>Hint<\/button>/);
     const pending = renderCard({ requestPending: true, giveUpPending: false,
       rulesetVersion: 'points-v3' });
     expect(pending).toContain('Reveal Next Hint · −1 point');
@@ -99,7 +105,7 @@ describe('AtBatCard pending resolution feedback', () => {
       },
     });
     expect(html).toContain('Miguel Tejada');
-    expect(html.indexOf('Player Reveal')).toBeLessThan(html.indexOf('Your Score'));
+    expect(html.indexOf('Miguel Tejada')).toBeLessThan(html.indexOf('Your Score'));
     expect(html.indexOf('Miguel Tejada')).toBeLessThan(html.indexOf('How everyone scored on this at-bat'));
     expect(html.indexOf('How everyone scored on this at-bat')).toBeLessThan(html.indexOf('Next At Bat'));
   });
@@ -422,66 +428,23 @@ describe('Many-team earned hint rendering', () => {
     expect(css).toContain('white-space: normal;');
   });
 
+  it('keeps all categories present but only earned values visible, including long teams', () => {
+    const html = renderCard({ requestPending: false, giveUpPending: false, rulesetVersion: 'points-v4',
+      revealCount: 1, revealedHints: [{ hintType: 'teams', hintLabel: 'Teams', hintValue: history }] });
+    expect(html).toContain('class="refined-clue"');
+    expect(html).not.toMatch(/Hints \d of 4/);
+    expect(html).toContain(history);
+    expect((html.match(/ revealed-hint"/g) ?? []).length).toBe(1);
+    expect((html.match(/ masked-hint"/g) ?? []).length).toBe(3);
+    expect(html).not.toContain('Career stats');
+  });
+
   it('does not expose a Teams hint that the server has not provided', () => {
     const html = renderCard({ requestPending: false, giveUpPending: false });
     expect(html).not.toContain(history);
     expect(html).not.toContain('hint-teams');
   });
 });
-
-function renderCard(input: {
-  requestPending: boolean;
-  giveUpPending: boolean;
-  selectedPlayerId?: string | null;
-  query?: string;
-  rulesetVersion?: 'points-v2' | 'points-v3' | 'points-v4' | 'classic-inning-v1';
-  submittedResult?: {
-    kind: 'strikeout';
-    revealedCount: 0;
-    strikeCount: number;
-    outcome: 'K';
-    source: 'strikeout';
-  };
-  nextActionLabel?: string;
-  practiceOnly?: boolean;
-  cumulativePoints?: number;
-  revealCount?: 0 | 1 | 2 | 3 | 4;
-  reveal?: CanonicalRevealViewModel | null;
-  wrongGuesses?: { playerId: string; displayName: string }[];
-  comparison?: DailyNineAtBatComparisonState;
-  revealedHints?: Array<{ hintType: 'teams'; hintLabel: 'Teams'; hintValue: string }>;
-}): string {
-  return renderToStaticMarkup(
-    <AtBatCard
-      atBat={{ pitchNumber: 1, initials: 'JR' }}
-      rulesetVersion={input.rulesetVersion ?? 'points-v3'}
-      state={{
-        query: input.query ?? '',
-        selectedPlayerId: input.selectedPlayerId ?? null,
-        revealCount: input.revealCount ?? 0,
-        revealedHints: input.revealedHints ?? [],
-        strikeCount: 0,
-        wrongGuesses: input.wrongGuesses ?? [],
-        submittedResult: input.submittedResult ?? null,
-        reveal: input.reveal ?? null,
-      }}
-      requestPending={input.requestPending}
-      giveUpPending={input.giveUpPending}
-      requestError={null}
-      comparison={input.comparison ?? { status: 'idle' }}
-      practiceOnly={input.practiceOnly ?? false}
-      terminalAwardedPoints={input.submittedResult === undefined ? null : 0}
-      cumulativePoints={input.cumulativePoints ?? 0}
-      {...(input.nextActionLabel === undefined ? {} : { nextActionLabel: input.nextActionLabel })}
-      onQueryChange={() => undefined}
-      onSelectPlayer={() => undefined}
-      onRevealHint={() => undefined}
-      onSubmit={() => undefined}
-      onGiveUp={() => undefined}
-      onNextPitch={() => undefined}
-    />,
-  );
-}
 
 function renderTerminalComparison(comparison: DailyNineAtBatComparisonState): string {
   return renderCard({

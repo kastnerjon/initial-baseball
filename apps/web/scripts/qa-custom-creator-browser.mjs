@@ -129,7 +129,12 @@ async function run() {
     await page.route('**/api/custom-lineup/create', route => {
       attempted++;
       const body = route.request().postDataJSON();
-      assert.deepEqual(Object.keys(body).sort(), ['canonicalPlayerIds', 'title']);
+      if (body.canonicalPlayerIds.length === 9) {
+        assert.deepEqual(Object.keys(body).sort(), ['canonicalPlayerIds', 'hintTypes', 'title']);
+        assert.deepEqual(body.hintTypes, ['position', 'teams', 'debut_year', 'stats']);
+      } else {
+        assert.deepEqual(Object.keys(body).sort(), ['canonicalPlayerIds', 'title']);
+      }
       assert.equal(body.title, 'Browser QA ' + body.canonicalPlayerIds.length);
       assert.equal(new Set(body.canonicalPlayerIds).size, body.canonicalPlayerIds.length);
       const expected = candidates.slice(0, body.canonicalPlayerIds.length).map(p => p.playerId);
@@ -137,7 +142,7 @@ async function run() {
         expected.unshift(expected.pop());
       }
       assert.deepEqual(body.canonicalPlayerIds, expected, 'Incorrect issued batting order');
-      if (body.canonicalPlayerIds.length === 1 && !rateLimitedOnce) {
+      if (body.canonicalPlayerIds.length === 6 && !rateLimitedOnce) {
         rateLimitedOnce = true;
         return route.fulfill({
           status: 429, contentType: 'application/json',
@@ -153,7 +158,7 @@ async function run() {
           body: JSON.stringify({ error: 'immutable_conflict' }),
         });
       }
-      if (body.canonicalPlayerIds.length === 2 && !unavailableOnce) {
+      if (body.canonicalPlayerIds.length === 7 && !unavailableOnce) {
         unavailableOnce = true;
         return route.fulfill({
           status: 503, contentType: 'application/json',
@@ -188,30 +193,92 @@ async function run() {
       });
     });
 
-    for (let n = 1; n <= 10; n++) {
+    for (let n = 3; n <= 9; n++) {
       const response = await page.goto(server.url + '/create', { waitUntil: 'networkidle' });
       assert.equal(response.status(), 200);
       assert.equal(await page.locator('.custom-lineup-slots > li').count(), 1);
       assert.equal(await page.locator('#custom-lineup-length').inputValue(), '9');
       assert.equal(await page.getByRole('button', { name: 'Save & share' }).isDisabled(), true);
       await page.locator('#custom-lineup-length').selectOption(String(n));
-      await page.locator('#custom-lineup-puzzle-title').fill('Browser QA ' + n);
       const search = page.getByRole('searchbox', { name: 'Find a player' });
-      if (n === 1) {
+      const nameField = page.getByLabel('Lineup name');
+      const hints = page.locator('.custom-lineup-hint-choices');
+      const save = page.getByRole('button', { name: 'Save & share' });
+      const assertLayout = async () => {
+        const [count, playerSearch, hintGrid, name, saveButton] = await Promise.all([
+          page.getByLabel('Number of players').boundingBox(), search.boundingBox(),
+          hints.boundingBox(), nameField.boundingBox(), save.boundingBox(),
+        ]);
+        assert.ok(count && playerSearch && hintGrid && name && saveButton);
+        const masthead = await page.locator('.custom-lineup-masthead').evaluate(el => {
+          const style = getComputedStyle(el);
+          const heading = el.querySelector('h1');
+          return { text: heading.textContent, align: style.textAlign, background: style.backgroundColor,
+            sage: getComputedStyle(document.documentElement).getPropertyValue('--surface-sage').trim(),
+            shadow: style.boxShadow, radius: style.borderRadius };
+        });
+        assert.equal(masthead.text, 'Create a Lineup');
+        assert.equal(masthead.align, 'center');
+        assert.equal(masthead.radius, '0px');
+        assert.notEqual(masthead.shadow, 'none');
+        assert.equal(await page.locator('.custom-lineup-step-heading > span').count(), 0);
+        assert.ok(count.y < playerSearch.y && playerSearch.y < hintGrid.y);
+        const [picker, nameGroup, action] = await Promise.all([
+          page.locator('.custom-lineup-slot-picker').boundingBox(),
+          page.locator('.custom-lineup-name').boundingBox(),
+          page.locator('.custom-nine-create-action > p').first().boundingBox(),
+        ]);
+        assert.ok(picker && nameGroup && action);
+        assert.ok(hintGrid.y - (picker.y + picker.height) >= 39,
+          'Player selection and hints need clear section separation');
+        assert.ok(nameGroup.y - (hintGrid.y + hintGrid.height) >= 39,
+          'Hints and naming need clear section separation');
+        assert.ok(saveButton.y - (name.y + name.height) >= 39,
+          'Naming and Save & share need clear separation');
+        assert.ok(action.y - (saveButton.y + saveButton.height) >= 12,
+          'Helper text needs breathing room below the primary action');
+        assert.ok(count.width >= 44 && count.width <= 80 && count.height >= 44);
+        assert.ok(name.height >= 44);
+        assert.ok(Math.abs(name.x - saveButton.x) <= 1 && Math.abs(name.width - saveButton.width) <= 1,
+          'Name and Save & share must align');
+      };
+      await assertLayout();
+      if (n === 3) {
+        for (const width of widths) {
+          await page.setViewportSize({ width, height: 844 });
+          await assertLayout();
+        }
+      }
+      assert.equal(await page.locator('.custom-lineup-slots [data-inline-search] input[type="search"]').count(), 1);
+      assert.equal(await page.getByRole('link', { name: 'Back to Daily Nine' }).count(), 0);
+      assert.equal(await page.getByRole('heading', { name: 'Batting order' }).count(), 0);
+      assert.equal(await page.getByText('0 of ' + n, { exact: true }).count(), 0);
+      const legend = await page.locator('.custom-lineup-hint-choices legend').boundingBox();
+      assert.ok(legend && legend.height >= 20, 'Choose hints step must be visible');
+      assert.equal(await page.getByRole('heading', { name: 'Choose players' }).count(), 1);
+      assert.equal(await page.getByRole('heading', { name: 'Name your lineup' }).count(), 1);
+      if (n === 3) {
+        const firstHint = page.getByLabel('Hint 1', { exact: true });
+        assert.equal(await firstHint.locator('option:checked').textContent(), 'Decade');
+        await firstHint.selectOption({ label: 'Debut year' });
+        await firstHint.selectOption({ label: 'Decade' });
+      }
+      if (n === 6) {
         await page.setViewportSize({ width: 390, height: 844 });
         await search.fill('many');
         const matches = page.getByRole('list', { name: 'Matching players' });
         await matches.waitFor();
         assert.equal(await matches.getByRole('listitem').count(), 10);
         assert.equal(await matches.evaluate(list => list.scrollHeight > list.clientHeight), true);
-        assert.ok((await page.getByRole('heading', { name: 'Batting order' }).boundingBox()).y < 844,
+        assert.ok((await page.getByRole('list', { name: 'Batting order' }).boundingBox()).y < 844,
           'A long result list pushed the batting order below the mobile viewport');
       }
       for (let i = 0; i < n; i++) {
         await choose(page, candidates[i]);
         if (i < n - 1) {
           assert.equal(await search.inputValue(), '');
-          assert.equal(await search.evaluate(input => input === document.activeElement), true);
+          await page.waitForFunction(() => document.activeElement?.getAttribute('aria-label') === 'Find a player');
+          assert.equal(await page.locator('.custom-lineup-slots > li[data-inline-search]').getAttribute('data-lineup-slot'), String(i + 1));
         }
         if (i === 0 && n > 1) {
           await search.fill(candidates[0].displayName);
@@ -222,8 +289,56 @@ async function run() {
         }
       }
       if (n === 3) {
+        await page.setViewportSize({ width: 390, height: 844 });
+        const roster = page.locator('.custom-lineup-slots');
+        const career = roster.locator('.custom-lineup-career-years').first();
+        assert.equal(await career.evaluate(el => getComputedStyle(el).display), 'inline');
+        assert.ok((await career.innerText()).includes('–'));
+        await roster.evaluate(list => list.scrollIntoView({ block: 'center' }));
+        assert.equal(await roster.locator('.custom-lineup-drag-handle').count(), 0);
+        const secondHandle = page.getByLabel('Actions for slot 2: ' + candidates[1].displayName);
+        const from = await secondHandle.boundingBox();
+        const to = await roster.locator(':scope > li').first().boundingBox();
+        assert.ok(from && to && from.width >= 44 && from.height >= 44);
+        const start = { x: from.x + from.width / 2, y: from.y + from.height / 2 };
+        const end = { x: start.x, y: to.y + to.height / 2 };
+        const touch = await page.context().newCDPSession(page);
+        try {
+          await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] });
+          await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [end] });
+          await roster.locator(':scope > li[data-lineup-slot="0"][data-drop-target]').waitFor();
+          await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+        } finally {
+          await touch.detach();
+        }
+        const moved = page.getByLabel('Actions for slot 1: ' + candidates[1].displayName);
+        await moved.waitFor();
+        assert.equal(await roster.locator('details[open]').count(), 0, 'Dragging must not open an action tray');
+        await moved.press('ArrowDown');
+        await page.getByLabel('Actions for slot 2: ' + candidates[1].displayName).waitFor();
+
         await page.getByLabel('Actions for slot 2: ' + candidates[1].displayName).click();
+        const tray = await roster.locator('.custom-lineup-action-tray:visible').boundingBox();
+        const list = await roster.boundingBox();
+        assert.ok(tray && list && tray.width >= list.width - 12, 'Actions must span the compact roster row interior');
         await page.getByRole('button', { name: 'Replace', exact: true }).click();
+        const cancelReplacement = page.getByRole('button', { name: 'Cancel replacement' });
+        await cancelReplacement.waitFor();
+        assert.equal(await page.locator('.custom-lineup-slots > li[data-lineup-slot="1"] input[type="search"]').count(), 1);
+        for (const width of widths) {
+          await page.setViewportSize({ width, height: 844 });
+          const target = await cancelReplacement.boundingBox();
+          assert.ok(target && target.width >= 44 && target.height >= 44,
+            'Replacement cancel target must be at least 44px at width=' + width);
+        }
+        await cancelReplacement.click();
+        assert.equal(await search.count(), 0, 'Cancel replacement must restore a complete lineup');
+        const originalSlot = page.getByRole('button', { name: 'Change player in slot 2' });
+        assert.ok((await originalSlot.innerText()).includes(candidates[1].displayName));
+        await originalSlot.click();
+        await search.press('Escape');
+        assert.equal(await search.count(), 0, 'Escape must restore the original player');
+        await originalSlot.click();
         await choose(page, candidates[9]);
         await page.getByLabel('Actions for slot 2: ' + candidates[9].displayName).click();
         await page.getByRole('button', { name: 'Replace', exact: true }).click();
@@ -238,7 +353,12 @@ async function run() {
         assert.ok((await page.locator('.custom-lineup-slots > li').first().innerText())
           .includes(candidates[n - 1].displayName));
       }
-      assert.equal(await page.getByRole('button', { name: 'Save & share' }).isEnabled(), true);
+      assert.equal(await search.count(), 0, 'A complete lineup must not leave a standalone search');
+      assert.equal(await save.isDisabled(), true, 'Complete unnamed lineup must not be issued');
+      await nameField.fill('ab');
+      assert.equal(await save.isDisabled(), true, 'Invalid name must not enable issuance');
+      await nameField.fill('Browser QA ' + n);
+      assert.equal(await save.isEnabled(), true);
       for (const width of widths) {
         await page.setViewportSize({ width, height: 844 });
         const size = await page.evaluate(() => ({
@@ -248,7 +368,40 @@ async function run() {
         assert.ok(size.scroll <= size.client + 1,
           'Overflow at N=' + n + ', width=' + width + ': ' + JSON.stringify(size));
       }
-      if (n === 1) {
+      if (n === 3) {
+        const hintLabels = [1, 2, 3, 4].map(i => page.getByLabel('Hint ' + i, { exact: true }));
+        for (const width of [320, 1280]) {
+          await page.setViewportSize({ width, height: 844 });
+          const positions = await Promise.all(hintLabels.map(hint => hint.boundingBox()));
+          assert.ok(positions.every(p => p && p.height >= 44));
+          for (let i = 1; i < positions.length; i++) {
+            assert.ok(positions[i].y >= positions[i - 1].y + positions[i - 1].height + 4,
+              'Hint selectors must stack in reveal order at every viewport');
+            assert.ok(Math.abs(positions[i].x - positions[0].x) <= 1 && Math.abs(positions[i].width - positions[0].width) <= 1,
+              'Hint rows must align');
+          }
+          const labels = await page.locator('.custom-lineup-hint-choices label').evaluateAll(elements =>
+            elements.map(el => ({ text: el.textContent, width: el.getBoundingClientRect().width, height: el.getBoundingClientRect().height })));
+          assert.deepEqual(labels.map(el => el.text), ['Hint 1', 'Hint 2', 'Hint 3', 'Hint 4']);
+          assert.ok(labels.every(el => el.width >= 60 && el.height >= 16), 'All hint numbers must be visibly labelled');
+          await hintLabels[1].focus();
+          await page.keyboard.press('Shift+Tab');
+          for (const hint of hintLabels) {
+            const ring = await hint.evaluate(el => {
+              const style = getComputedStyle(el);
+              return {
+                visible: el.matches(':focus-visible'),
+                width: style.outlineWidth,
+                style: style.outlineStyle,
+              };
+            });
+            assert.deepEqual(ring, { visible: true, width: '2px', style: 'solid' },
+              'Keyboard focus ring missing from a hint selector at width=' + width);
+            await page.keyboard.press('Tab');
+          }
+        }
+      }
+      if (n === 6) {
         await page.getByRole('button', { name: 'Save & share' }).click();
         const limitError = page.locator('.custom-nine-create-action [role="alert"]');
         await limitError.waitFor();
@@ -257,9 +410,9 @@ async function run() {
         assert.equal(await page.getByText('Challenge issued.').count(), 0);
         assert.equal(await page.getByText(ownerCode, { exact: true }).count(), 0);
         assert.ok((await page.locator('.custom-lineup-slots > li').first().innerText())
-          .includes(candidates[0].displayName), 'Rate limit erased the creator draft');
+          .includes(candidates[n - 1].displayName), 'Rate limit erased the creator draft');
       }
-      if (n === 2 || n === 3 || n === 4) {
+      if (n === 7 || n === 3 || n === 4) {
         const attemptsBefore = attempted;
         await page.getByRole('button', { name: 'Save & share' }).click();
         const warning = page.locator('.custom-nine-create-action [role="alert"]');
@@ -291,10 +444,14 @@ async function run() {
           .includes(candidates[n - 1].displayName), '409 rejection erased the draft');
       }
       if (n === 9) {
+        await page.getByLabel('Hint 1', { exact: true }).selectOption('debut_year');
+        await page.getByLabel('Hint 3', { exact: true }).selectOption('debut_year');
+        assert.equal(await page.getByLabel('Hint 1', { exact: true }).inputValue(), 'position');
         await page.getByRole('button', { name: 'Save & share' }).click();
         await page.getByRole('link', { name: 'Sign in to save this lineup' }).waitFor();
         await page.reload({ waitUntil: 'networkidle' });
         assert.equal(await page.locator('#custom-lineup-puzzle-title').inputValue(), 'Browser QA 9');
+        assert.equal(await page.getByLabel('Hint 3', { exact: true }).inputValue(), 'debut_year');
         assert.ok((await page.locator('.custom-lineup-slots > li').first().innerText())
           .includes(candidates[8].displayName), 'Sign-in gate erased the ordered draft');
       }
@@ -319,8 +476,8 @@ async function run() {
       }
       console.log('PASS ' + n + ' slots: pre/post-issue six-width layout, search, move and owner isolation');
     }
-    assert.equal(issued, 10);
-    assert.equal(attempted, 16,
+    assert.equal(issued, 7);
+    assert.equal(attempted, 13,
       'Auth, rate limits, conflicts and ambiguous results must preserve manual retry');
     assert.equal(unavailableOnce, true);
     assert.equal(immutableConflictOnce, true);
@@ -329,7 +486,7 @@ async function run() {
     assert.equal(rateLimitedOnce, true);
     assert.equal(signInOnce, true);
     assert.deepEqual(browserErrors, []);
-    console.log('PASS all 1–10, definitive 409, 429 retry and ambiguous 503/unreadable-201/failed-fetch manual retry: local mocked browser acceptance only');
+    console.log('PASS all 3–9, definitive 409, 429 retry and ambiguous 503/unreadable-201/failed-fetch manual retry: local mocked browser acceptance only');
   } finally {
     if (browser) await browser.close();
     if (server) stop(server.child);

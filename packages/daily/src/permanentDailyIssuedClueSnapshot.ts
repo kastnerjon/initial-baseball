@@ -107,7 +107,7 @@ function createSnapshotForPolicy(
   input: PermanentDailyIssuedClueSnapshotInput,
   policy: DailyClueSnapshotLengthPolicy,
 ): PermanentDailyIssuedClueSnapshot {
-  validateHintLayout(input.hintLayout);
+  validateHintLayout(input.hintLayout, policy);
   validatePitches(input.pitches, policy);
 
   return {
@@ -119,6 +119,7 @@ function createSnapshotForPolicy(
 
 function validateHintLayout(
   hintLayout: readonly PermanentDailyIssuedHintLayoutSlot[],
+  policy: DailyClueSnapshotLengthPolicy,
 ): void {
   if (hintLayout.length !== DAILY_HINT_COUNT) {
     throw new Error(
@@ -141,7 +142,8 @@ function validateHintLayout(
         `Permanent Daily clue snapshot requires hint slots 1 through ${DAILY_HINT_COUNT}; expected ${expectedSlot} but received ${String(hint.slot)}.`,
       );
     }
-    if (!SUPPORTED_HINT_TYPES.has(hint.hintType)) {
+    if (!SUPPORTED_HINT_TYPES.has(hint.hintType)
+      && !(policy === 'future-custom-lineup' && hint.hintType === 'debut_year')) {
       throw new Error(
         `Permanent Daily clue snapshot has unsupported hint type: ${String(hint.hintType)}.`,
       );

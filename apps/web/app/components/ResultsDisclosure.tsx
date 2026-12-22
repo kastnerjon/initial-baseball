@@ -1,9 +1,9 @@
 'use client';
 import React, { useId, useState, type JSX } from 'react';
 
-/** Default-open result panel. Keep content mounted when folded. */
-export function ResultsDisclosure({ title, children }: { title: string; children: JSX.Element }): JSX.Element {
-  const [expanded, setExpanded] = useState(true);
+/** Keep content mounted when folded; legacy callers default open. */
+export function ResultsDisclosure({ title, children, defaultOpen = true }: { title: string; children: JSX.Element; defaultOpen?: boolean }): JSX.Element {
+  const [expanded, setExpanded] = useState(defaultOpen);
   const id = useId();
   return (
     <section className="your-nine results-disclosure" aria-label={title}>

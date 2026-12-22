@@ -11,4 +11,10 @@ describe('ResultsDisclosure', () => {
     expect(html).toContain('<button type="button"');
     expect(html).toContain('Score</p>');
   });
+  it('supports a collapsed initial state without unmounting content', () => {
+    const html = renderToStaticMarkup(<ResultsDisclosure title="Leaderboard" defaultOpen={false}><p>Scores</p></ResultsDisclosure>);
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('hidden=""');
+    expect(html).toContain('Scores</p>');
+  });
 });

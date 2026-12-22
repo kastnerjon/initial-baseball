@@ -54,6 +54,18 @@ Every pull request must contain a `## Documentation impact` section that states:
 
 “None,” “N/A,” or “no impact” without explanation is not a valid exception for a material change.
 
+## Risk-based verification (#753)
+
+Every material change includes a verification plan in its PR before implementation and reconciles it with the final diff. The independent reviewer checks the plan against affected behavior and safety boundaries. CI may reuse unchanged-system evidence only with exact successful full main baseline and exact tested integrated tree. The allowlist remains intentionally narrow: known CSS or completed presentation component changes with conservative source-boundary evidence. V4 isolates CompletedBoxScore rendering from the shared gameplay scorecard and its name authorization/comparison adapter. Only the existing display-only JSX return and explicitly named renderer test are eligible; adapter or contract changes require full checks. Component-focused CI additionally runs the complete web Vitest suite. All focused paths retain the production build, hidden-answer guard, runtime data materialization, typecheck and browser/safety checks. Unknown paths, protected QA, main push, changed tooling/policy or unavailable evidence run full checks. Independent reviewers can require full validation via the escalation-only `CI-FULL-REQUIRED` PR-body marker; check the actual selected plan and final reviewed tree rather than the author's declaration. Maintain existing required contexts and exact-head review/Preview; the lead checks current base and tree equality before merging. A missing or failed focused check blocks merge. Do not treat skipped unrelated suites as independently rerun.
+
+## Parallel verification and exact evidence reuse (#753)
+
+The two original verification lanes execute concurrently; the stable required `test` context succeeds only if all required lanes actually succeed, or if an edited PR has trusted evidence of a successful original run with the same base, head, integrated tree and at least the required plan. Documentation and grant checks execute for each metadata event. No chain of reused evidence, no author-selectable downgrade, no reuse for modified CI policy. Full-main proof checks exact job/step provenance rather than only an aggregate green check. Main pushes and protected QA remain full, with fresh canonical generation.
+
+The reserved pure-display ownership boundary is `apps/web/app/components/presentation/`. New files and changed contracts are full-reviewed, including proof that the display layer receives only authorized formatted props and has no runtime authority. Future JSX-only edits within that reviewed source contract and matching renderer tests may qualify for focused-ui, as may modifications to scoped CSS modules; unknown or mixed scope stays full. This avoids per-component classifier edits without weakening the upstream adapter and integration boundary.
+
+Canonical data reuse is limited to the existing artifact of a successful exact full-main run and independently rechecked focused classification. Verify archive SHA-256 and repository/run/head provenance; stage only expected bounded report paths and reject unexpected types, missing files or traversal. Cache miss regenerates; no PR-origin trusted cache, production credentials or executable cache. Record fresh versus exact-main data evidence separately; all original focused runs retain actual production build, hidden-answer and browser/safety checks. Measure actual step and lane wall times and runner-seconds; do not equate parallel speed with lower consumption.
+
 ## Mechanical documentation-impact gate
 
 CI runs `scripts/check-docs-impact.mjs` on pull requests.
@@ -151,3 +163,7 @@ Before merge, ask:
 > Could a new conversation read `AGENTS.md`, `docs/START-HERE.md`, and `tasks/todo.md` and continue correctly without this chat?
 
 If not, the PR is not complete.
+
+### Deployment economy
+
+Bundle implementation, tests and required documentation into one atomic multi-file commit per coherent candidate. WIP branches use the reserved `wip-*` prefix and suppress automatic Vercel Git deployments; ordinary review branches retain the final exact-head Preview requirement. Use one leased ref update, not one push per file. Do not count canceled/ignored builds as quota savings. Main and protected QA deployment/review rules remain unchanged. See AGENTS.md for the mandatory publication procedure.

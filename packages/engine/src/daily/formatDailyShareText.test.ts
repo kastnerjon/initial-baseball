@@ -168,6 +168,22 @@ it('formats finalized points-v4 fractional scoring with the Daily Nine label', (
   expectSpoilerSafe(shareText);
 });
 
+it('uses the published lineup name without changing any score, initials or exact link', () => {
+  let gameState = createPointsGameState(POINTS_V4_DAILY_RULESET_VERSION);
+  gameState = applyOutcome(gameState, 'HR', 'KGJ', 1);
+  const result = createDailyShareResult({
+    gameState, url: 'https://example.test/daily/editions/daily-ed-v1-907f33db-c38f-43c3-8e6b-a3aaf19bbd08?date=2026-04-27',
+  });
+  const ordinary = formatDailyShareText(result);
+  const named = formatDailyShareText(result, 'Appreciated Mets');
+  expect(named.split('\n')[0]).toBe('Appreciated Mets');
+  expect(named.split('\n').slice(1)).toEqual(ordinary.split('\n').slice(1));
+  expect(formatDailyShareText(result, 'Appreciated\nMets')).toBe(named);
+  expect(formatDailyShareText(result, '  ')).toBe(ordinary);
+  expect(formatDailyShareText(result)).toBe(ordinary);
+  expectSpoilerSafe(named);
+});
+
 function createPointsGameState(rulesetVersion: DailyRulesetVersion): DailyGameState {
   return {
     anonymousPlayerId: 'anon-1',

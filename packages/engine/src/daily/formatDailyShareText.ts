@@ -8,12 +8,15 @@ import {
   type DailyShareResult,
 } from '@initial-baseball/shared';
 
-export function formatDailyShareText(result: DailyShareResult): string {
+/** A published lineup title is presentation only; never changes result identity. */
+export function formatDailyShareText(result: DailyShareResult, editionTitle?: string): string {
+  const heading = editionTitle?.replace(/[\r\n\u2028\u2029]+/g, ' ').trim()
+    || `${getDailyModeName(result.rulesetVersion)} #${result.puzzleNumber}`;
   const scoreLine = isDailyPointsRulesetVersion(result.rulesetVersion)
     ? `${result.points.points}/${result.points.maximumPoints} PTS · ${result.summary.strikeouts} K`
     : `${result.summary.runs} R / ${result.summary.hits} H / ${result.summary.outs} OUT`;
   const lines = [
-    `${getDailyModeName(result.rulesetVersion)} #${result.puzzleNumber}`,
+    heading,
     'by Initial Baseball',
     '',
     scoreLine,

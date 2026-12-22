@@ -42,19 +42,19 @@ function setup(n:number,cap:1|2|3=3){
   createdAt:'2026-10-14T20:00:00Z',updatedAt:'2026-10-14T20:00:00Z',completedAt:null};
  const repository={
   getByKey:vi.fn(async()=>saved?{...saved}:null),
-  advanceHint:vi.fn(async(expected:CustomNineAttemptState,next:string)=>{
+  advanceHint:vi.fn(async(expected:CustomNineAttemptState,next:string,additionalHints=0)=>{
    if(!saved||saved.revision!==expected.revision||saved.currentProgressionToken!==expected.currentProgressionToken)
     return {status:'conflict' as const};
-   saved={...saved,revision:saved.revision+1,currentProgressionToken:next};
+   saved={...saved,revision:saved.revision+1+additionalHints,currentProgressionToken:next};
    return {status:'advanced' as const,state:{...saved}};
   }),
   advanceTerminal:vi.fn(async(expected:CustomNineAttemptState,next:string,
-    fact:import('@initial-baseball/shared').DailyCompletedAtBat)=>{
+    fact:import('@initial-baseball/shared').DailyCompletedAtBat,additionalHints=0)=>{
    if(!saved||saved.revision!==expected.revision||saved.currentProgressionToken!==expected.currentProgressionToken
      || saved.status!=='active')return {status:'conflict' as const};
    const terminalAtBats=[...saved.terminalAtBats,fact];
    const completed=terminalAtBats.length===n;
-   saved={...saved,revision:saved.revision+1,currentProgressionToken:next,
+   saved={...saved,revision:saved.revision+1+additionalHints,currentProgressionToken:next,
      terminalAtBats,status:completed?'completed':'active',
      completedAt:completed?'2026-10-14T21:00:00Z':null};
    return {status:'advanced' as const,state:{...saved}};
@@ -73,6 +73,14 @@ function setup(n:number,cap:1|2|3=3){
 }
 const guess=(progressionToken:string,submittedPlayerId=IDS[1])=>({progressionToken,submittedPlayerId});
 describe('private Custom Lineup v2 nonterminal incorrect CAS',()=>{
+ it('rejects a previously marked creator even after signout, before either CAS',async()=>{
+  const s=setup(5);
+  s.replace({...s.read()!,creatorSeen:true});
+  expect(await s.service.attempt(ID,COOKIE,guess(INITIAL))).toEqual({kind:'invalid_credential'});
+  expect(await s.service.attempt(ID,COOKIE,{progressionToken:INITIAL,giveUp:true})).toEqual({kind:'invalid_credential'});
+  expect(s.repository.advanceHint).not.toHaveBeenCalled();
+  expect(s.repository.advanceTerminal).not.toHaveBeenCalled();
+ });
  it.each([1,5,9,10])('advances exactly two wrong guesses for N=%i, with no answer or future clue',async n=>{
   const s=setup(n);
   let token=INITIAL;
@@ -221,6 +229,43 @@ describe('private Custom Lineup v2 nonterminal incorrect CAS',()=>{
   expect(await s.service.attempt(ID,COOKIE,guess(INITIAL))).toEqual({kind:'completed'});
   expect(s.repository.advanceHint).not.toHaveBeenCalled();
  });
+ it('atomically records signed local hints with an incorrect guess, then rejects lower depth',async()=>{
+  const s=setup(5);
+  const local=TOKENS.sign({...CLAIMS,revealCount:2});
+  const wrong=await s.service.attempt(ID,COOKIE,guess(local));
+  expect(wrong).toMatchObject({kind:'incorrect',revision:3,strikeCount:1});
+  if(wrong.kind!=='incorrect')throw Error('missing wrong guess');
+  expect(TOKENS.verify(wrong.progressionToken)).toMatchObject({revealCount:2,strikeCount:1});
+  expect(s.repository.advanceHint).toHaveBeenCalledWith(expect.objectContaining({revision:0,
+   currentProgressionToken:INITIAL}),wrong.progressionToken,2);
+  for(const stale of [local,TOKENS.sign({...CLAIMS,strikeCount:1,revealCount:1}),
+    TOKENS.sign({...CLAIMS,strikeCount:1,revealCount:2,outCount:1}),
+    TOKENS.sign({...CLAIMS,strikeCount:1,revealCount:2,pitchNumber:2})])
+   expect(await s.service.attempt(ID,COOKIE,guess(stale))).toEqual({kind:'conflict'});
+  const more=TOKENS.sign({...TOKENS.verify(wrong.progressionToken),revealCount:4});
+  const terminal=await s.service.attempt(ID,COOKIE,guess(more,IDS[0]));
+  expect(terminal).toMatchObject({kind:'terminal',revision:6,result:{kind:'correct',revealedCount:4,outcome:'BB'}});
+  expect(s.read()?.terminalAtBats).toMatchObject([{hintsRevealed:4,wrongGuesses:1,outcome:'BB'}]);
+  expect(s.repository.advanceTerminal).toHaveBeenCalledOnce();
+ });
+ it('serializes different signed local hint depths against one durable revision',async()=>{
+  const s=setup(5);
+  const pair=await Promise.all([s.service.attempt(ID,COOKIE,guess(TOKENS.sign({...CLAIMS,revealCount:1}),IDS[0])),
+    s.service.attempt(ID,COOKIE,guess(TOKENS.sign({...CLAIMS,revealCount:3})))]);
+  expect(pair.filter(x=>x.kind==='conflict')).toHaveLength(1);
+  const accepted=pair.find(x=>x.kind!=='conflict');
+  expect(accepted?.kind==='terminal'?accepted.revision:accepted?.kind==='incorrect'?accepted.revision:0)
+   .toBe(accepted?.kind==='terminal'?2:4);
+  expect(JSON.stringify(pair.find(x=>x.kind==='conflict'))).not.toContain('SECRET_ANSWER');
+ });
+ it('preserves exact revision arithmetic for local hints and final Give Up',async()=>{
+  const s=setup(1);
+  const result=await s.service.attempt(ID,COOKIE,{progressionToken:TOKENS.sign({...CLAIMS,revealCount:4}),giveUp:true});
+  expect(result).toMatchObject({kind:'terminal',completed:true,revision:5,hintBundle:null,
+   result:{kind:'strikeout',revealedCount:4}});
+  expect(s.read()).toMatchObject({status:'completed',revision:5,
+   terminalAtBats:[{hintsRevealed:4,wrongGuesses:0,resolution:'give_up'}]});
+ });
  it('never returns uncommitted progression on CAS conflict',async()=>{
   const s=setup(10);
   s.repository.advanceHint.mockResolvedValueOnce({status:'conflict'} as never);
@@ -231,4 +276,20 @@ describe('private Custom Lineup v2 nonterminal incorrect CAS',()=>{
   s.repository.advanceTerminal.mockResolvedValueOnce({status:'conflict'} as never);
   expect(await s.service.attempt(ID,COOKIE,guess(INITIAL,IDS[0]))).toEqual({kind:'conflict'});
  });
+});
+
+it('renews only the active checkpoints after a miss and advances after a winning CAS',async()=>{
+ const s=setup(3);
+ const miss=await s.service.attempt(ID,COOKIE,guess(INITIAL),true);
+ if(miss.kind!=='incorrect'||!miss.hintBundle)throw Error('missing current bundle');
+ expect(miss.hintBundle.hints).toHaveLength(4);
+ expect(JSON.stringify(miss)).not.toMatch(/PRIVATE_FUTURE_HINT|SECRET_ANSWER|ibp_/);
+ const token=miss.hintBundle.checkpoints[1]!.progressionToken;
+ expect(TOKENS.verify(token)).toMatchObject({pitchNumber:1,strikeCount:1,revealCount:2});
+ const terminal=await s.service.attempt(ID,COOKIE,guess(token,IDS[0]),true);
+ expect(terminal).toMatchObject({kind:'terminal',revision:4,completed:false,
+   hintBundle:{pitchNumber:2,revealedCount:0},result:{revealedCount:2}});
+ if(terminal.kind!=='terminal')throw Error('missing successor');
+ expect(terminal.hintBundle?.checkpoints).toHaveLength(4);
+ expect(await s.service.attempt(ID,COOKIE,guess(token),true)).toEqual({kind:'conflict'});
 });

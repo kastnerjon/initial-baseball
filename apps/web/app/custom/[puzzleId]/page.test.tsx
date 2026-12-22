@@ -9,12 +9,14 @@ vi.mock('../../serverCustomLineupV2GameplayHttp', () => ({
   isCustomLineupV2GameplayTransportEnabled: vi.fn(() => false),
 }));
 vi.mock('../CustomLineupGame', () => ({
-  CustomLineupGame: ({ puzzleId, displayTitle, completionDisplayEnabled }: {
-    puzzleId: string; displayTitle?: string | null; completionDisplayEnabled?: boolean;
+  CustomLineupGame: ({ puzzleId, displayTitle, completionDisplayEnabled, comparisonEnabled, creatorAlias }: {
+    puzzleId: string; displayTitle?: string | null; completionDisplayEnabled?: boolean; comparisonEnabled?: boolean; creatorAlias?: string | null;
   }) => React.createElement('div', {
-    'data-testid': 'custom-game', 'data-completion-enabled': String(completionDisplayEnabled),
-  }, puzzleId, displayTitle),
+    'data-testid': 'custom-game', 'data-completion-enabled': String(completionDisplayEnabled), 'data-comparison-enabled':String(comparisonEnabled),
+  }, puzzleId, displayTitle, creatorAlias),
 }));
+vi.mock('../../serverCustomLineupV2CreatorAttribution',()=>({isCustomLineupCreatorAttributionEnabled:vi.fn(()=>false),readCustomLineupDisplayMetadata:vi.fn(async()=>null)}));
+vi.mock('../../serverCustomLineupV2CompetitiveRead',()=>({isCustomLineupV2CompetitiveReadEnabled:vi.fn(()=>false)}));
 vi.mock('../../serverCustomV2CompletionDisplayHttp', () => ({
   isCustomV2CompletionDisplayHttpEnabled: vi.fn(() => false),
 }));
@@ -26,6 +28,8 @@ import { isCustomLineupV2GameplayTransportEnabled }
   from '../../serverCustomLineupV2GameplayHttp';
 import { isCustomV2CompletionDisplayHttpEnabled }
   from '../../serverCustomV2CompletionDisplayHttp';
+import { isCustomLineupV2CompetitiveReadEnabled } from '../../serverCustomLineupV2CompetitiveRead';
+import {isCustomLineupCreatorAttributionEnabled,readCustomLineupDisplayMetadata} from '../../serverCustomLineupV2CreatorAttribution';
 import CustomLineupPage, { metadata } from './page';
 
 const ID='custom-lineup-v2-123e4567-e89b-42d3-a456-426614174000';
@@ -33,6 +37,8 @@ beforeEach(()=>{
   vi.clearAllMocks();
   vi.mocked(isCustomLineupV2GameplayTransportEnabled).mockReturnValue(false);
   vi.mocked(isCustomV2CompletionDisplayHttpEnabled).mockReturnValue(false);
+  vi.mocked(isCustomLineupV2CompetitiveReadEnabled).mockReturnValue(false);
+  vi.mocked(isCustomLineupCreatorAttributionEnabled).mockReturnValue(false);
 });
 describe('Custom v2 page release boundary',()=>{
   it('keeps every unlisted challenge non-indexable without exposing challenge details',()=>{
@@ -87,4 +93,21 @@ describe('Custom v2 page release boundary',()=>{
     expect(html).not.toContain('canonicalPlayerIds');
     expect(html).not.toContain('PRIVATE_ANSWER');
   });
+});
+
+it('passes comparison gate separately without changing private metadata',async()=>{
+  vi.mocked(isCustomLineupV2GameplayTransportEnabled).mockReturnValue(true);
+  expect(renderToStaticMarkup(await CustomLineupPage({params:Promise.resolve({puzzleId:ID})}))).toContain('data-comparison-enabled="false"');
+  vi.mocked(isCustomLineupV2CompetitiveReadEnabled).mockReturnValue(true);
+  expect(renderToStaticMarkup(await CustomLineupPage({params:Promise.resolve({puzzleId:ID})}))).toContain('data-comparison-enabled="true"');
+});
+
+it('projects only an explicitly saved alias with unlisted metadata, never into indexable metadata',async()=>{
+  vi.mocked(isCustomLineupV2GameplayTransportEnabled).mockReturnValue(true);
+  vi.mocked(isCustomLineupCreatorAttributionEnabled).mockReturnValue(true);
+  vi.mocked(readCustomLineupDisplayMetadata).mockResolvedValue({title:'Fixture lineup',creatorAlias:'Opted & in'});
+  const html=renderToStaticMarkup(await CustomLineupPage({params:Promise.resolve({puzzleId:ID})}));
+  expect(html).toContain('Opted &amp; in');
+  expect(readCustomLineupV2DisplayTitle).not.toHaveBeenCalled();
+  expect(JSON.stringify(metadata)).not.toContain('Opted');
 });

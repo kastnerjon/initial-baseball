@@ -1,7 +1,9 @@
 'use client';
 
+import { CUSTOM_LINEUP_HINT_OPTIONS, DEFAULT_CUSTOM_LINEUP_HINTS, isCustomLineupHintType,
+  usesDefaultCustomLineupHints, validCreationLength } from '../../customCreationRules';
 import React, { useEffect, useRef, useState, type JSX } from 'react';
-import { parseCustomLineupTitle } from '@initial-baseball/shared';
+import { parseCustomLineupTitle, type HintType } from '@initial-baseball/shared';
 import type { CustomLineupStrikeLimit } from '@initial-baseball/daily';
 import { CustomLineupShareLink } from '../custom-lineup/CustomLineupShareLink';
 import { CustomLineupSlotPicker } from './CustomLineupSlotPicker';
@@ -55,12 +57,14 @@ function playerLabel(player: SearchCandidate): string {
 
 /** Reuses the exact tested ordered picker for admin and no-sign-in creators. */
 export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, audience = 'admin',
-  variableStrikesAvailable = false }: {
+  variableStrikesAvailable = false, visualOnly = false }: {
   mode?: 'v1' | 'v2';
   gameplayAvailable?: boolean;
   audience?: 'admin' | 'public';
   /** Do not enable until server issuance and client progression accept this rule. */
   variableStrikesAvailable?: boolean;
+  /** Credential-free protected visual review; never issue a challenge. */
+  visualOnly?: boolean;
 } = {}): JSX.Element {
   const isV2 = mode === 'v2';
   const isPublic = audience === 'public' && isV2;
@@ -70,6 +74,7 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
     : isV2 ? '/api/custom-lineup/challenges' : '/api/custom-nine/challenges';
   const [query, setQuery] = useState('');
   const [title, setTitle] = useState('');
+  const [hintTypes, setHintTypes] = useState<readonly HintType[]>(DEFAULT_CUSTOM_LINEUP_HINTS);
   const [strikeLimit, setStrikeLimit] = useState<CustomLineupStrikeLimit>(3);
   const [suggestions, setSuggestions] = useState<SearchCandidate[]>([]);
   const [players, setPlayers] = useState<readonly ChosenCustomNinePlayer[]>([]);
@@ -85,7 +90,7 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
   const draftEditable = isCustomNineDraftEditable(createdId, issuing);
   const titleValid = parseCustomLineupTitle(title).ok;
   const validSelection = isV2
-    ? isCompleteCustomLineupSlots(slots)
+    ? isCompleteCustomLineupSlots(slots) && (!isPublic || validCreationLength(slots.length))
     : isCompleteCustomNineSelection(players);
   const displayedSlots = maximumPlayers;
 
@@ -96,6 +101,7 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
       if (value && value.length <= 6000) {
         const draft = parseCustomLineupDraft(JSON.parse(value));
         if (draft) {
+          setHintTypes(draft.hintTypes ?? DEFAULT_CUSTOM_LINEUP_HINTS);
           setTitle(draft.title); setSlots(draft.slots);
           setStrikeLimit(variableStrikesAvailable ? draft.strikeLimit : 3);
         }
@@ -109,10 +115,10 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
     try {
       if (createdId !== null) creatorDraftStorage()?.removeItem(CUSTOM_LINEUP_DRAFT_KEY);
       else creatorDraftStorage()?.setItem(CUSTOM_LINEUP_DRAFT_KEY, JSON.stringify({
-        title, slots, strikeLimit: variableStrikesAvailable ? strikeLimit : 3,
+        title, slots, hintTypes, strikeLimit: variableStrikesAvailable ? strikeLimit : 3,
       }));
     } catch { /* Storage is best-effort and contains only public player selection. */ }
-  }, [isPublic, draftHydrated, createdId, title, slots, strikeLimit, variableStrikesAvailable]);
+  }, [isPublic, draftHydrated, createdId, title, slots, hintTypes, strikeLimit, variableStrikesAvailable]);
 
   useEffect(() => {
     const trimmed = query.trim();
@@ -157,7 +163,7 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
   }
 
   async function issue(): Promise<void> {
-    if (!draftEditable || !validSelection || (isPublic && !titleValid)) return;
+    if (visualOnly || !draftEditable || !validSelection || (isPublic && !titleValid)) return;
     await issueGate.current.run(async () => {
       setIssuing(true);
       setIssueError(null);
@@ -170,6 +176,7 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
           body: JSON.stringify({
             canonicalPlayerIds: isV2 ? slots.map(player => player!.playerId) : players.map(player => player.playerId),
             ...(isPublic ? { title: parseCustomLineupTitle(title).ok ? title : '' } : {}),
+            ...(isPublic && !usesDefaultCustomLineupHints(hintTypes) ? { hintTypes } : {}),
             ...(isPublic && variableStrikesAvailable ? { strikeLimit } : {}),
           }),
         });
@@ -188,7 +195,7 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
             : response.status === 422
             ? 'At least one player does not have the required four-hint game data. Replace that player.'
             : response.status === 400
-              ? isV2 ? isPublic ? 'Enter a name and select 1–10 distinct players.' : 'Choose 1–10 distinct players and try again.' : 'The nine-player selection is invalid. Verify all slots and try again.'
+              ? isV2 ? isPublic ? 'Enter a name and select 3–9 distinct players.' : 'Choose 1–10 distinct players and try again.' : 'The nine-player selection is invalid. Verify all slots and try again.'
               : isPublic && response.status >= 500
                 ? AMBIGUOUS_PUBLIC_CREATION
                 : 'Challenge could not be issued. Try again later.');
@@ -234,26 +241,28 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
   const openSlots = slots.filter(player => player === null).length;
 
   return (
-    <main className="custom-nine-creator">
+    <main className={isPublic ? "custom-nine-creator custom-lineup-public-creator" : "custom-nine-creator"}>
       <header>
         {!isPublic ? (
           <p className="eyebrow">Authorized operations · {isV2 ? 'Custom Lineup v2' : 'Staged Custom Nine'}</p>
         ) : null}
-        <h1>{isPublic ? 'Create a Lineup' : isV2 ? 'Create a Custom Lineup' : 'Create a Custom Nine'}</h1>
+        {isPublic ? <div className="custom-lineup-masthead"><h1>Create a Lineup</h1></div>
+          : <h1>{isV2 ? 'Create a Custom Lineup' : 'Create a Custom Nine'}</h1>}
         <p>{isPublic
-          ? 'Build your batting order. Sign in when you’re ready to save and share.'
+          ? 'Build a 3–9 player lineup to share with friends.'
           : isV2
           ? 'Choose 1–10 different canonical players in batting order. Players and clues are frozen when issued.'
           : 'Select exactly nine different canonical players in batting order. Players and their clues are frozen when you issue the challenge.'}</p>
-        {isPublic ? <>
-          <p><a href="/">Back to Daily Nine</a></p>
-        </> : <>
+        {!isPublic ? <>
           <p><a href="/admin/daily">Back to Daily administration</a></p>
           <p><a href={isV2 ? '/admin/custom-nine' : '/admin/custom-lineup'}>
             {isV2 ? 'Legacy Custom Nine creator' : 'Custom Lineup 1–10 creator'}
           </a></p>
-        </>}
+        </> : null}
       </header>
+      {isPublic && !validCreationLength(slots.length) ? <p role="status">
+        Choose 3–9 slots to save this draft. Remove extra players first.
+      </p> : null}
       {isPublic && variableStrikesAvailable ? (
         <section className="custom-nine-creator-card" aria-labelledby="custom-lineup-strike-heading">
           <h2 id="custom-lineup-strike-heading">Game rules</h2>
@@ -279,7 +288,8 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
           <h2 id="custom-nine-lineup-heading">Your lineup</h2>
           <span>{isV2 ? slots.filter(Boolean).length : players.length} / {isV2 ? slots.length : maximumPlayers} chosen</span>
         </div> : null}
-        {isV2 ? <CustomLineupSlotPicker slots={slots} setSlots={setSlots} editable={draftEditable} searchFirst={isPublic} /> : <>
+        {isV2 ? <CustomLineupSlotPicker slots={slots} setSlots={setSlots} editable={draftEditable}
+          searchFirst={isPublic} /> : <>
         <ol className="custom-nine-creator-players">
           {Array.from({ length: displayedSlots }, (_, index) => {
             const player = players[index];
@@ -336,12 +346,31 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
           ) : null}
         </div>
         </>}
+        {isPublic ? <fieldset disabled={!draftEditable} className="custom-lineup-hint-choices" aria-label="Hint order">
+          <legend className="custom-lineup-step-heading">Choose hints</legend>
+          {hintTypes.map((type, index) => <div key={index}>
+            <label htmlFor={'custom-lineup-hint-' + index}>Hint {index + 1}</label>
+            <select id={'custom-lineup-hint-' + index} value={type} onChange={event => {
+              const selected = 'value' in event.target ? event.target.value : null;
+              if (!isCustomLineupHintType(selected)) return;
+              setHintTypes(previous => previous.map((hint, slot) => {
+                if (slot === index) return selected;
+                return hint === selected ? previous[index]! : hint;
+              }));
+            }}>
+              {CUSTOM_LINEUP_HINT_OPTIONS.map(hint => <option key={hint.hintType} value={hint.hintType}>
+                {hint.hintType === 'main_decade' ? 'Decade' : hint.hintType === 'debut_year' ? 'Debut year' : hint.displayLabel}
+              </option>)}
+            </select>
+          </div>)}
+        </fieldset> : null}
         {isPublic ? (
           <div className="custom-lineup-name">
+            <h2 className="custom-lineup-step-heading">Name your lineup</h2>
             <label htmlFor="custom-lineup-puzzle-title">Lineup name</label>
             <input id="custom-lineup-puzzle-title" type="text"
               autoComplete="off" maxLength={60} value={title} disabled={!draftEditable}
-              placeholder="e.g. 1998 Yankees Legends"
+              placeholder="e.g. 2000s Legends"
               onChange={event => {
                 if ('value' in event.target && typeof event.target.value === 'string') {
                   setTitle(event.target.value);
@@ -352,14 +381,15 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
           </div>
         ) : null}
         <div className="custom-nine-create-action">
-          <button type="button" disabled={!validSelection || !draftEditable || (isPublic && !titleValid)}
+          <button type="button" disabled={visualOnly || !validSelection || !draftEditable || (isPublic && !titleValid)}
             onClick={() => { void issue(); }}>
             {issuing ? (isPublic ? 'Saving lineup…' : 'Creating challenge…') : isPublic ? 'Save & share' : 'Issue immutable challenge'}
           </button>
           {isPublic && createdId === null && !validSelection ? (
             <p>Fill {openSlots} more {openSlots === 1 ? 'spot' : 'spots'} to continue.</p>
           ) : null}
-          <p>{isPublic ? 'Friends can play from your link. No account required.' : 'Admin-only staging. Issuing does not activate public competitive participation.'}</p>
+          {visualOnly ? <p role="status">Visual preview only. Saving is disabled.</p> : null}
+          <p>{isPublic ? 'Sign in to save and share. Friends can play from your link. No account required.' : 'Admin-only staging. Issuing does not activate public competitive participation.'}</p>
           {issueError !== null ? <p role="alert">{issueError}</p> : null}
           {isPublic && needsSignIn && createdId === null
             ? <p><a href="/account">Sign in to save this lineup</a></p> : null}
@@ -381,7 +411,7 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
                 setPlayers([]);
                 setSlots(Array.from({ length: 9 }, () => null));
                 setQuery('');
-                setTitle('');
+                setTitle(''); setHintTypes(DEFAULT_CUSTOM_LINEUP_HINTS);
                 setStrikeLimit(3);
                 setSuggestions([]);
                 setCreatedId(null);

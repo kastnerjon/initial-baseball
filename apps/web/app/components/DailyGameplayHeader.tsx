@@ -6,14 +6,15 @@ export type DailyGameplayHeaderContent = {
   howTo: JSX.Element;
 };
 
-export function DailyGameplayHeader({ identity, howTo, progress, progressRef }: DailyGameplayHeaderContent & {
+export function DailyGameplayHeader({ identity, howTo, progress, progressRef, hideHelp = false }: DailyGameplayHeaderContent & {
   progress?: JSX.Element | null;
+  hideHelp?: boolean;
   progressRef?: (target: HTMLDivElement | null) => void;
 }): JSX.Element {
-  return <header className="daily-masthead daily-masthead-compact daily-gameplay-header">
+  return <header className={`daily-masthead daily-masthead-compact daily-gameplay-header${hideHelp ? " daily-gameplay-header-refined" : ""}`}>
     <div className="daily-gameplay-identity">{identity}</div>
     <div className="daily-gameplay-progress" ref={progressRef}>{progress}</div>
-    <div className="daily-gameplay-help">{howTo}</div>
+    {!hideHelp && <div className="daily-gameplay-help">{howTo}</div>}
   </header>;
 }
 

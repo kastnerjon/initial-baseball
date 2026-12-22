@@ -13,12 +13,19 @@ function request(body: string) {
 }
 beforeEach(() => {
   vi.stubEnv('CREATOR_AUTH_ENABLED', 'true');
+  vi.stubEnv('CREATOR_AUTH_EMAIL_OTP_ENABLED', 'true');
   vi.stubEnv('CREATOR_AUTH_SITE_URL', ORIGIN);
   vi.stubEnv('SUPABASE_URL', 'https://qa.supabase.co');
   vi.stubEnv('SUPABASE_PUBLISHABLE_KEY', 'sb_publishable_test');
   verifyOtp.mockReset(); getUser.mockReset();
 });
 describe('email code verification', () => {
+  it('fails closed when email is not explicitly enabled', async () => {
+    vi.stubEnv('CREATOR_AUTH_EMAIL_OTP_ENABLED', undefined);
+    expect((await POST(request('email=a%40b.co&token=123456'))).status).toBe(404);
+    expect(verifyOtp).not.toHaveBeenCalled();
+    expect(getUser).not.toHaveBeenCalled();
+  });
   it('rejects malformed code and duplicate email without Auth calls', async () => {
     expect((await POST(request('email=a%40b.co&token=12345'))).headers.get('location')).toBe(`${ORIGIN}/account?status=invalid`);
     expect((await POST(request('email=a%40b.co&email=c%40b.co&token=123456'))).headers.get('location')).toBe(`${ORIGIN}/account?status=invalid`);

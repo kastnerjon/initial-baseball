@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { creatorAuthClient, creatorAuthConfiguration, creatorAuthForm, creatorAuthResponse, sameOriginPost } from '../../../../serverCreatorAccountAuth';
+import { creatorAuthClient, creatorAuthConfiguration, creatorAuthForm, creatorAuthResponse, creatorEmailOtpEnabled, creatorOAuthProviders, sameOriginPost } from '../../../../serverCreatorAccountAuth';
 
 export async function POST(request: NextRequest) {
   const config = creatorAuthConfiguration(request);
@@ -10,10 +10,18 @@ export async function POST(request: NextRequest) {
     return creatorAuthResponse(NextResponse.redirect(`${config.origin}/account?status=invalid`, 303));
   }
   const provider = form.get('provider');
-  const auth = creatorAuthClient(request, config);
-  if (provider === 'google' || provider === 'apple') {
+  if (provider === 'email' && !creatorEmailOtpEnabled()) {
+    return creatorAuthResponse(NextResponse.json({ error: 'not_found' }, { status: 404 }));
+  }
+  const oauthProvider = creatorOAuthProviders().find(allowed => allowed === provider);
+  if (oauthProvider) {
+    if (form.has('email')) return creatorAuthResponse(NextResponse.redirect(`${config.origin}/account?status=invalid`, 303));
+    const auth = creatorAuthClient(request, config);
     const { data, error } = await auth.client.auth.signInWithOAuth({
-      provider, options: { redirectTo: `${config.origin}/auth/callback` },
+      provider: oauthProvider, options: {
+        redirectTo: `${config.origin}/auth/callback`,
+        ...(oauthProvider === 'azure' ? { scopes: 'email' } : {}),
+      },
     }).catch(() => ({ data: { url: null }, error: true }));
     let redirect: URL | null = null;
     try { redirect = data.url ? new URL(data.url) : null; } catch { /* invalid provider URL */ }
@@ -26,8 +34,9 @@ export async function POST(request: NextRequest) {
   const email = form.get('email');
   if (provider !== 'email' || typeof email !== 'string' || email.length > 254
     || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    return auth.finish(NextResponse.redirect(`${config.origin}/account?status=invalid`, 303));
+    return creatorAuthResponse(NextResponse.redirect(`${config.origin}/account?status=invalid`, 303));
   }
+  const auth = creatorAuthClient(request, config);
   // Supabase's email template must contain {{ .Token }} for the code UX.
   await auth.client.auth.signInWithOtp({ email, options: { shouldCreateUser: true } }).catch(() => null);
   // Same response for an existing, new, rejected, or rate-limited address.

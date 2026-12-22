@@ -1,5 +1,6 @@
 import 'server-only';
-import { parseCustomLineupTitle } from '@initial-baseball/shared';
+import { readCustomLineupHints, usesDefaultCustomLineupHints, validCreationLength } from './customCreationRules';
+import { parseCustomLineupTitle, type HintType } from '@initial-baseball/shared';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import {
   createCustomLineupIssuedChallenge,
@@ -27,7 +28,7 @@ type IssuedRepository = Pick<ReturnType<typeof createSupabaseCustomLineupV2Issue
 interface Dependencies {
   createSupabaseClient: (env: Record<string, string | undefined>) => SupabaseClient;
   createRepository: (client: SupabaseClient) => IssuedRepository;
-  materializeClues: (ids: readonly string[]) => PermanentDailyIssuedClueSnapshot;
+  materializeClues: (ids: readonly string[], hints: readonly HintType[]) => PermanentDailyIssuedClueSnapshot;
   mintUuid: () => string;
   mintOwnerCapability?: () => string;
   issuedAt: () => string;
@@ -35,7 +36,7 @@ interface Dependencies {
 const DEFAULT: Dependencies = {
   createSupabaseClient: createServerSupabaseClient,
   createRepository: createSupabaseCustomLineupV2IssuedWriter,
-  materializeClues: materializeCustomLineupV2IssuedClueSnapshot,
+  materializeClues: (ids, hints) => materializeCustomLineupV2IssuedClueSnapshot(ids, undefined, undefined, hints),
   mintUuid: randomUUID,
   mintOwnerCapability: () => randomBytes(32).toString('base64url'),
   issuedAt: () => new Date().toISOString(),
@@ -60,7 +61,10 @@ export function createServerCustomLineupV2CreationService({
         || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(creatorAccountId))) {
         throw new ServerCustomLineupV2CreationError('invalid_selection');
       }
-      const { ids, strikeLimit } = readSelection(payload);
+      const { ids, strikeLimit, hints } = readSelection(payload);
+      if (ownerMode === 'account' ? !validCreationLength(ids.length) : !usesDefaultCustomLineupHints(hints)) {
+        throw new ServerCustomLineupV2CreationError('invalid_selection');
+      }
       // This server-owned rollout gate is independent of the public Custom/Auth flags.
       // Never issue an unplayable nondefault rule before reviewed progression is ready.
       if (strikeLimit !== 3 && (ownerMode !== 'account'
@@ -73,7 +77,7 @@ export function createServerCustomLineupV2CreationService({
       }
       let requested: CustomLineupIssuedChallenge;
       try {
-        const clueSnapshot = dependencies.materializeClues(ids);
+        const clueSnapshot = dependencies.materializeClues(ids, hints);
         requested = createCustomLineupIssuedChallenge({
           puzzleId: `custom-lineup-v2-${dependencies.mintUuid()}`,
           canonicalPlayerIds: ids,
@@ -133,13 +137,14 @@ export function createServerCustomLineupV2CreationService({
   };
 }
 
-function readSelection(payload: unknown): { ids: readonly string[]; strikeLimit: CustomLineupStrikeLimit } {
+function readSelection(payload: unknown): { ids: readonly string[]; strikeLimit: CustomLineupStrikeLimit; hints: readonly HintType[] } {
   if (payload === null || typeof payload !== 'object' || Array.isArray(payload)) {
     throw new ServerCustomLineupV2CreationError('invalid_selection');
   }
   const fields = Object.keys(payload);
-  if (!Object.hasOwn(payload, 'canonicalPlayerIds') || fields.length > 2
-    || fields.some(field => field !== 'canonicalPlayerIds' && field !== 'strikeLimit')) {
+  if (!Object.hasOwn(payload, 'canonicalPlayerIds') || fields.length > 3
+    || fields.some(field => field !== 'canonicalPlayerIds' && field !== 'strikeLimit'
+      && field !== 'hintOrder' && field !== 'hintTypes')) {
     throw new ServerCustomLineupV2CreationError('invalid_selection');
   }
   // Only absent strikeLimit defaults to three. Explicit null/undefined and strings fail.
@@ -152,7 +157,9 @@ function readSelection(payload: unknown): { ids: readonly string[]; strikeLimit:
     const ids = createCustomLineupSelection(
       input.canonicalPlayerIds as readonly string[],
     ).canonicalPlayerIds;
-    return { ids, strikeLimit };
+    const hints = readCustomLineupHints(input);
+    if (hints === null) throw new Error('Invalid Custom Lineup hints.');
+    return { ids, strikeLimit, hints };
   } catch {
     throw new ServerCustomLineupV2CreationError('invalid_selection');
   }

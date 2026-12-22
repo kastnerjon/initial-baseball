@@ -115,7 +115,7 @@ export function createServerCustomLineupV2AttemptHintService({
       const state = await repository.getByKey({
         challengeId: puzzleId, browserKeyDigest: browser.browserKeyDigest,
       });
-      if (state === null) return { kind: 'invalid_credential' };
+      if (state === null || state.creatorSeen === true) return { kind: 'invalid_credential' };
       if (state.status === 'completed') return { kind: 'completed' };
       if (state.currentProgressionToken !== expectedToken) return { kind: 'conflict' };
       if (!validCustomLineupV2SavedHistory(state, before, challenge)) return { kind: 'invalid_progression' };

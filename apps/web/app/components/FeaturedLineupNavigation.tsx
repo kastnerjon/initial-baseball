@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useMemo, useState, type Dispatch,
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState, type Dispatch,
   type JSX, type ReactNode, type SetStateAction } from 'react';
 import { readFeaturedTiles, type FeaturedLineupTile } from '../featuredLineup';
 
@@ -92,18 +92,66 @@ function useFeaturedTiles(path: string): FeaturedLineupTile[] {
   return state?.path === path ? state.tiles : [];
 }
 
-export function FeaturedLineupStrip({ path }: { path: string }): JSX.Element {
+/** Native disclosure of ordinary navigation links; never a separate game selector state. */
+export function FeaturedLineupDropdown({ path }: { path: string }): JSX.Element {
   const tiles = useFeaturedTiles(path);
   const admitted = useContext(Context)?.current;
   const current = admitted?.path === path ? admitted : null;
-  return <div className="featured-lineup-strip" role="group" aria-label="Featured lineups">
-    <a className="featured-lineup-tile" href="/" aria-current={current?.kind === 'today' && path === '/' ? 'page' : undefined}>
-      Daily Nine
-    </a>
-    {tiles.map(tile => <a key={tile.puzzleId} className="featured-lineup-tile" href={tile.href}
-      aria-current={current?.kind === tile.kind && current.puzzleId === tile.puzzleId
-        && current.puzzleDate === tile.puzzleDate ? 'page' : undefined}>
-      <span>{tile.title}</span>{tile.practice ? <small>Practice</small> : null}
-    </a>)}
-  </div>;
+  const disclosure = useRef<HTMLDetailsElement>(null);
+  const trigger = useRef<HTMLElement>(null);
+
+  useEffect(() => {
+    const dismissOutside = (event: Event) => {
+      const node = disclosure.current;
+      if (node?.open && event.target instanceof Node && !node.contains(event.target)) {
+        node.open = false;
+      }
+    };
+    document.addEventListener('pointerdown', dismissOutside);
+    document.addEventListener('focusin', dismissOutside);
+    return () => {
+      document.removeEventListener('pointerdown', dismissOutside);
+      document.removeEventListener('focusin', dismissOutside);
+    };
+  }, []);
+
+  // Optional metadata refresh discards stale links. If that removes the focused
+  // option, return focus to the stable disclosure rather than the document body.
+  useEffect(() => {
+    const node = disclosure.current;
+    if (node?.open && document.activeElement === document.body) trigger.current?.focus();
+  }, [tiles]);
+
+  const closeAfterSelection = () => {
+    if (disclosure.current) disclosure.current.open = false;
+  };
+  return <details ref={disclosure} className="featured-lineup-dropdown" onKeyDown={event => {
+    if (event.key !== 'Escape' || !event.currentTarget.open) return;
+    event.preventDefault();
+    event.stopPropagation();
+    event.currentTarget.open = false;
+    trigger.current?.focus();
+  }}>
+    <summary ref={trigger}>
+      <span>Lineups</span>
+      <span className="featured-lineup-chevron" aria-hidden="true" />
+    </summary>
+    <div className="featured-lineup-strip" role="group" aria-label="Today's Highlighted Lineups">
+      <a className="featured-lineup-tile" href="/" onClick={closeAfterSelection}
+        aria-current={current?.kind === 'today' && path === '/' ? 'page' : undefined}>
+        <span>Daily Nine</span>
+        <small>{current?.kind === 'today' ? shortDate(current.puzzleDate) : 'Today'}</small>
+      </a>
+      {tiles.map(tile => <a key={tile.puzzleId} className="featured-lineup-tile" href={tile.href} onClick={closeAfterSelection}
+        aria-current={current?.kind === tile.kind && current.puzzleId === tile.puzzleId
+          && current.puzzleDate === tile.puzzleDate ? 'page' : undefined}>
+        <span>{tile.title}</span>
+        <small><time dateTime={tile.puzzleDate}>{shortDate(tile.puzzleDate)}</time>{tile.practice ? ' · Practice' : ''}</small>
+      </a>)}
+    </div>
+  </details>;
+}
+
+function shortDate(date: string): string {
+  return Number(date.slice(5, 7)) + '/' + Number(date.slice(8, 10));
 }
