@@ -50,4 +50,47 @@ begin
   if not exists(select 1 from public.daily_nine_leaderboard_v2(p,d,12345,'points-v4',own_id,d) where is_own_entry and has_stored_name and display_name='Anonymous')
   then raise exception 'Saved literal Anonymous indistinguishable'; end if;
 end $test$;
+
+-- Same-roster named editions preserve ranked archive first starts, but not
+-- legacy-practice siblings, even when an old completion exists.
+do $official$
+declare
+  d date := (now() at time zone 'America/Los_Angeles')::date - 1;
+  ranked_id text := 'daily-ed-v1-'||gen_random_uuid()::text;
+  practice_id text := 'daily-ed-v1-'||gen_random_uuid()::text;
+  sibling_id text := 'daily-ed-v1-'||gen_random_uuid()::text;
+  attempt uuid;
+  result_id text;
+  ranked_result text;
+  facts jsonb;
+  snapshot jsonb := '{"schemaVersion":1,"hintLayout":[1,2,3,4],"pitches":[1,2,3,4,5,6,7,8,9]}'::jsonb;
+  p text;
+begin
+  select jsonb_agg(jsonb_build_object('pitchNumber',s,'initials','AB','outcome','K',
+    'hintsRevealed',4,'wrongGuesses',3,'resolution','strikeout') order by s)
+    into facts from generate_series(1,9) s;
+  insert into public.official_daily_publications
+    (puzzle_id,puzzle_date,puzzle_number,edition_key,edition_number,title,schema_version,ruleset_version,clue_snapshot,competition_mode)
+    values
+    (ranked_id,d,12345,'qa-auto-'||right(ranked_id,12),180001,'QA auto ranked',1,'points-v4',snapshot,'ranked'),
+    (practice_id,d,12345,'qa-auto-'||right(practice_id,12),180002,'QA auto practice',1,'points-v4',snapshot,'legacy-practice'),
+    (sibling_id,d,12345,'qa-auto-'||right(sibling_id,12),180003,'QA auto sibling',1,'points-v4',snapshot,'ranked');
+  foreach p in array array[ranked_id,practice_id] loop
+    attempt:=gen_random_uuid();
+    result_id:='official-'||p||'-'||attempt::text;
+    insert into public.official_daily_attempt_states
+      (puzzle_id,browser_key_digest,attempt_id,revision,current_progression_token,terminal_at_bats,status,started_at,updated_at,completed_at)
+      values(p,repeat('a',64),attempt,9,'qa-token',facts,'completed',now(),now(),now());
+    insert into public.daily_completed_results
+      (submission_id,schema_version,puzzle_id,puzzle_date,puzzle_number,ruleset_version,completed_at_bats,summary)
+      values(result_id,1,p,d,12345,'points-v4',facts,jsonb_build_object('points',4.5));
+    if p=ranked_id then ranked_result:=result_id; end if;
+  end loop;
+  if not exists(select 1 from public.daily_nine_leaderboard_v2(ranked_id,d,12345,'points-v4',ranked_result,d)
+      where is_own_entry and not has_stored_name and rank_number=1 and total_entries=1)
+    or exists(select 1 from public.daily_nine_leaderboard_v2(practice_id,d,12345,'points-v4',null,d))
+    or exists(select 1 from public.daily_nine_leaderboard_v2(sibling_id,d,12345,'points-v4',ranked_result,d))
+    or exists(select 1 from public.daily_nine_leaderboard_v2(ranked_id,d,12346,'points-v4',ranked_result,d))
+  then raise exception 'Ranked archive eligibility or sibling isolation failed'; end if;
+end $official$;
 rollback;

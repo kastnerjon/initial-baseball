@@ -60,7 +60,8 @@ as $fn$
                 and p.puzzle_date=r.puzzle_date and p.puzzle_number=r.puzzle_number
                 and p.ruleset_version=r.ruleset_version and p.competition_mode='ranked'
                 and a.started_at >= (r.puzzle_date::timestamp at time zone 'America/Los_Angeles')
-                and a.started_at < ((r.puzzle_date+1)::timestamp at time zone 'America/Los_Angeles')
+                -- Ranked issued editions remain competitive on later archive dates.
+                -- The immutable publication mode, not the date of first start, excludes practice.
             )
           )
         )
