@@ -239,8 +239,14 @@ export function createOriginalPrimaryAttemptGame(input: {
       const saved = checked(row);
       if (!saved.proof || !saved.claims) return null;
       const scores = scorecard(saved.proof, saved.claims.completed);
-      return { puzzle, revision: row.revision, status: row.status, atBats: scores.atBats.map(x => x.atBat),
-        summary: scores.completion?.summary ?? null };
+      const common = { puzzle, revision: row.revision, atBats: scores.atBats.map(x => x.atBat) };
+      if (saved.claims.completed) {
+        if (!scores.completion) return fail();
+        return { ...common, status: 'completed' as const, summary: scores.completion.summary };
+      }
+      const hints = await base.getHintBundle(saved.proof.progressionToken);
+      return { ...common, status: 'active' as const, progressionToken: row.token!,
+        strikeCount: saved.claims.strikeCount, hintBundle: bundle(hints.hintBundle, saved.proof) };
     },
   };
 }
