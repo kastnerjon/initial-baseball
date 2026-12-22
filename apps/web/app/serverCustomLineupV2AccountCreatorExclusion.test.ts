@@ -67,7 +67,8 @@ describe('server-verified Custom owner eligibility guard', () => {
 
   it('does not mark a different account or a pre-account anonymous issuer', async () => {
     ownerRead.mockResolvedValueOnce('123e4567-e89b-42d3-a456-426614174098');
-    expect((await inspectCustomLineupV2AccountCreator(request(), ID, WITH_AUTH)).owner).toBe(false);
+    expect(await inspectCustomLineupV2AccountCreator(request(), ID, WITH_AUTH))
+      .toMatchObject({owner:false,accountId:ACCOUNT});
     ownerRead.mockResolvedValueOnce(null);
     expect((await inspectCustomLineupV2AccountCreator(request(), ID, WITH_AUTH)).owner).toBe(false);
     expect(markCreator).not.toHaveBeenCalled();

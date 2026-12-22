@@ -8,7 +8,7 @@ import { markCustomLineupV2CreatorSeen } from './supabaseCustomLineupV2Reservati
 import { createCustomLineupV2AttemptBrowserCredential } from './customNineAttemptBrowserCredential';
 import { getDailyProgressionSecret } from './dailyProgressionSecret';
 
-type Context = Readonly<{ owner: boolean; finish: (response: Response) => Response }>;
+type Context = Readonly<{ owner: boolean; accountId?: string; finish: (response: Response) => Response }>;
 const NONE: Context = { owner: false, finish: response => response };
 
 function completeWithRefreshedAuthCookies(
@@ -65,11 +65,12 @@ export async function inspectCustomLineupV2AccountCreator(
   } catch {
     throw new Error('Custom creator ownership lookup unavailable.');
   }
-  if (ownerId !== account.id) return { owner: false, finish };
+  if (ownerId !== account.id) return { owner: false, accountId: account.id, finish };
 
   // An owner could have played as a guest before logging in. The attempt row
   // becomes irrevocably noncompetitive; the RPC checks under its FOR UPDATE
-  // lock, so signout cannot erase the observation.
+  // lock, so signout cannot erase the observation. The additive provenance
+  // trigger suppresses marks against another verified player's bound attempt.
   const browser = createCustomLineupV2AttemptBrowserCredential(getDailyProgressionSecret())
     .inspect(cookieHeader, puzzleId);
   if (browser.kind === 'valid') {
@@ -83,5 +84,5 @@ export async function inspectCustomLineupV2AccountCreator(
   }
   // Missing/invalid credentials do not create an attempt for an owner. The
   // bootstrap service independently rejects tampered legacy browser cookies.
-  return { owner: true, finish };
+  return { owner: true, accountId: account.id, finish };
 }

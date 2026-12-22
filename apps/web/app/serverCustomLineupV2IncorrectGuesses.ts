@@ -17,19 +17,20 @@ import { createCustomLineupV2ProgressionTokens } from './serverCustomLineupV2Boo
 import { validCustomLineupV2SavedHistory } from './serverCustomLineupV2AttemptHints';
 import { createServerSupabaseClient } from './serverSupabaseClient';
 import { createSupabaseCustomLineupV2IssuedReader } from './supabaseCustomLineupV2IssuedReader';
-import { createSupabaseCustomLineupV2ReservationRepository } from './supabaseCustomLineupV2ReservationRepository';
+import { createSupabaseCustomLineupV2ReservationRepository,
+  type CustomResultAccountScope } from './supabaseCustomLineupV2ReservationRepository';
 
 type Repository = Pick<ReturnType<typeof createSupabaseCustomLineupV2ReservationRepository>, 'getByKey' | 'advanceHint' | 'advanceTerminal'>;
 type Dependencies = {
   readChallenge: (id: string, env: Record<string, string | undefined>) => Promise<CustomLineupIssuedChallenge | null>;
-  repository: (env: Record<string, string | undefined>, n: number, cap: 1 | 2 | 3) => Repository;
+  repository: (env: Record<string, string | undefined>, n: number, cap: 1 | 2 | 3, accountScope?: CustomResultAccountScope) => Repository;
   resolvePlayer: (id: string) => Player | null;
   getReveal: (id: string) => CanonicalPlayerReveal;
   getSecret: (env: Record<string, string | undefined>) => string;
 };
 const DEFAULT: Dependencies = {
   readChallenge: (id, env) => createSupabaseCustomLineupV2IssuedReader(createServerSupabaseClient(env)).getById(id),
-  repository: (env, n, cap) => createSupabaseCustomLineupV2ReservationRepository(createServerSupabaseClient(env), n, cap),
+  repository: (env, n, cap, scope) => createSupabaseCustomLineupV2ReservationRepository(createServerSupabaseClient(env), n, cap, scope),
   resolvePlayer: getCanonicalDailyPlayer,
   getReveal: id => getCanonicalRevealReader().getReveal(id),
   getSecret: getDailyProgressionSecret,
@@ -64,8 +65,9 @@ function exactIncorrectStep(before: DailyProgressionClaims, after: DailyProgress
  * distinguishable outcome is returned, including correct and terminal guesses.
  */
 export function createServerCustomLineupV2IncorrectGuessService({
-  environment = process.env, dependencies = DEFAULT,
-}: { environment?: Record<string, string | undefined>; dependencies?: Dependencies } = {}) {
+  environment = process.env, dependencies = DEFAULT, accountScope,
+}: { environment?: Record<string, string | undefined>; dependencies?: Dependencies;
+  accountScope?: CustomResultAccountScope } = {}) {
   return {
     async attempt(puzzleId: unknown, cookieHeader: string | null, request: unknown, localHints = false)
       : Promise<CustomLineupV2IncorrectGuessResult> {
@@ -106,7 +108,9 @@ export function createServerCustomLineupV2IncorrectGuessService({
       }
       if (!validScope(before, puzzleId, n, challenge.strikeLimit)) return { kind: 'invalid_progression' };
 
-      const repository = dependencies.repository(environment, n, challenge.strikeLimit);
+      const repository = accountScope === undefined
+        ? dependencies.repository(environment, n, challenge.strikeLimit)
+        : dependencies.repository(environment, n, challenge.strikeLimit, accountScope);
       const state = await repository.getByKey({
         challengeId: puzzleId, browserKeyDigest: browser.browserKeyDigest,
       });
