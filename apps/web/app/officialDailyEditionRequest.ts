@@ -6,7 +6,7 @@ export type Action = 'bootstrap' | 'hints' | 'hint' | 'resolve';
 const MAX_POST_BODY_BYTES = 8192;
 
 /** Reject bodies by bytes actually read, regardless of any declared Content-Length. */
-export async function readBoundedJson(request: Request): Promise<unknown> {
+export async function readBoundedJson(request: Request, maximumBytes = MAX_POST_BODY_BYTES): Promise<unknown> {
   const reader = request.body?.getReader();
   if (!reader) invalid();
   const chunks: Uint8Array[] = [];
@@ -16,7 +16,7 @@ export async function readBoundedJson(request: Request): Promise<unknown> {
       const { done, value } = await reader.read();
       if (done) break;
       total += value.byteLength;
-      if (total > MAX_POST_BODY_BYTES) {
+      if (total > maximumBytes) {
         void reader.cancel().catch(() => undefined);
         invalid();
       }
@@ -49,28 +49,28 @@ export function invalid(): never {
   throw new DailyRuntimeRequestError('Invalid official Daily edition request.');
 }
 
-function parseToken(value: unknown): string {
-  if (typeof value !== 'string' || value.length === 0 || value.length > 4096) invalid();
+function parseToken(value: unknown, maximumLength: number): string {
+  if (typeof value !== 'string' || value.length === 0 || value.length > maximumLength) invalid();
   return value;
 }
 
-export function parseBody(value: unknown, action: Action) {
+export function parseBody(value: unknown, action: Action, maximumTokenLength = 4096) {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) invalid();
   const body = value as Record<string, unknown>;
   const keys = Object.keys(body).sort();
   if (action === 'hints' || action === 'hint') {
     if (keys.join(',') !== 'progressionToken') invalid();
-    return { progressionToken: parseToken(body.progressionToken) };
+    return { progressionToken: parseToken(body.progressionToken, maximumTokenLength) };
   }
   if (action !== 'resolve') invalid();
   if (keys.join(',') === 'giveUp,progressionToken' && body.giveUp === true) {
-    return { progressionToken: parseToken(body.progressionToken), giveUp: true as const };
+    return { progressionToken: parseToken(body.progressionToken, maximumTokenLength), giveUp: true as const };
   }
   if (keys.join(',') === 'progressionToken,submittedPlayerId'
       && typeof body.submittedPlayerId === 'string'
       && body.submittedPlayerId.length > 0 && body.submittedPlayerId.length <= 100) {
     return {
-      progressionToken: parseToken(body.progressionToken),
+      progressionToken: parseToken(body.progressionToken, maximumTokenLength),
       submittedPlayerId: body.submittedPlayerId,
     };
   }

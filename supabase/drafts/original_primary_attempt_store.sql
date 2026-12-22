@@ -283,8 +283,40 @@ declare v_id text; v_state public.original_primary_attempt_states%rowtype; v_fac
 begin
   if tg_table_name='daily_completed_results' then v_id:=new.submission_id; else v_id:=new.attempt_id; end if;
   if v_id not like 'original-primary-%' then return new; end if;
+  if v_id !~ '^original-primary-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}
+  if not found or new.puzzle_id is distinct from v_state.puzzle_id
+    or new.puzzle_date is distinct from v_state.puzzle_date or new.puzzle_number is distinct from v_state.puzzle_number
+    or new.ruleset_version is distinct from 'points-v4' or new.schema_version is distinct from 1 then
+    raise exception 'Reserved Original Primary result identity.' using errcode='23514';
+  end if;
+  if tg_table_name='daily_completed_results' then
+    if v_state.status<>'completed' or new.completed_at_bats is distinct from v_state.terminal_at_bats then
+      raise exception 'Reserved Original Primary completion.' using errcode='23514';
+    end if;
+  else
+    v_fact:=v_state.terminal_at_bats->(new.pitch_number-1);
+    if v_fact is null or v_fact->>'pitchNumber' is distinct from new.pitch_number::text
+      or v_fact->>'initials' is distinct from new.initials
+      or v_fact->>'outcome' is distinct from new.outcome
+      or v_fact->>'hintsRevealed' is distinct from new.hints_revealed::text
+      or v_fact->>'wrongGuesses' is distinct from new.wrong_guesses::text
+      or v_fact->>'resolution' is distinct from new.resolution then
+      raise exception 'Reserved Original Primary at-bat.' using errcode='23514';
+    end if;
+  end if;
+  return new;
+end $$;
+revoke all on function public.guard_original_primary_result_namespace() from public,anon,authenticated,service_role;
+grant execute on function public.guard_original_primary_result_namespace() to service_role;
+create trigger original_primary_completed_namespace_guard before insert on public.daily_completed_results
+  for each row execute function public.guard_original_primary_result_namespace();
+create trigger original_primary_at_bat_namespace_guard before insert on public.daily_at_bat_results
+  for each row execute function public.guard_original_primary_result_namespace();
+ then
+    raise exception 'Reserved Original Primary result identity.' using errcode='23514';
+  end if;
   select * into v_state from public.original_primary_attempt_states
-    where 'original-primary-'||attempt_id::text=v_id;
+    where attempt_id=substring(v_id from 18)::uuid;
   if not found or new.puzzle_id is distinct from v_state.puzzle_id
     or new.puzzle_date is distinct from v_state.puzzle_date or new.puzzle_number is distinct from v_state.puzzle_number
     or new.ruleset_version is distinct from 'points-v4' or new.schema_version is distinct from 1 then

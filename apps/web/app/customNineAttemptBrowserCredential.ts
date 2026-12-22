@@ -2,6 +2,8 @@ import 'server-only';
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { isOfficialDailyOccurrenceId, validateCustomNinePuzzleId, validateCustomLineupPuzzleId } from '@initial-baseball/daily';
 
+import { isOriginalPrimaryPuzzleId } from './originalPrimaryReplayIdentity';
+
 type Scope = Readonly<{ prefix: string; domain: string; path: string; validate: (id: string) => void }>;
 const V1: Scope = {
   prefix: 'ib-custom-nine-attempt-v1-', domain: 'initial-baseball:custom-nine:attempt-browser:v1',
@@ -40,6 +42,19 @@ export function createOfficialDailyAttemptBrowserCredential(
     path: '/api/daily/editions/',
     validate(id) {
       if (!isOfficialDailyBrowserPuzzleId(id)) throw new Error('Invalid official Daily edition.');
+    },
+  }, legacyVerificationSecrets);
+}
+
+/** Original Primary credential is isolated from Custom and named-edition cookies. */
+export function createOriginalPrimaryAttemptBrowserCredential(
+  secret: string, legacyVerificationSecrets: readonly string[] = [],
+) {
+  return createScopedCredential(secret, {
+    prefix: 'ib-original-primary-attempt-v1-', domain: 'initial-baseball:original-primary:attempt-browser:v1',
+    path: '/api/daily/original/',
+    validate(id) {
+      if (!isOriginalPrimaryPuzzleId(id.slice(6, 16), id)) throw new Error('Invalid original Primary identity.');
     },
   }, legacyVerificationSecrets);
 }

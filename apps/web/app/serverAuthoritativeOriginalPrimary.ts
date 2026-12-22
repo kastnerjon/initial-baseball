@@ -6,7 +6,7 @@ import {
   createEditorialDailyPuzzleId, resolvePublicDailyPuzzleSelection,
   validateIssuedDailyCalendarDate, type ProductionCanonicalDailySelector,
 } from '@initial-baseball/daily';
-import { POINTS_V4_DAILY_RULESET_VERSION, type DailyPuzzle } from '@initial-baseball/shared';
+import { POINTS_V4_DAILY_RULESET_VERSION } from '@initial-baseball/shared';
 import { getPacificDailyDateString } from './getPacificDailyDateString';
 import { isOriginalPrimaryPuzzleId } from './originalPrimaryReplayIdentity';
 import { createPublicDailyPuzzleSource } from './publicDailyPuzzleSource';
@@ -165,7 +165,7 @@ export async function readMarkedOriginalPrimary(
   requiredFrom: string | null = requiredPrimaryStart(),
   preparedFrom: string | null = requiredPreparedPrimaryStart(),
   signal?: AbortSignal,
-): Promise<DailyPuzzle | null> {
+): Promise<DailyRuntimePuzzle | null> {
   try {
     validateIssuedDailyCalendarDate(date);
     if (date > today() || signal?.aborted || !isOriginalPrimaryPuzzleId(date, puzzleId)) return null;
