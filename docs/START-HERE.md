@@ -1,5 +1,10 @@
 # Initial Baseball — Start Here
 
+## December 22 ET — Automatic Daily release; account profile candidate
+
+- #829 merged at `e26888df94ebe8dffc6ca2604e45ad9920a95146`, PR CI 51080611235 and main CI 51081978324 SUCCESS, independent final reviews and isolated hosted primary/archived/ranked, conflict and rollback acceptance passed. Production migration 20261222142455 exact SQL/service-only grants verified. Production activation `dpl_3duUJmS1Eyh1VeH2GWrwSBNuzGh6` READY with all aliases; fixed Dec23 Pacific cutoff, today's legacy GET and tomorrow cohort automatic mode verified without production game writes. First real Dec23 score observation remains due after rollover. Retain cutoff and verified guarded rollback `dpl_9NcHJbYQBLAitbK9etWxNBrHXGjk`; never restore older writable naming builds. Live legacy-practice browser fixture unavailable; SQL negative tests passed. [Release evidence](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-7955012149).
+- Active #477 candidate: private editable account nickname and independent Anonymous preference in My Account, default-off `ACCOUNT_PROFILE_ENABLED`. No linked scores or public projection yet. Require exact final independent review, full CI, matching Preview, isolated migration and authenticated hosted acceptance, then explicit production migration/activation approval. Preserve existing per-lineup credit, local-only results, score integrity and #656/#657 gates. No new practice mode or historical import. Next secure result-account association, leaderboard projection, combined Results/Stats and creator analytics.
+
 ## December 21 ET — Automatic Daily leaderboard candidate
 
 - #828 merged at `b6faa1466f7781db5e17a6e60317b8f0ac3f1815`; exact independent review, PR CI 50970636298, main CI 50971520134 and production READY/read-only smoke verified. Live mobile interaction not independently rerun. Prior issuance-off rollback retained.
