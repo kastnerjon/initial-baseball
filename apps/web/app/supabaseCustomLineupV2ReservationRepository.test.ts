@@ -271,3 +271,92 @@ describe('v2 immutable strike-cap row validation and actual terminal CAS (#529)'
   expect(update).not.toHaveBeenCalled();
  });
 });
+
+describe('prospective private Custom result account provenance',()=>{
+ const A='123e4567-e89b-42d3-a456-426614174099';
+ const B='123e4567-e89b-42d3-a456-426614174098';
+ const fact={pitchNumber:1,initials:'P1',outcome:'HR' as const,
+  hintsRevealed:0 as const,wrongGuesses:0 as const,resolution:'correct' as const};
+ const guestFields={result_account_bound:false,result_account_id:null,result_account_verified_revision:null};
+ function storedDb(initial:Record<string,unknown>){
+  let current={...initial};
+  const update=vi.fn((payload:Record<string,unknown>)=>{
+   const predicates:Record<string,unknown>={};
+   const builder={eq:(key:string,value:unknown)=>{predicates[key]=value;return builder;},
+    select:()=>({maybeSingle:async()=>{
+     if(!Object.entries(predicates).every(([key,value])=>current[key]===value))
+       return {data:null,error:null};
+     current={...current,...payload};return {data:{...current},error:null};
+    }})};return builder;
+  });
+  const from=vi.fn(()=>({update,select:()=>{
+   const predicates:Record<string,unknown>={};
+   const builder={eq:(key:string,value:unknown)=>{predicates[key]=value;return builder;},
+    maybeSingle:async()=>({data:Object.entries(predicates).every(([key,value])=>current[key]===value)
+      ?{...current}:null,error:null})};return builder;
+  }}));
+  return {client:{from} as unknown as SupabaseClient,update,read:()=>current};
+ }
+ it('captures verified owner at reservation and refuses another account or guest continuation',async()=>{
+  const db=fakeDb();
+  const repo=createSupabaseCustomLineupV2ReservationRepository(db.client,1,3,A);
+  const created=await repo.getOrCreate(KEY,TOKEN);
+  expect(created.state.resultAccount).toEqual({bound:true,id:A,verifiedRevision:0});
+  expect((await repo.getByKey(KEY))?.resultAccount).toEqual(created.state.resultAccount);
+  for(const scope of [B,null]){
+   const other=createSupabaseCustomLineupV2ReservationRepository(db.client,1,3,scope);
+   expect(await other.getByKey(KEY)).toBeNull();
+   await expect(other.getOrCreate(KEY,TOKEN)).rejects.toMatchObject({kind:'query'});
+  }
+  expect(db.map.size).toBe(1);
+ });
+ it('binds only the winning active CAS, with no later cross-account reassignment',async()=>{
+  const initial={...row(),...guestFields};
+  const db=storedDb(initial);
+  const ra=createSupabaseCustomLineupV2ReservationRepository(db.client,1,3,A);
+  const rb=createSupabaseCustomLineupV2ReservationRepository(db.client,1,3,B);
+  const beforeA=(await ra.getByKey(KEY))!,beforeB=(await rb.getByKey(KEY))!;
+  const results=await Promise.all([
+   ra.advanceHint(beforeA,'signed.next.a'),
+   rb.advanceHint(beforeB,'signed.next.b'),
+  ]);
+  expect(results.map(v=>v.status).sort()).toEqual(['advanced','conflict']);
+  const owner=db.read().result_account_id;
+  expect([A,B]).toContain(owner);
+  const winner=owner===A?ra:rb, loser=owner===A?rb:ra;
+  expect(await loser.getByKey(KEY)).toBeNull();
+  const saved=(await winner.getByKey(KEY))!;
+  expect(saved.resultAccount).toEqual({bound:true,id:owner,verifiedRevision:1});
+  expect(await loser.advanceTerminal(saved,'signed.final.loser',fact)).toEqual({status:'conflict'});
+  const final=await winner.advanceTerminal(saved,'signed.final.owner',fact);
+  expect(final).toMatchObject({status:'advanced',state:{status:'completed',
+    resultAccount:{bound:true,id:owner,verifiedRevision:2}}});
+  expect(await loser.getByKey(KEY)).toMatchObject({status:'completed'});
+  await expect(loser.advanceTerminal(saved,'signed.final.retry',fact)).resolves.toEqual({status:'conflict'});
+  expect(db.read().result_account_id).toBe(owner);
+ });
+ it('keeps an anonymous completion unowned and a rollback/deleted-owner tombstone unclaimable',async()=>{
+  for(const bound of [false,true]){
+   const db=storedDb({...row(),...guestFields,result_account_bound:bound});
+   const repo=createSupabaseCustomLineupV2ReservationRepository(db.client,1,3,bound?A:null);
+   const saved=(await repo.getByKey(KEY))!;
+   const final=await repo.advanceTerminal(saved,'signed.final',fact);
+   expect(final).toMatchObject({status:'advanced',state:{status:'completed',
+     resultAccount:{bound,id:null,verifiedRevision:null}}});
+   const later=createSupabaseCustomLineupV2ReservationRepository(db.client,1,3,B);
+   const completed=(await later.getByKey(KEY))!;
+   expect(completed.resultAccount).toEqual({bound,id:null,verifiedRevision:null});
+   await expect(later.advanceTerminal(completed,'signed.replay',fact))
+     .rejects.toMatchObject({kind:'invalid-row'});
+  }
+ });
+ it('fails closed if enabled reads omit provenance or the verified revision is inconsistent',async()=>{
+  const db=storedDb(row());
+  await expect(createSupabaseCustomLineupV2ReservationRepository(db.client,1,3,A).getByKey(KEY))
+    .rejects.toMatchObject({kind:'invalid-row'});
+  expect(()=>decodeCustomLineupV2AttemptRow({...row(),result_account_bound:true,
+    result_account_id:A,result_account_verified_revision:1},1)).toThrow();
+  expect(()=>decodeCustomLineupV2AttemptRow({...row(),result_account_bound:false,
+    result_account_id:A,result_account_verified_revision:0},1)).toThrow();
+ });
+});
