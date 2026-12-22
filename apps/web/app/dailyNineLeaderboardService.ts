@@ -1,6 +1,6 @@
 import { parseCompletionDisplayName } from '@initial-baseball/shared';
 import { isSecondaryOfficialDailyEditionId } from './dailyGameplayPersistenceAuthority';
-import { automaticDailyLeaderboardCutover } from './dailyAnonymousLeaderboardPolicy';
+import { automaticDailyLeaderboardCutover, dailyLeaderboardNamingPaused } from './dailyAnonymousLeaderboardPolicy';
 
 export type LeaderboardIdentity = {
   puzzleId: string;
@@ -25,6 +25,7 @@ export type DailyNineLeaderboardView = {
   leaders: Array<{ displayName: string; points: number; rank: number }>;
   ownEntry: { displayName: string; points: number; rank: number; hasStoredName?: boolean } | null;
   automaticEntries?: true;
+  namingPaused?: true;
 };
 
 export interface DailyNineLeaderboardRepository {
@@ -40,7 +41,7 @@ export function createDailyNineLeaderboardService(repository: DailyNineLeaderboa
     async read(input: unknown): Promise<Result<DailyNineLeaderboardView>> {
       const identity = readIdentity(input);
       if (identity === null) return { ok: false, error: 'invalid_request' };
-      return { ok: true, value: formatLeaderboard(await repository.read(identity, null), automaticDailyLeaderboardCutover(identity.puzzleDate) !== null) };
+      return { ok: true, value: formatLeaderboard(await repository.read(identity, null), automaticDailyLeaderboardCutover(identity.puzzleDate) !== null, dailyLeaderboardNamingPaused(identity.puzzleDate)) };
     },
     async submit(input: unknown): Promise<Result<DailyNineLeaderboardView>> {
       const request = readSubmission(input);
@@ -49,6 +50,7 @@ export function createDailyNineLeaderboardService(repository: DailyNineLeaderboa
       if (completion === null || !eligibleCompletion(completion)) return { ok: false, error: 'not_eligible' };
       const identity = identityFromCompletion(completion);
       const automatic = automaticDailyLeaderboardCutover(identity.puzzleDate) !== null;
+      if (dailyLeaderboardNamingPaused(identity.puzzleDate)) return { ok: false, error: 'not_eligible' };
       // After cutover a name must not bypass automatic-entry eligibility.
       if (automatic && !hasOwnLeaderboardEntry(await repository.read(identity, request.submissionId))) {
         return { ok: false, error: 'not_eligible' };
@@ -62,7 +64,7 @@ export function createDailyNineLeaderboardService(repository: DailyNineLeaderboa
       if (id === null) return { ok: false, error: 'invalid_request' };
       const completion = await repository.findCompletion(id);
       if (completion === null || !eligibleCompletion(completion)) return { ok: false, error: 'not_eligible' };
-      return { ok: true, value: formatLeaderboard(await repository.read(identityFromCompletion(completion), id), automaticDailyLeaderboardCutover(completion.puzzleDate) !== null) };
+      return { ok: true, value: formatLeaderboard(await repository.read(identityFromCompletion(completion), id), automaticDailyLeaderboardCutover(completion.puzzleDate) !== null, dailyLeaderboardNamingPaused(completion.puzzleDate)) };
     },
   };
 }
@@ -111,12 +113,13 @@ export function hasOwnLeaderboardEntry(rows: readonly DailyNineLeaderboardRow[])
   return rows.some(row => row.isOwnEntry && typeof row.hasStoredName === 'boolean');
 }
 
-export function formatLeaderboard(rows: readonly DailyNineLeaderboardRow[], automatic = false): DailyNineLeaderboardView {
+export function formatLeaderboard(rows: readonly DailyNineLeaderboardRow[], automatic = false, namingPaused = false): DailyNineLeaderboardView {
   const leaders = rows.slice(0, 10).map(row => ({ displayName: row.displayName, points: row.points, rank: row.rank }));
   const own = rows.find(row => row.isOwnEntry);
   if (automatic && own && typeof own.hasStoredName !== 'boolean') throw new Error('Missing stored-name state.');
   return {
     ...(automatic ? { automaticEntries: true as const } : {}),
+    ...(namingPaused ? { namingPaused: true as const } : {}),
     totalEntries: rows[0]?.totalEntries ?? 0,
     leaders,
     ownEntry: own === undefined ? null

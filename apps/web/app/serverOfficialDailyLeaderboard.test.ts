@@ -118,6 +118,19 @@ describe('official Daily leaderboard exact-edition authority', () => {
     } finally { vi.unstubAllEnvs(); }
   });
 
+  it('pauses new names for cutover dates during read rollback, including signed editions', async () => {
+    vi.stubEnv('DAILY_ANONYMOUS_LEADERBOARD_FROM', DATE);
+    vi.stubEnv('DAILY_ANONYMOUS_LEADERBOARD_READ_ROLLBACK', 'true');
+    try {
+      mocks.find.mockResolvedValue(completion(A));
+      const response = await read(A, cookie(A));
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ totalEntries: 0, leaders: [], ownEntry: null, namingPaused: true });
+      expect((await name(A, cookie(A))).status).toBe(404);
+      expect(mocks.insert).not.toHaveBeenCalled();
+    } finally { vi.unstubAllEnvs(); }
+  });
+
   it('supports a retained signing key and idempotent naming; refuses conflicting replacement', async () => {
     const legacy = createOfficialDailyAttemptBrowserCredential('synthetic-legacy-secret-12345678901234567890');
     const header = legacy.issue(A, origin).setCookie.split(';')[0]!;

@@ -5,6 +5,7 @@ export type DailyNineLeaderboardView = {
   leaders: Array<{ displayName: string; points: number; rank: number }>;
   ownEntry: { displayName: string; points: number; rank: number; hasStoredName?: boolean } | null;
   automaticEntries?: true;
+  namingPaused?: true;
 };
 const PATH = '/api/daily/leaderboard';
 export async function readDailyNineLeaderboard(
@@ -67,6 +68,7 @@ export function decodeDailyNineLeaderboard(value: unknown): DailyNineLeaderboard
   const leaders = value.leaders.map((row: unknown) => decodeEntry(row, totalEntries));
   if (value.automaticEntries !== undefined && value.automaticEntries !== true) throw new Error('Invalid leaderboard mode.');
   const automatic = value.automaticEntries === true;
+  if (value.namingPaused !== undefined && (value.namingPaused !== true || automatic)) throw new Error('Invalid naming pause.');
   const own = value.ownEntry;
   const decodedOwn = own === null ? null : decodeEntry(own, totalEntries);
   if (automatic && decodedOwn !== null && (!record(own) || typeof own.hasStoredName !== 'boolean')) {
@@ -74,7 +76,8 @@ export function decodeDailyNineLeaderboard(value: unknown): DailyNineLeaderboard
   }
   const ownEntry = decodedOwn !== null && automatic && record(own)
     ? { ...decodedOwn, hasStoredName: own.hasStoredName as boolean } : decodedOwn;
-  return { totalEntries, leaders, ownEntry, ...(automatic ? { automaticEntries: true as const } : {}) };
+  return { totalEntries, leaders, ownEntry, ...(automatic ? { automaticEntries: true as const } : {}),
+    ...(value.namingPaused === true ? { namingPaused: true as const } : {}) };
 }
 function decodeEntry(value: unknown, totalEntries: number) {
   if (!record(value) || typeof value.displayName !== 'string'

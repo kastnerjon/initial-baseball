@@ -5,7 +5,7 @@ import { createOfficialDailyAttemptReservationService } from './officialDailyAtt
 import { createSupabaseOfficialDailyAttemptReservationStore } from './supabaseOfficialDailyAttemptReservationStore';
 import { createSupabaseDailyNineLeaderboardRepository } from './supabaseDailyNineLeaderboardRepository';
 import { formatLeaderboard, hasOwnLeaderboardEntry, type DailyNineLeaderboardView, type LeaderboardIdentity } from './dailyNineLeaderboardService';
-import { automaticDailyLeaderboardCutover } from './dailyAnonymousLeaderboardPolicy';
+import { automaticDailyLeaderboardCutover, dailyLeaderboardNamingPaused } from './dailyAnonymousLeaderboardPolicy';
 import { isIssuanceBoundCompetitionEnabled } from './officialDailyCompetitionMode';
 import { createServerSupabaseClient } from './serverSupabaseClient';
 import { readReleasedOfficialDailyEdition, readReleasedOfficialDailyTitle } from './serverOfficialDailyEditionCatalog';
@@ -44,8 +44,9 @@ export async function readOrNameOfficialDailyLeaderboard(request: Request): Prom
     return { ok: false, error: 'not_eligible' };
   }
   const automatic = automaticDailyLeaderboardCutover(identity.puzzleDate) !== null;
+  const namingPaused = dailyLeaderboardNamingPaused(identity.puzzleDate);
   if (request.kind === 'submit') {
-    if (completion === null || name === null || !name.ok) return { ok: false, error: 'not_eligible' };
+    if (namingPaused || completion === null || name === null || !name.ok) return { ok: false, error: 'not_eligible' };
     if (automatic && !hasOwnLeaderboardEntry(await repository.read(identity, submissionId))) {
       return { ok: false, error: 'not_eligible' };
     }
@@ -55,5 +56,5 @@ export async function readOrNameOfficialDailyLeaderboard(request: Request): Prom
   }
   // An active player can see the top ten without a completion; only the
   // authenticated exact first completion can retrieve its personal rank.
-  return { ok: true, value: formatLeaderboard(await repository.read(identity, completion === null ? null : submissionId), automatic) };
+  return { ok: true, value: formatLeaderboard(await repository.read(identity, completion === null ? null : submissionId), automatic, namingPaused) };
 }

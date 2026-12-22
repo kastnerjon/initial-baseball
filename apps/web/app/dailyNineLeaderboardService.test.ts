@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { automaticDailyLeaderboardCutover } from './dailyAnonymousLeaderboardPolicy';
+import { automaticDailyLeaderboardCutover, dailyLeaderboardNamingPaused } from './dailyAnonymousLeaderboardPolicy';
 afterEach(() => vi.unstubAllEnvs());
 import {
   createDailyNineLeaderboardService,
@@ -129,6 +129,26 @@ describe('Daily Nine leaderboard submission and read orchestration', () => {
     expect(repo.insertName).not.toHaveBeenCalled();
     vi.mocked(repo.read).mockResolvedValueOnce([anonymous]).mockResolvedValueOnce([{ ...anonymous, hasStoredName: true }]);
     await expect(svc.submit({ submissionId: 'attempt1', displayName: 'Anonymous' })).resolves.toMatchObject({ ok: true, value: { ownEntry: { displayName: 'Anonymous', hasStoredName: true } } });
+  });
+
+  it('keeps the forward cutoff during read rollback and pauses affected naming, not older dates', async () => {
+    vi.stubEnv('DAILY_ANONYMOUS_LEADERBOARD_FROM', IDENTITY.puzzleDate);
+    vi.stubEnv('DAILY_ANONYMOUS_LEADERBOARD_READ_ROLLBACK', 'true');
+    expect(automaticDailyLeaderboardCutover(IDENTITY.puzzleDate)).toBeNull();
+    expect(dailyLeaderboardNamingPaused('2026-10-07')).toBe(false);
+    expect(dailyLeaderboardNamingPaused(IDENTITY.puzzleDate)).toBe(true);
+    expect(dailyLeaderboardNamingPaused('2026-10-09')).toBe(true);
+    const repo = fakeRepository();
+    const svc = createDailyNineLeaderboardService(repo);
+    await expect(svc.read(IDENTITY)).resolves.toMatchObject({ ok: true, value: { namingPaused: true } });
+    await expect(svc.rank({ submissionId: 'attempt1' })).resolves.toMatchObject({ ok: true, value: { namingPaused: true } });
+    await expect(svc.submit({ submissionId: 'attempt1', displayName: 'Player' })).resolves.toEqual({ ok: false, error: 'not_eligible' });
+    expect(repo.insertName).not.toHaveBeenCalled();
+    vi.mocked(repo.findCompletion).mockResolvedValueOnce({ ...IDENTITY, puzzleDate: '2026-10-07', submissionId: 'attempt1' });
+    await expect(svc.submit({ submissionId: 'attempt1', displayName: 'Player' })).resolves.toMatchObject({ ok: true });
+    expect(repo.insertName).toHaveBeenCalledTimes(1);
+    vi.stubEnv('DAILY_ANONYMOUS_LEADERBOARD_FROM', '');
+    expect(dailyLeaderboardNamingPaused('2026-10-07')).toBe(true);
   });
 
   it('rejects invalid puzzle identity and hides non-v4 data', async () => {

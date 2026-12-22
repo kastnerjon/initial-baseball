@@ -73,7 +73,7 @@ export function DailyNineLeaderboard({ puzzle, showHeading = true, ...submission
   const automatic = view?.automaticEntries === true;
   // Do not present the legacy score opt-in while the server mode/eligibility is unknown.
   const canShowName = canName && !loading && !unavailable && view !== null
-    && (automatic ? own?.hasStoredName === false : own === null);
+    && view.namingPaused !== true && (automatic ? own?.hasStoredName === false : own === null);
   return (
     <section className="daily-nine-leaderboard" aria-label="Daily Nine leaderboard">
       <div className="daily-nine-leaderboard-heading">
@@ -100,6 +100,7 @@ export function DailyNineLeaderboard({ puzzle, showHeading = true, ...submission
       {!submission.viewOnly && own !== null ? <p className="daily-nine-leaderboard-own" role="status">
         Your rank: #{own.rank} of {view?.totalEntries} · {own.points} points
       </p> : null}
+      {!submission.viewOnly && view?.namingPaused ? <p className="daily-nine-leaderboard-note">Saving names is temporarily unavailable.</p> : null}
       {!submission.viewOnly && canShowName ? (
         <form className="daily-nine-leaderboard-form" onSubmit={(event) => {
           event.preventDefault();
@@ -157,10 +158,21 @@ export function DailyNineLeaderboard({ puzzle, showHeading = true, ...submission
         const restored = submission.officialEdition
           ? await readOfficialDailyNineLeaderboard(puzzle)
           : attemptId !== null ? await readOwnDailyNineLeaderboardRank(attemptId, new AbortController().signal) : null;
-        if (restored && savedLeaderboardNameMatches(restored, name)) {
+        if (restored) {
           setView(restored);
-          setName('');
-          return;
+          if (savedLeaderboardNameMatches(restored, name)) {
+            setName('');
+            return;
+          }
+          if (restored.ownEntry !== null && (!restored.automaticEntries || restored.ownEntry.hasStoredName === true)) {
+            setName('');
+            setMessage('A name has already been saved for this score.');
+            return;
+          }
+          if (restored.namingPaused) {
+            setMessage('Saving names is temporarily unavailable.');
+            return;
+          }
         }
       } catch { /* Keep the normal retry message. */ }
       setMessage('Could not submit your name. Please try again.');

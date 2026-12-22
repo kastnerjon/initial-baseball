@@ -64,6 +64,34 @@ describe('automatic Daily leaderboard mounted behavior', () => {
     expect(host.querySelector('form')).toBeNull();
     expect(host.textContent).toContain('No eligible scores yet');
   });
+  it('hides naming during read rollback', async () => {
+    fetchMock.mockImplementation(async () => new Response(JSON.stringify({
+      namingPaused: true, totalEntries: 0, leaders: [], ownEntry: null,
+    })));
+    await act(async () => { root.render(<DailyNineLeaderboard puzzle={puzzle} officialEdition />); });
+    expect(host.querySelector('form')).toBeNull();
+    expect(host.textContent).toContain('Saving names is temporarily unavailable');
+  });
+  it('applies the winning immutable name when a competing tab saves first', async () => {
+    fetchMock.mockResolvedValueOnce(response(false));
+    fetchMock.mockResolvedValueOnce(new Response('{}', { status: 409 }));
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({
+      automaticEntries: true, totalEntries: 11,
+      leaders: [{ displayName: 'Alice', points: 36, rank: 1 }],
+      ownEntry: { ...own, displayName: 'Alice', hasStoredName: true },
+    })));
+    await act(async () => { root.render(<DailyNineLeaderboard puzzle={puzzle} officialEdition />); });
+    const input = host.querySelector('input')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'Bob');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    expect(host.querySelector('button')?.disabled).toBe(false);
+    await act(async () => { host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(host.querySelector('form')).toBeNull();
+    expect(host.textContent).toContain('A name has already been saved for this score.');
+  });
   it('does not show naming or personal rank during active play', async () => {
     fetchMock.mockImplementation(async () => response(false));
     await act(async () => { root.render(<DailyNineLeaderboard puzzle={puzzle} officialEdition viewOnly />); });
