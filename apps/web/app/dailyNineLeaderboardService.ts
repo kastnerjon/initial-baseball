@@ -1,3 +1,4 @@
+import { isReservedOriginalPrimaryResultId } from './originalPrimaryResultIdentity';
 import { parseCompletionDisplayName } from '@initial-baseball/shared';
 import { isSecondaryOfficialDailyEditionId } from './dailyGameplayPersistenceAuthority';
 import { automaticDailyLeaderboardCutover, dailyLeaderboardNamingPaused } from './dailyAnonymousLeaderboardPolicy';
@@ -45,7 +46,7 @@ export function createDailyNineLeaderboardService(repository: DailyNineLeaderboa
     },
     async submit(input: unknown): Promise<Result<DailyNineLeaderboardView>> {
       const request = readSubmission(input);
-      if (request === null) return { ok: false, error: 'invalid_request' };
+      if (request === null || isReservedOriginalPrimaryResultId(request.submissionId)) return { ok: false, error: 'invalid_request' };
       const completion = await repository.findCompletion(request.submissionId);
       if (completion === null || !eligibleCompletion(completion)) return { ok: false, error: 'not_eligible' };
       const identity = identityFromCompletion(completion);
@@ -61,7 +62,7 @@ export function createDailyNineLeaderboardService(repository: DailyNineLeaderboa
     },
     async rank(input: unknown): Promise<Result<DailyNineLeaderboardView>> {
       const id = readSubmissionId(input);
-      if (id === null) return { ok: false, error: 'invalid_request' };
+      if (id === null || isReservedOriginalPrimaryResultId(id)) return { ok: false, error: 'invalid_request' };
       const completion = await repository.findCompletion(id);
       if (completion === null || !eligibleCompletion(completion)) return { ok: false, error: 'not_eligible' };
       return { ok: true, value: formatLeaderboard(await repository.read(identityFromCompletion(completion), id), automaticDailyLeaderboardCutover(completion.puzzleDate) !== null, dailyLeaderboardNamingPaused(completion.puzzleDate)) };

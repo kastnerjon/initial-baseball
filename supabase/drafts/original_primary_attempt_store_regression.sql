@@ -110,6 +110,11 @@ begin
       or (select account_id from public.daily_result_account_links where submission_id=sid) is distinct from owner_id
       or (select count(*) from public.daily_result_account_links where submission_id=sid)<>(case when mode=1 then 1 else 0 end)
     then raise exception 'Atomic final ownership mismatch'; end if;
+    if not exists(select 1 from public.daily_nine_leaderboard_v2(pid,d,n,'points-v4',sid,d)
+        where is_own_entry and display_name='Anonymous' and points=0 and not has_stored_name)
+      then raise exception 'Signed Primary completion excluded from existing automatic ranking'; end if;
+    if exists(select 1 from public.daily_nine_leaderboard_v2(pid,d,n,'points-v4',sid,d+1)
+        where is_own_entry) then raise exception 'Original Primary cutover bypassed'; end if;
     if mode=1 then signed_id:=sid; else guest_id:=sid; end if;
   end loop;
   delete from auth.users where id=a;
