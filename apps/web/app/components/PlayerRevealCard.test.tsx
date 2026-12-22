@@ -104,3 +104,25 @@ describe('PlayerRevealCard sourced single-season highs', () => {
     expect(render('two-way', { homeRuns: null, strikeouts: null })).not.toContain('Single-season highs');
   });
 });
+
+describe('Refined Daily career tiles', () => {
+  it('retains all ordered batting and pitching fields and the original season tables', () => {
+    const html = renderToStaticMarkup(<PlayerRevealCard reveal={reveal} refined />);
+    const grids = [...html.matchAll(/<dl class="refined-career-grid">(.*?)<\/dl>/g)];
+    expect(grids.map(grid => [...grid[1]!.matchAll(/<abbr title="[^"]+">([^<]+)<\/abbr>/g)].map(m => m[1])))
+      .toEqual([DEFAULT_REVEAL_COLUMNS.hitter, DEFAULT_REVEAL_COLUMNS.pitcher]);
+    expect(html).toContain('<dt><abbr title="Innings pitched">IP</abbr></dt><dd>IP</dd>');
+    expect(html.match(/<thead>/g)).toHaveLength(2);
+    expect(html).toContain('Season-by-season pitching statistics');
+    expect(html).toContain('Season-by-season batting statistics');
+  });
+
+  it('keeps zero distinct from unavailable and all ordered team history in the refined view', () => {
+    const html = renderToStaticMarkup(<PlayerRevealCard refined reveal={{ ...reveal, playerType: 'pitcher',
+      teamIds: ['OAK', 'NYY', 'OAK'], career: { lines: [{ kind: 'pitcher', stats: { SV: 0, IP: '1080.1' } }] } }} />);
+    expect(html).toContain('<dt><abbr title="Saves">SV</abbr></dt><dd>0</dd>');
+    expect(html).toContain('<dt><abbr title="Innings pitched">IP</abbr></dt><dd>1080.1</dd>');
+    expect(html).toContain('<dt><abbr title="Wins">W</abbr></dt><dd>—</dd>');
+    expect(html).toContain('OAK, NYY, OAK');
+  });
+});

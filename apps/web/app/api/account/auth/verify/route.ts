@@ -1,9 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { creatorAuthClient, creatorAuthConfiguration, creatorAuthForm, creatorAuthResponse, sameOriginPost, verifiedCreatorAccount } from '../../../../serverCreatorAccountAuth';
+import { creatorAuthClient, creatorAuthConfiguration, creatorAuthForm, creatorAuthResponse, creatorEmailOtpEnabled, sameOriginPost, verifiedCreatorAccount } from '../../../../serverCreatorAccountAuth';
 
 export async function POST(request: NextRequest) {
   const config = creatorAuthConfiguration(request);
-  if (!config) return creatorAuthResponse(NextResponse.json({ error: 'not_found' }, { status: 404 }));
+  if (!config || !creatorEmailOtpEnabled()) return creatorAuthResponse(NextResponse.json({ error: 'not_found' }, { status: 404 }));
   if (!sameOriginPost(request)) return creatorAuthResponse(NextResponse.json({ error: 'forbidden' }, { status: 403 }));
   const form = await creatorAuthForm(request);
   const email = form?.get('email');

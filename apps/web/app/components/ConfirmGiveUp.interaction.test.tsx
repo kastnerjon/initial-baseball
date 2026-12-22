@@ -6,9 +6,9 @@ import { ConfirmGiveUp } from './ConfirmGiveUp';
 
 let root: Root, host: HTMLDivElement;
 const onConfirm = vi.fn();
-function render(disabled = false) {
+function render(disabled = false, panel = false) {
   act(() => root.render(<div className="at-bat-actions">
-    <ConfirmGiveUp className="button-secondary button-give-up" disabled={disabled} onConfirm={onConfirm} />
+    <ConfirmGiveUp className="button-secondary button-give-up" disabled={disabled} onConfirm={onConfirm} panel={panel} />
     <div className="at-bat-actions-right"><button>Reveal Next Hint</button><button>Submit Guess</button></div>
   </div>));
 }
@@ -40,6 +40,31 @@ describe('compact Give Up confirmation', () => {
     expect(onConfirm).toHaveBeenCalledOnce();
     expect(host.querySelector('[role="group"]')).toBeNull();
   });
+  it('keeps the original trigger and opens the confirmation panel without submitting', () => {
+    render(false, true);
+    const original = host.querySelector('.button-give-up');
+    click('Give up');
+    const group = host.querySelector('.refined-give-up-panel')!;
+    expect(group.textContent).toContain('Are you sure?');
+    expect(group.textContent).toContain('0 points');
+    expect(host.querySelector('.button-give-up')).toBe(original);
+    expect(original?.getAttribute('aria-expanded')).toBe('true');
+    expect(onConfirm).not.toHaveBeenCalled();
+    click('Cancel');
+    expect(document.activeElement).toBe(original);
+    expect(host.querySelector('.refined-give-up-panel')).toBeNull();
+    click('Give up'); click('Give up');
+    expect(onConfirm).not.toHaveBeenCalled();
+    click('Give up');
+    act(() => document.dispatchEvent(new KeyboardEvent('keydown', {key:'Escape',bubbles:true})));
+    expect(host.querySelector('.refined-give-up-panel')).toBeNull();
+    click('Give up'); render(true, true); render(false, true);
+    expect(host.querySelector('.refined-give-up-panel')).toBeNull();
+    expect(onConfirm).not.toHaveBeenCalled();
+    click('Give up'); click('Yes, give up');
+    expect(onConfirm).toHaveBeenCalledOnce();
+  });
+
   it('dismisses on Escape or a pending gameplay request without submitting', () => {
     click('Give up');
     act(() => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })));

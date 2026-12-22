@@ -1,26 +1,29 @@
 import { normalizeDailyTerminalAtBat } from '@initial-baseball/engine';
+import { isCustomLineupHintType } from './customCreationRules';
 import type { CustomLineupStrikeLimit } from '@initial-baseball/daily';
 import type { DailyCompletedAtBat, DailyGuessResult } from '@initial-baseball/shared';
 import type { CanonicalRevealViewModel } from './canonicalRevealViewModel';
+import type { DailyScorecardAnswers } from './dailyScorecard';
 import { decodeCustomNineTerminalResult, decodeCustomNineTerminalReveal }
   from './customNineGameplayPayloadCodec';
 import type { DailyAuthorizedHint, DailyHintBundle, DailyHintResponse } from './dailyRuntimeContracts';
 
 const V2_ID = /^custom-lineup-v2-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-const TYPES = new Set(['main_decade', 'teams', 'position', 'stats']);
 export type CustomLineupV2PublicAtBat = Readonly<{ pitchNumber: number; initials: string }>;
 type Opening = Readonly<{ puzzleId: string; atBats: readonly CustomLineupV2PublicAtBat[];
   rulesetVersion: 'points-v4'; strikeLimit: CustomLineupStrikeLimit;
   progressionToken: string; hintBundle: DailyHintBundle }>;
 export type CustomLineupV2BrowserState =
   | (Opening & { attemptMode: 'reserved';
-    attemptProgress: { strikeCount: 0 | 1 | 2; completedAtBats: readonly DailyCompletedAtBat[] } })
+    attemptProgress: { strikeCount: 0 | 1 | 2; completedAtBats: readonly DailyCompletedAtBat[] };
+    resolvedAnswers?: DailyScorecardAnswers })
   | (Opening & { attemptMode: 'creator_preview' })
   | Readonly<{ attemptMode: 'completed'; strikeLimit: CustomLineupStrikeLimit;
     atBats: readonly CustomLineupV2PublicAtBat[];
-    completedAtBats: readonly DailyCompletedAtBat[]; revision: number; completedAt: string }>;
+    completedAtBats: readonly DailyCompletedAtBat[]; revision: number; completedAt: string;
+    resolvedAnswers?: DailyScorecardAnswers }>;
 export type CustomLineupV2BrowserResolution =
-  | Readonly<{ kind: 'incorrect'; progressionToken: string; strikeCount: 1 | 2; revision: number }>
+  | Readonly<{ kind: 'incorrect'; progressionToken: string; strikeCount: 1 | 2; hintBundle?: DailyHintBundle; revision: number }>
   | Readonly<{ kind: 'terminal'; progressionToken: string; revision: number; completed: boolean;
     result: Exclude<DailyGuessResult, {kind: 'incorrect'}>;
     reveal: CanonicalRevealViewModel; hintBundle: DailyHintBundle | null }>;
@@ -52,6 +55,7 @@ export function createCustomLineupV2BrowserTransport(
   bootstrapLocks: BootstrapLockPort | null =
     typeof navigator === 'undefined' ? null
       : (navigator as Navigator & { locks?: BootstrapLockPort }).locks ?? null,
+  localHints = false,
 ) {
   // Only a successfully decoded server bootstrap establishes the challenge rule.
   // No caller may supply an arbitrary cap when validating later terminal receipts.
@@ -62,8 +66,11 @@ export function createCustomLineupV2BrowserTransport(
     try {
       reply = await fetchPort('/api/custom-lineup/challenges/' + id + '/attempt/' + action, {
         method: 'POST', credentials: 'same-origin',
-        ...(body === undefined ? {} : { headers: { 'content-type': 'application/json' },
-          body: JSON.stringify(body) }),
+        ...(localHints || body !== undefined ? { headers: {
+          ...(localHints ? { 'x-ib-hints': 'current-v1' } : {}),
+          ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
+        } } : {}),
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
     } catch { invalid('unavailable'); }
     let data: unknown;
@@ -89,7 +96,7 @@ export function createCustomLineupV2BrowserTransport(
         const state = await bootstrapLocks.request(
           'initial-baseball:custom-lineup-v2:bootstrap:' + id,
           { mode: 'exclusive' },
-          async () => decodeBootstrap(await post(id, 'bootstrap'), id),
+          async () => decodeBootstrap(await post(id, 'bootstrap'), id, localHints),
         );
         const previouslyIssued = issuedCaps.get(id);
         if (previouslyIssued !== undefined && previouslyIssued !== state.strikeLimit) {
@@ -113,7 +120,7 @@ export function createCustomLineupV2BrowserTransport(
       const cap = issuedCaps.get(id);
       if (cap === undefined) invalid('invalid_request');
       return decodeResolution(await post(id, 'resolve', { progressionToken: token, ...action }),
-        currentPitch, totalAtBats, cap);
+        currentPitch, totalAtBats, cap, localHints);
     },
     submit: async (id: string): Promise<'created' | 'existing'> => {
       const data = await post(id, 'submit');
@@ -123,7 +130,7 @@ export function createCustomLineupV2BrowserTransport(
   };
 }
 
-function decodeBootstrap(value: unknown, id: string): CustomLineupV2BrowserState {
+function decodeBootstrap(value: unknown, id: string, localHints: boolean): CustomLineupV2BrowserState {
   if (!record(value) || !Array.isArray(value.atBats)
     || (value.strikeLimit !== 1 && value.strikeLimit !== 2 && value.strikeLimit !== 3)) invalid();
   const cap: CustomLineupStrikeLimit = value.strikeLimit;
@@ -136,13 +143,14 @@ function decodeBootstrap(value: unknown, id: string): CustomLineupV2BrowserState
       || !Number.isFinite(Date.parse(value.completedAt)) || 'progressionToken' in value
       || 'hintBundle' in value || 'attemptProgress' in value) invalid();
     return { attemptMode: 'completed', strikeLimit: cap, atBats, completedAtBats: facts,
-      revision: value.revision as number, completedAt: value.completedAt };
+      revision: value.revision as number, completedAt: value.completedAt,
+      ...answerProjection(value.resolvedAnswers, facts, localHints) };
   }
   if (value.puzzleId !== id || value.rulesetVersion !== 'points-v4'
     || !signed(value.progressionToken)) invalid();
-  const bundle = readBundle(value.hintBundle, n);
+  const bundle = readBundle(value.hintBundle, n, localHints && value.attemptMode === 'reserved');
   if (value.attemptMode === 'creator_preview') {
-    if ('attemptProgress' in value || bundle.pitchNumber !== 1
+    if ('attemptProgress' in value || 'resolvedAnswers' in value || bundle.pitchNumber !== 1
       || bundle.revealedCount !== 0 || bundle.hints.length !== 0) invalid();
     return { attemptMode: 'creator_preview', puzzleId: id, rulesetVersion: 'points-v4',
       strikeLimit: cap, atBats, progressionToken: value.progressionToken as string, hintBundle: bundle };
@@ -154,7 +162,21 @@ function decodeBootstrap(value: unknown, id: string): CustomLineupV2BrowserState
   return { attemptMode: 'reserved', puzzleId: id, rulesetVersion: 'points-v4',
     strikeLimit: cap, atBats, progressionToken: value.progressionToken as string, hintBundle: bundle,
     attemptProgress: { strikeCount: value.attemptProgress.strikeCount as 0 | 1 | 2,
-      completedAtBats: facts } };
+      completedAtBats: facts }, ...answerProjection(value.resolvedAnswers, facts, localHints) };
+}
+// Names are a display-only projection of committed terminal slots; never
+// accept a future slot, answer ID, or arbitrary object from the response.
+function answerProjection(value: unknown, facts: readonly DailyCompletedAtBat[], local: boolean):
+  { resolvedAnswers?: DailyScorecardAnswers } {
+  if (value === undefined) return {};
+  if (!local || !record(value)) invalid();
+  const allowed = new Set(facts.map(fact => String(fact.pitchNumber)));
+  const resolvedAnswers: DailyScorecardAnswers = {};
+  for (const [key, name] of Object.entries(value)) {
+    if (!allowed.has(key) || typeof name !== 'string' || !name.trim() || name.length > 200) invalid();
+    resolvedAnswers[Number(key)] = name;
+  }
+  return { resolvedAnswers };
 }
 function pitches(value: readonly unknown[]): CustomLineupV2PublicAtBat[] {
   if (value.length < 1 || value.length > 10) invalid();
@@ -173,37 +195,44 @@ function terminalFacts(value: unknown, atBats: readonly CustomLineupV2PublicAtBa
     return result.atBat;
   });
 }
-function readBundle(value: unknown, n: number): DailyHintBundle {
+function readBundle(value: unknown, n: number, local: boolean): DailyHintBundle {
   if (!record(value) || !integer(value.pitchNumber, 1, n)
     || !integer(value.revealedCount, 0, 4)
-    || !Array.isArray(value.hints) || value.hints.length !== value.revealedCount
-    || !Array.isArray(value.checkpoints) || value.checkpoints.length !== 0) invalid();
+    || !Array.isArray(value.hints) || value.hints.length !== (local ? 4 : value.revealedCount)
+    || !Array.isArray(value.checkpoints) || value.checkpoints.length !== (local ? 4 - Number(value.revealedCount) : 0)) invalid();
+  const depth = Number(value.revealedCount);
+  const checkpoints = value.checkpoints.map((item: unknown, i: number) => {
+    if (!record(item) || item.revealedCount !== depth + i + 1 || !signed(item.progressionToken)) invalid();
+    return { revealedCount: item.revealedCount as 1|2|3|4, progressionToken: item.progressionToken as string };
+  });
   const hints: DailyAuthorizedHint[] = value.hints.map((item: unknown, i: number) => {
-    if (!record(item) || item.slot !== i + 1 || !TYPES.has(String(item.hintType))
+    if (!record(item) || item.slot !== i + 1 || !isCustomLineupHintType(item.hintType)
       || !text(item.hintLabel) || !text(item.hintValue)) invalid();
     return { slot: (i + 1) as 1 | 2 | 3 | 4,
-      hintType: item.hintType as DailyAuthorizedHint['hintType'],
+      hintType: item.hintType,
       hintLabel: item.hintLabel as string, hintValue: item.hintValue as string };
   });
   return { pitchNumber: value.pitchNumber as number,
-    revealedCount: value.revealedCount as 0 | 1 | 2 | 3 | 4, hints, checkpoints: [] };
+    revealedCount: value.revealedCount as 0 | 1 | 2 | 3 | 4, hints, checkpoints };
 }
 function decodeHint(value: unknown) {
   if (!record(value) || !record(value.hint) || !signed(value.progressionToken)
     || !integer(value.revision, 1, Number.MAX_SAFE_INTEGER)) invalid();
   const hint = value.hint;
-  if (!TYPES.has(String(hint.hintType)) || !text(hint.hintLabel) || !text(hint.hintValue)) invalid();
-  return { hint: { hintType: hint.hintType as DailyHintResponse['hint']['hintType'],
+  if (!isCustomLineupHintType(hint.hintType) || !text(hint.hintLabel) || !text(hint.hintValue)) invalid();
+  return { hint: { hintType: hint.hintType,
     hintLabel: hint.hintLabel as string, hintValue: hint.hintValue as string },
   progressionToken: value.progressionToken as string, revision: value.revision as number };
 }
 function decodeResolution(value: unknown, pitch: number, n: number,
-  cap: CustomLineupStrikeLimit): CustomLineupV2BrowserResolution {
+  cap: CustomLineupStrikeLimit, localHints: boolean): CustomLineupV2BrowserResolution {
   if (!record(value) || !signed(value.progressionToken)
     || !integer(value.revision, 1, Number.MAX_SAFE_INTEGER)) invalid();
   if (value.kind === 'incorrect') {
     if (!integer(value.strikeCount, 1, cap - 1)) invalid();
-    return { kind: 'incorrect', strikeCount: value.strikeCount as 1 | 2,
+    const hintBundle = localHints ? readBundle(value.hintBundle, n, true) : null;
+    if (hintBundle && hintBundle.pitchNumber !== pitch) invalid();
+    return { kind: 'incorrect', ...(hintBundle ? { hintBundle } : {}), strikeCount: value.strikeCount as 1 | 2,
       revision: value.revision as number,
       progressionToken: value.progressionToken as string };
   }
@@ -214,10 +243,9 @@ function decodeResolution(value: unknown, pitch: number, n: number,
     result = decodeCustomNineTerminalResult(value.result, cap);
     reveal = decodeCustomNineTerminalReveal(value.reveal);
   } catch { invalid(); }
-  const next = value.hintBundle === null ? null : readBundle(value.hintBundle, n);
+  const next = value.hintBundle === null ? null : readBundle(value.hintBundle, n, localHints);
   if (pitch === n ? next !== null : next === null
-    || next.pitchNumber !== pitch + 1 || next.revealedCount !== 0
-    || next.hints.length !== 0) invalid();
+    || next.pitchNumber !== pitch + 1 || next.revealedCount !== 0) invalid();
   return { kind: 'terminal', result, reveal, progressionToken: value.progressionToken as string,
     revision: value.revision as number, completed: value.completed as boolean, hintBundle: next };
 }

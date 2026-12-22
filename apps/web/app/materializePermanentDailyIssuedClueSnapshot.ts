@@ -9,10 +9,13 @@ import {
 import {
   DEFAULT_DAILY_HINT_CONFIG,
   type DailyPuzzle,
+  type HintType,
   type Player,
 } from '@initial-baseball/shared';
 import { getCanonicalDailyPlayer } from './canonicalDailyPlayerLookup';
+import { CUSTOM_LINEUP_HINT_OPTIONS, DEFAULT_CUSTOM_LINEUP_HINTS } from './customCreationRules';
 import { createDailyPuzzlePitch } from './dailyPuzzleAdapters';
+import { getCanonicalRuntime } from './serverCanonicalData';
 
 export type IssuedDailyCluePlayerResolver = (
   canonicalPlayerId: string,
@@ -75,9 +78,16 @@ export function materializeCustomLineupV2IssuedClueSnapshot(
   orderedCanonicalPlayerIds: readonly string[],
   resolvePlayer: IssuedDailyCluePlayerResolver = getCanonicalDailyPlayer,
   createPitch: DailyPitchFactory = createDailyPuzzlePitch,
+  hintTypes: readonly HintType[] = DEFAULT_CUSTOM_LINEUP_HINTS,
+  firstSeason: (id: string) => number | undefined = id => getCanonicalRuntime().getPlayer(id)?.firstSeason,
 ): PermanentDailyIssuedClueSnapshot {
+  const hintLayout = DEFAULT_DAILY_HINT_CONFIG.map(({ slot }, index) => {
+    const hint = CUSTOM_LINEUP_HINT_OPTIONS.find(option => option.hintType === hintTypes[index]);
+    if (!hint) throw new Error('Unsupported Custom Lineup hint.');
+    return { slot, hintType: hint.hintType, displayLabel: hint.displayLabel };
+  });
   return materializeIssuedDailyClueSnapshot(
-    orderedCanonicalPlayerIds, 'Custom Lineup', undefined, resolvePlayer, createPitch,
+    orderedCanonicalPlayerIds, 'Custom Lineup', undefined, resolvePlayer, createPitch, hintLayout, firstSeason,
   );
 }
 
@@ -87,8 +97,10 @@ function materializeIssuedDailyClueSnapshot(
   puzzleDate: string | undefined,
   resolvePlayer: IssuedDailyCluePlayerResolver,
   createPitch: DailyPitchFactory,
+  layout: PermanentDailyIssuedClueSnapshot['hintLayout'] = DEFAULT_DAILY_HINT_CONFIG,
+  firstSeason?: (id: string) => number | undefined,
 ): PermanentDailyIssuedClueSnapshot {
-  const hintLayout = DEFAULT_DAILY_HINT_CONFIG.map(({ slot, hintType, displayLabel }) => ({
+  const hintLayout = layout.map(({ slot, hintType, displayLabel }) => ({
     slot,
     hintType,
     displayLabel,
@@ -113,7 +125,14 @@ function materializeIssuedDailyClueSnapshot(
       );
     }
 
-    const hintValues = DEFAULT_DAILY_HINT_CONFIG.map(({ hintType }) => {
+    const hintValues = hintLayout.map(({ hintType }) => {
+      if (hintType === 'debut_year') {
+        const year = firstSeason?.(canonicalPlayerId);
+        if (year === undefined || !Number.isInteger(year) || year < 1800 || year > 2199) {
+          throw new Error('Custom Lineup first-season clue is unavailable.');
+        }
+        return String(year);
+      }
       const value = pitch.hints[hintType];
       if (typeof value !== 'string' || value.trim().length === 0) {
         throw new Error(

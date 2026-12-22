@@ -1,4 +1,5 @@
 import { parseCustomLineupTitle } from '@initial-baseball/shared';
+import { readCustomLineupHints, usesDefaultCustomLineupHints, validCreationLength } from '../../../customCreationRules';
 import { NextRequest, NextResponse } from 'next/server';
 import { creatorAuthClient, creatorAuthConfiguration, verifiedCreatorAccount } from '../../../serverCreatorAccountAuth';
 import { createCustomLineupSelection } from '@initial-baseball/daily';
@@ -57,11 +58,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     || !Object.prototype.hasOwnProperty.call(payload, 'canonicalPlayerIds')
     || !Object.prototype.hasOwnProperty.call(payload, 'title')
     || Object.keys(payload).some(key => key !== 'canonicalPlayerIds'
-      && key !== 'title' && key !== 'strikeLimit')
-    || (Object.keys(payload).length !== 2 && Object.keys(payload).length !== 3)) {
+      && key !== 'title' && key !== 'strikeLimit' && key !== 'hintOrder' && key !== 'hintTypes')) {
     return auth.finish(fail('invalid_selection', 400));
   }
-  const selected = payload as { canonicalPlayerIds: unknown; title: unknown; strikeLimit?: unknown };
+  const selected = payload as Record<string, unknown>;
+  const hints = readCustomLineupHints(selected);
+  if (hints === null) return auth.finish(fail('invalid_selection', 400));
   const hasExplicitLimit = Object.hasOwn(payload, 'strikeLimit');
   // Preserve the exact old two-property HTTP contract until the independent
   // server-owned rollout switch is enabled. Never trust an arbitrary client cap.
@@ -82,6 +84,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     return auth.finish(fail('invalid_selection', 400));
   }
 
+  if (!validCreationLength(canonicalPlayerIds.length)) return auth.finish(fail('invalid_selection', 400));
   let stage: 'signing' | 'budget' | 'issuance' = 'signing';
   try {
     // Check signing configuration before reserving quota, and reserve before
@@ -97,7 +100,9 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
 
     stage = 'issuance';
     const issued = await createServerCustomLineupV2CreationService()
-      .issueForAccount({ canonicalPlayerIds, ...(hasExplicitLimit ? { strikeLimit: cap } : {}) },
+      .issueForAccount({ canonicalPlayerIds,
+        ...(usesDefaultCustomLineupHints(hints) ? {} : { hintTypes: hints }),
+        ...(hasExplicitLimit ? { strikeLimit: cap } : {}) },
         title.title, account.id);
     const response = NextResponse.json({ puzzleId: issued.puzzleId }, {
       status: 201, headers: HEADERS,

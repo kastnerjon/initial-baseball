@@ -9,7 +9,6 @@ import { OriginalPrimaryReplayHistoryMarker } from '../../../../components/Origi
 import { DailyHowToDialog } from '../../../../components/DailyHowToDialog';
 import { FeaturedLineupIdentity } from '../../../../components/FeaturedLineupNavigation';
 import { OfficialDateHeading } from '../../../../components/OfficialDateHeading';
-import { readOfficialDateLineupSelector } from '../../../../serverOfficialDateLineupSelector';
 import { getDailyHowToContent } from '../../../../dailyHowTo';
 
 export const dynamic = 'force-dynamic';
@@ -24,10 +23,9 @@ export default async function OriginalPrimaryReplayPage({ params }: {
   const { puzzleDate, puzzleId } = await params;
   const bootstrap = await loadOriginalPrimaryReplayBootstrap(puzzleDate, puzzleId);
   if (!bootstrap) notFound();
-  const selector = await readOfficialDateLineupSelector(puzzleDate);
   const header = {
     identity: <OfficialDateHeading puzzleDate={puzzleDate}
-      current={{ kind: 'main', puzzleId, title: MAIN_LINEUP_TITLE }} selector={selector} />,
+      title={MAIN_LINEUP_TITLE} primary />,
     howTo: <DailyHowToDialog key={puzzleId + ':' + bootstrap.rulesetVersion}
       content={getDailyHowToContent(bootstrap.rulesetVersion)} />,
   };

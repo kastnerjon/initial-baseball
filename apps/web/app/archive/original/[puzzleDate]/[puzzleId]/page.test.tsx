@@ -8,11 +8,10 @@ vi.mock('next/navigation', () => ({ notFound: () => { throw new Error('NOT_FOUND
 vi.mock('../../../../serverOriginalPrimaryReplay', () => ({ loadOriginalPrimaryReplayBootstrap: mock.bootstrap }));
 vi.mock('../../../../serverOfficialDateLineupSelector', () => ({ readOfficialDateLineupSelector: mock.selector }));
 vi.mock('../../../../getPacificDailyDateString', () => ({ getPacificDailyDateString: () => '2026-12-16' }));
-vi.mock('../../../../components/DailyInningGame', () => ({ DailyInningGame: () => null }));
+vi.mock('../../../../components/DailyInningGame', () => ({ DailyInningGame: ({ header }: { header: { identity: React.ReactNode } }) => <>{header.identity}</> }));
 vi.mock('../../../../components/OriginalPrimaryReplayHistoryMarker', () => ({ OriginalPrimaryReplayHistoryMarker: () => null }));
 vi.mock('../../../../components/DailyHowToDialog', () => ({ DailyHowToDialog: () => null }));
 vi.mock('../../../../components/FeaturedLineupNavigation', () => ({ FeaturedLineupIdentity: () => null }));
-vi.mock('../../../../components/OfficialDateHeading', () => ({ OfficialDateHeading: () => null }));
 
 import OriginalPrimaryReplayPage from './page';
 
@@ -33,6 +32,10 @@ describe('exact original replay operator admission', () => {
   it('marks the already admitted past page, not a failed or mismatched decode', async () => {
     const html = renderToStaticMarkup(await OriginalPrimaryReplayPage(input()));
     expect(mock.bootstrap).toHaveBeenCalledWith(date, id);
+    expect(mock.selector).not.toHaveBeenCalled();
+    expect(html).toContain('<h1>Daily Nine</h1>');
+    expect(html).toContain('<time dateTime="2026-12-15">12/15/2026</time>');
+    expect(html).not.toContain('Switch lineups for');
     expect(html).toContain('data-featured-admission="original-primary" data-featured-puzzle-id="' + id + '" data-featured-puzzle-date="' + date + '" data-featured-play-mode="original"');
     mock.bootstrap.mockResolvedValueOnce(null);
     await expect(OriginalPrimaryReplayPage(input())).rejects.toThrow('NOT_FOUND');

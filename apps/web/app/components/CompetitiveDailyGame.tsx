@@ -9,6 +9,7 @@ import { createCompletedDailyShareResult } from '../dailyCompletedShareResult';
 import { createDailyScorecardPoints } from '../dailyScorecard';
 import { restoreCompetitiveHintSafely } from '../competitiveDailyLocalHint';
 import { getBrowserDailyAtBatLockPort } from '../dailyAtBatOwnershipCoordinator';
+import { DailyBannerHelp } from './DailyBannerHelp';
 import { DailyGameplayHeader, type DailyGameplayHeaderContent } from './DailyGameplayHeader';
 import { DailyInningGame } from './DailyInningGame';
 import { GameCompleteView } from './GameCompleteView';
@@ -53,8 +54,9 @@ export function CompetitiveDailyGame({ puzzleId, date, title, header }: { puzzle
   }, [puzzleId, date, retry]);
   useCompletedEditionHistory(title, card?.status === 'completed' ? card.gameState : null);
   return <>
-    {header && <DailyGameplayHeader {...header} progressRef={setHeaderProgressTarget} />}
+    {header && <DailyGameplayHeader {...header} hideHelp progressRef={setHeaderProgressTarget} />}
     {renderScorecard()}
+    {header && <DailyBannerHelp>{header.howTo}</DailyBannerHelp>}
   </>;
 
   function renderScorecard(): JSX.Element {
@@ -62,7 +64,7 @@ export function CompetitiveDailyGame({ puzzleId, date, title, header }: { puzzle
       {message !== 'Opening your scorecard…' && <button onClick={() => setRetry(value => value + 1)}>Reload scorecard</button>}</section>;
     const path = '/daily/editions/' + puzzleId + '?date=' + date;
     if (card.status === 'completed') {
-      return <CompletedCompetitiveDailyGame key={puzzleId} card={card} path={path} />;
+      return <CompletedCompetitiveDailyGame key={puzzleId} card={card} path={path} title={title} />;
     }
     const bootstrap = localBootstrap ?? card.bootstrap;
     return <DailyInningGame {...(header ? { headerProgressTarget } : {})} editionTitle={title} competitiveCard={card} puzzle={card.bootstrap.puzzle}
@@ -81,9 +83,10 @@ export function CompetitiveDailyGame({ puzzleId, date, title, header }: { puzzle
 }
 
 /** The restored authoritative scorecard uses the same comparison hooks as a fresh finish. */
-function CompletedCompetitiveDailyGame({ card, path }: {
+function CompletedCompetitiveDailyGame({ card, path, title }: {
   card: Extract<ReturnType<typeof restoreCompetitiveScorecard>, { status: 'completed' }>;
   path: string;
+  title?: string | undefined;
 }): JSX.Element {
   const { gameState, scorecardAnswers } = card;
   const { puzzle, rulesetVersion, points } = gameState;
@@ -97,7 +100,7 @@ function CompletedCompetitiveDailyGame({ card, path }: {
   });
   const share = createCompletedDailyShareResult(gameState, true, path)!;
   return <GameCompleteView scorecardAnswers={scorecardAnswers} shareResult={share}
-    shareText={formatDailyShareText(share)} comparison={comparison.state}
+    shareText={formatDailyShareText(share, title)} comparison={comparison.state}
     atBatComparisons={scorecard.comparisons}
     leaderboard={{ puzzle, officialEdition: true }}
     atBatPoints={createDailyScorecardPoints(gameState.completedAtBats, rulesetVersion)} />;

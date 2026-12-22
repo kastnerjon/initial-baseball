@@ -24,15 +24,25 @@ describe('default-off Custom creation screen', () => {
     vi.stubEnv('CUSTOM_LINEUP_V2_GAMEPLAY_TRANSPORT_ENABLED', 'true');
     vi.stubEnv('CUSTOM_LINEUP_VARIABLE_STRIKES_ENABLED', '');
     const html = renderToStaticMarkup(<CreateLineupPage />);
-    expect(html).toContain('Create a Lineup');
-    expect(html).toContain('href="/"');
-    expect(html).toContain('Back to Daily Nine');
+    expect(html).toContain('<div class="custom-lineup-masthead"><h1>Create a Lineup</h1></div>');
+    expect(html).toContain('Build a 3–9 player lineup to share with friends.');
+    expect(html).not.toContain('class="custom-lineup-step-heading"><span');
+    for (let i = 1; i <= 4; i++) expect(html).toContain('>Hint ' + i + '</label>');
+    expect(html).not.toContain('Back to Daily Nine');
     expect(html).toContain('Lineup name');
-    expect(html).toContain('0 of 9');
-    expect(html).toContain('Batting order');
+    expect(html).toContain('Choose players');
+    expect(html).toContain('Choose hints');
+    expect(html).toContain('Name your lineup');
+    expect(html).not.toContain('0 of 9');
+    expect(html).toContain('aria-label="Batting order"');
+    expect(html).not.toContain('<h2>Batting order</h2>');
     expect(html).toContain('aria-label="Find a player"');
     expect((html.match(/type="search"/g) ?? []).length).toBe(1);
-    expect(html.indexOf('Find a player')).toBeLessThan(html.indexOf('Lineup name'));
+    expect(html.indexOf('Number of players')).toBeLessThan(html.indexOf('Batting order'));
+    expect(html.indexOf('Hint order')).toBeLessThan(html.indexOf('Lineup name'));
+    expect(html.indexOf('Lineup name')).toBeLessThan(html.indexOf('Save &amp; share'));
+    expect(html.indexOf('Batting order')).toBeLessThan(html.indexOf('Find a player'));
+    expect(html).toContain('data-inline-search="true"');
     expect(html).toContain('Save &amp; share');
     expect(html).toContain('disabled=""');
     expect(html).toContain('No account required');
@@ -40,6 +50,27 @@ describe('default-off Custom creation screen', () => {
     expect(html).not.toContain('Admin-only staging');
     expect(html).not.toContain('href="/custom/');
     expect(html).not.toContain('Strikes per out');
+  });
+
+  it('allows only the dedicated credential-free Vercel preview, never production activation', () => {
+    vi.stubEnv('CUSTOM_LINEUP_PUBLIC_CREATION_ENABLED', '');
+    vi.stubEnv('CUSTOM_LINEUP_V2_GAMEPLAY_TRANSPORT_ENABLED', '');
+    vi.stubEnv('CUSTOM_LINEUP_VISUAL_PREVIEW', 'true');
+    vi.stubEnv('VERCEL_GIT_COMMIT_REF', 'feat/custom-builder-visual');
+    vi.stubEnv('VERCEL_ENV', 'production');
+    expect(() => CreateLineupPage()).toThrow('NEXT_NOT_FOUND');
+    vi.stubEnv('VERCEL_ENV', 'preview');
+    vi.stubEnv('VERCEL_GIT_COMMIT_REF', 'main');
+    expect(() => CreateLineupPage()).toThrow('NEXT_NOT_FOUND');
+    vi.stubEnv('VERCEL_GIT_COMMIT_REF', 'feat/custom-builder-visual');
+    const html = renderToStaticMarkup(<CreateLineupPage />);
+    expect(html).toContain('Visual preview only. Saving is disabled.');
+    expect(html).toContain('disabled=""');
+    vi.stubEnv('CUSTOM_LINEUP_PUBLIC_CREATION_ENABLED', 'true');
+    expect(() => CreateLineupPage()).toThrow('NEXT_NOT_FOUND');
+    vi.stubEnv('CUSTOM_LINEUP_PUBLIC_CREATION_ENABLED', '');
+    vi.stubEnv('CUSTOM_LINEUP_V2_GAMEPLAY_TRANSPORT_ENABLED', 'true');
+    expect(() => CreateLineupPage()).toThrow('NEXT_NOT_FOUND');
   });
 
   it.each(['', 'false', 'TRUE', ' true'])(

@@ -1,38 +1,32 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
-import { OfficialDateHeading, officialDateChoiceStatus } from './OfficialDateHeading';
-import type { OfficialDateLineupChoice } from '../serverOfficialDateLineupSelector';
-import type { BrowserCompletedGameHistory } from '../browserCompletedGameHistory';
-const date = '2026-12-06', id = 'daily-ed-v1-907f33db-c38f-43c3-8e6b-a3aaf19bbd08';
-const main: OfficialDateLineupChoice = { kind: 'main', puzzleId: 'daily-2026-12-06-editorial-12345678',
-  puzzleNumber: 224, title: 'Main lineup', href: '/archive/original/2026-12-06/daily-2026-12-06-editorial-12345678' };
-const named: OfficialDateLineupChoice = { kind: 'named', puzzleId: id, puzzleNumber: 224, title: 'Retro',
-  href: '/daily/editions/'+id+'?date='+date };
-const current = { kind: 'named' as const, puzzleId: id, title: 'Retro' };
-describe('official date heading', () => {
-  it('shows compact date and title without a false dropdown when no alternate is admitted', () => {
-    const html = renderToStaticMarkup(<OfficialDateHeading puzzleDate={date} current={current} selector={null} practice />);
-    expect(html).toContain('<time dateTime="2026-12-06">12/6</time>');
-    expect(html).toContain('Retro'); expect(html).toContain('Practice');
-    expect(html).not.toContain('<details');
+import { OfficialDateHeading } from './OfficialDateHeading';
+
+describe('official lineup heading', () => {
+  it.each([
+    ['Daily Nine (All Eras)', 'Daily Nine', '2026-12-18', '12/18/2026'],
+    ['Random Appreciated Mets (2010s/2020s)', 'Random Appreciated Mets (2010s/2020s)', '2026-12-17', '12/17/2026'],
+    ['Daily Nine (All Eras)', 'Daily Nine', '2026-12-06', '12/6/2026'],
+  ])('shows presentation title %s and its own full date, without a navigation control', (title, display, date, label) => {
+    const html = renderToStaticMarkup(<OfficialDateHeading puzzleDate={date} title={title} primary={display === "Daily Nine"} />);
+    expect(html).toContain('<h1>'+display+'</h1>');
+    expect(html).toContain('<time dateTime="'+date+'">'+label+'</time>');
+    expect(html).not.toMatch(/<details|<summary|<a\b|<button\b|Practice/);
   });
-  it('links exact same-day alternatives and marks the current lineup without reopening it', () => {
-    const html = renderToStaticMarkup(<OfficialDateHeading puzzleDate={date} current={current}
-      selector={{ puzzleDate: date, choices: [main, named], moreHref: '/archive?date=2026-12-06' }} />);
-    expect(html).toContain('Switch lineups for '+date);
-    expect(html).toContain('href="'+main.href+'"');
-    expect(html).toContain('aria-current="page"');
-    expect(html).not.toContain('href="'+named.href+'"');
-    expect(html).toContain('More lineups on this date');
+  it('does not shorten a named lineup even when its title matches the canonical primary title', () => {
+    const html = renderToStaticMarkup(<OfficialDateHeading puzzleDate="2026-12-17" title="Daily Nine (All Eras)" />);
+    expect(html).toContain('<h1>Daily Nine (All Eras)</h1>');
   });
-  it('uses only exact completed history for display; does not infer unplayed', () => {
-    const game = { mode: 'Daily', rulesetVersion: 'points-v4', puzzleId: main.puzzleId, puzzleDate: date, puzzleNumber: 224 };
-    const history = { status: 'ready', games: [game], unreadableRecords: 0 } as BrowserCompletedGameHistory;
-    expect(officialDateChoiceStatus(main, current, date, history)).toBe('Results');
-    expect(officialDateChoiceStatus(main, current, '2026-12-07', history)).toBe('Play / resume');
-    expect(officialDateChoiceStatus(main, current, date, null)).toBe('Play / resume');
-    expect(officialDateChoiceStatus(named, current, date, history)).toBe('Current');
-    expect(officialDateChoiceStatus(main, { kind: 'main', puzzleId: 'different-primary', title: 'Main lineup' }, date, history)).toBe('Results');
+  it('preserves the practice warning separately from the puzzle title', () => {
+    const html = renderToStaticMarkup(<OfficialDateHeading puzzleDate="2026-12-17" title="Retro" practice />);
+    expect(html).toContain('<h1>Retro</h1>');
+    expect(html).toContain('<time dateTime="2026-12-17">12/17/2026</time>');
+    expect(html).toContain('Practice — scores are not submitted');
+  });
+  it('renders untrusted title as text', () => {
+    const html = renderToStaticMarkup(<OfficialDateHeading puzzleDate="2026-12-17" title="<script>alert(1)</script>" />);
+    expect(html).toContain('&lt;script&gt;');
+    expect(html).not.toContain('<script>');
   });
 });

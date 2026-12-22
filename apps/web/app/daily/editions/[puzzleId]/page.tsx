@@ -16,7 +16,6 @@ import { DailyInningGame } from '../../../components/DailyInningGame';
 import { DailyHowToDialog } from '../../../components/DailyHowToDialog';
 import { FeaturedLineupIdentity } from '../../../components/FeaturedLineupNavigation';
 import { OfficialDateHeading } from '../../../components/OfficialDateHeading';
-import { readOfficialDateLineupSelector } from '../../../serverOfficialDateLineupSelector';
 import { getDailyHowToContent } from '../../../dailyHowTo';
 
 export const dynamic = 'force-dynamic';
@@ -66,10 +65,9 @@ export default async function OfficialDailyPracticePage({
     }
   }
   const ruleset = bootstrap?.rulesetVersion ?? 'points-v4';
-  const selector = await readOfficialDateLineupSelector(date);
   const header = {
     identity: <OfficialDateHeading puzzleDate={date}
-      current={{ kind: 'named', puzzleId, title }} selector={selector} practice={!competitive} />,
+      title={title} practice={!competitive} />,
     howTo: <DailyHowToDialog
       key={`${puzzleId}:${ruleset}`}
       content={getDailyHowToContent(ruleset)}
@@ -94,6 +92,7 @@ export default async function OfficialDailyPracticePage({
           initialProgressionToken={bootstrap.progressionToken}
           initialHintBundle={bootstrap.hintBundle}
           archivePath={`/daily/editions/${puzzleId}?date=${date}`}
+          editionTitle={title}
           officialEditionPractice
         />}
       </section>

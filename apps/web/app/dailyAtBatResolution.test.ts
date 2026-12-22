@@ -165,13 +165,14 @@ describe('AtBatCard terminal output', () => {
     expect(html).toContain('2 strikes left.');
   });
 
-  it('shows the score and Give up action while points-v4 play is active', () => {
+  it('shows active Give up while score and strikes belong to the shared scorecard', () => {
     const html = renderAtBatCard({
       submittedResult: null,
       strikeCount: 0,
     });
 
-    expect(html).toContain('Score: 0');
+    expect(html).not.toContain('Score: 0');
+    expect(html).not.toContain('of 3 strikes');
     expect(html).not.toContain('Who is the player?');
     expect(html).not.toContain(`Pitch ${firstPitch.pitchNumber}`);
     expect(html).toContain('Give up');
@@ -185,23 +186,24 @@ describe('AtBatCard terminal output', () => {
       terminalAwardedPoints: 0,
     });
 
-    expect(html).toContain('Score: 0');
+    expect(html).not.toContain('class="pitch-meta');
+    expect(html).not.toContain('of 3 strikes');
     expect(html).toContain('Next At Bat');
-    expect(html.indexOf('Player Reveal')).toBeLessThan(html.indexOf('Your Score'));
-    expect(html.indexOf('Player Reveal')).toBeLessThan(html.indexOf('Next At Bat'));
+    expect(html.indexOf(firstReveal.displayName)).toBeLessThan(html.indexOf('Your Score'));
+    expect(html.indexOf(firstReveal.displayName)).toBeLessThan(html.indexOf('Next At Bat'));
     expect(html).not.toContain('Next Pitch');
     expect(html).toContain('Your Score');
     expect(html).toContain('>0</strong>');
     expect(html).toContain('Outcome: K');
     expect(html).not.toContain('result-card-points');
     expect(html).not.toContain('>Score<');
-    expect(html).not.toContain('Strikeout');
-    expect(html).toContain('Player Reveal');
+    expect(html).toContain('refined-reveal-outcome--k');
+    expect(html).toContain('>Strikeout</p>');
+    expect(html).toContain('refined-career-tile');
     expect(html).toContain(firstReveal.displayName);
     expect(html).toContain(`${firstReveal.yearsPlayedDisplay} · Hitter · ${firstReveal.primaryPosition}`);
-    expect(html).toContain('<th scope="col">Summary</th>');
-    expect(html).toContain('<th scope="col"><abbr title="On-base plus slugging">OPS</abbr></th>');
-    expect(html).toContain('<td>630</td>');
+    expect(html).toContain('<dt><abbr title="On-base plus slugging">OPS</abbr></dt>');
+    expect(html).toContain('<dt><abbr title="Home runs">HR</abbr></dt><dd>630</dd>');
     expect(html).not.toContain('Outcome distribution will appear once public results are collected.');
   });
 
@@ -224,8 +226,8 @@ describe('AtBatCard terminal output', () => {
     expect(html).toContain('Outcome: K');
     expect(html).not.toContain('result-card-points');
     expect(html).not.toContain('>Score<');
-    expect(html).not.toContain('Strikeout');
-    expect(html).toContain('Player Reveal');
+    expect(html).toContain('>Strikeout</p>');
+    expect(html).toContain('refined-career-tile');
     expect(html).toContain(firstReveal.displayName);
   });
 
@@ -251,15 +253,27 @@ describe('AtBatCard terminal output', () => {
     expect(html).toContain('Your Score');
     expect(html).toContain('>3</strong>');
     expect(html).toContain('Outcome: 3B');
+    expect(html).toContain('>Triple</p>');
     expect(html).not.toContain('result-card-points');
     expect(html).not.toContain('>Score<');
     expect(html).not.toContain('>Outcome<');
-    expect(html).toContain('Player Reveal');
+    expect(html).toContain('refined-career-tile');
     expect(html).toContain(firstReveal.displayName);
     expect(html).toContain(firstReveal.yearsPlayedDisplay);
     expect(html).toContain('Career');
     expect(html).not.toContain(`Answer: ${firstPitch.player.fullName}`);
   });
+
+  it.each([[0, 'hr', 'Home run', 4], [1, '3b', 'Triple', 3], [2, '2b', 'Double', 2], [3, '1b', 'Single', 1], [4, 'bb', 'Walk', 0.5]] as const)(
+    'uses a distinct visual outcome treatment without changing the awarded score at reveal depth %s',
+    (revealCount, outcomeClass, label, terminalAwardedPoints) => {
+      const submittedResult = getGuessOutcome({isCorrect: true, revealCount, strikeCount: 0, maxStrikes: 3});
+      const html = renderAtBatCard({submittedResult, revealCount, strikeCount: 0, terminalAwardedPoints});
+      expect(html).toContain(`refined-reveal-outcome--${outcomeClass}`);
+      expect(html).toContain(`>${label}</p>`);
+      expect(html).toContain(`>${terminalAwardedPoints}</strong>`);
+    },
+  );
 
   it('preserves outcome-only result copy for legacy inning games', () => {
     const correctResult = getGuessOutcome({
@@ -411,7 +425,6 @@ function renderAtBatCard({
       requestError: null,
       comparison: { status: 'idle' },
       terminalAwardedPoints,
-      cumulativePoints: 0,
       onQueryChange: () => undefined,
       onSelectPlayer: () => undefined,
       onRevealHint: () => undefined,

@@ -3,7 +3,9 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { validateCustomLineupPuzzleId } from '@initial-baseball/daily';
 import { isCustomLineupV2GameplayTransportEnabled } from '../../serverCustomLineupV2GameplayHttp';
+import { isCustomLineupV2CompetitiveReadEnabled } from '../../serverCustomLineupV2CompetitiveRead';
 import { isCustomV2CompletionDisplayHttpEnabled } from '../../serverCustomV2CompletionDisplayHttp';
+import { isCustomLineupCreatorAttributionEnabled,readCustomLineupDisplayMetadata } from '../../serverCustomLineupV2CreatorAttribution';
 import { readCustomLineupV2DisplayTitle } from '../../serverCustomLineupV2DisplayTitle';
 import { CustomLineupGame } from '../CustomLineupGame';
 import '../custom-lineup.css';
@@ -30,7 +32,9 @@ export default async function CustomLineupPage({
   const { puzzleId } = await params;
   try { validateCustomLineupPuzzleId(puzzleId); }
   catch { notFound(); }
-  const displayTitle = await readCustomLineupV2DisplayTitle(puzzleId);
-  return <CustomLineupGame puzzleId={puzzleId} displayTitle={displayTitle}
-    completionDisplayEnabled={isCustomV2CompletionDisplayHttpEnabled()} />;
+  const metadata = isCustomLineupCreatorAttributionEnabled()
+    ? await readCustomLineupDisplayMetadata(puzzleId)
+    : {title:await readCustomLineupV2DisplayTitle(puzzleId),creatorAlias:null};
+  return <CustomLineupGame puzzleId={puzzleId} displayTitle={metadata?.title ?? null} creatorAlias={metadata?.creatorAlias ?? null}
+    comparisonEnabled={isCustomLineupV2CompetitiveReadEnabled()} completionDisplayEnabled={isCustomV2CompletionDisplayHttpEnabled()} />;
 }

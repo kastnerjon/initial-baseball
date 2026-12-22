@@ -1,0 +1,425 @@
+/* Owner-approved open gameplay field. The status, clue and controls are
+   distinct; no fixed-height viewport, spacer or scroll trap. */
+.daily-card:has(:is(.game-shell-refined, .game-shell-completed-refined)) { max-width: 760px; --refined-section-space: 14px; }
+.daily-gameplay-header.daily-gameplay-header-refined {
+  display: block;
+  min-height: 0;
+  margin: 0 auto clamp(14px, 2.5vh, 24px);
+  padding: 0;
+}
+.daily-gameplay-header-refined .daily-gameplay-progress:empty { display: none; }
+/* The official title alone forms a full-bleed sage band against navigation.
+   Keep the gameplay field cream; no rounded tile or viewport-width overflow. */
+.page-shell:has(> .daily-card > .daily-gameplay-header-refined .compact-puzzle-identity):not(:has(.daily-mode-nav)) {
+  padding-top: 0; border-top-width: 0;
+}
+.daily-gameplay-header.daily-gameplay-header-refined:has(.compact-puzzle-identity),
+.custom-lineup-masthead {
+  margin: 0; padding: 12px 0;
+  background: var(--surface-sage); box-shadow: 0 0 0 100vmax var(--surface-sage);
+  clip-path: inset(0 -100vmax); border-radius: 0;
+}
+.compact-puzzle-identity, .custom-lineup-masthead { justify-content: center; text-align: center; }
+.compact-puzzle-identity h1, .compact-puzzle-identity .compact-puzzle-meta,
+.custom-lineup-public-creator .custom-lineup-masthead h1 {
+  color: var(--clubhouse-deep);
+  font: 700 clamp(18px, 4.8vw, 26px)/1.2 var(--display-font);
+  letter-spacing: -.025em;
+}
+.compact-puzzle-practice {
+  flex-basis: 100%; margin: 3px 0 0; color: var(--ink-soft); font-size: 12px;
+}
+.player-navigation-dropdown > a:not(.player-navigation-brand),
+.player-navigation-dropdown > .featured-lineup-dropdown { flex: 1 1 auto; }
+.player-navigation-dropdown .player-navigation-brand { font-size: 24px; }
+.player-navigation-dropdown > a:not(.player-navigation-brand) { white-space: normal; overflow-wrap: normal; }
+.game-shell-refined { gap: clamp(10px, 1.6vh, 14px); }
+/* Match the completed summary's whitespace above and below its tiles.
+   Keep the status labels centered and the disclosure target in normal flow. */
+.daily-card:has(> .daily-gameplay-header-refined .compact-puzzle-identity) .game-shell-refined .your-nine.your-nine-refined {
+  align-items: center; padding: 0;
+}
+.daily-card:has(> .daily-gameplay-header-refined .compact-puzzle-identity) .game-shell-refined .your-nine-refined .your-nine-header-heading {
+  margin: 0;
+}
+.daily-card:has(> .daily-gameplay-header-refined .compact-puzzle-identity) .game-shell-refined .your-nine-refined .your-nine-header {
+  align-items: center; padding: var(--refined-section-space) 0;
+}
+.daily-card:has(> .daily-gameplay-header-refined .compact-puzzle-identity) .game-shell-refined .your-nine-refined > :is(.your-nine-current-average, .at-bat-count) {
+  padding-bottom: 0;
+}
+.at-bat-card.at-bat-card-refined,
+.at-bat-card.at-bat-card-resolved-tiles {
+  padding: 0; border: 0; border-radius: 0; background: transparent;
+  gap: 12px;
+}
+.refined-clue {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px;
+  padding: 0; border: 0; background: transparent;
+}
+.refined-clue .initials-block { min-width: 0; min-height: 72px; padding: 0; }
+.refined-clue .initials-value { font-size: clamp(56px, 14vw, 76px); text-align: center; }
+.refined-clue .hint-block { min-width: 0; padding: 0; border: 0; }
+.refined-clue .hint-list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.refined-clue .hint-slot {
+  display: grid; grid-template-columns: minmax(0, 1fr); align-content: start;
+  justify-items: center; gap: 8px; padding: 12px 6px;
+  min-width: 0; min-height: 82px; background: var(--refined-tile, var(--surface-sage)); border-radius: 12px;
+}
+.refined-clue .hint-slot-stats { grid-column: 1 / -1; padding: 11px 12px; }
+.refined-clue .hint-label { color: #52645a; font-size: 12px; font-weight: 500; text-align: center; overflow-wrap: anywhere; }
+.refined-clue .hint-slot-content { min-width: 0; width: 100%; }
+.refined-clue .hint-slot .hint-value, .refined-clue .hint-value-placeholder {
+  display: grid; place-items: center; min-height: 36px;
+  margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent;
+  color: var(--clubhouse-deep); font-size: 14px; font-weight: 600;
+  text-align: center; line-height: 1.3; overflow-wrap: anywhere;
+}
+.refined-clue .hint-slot-stats .hint-value { min-height: 96px; }
+.refined-clue .hint-stat-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-rows: minmax(44px, auto); gap: 8px; min-height: 96px; }
+.refined-clue .hint-stat-tile {
+  display: grid; align-content: center; justify-items: center; gap: 4px;
+  min-width: 0; padding: 0; border: 0; border-radius: 0; background: transparent;
+}
+.refined-clue .hint-stat-tile dt { color: #52645a; font-size: 12px; font-weight: 500; }
+.refined-clue .hint-stat-tile dd { margin: 0; font-size: 14px; font-weight: 600; }
+.hint-mask { display: block; width: 36px; max-width: 80%; height: 9px; border-radius: 10px; background: #cbd4c6; }
+.hint-slot-teams .hint-mask { width: 60px; }
+.hint-stat-tile .hint-mask-label { width: 18px; height: 6px; background: #d2dacf; }
+.refined-guess-bar {
+  display: grid; grid-template-columns: minmax(0, 1fr) var(--refined-action-width);
+  align-items: center; gap: 4px; border: 1px solid var(--line);
+  border-radius: 12px; background: white; padding: 3px;
+}
+.refined-guess-bar .search-field { min-width: 0; }
+.refined-guess-bar input[type="text"] { min-width: 0; min-height: 44px; border: 0; border-radius: 8px; padding-inline: 6px; background: transparent; }
+.at-bat-actions.refined-actions {
+  --refined-action-width: 4.25rem;
+  display: grid; grid-template-columns: minmax(0, 1fr) repeat(2, var(--refined-action-width));
+  align-items: center; gap: 8px;
+}
+/* The Submit button sits 4px inside its bordered search box. Compensate for
+   that inset so actual button-to-button gaps are equal on the inline row. */
+.refined-actions > .search-shell { min-width: 0; margin-inline-end: -4px; }
+.refined-actions .refined-guess-bar .button-primary {
+  width: var(--refined-action-width); min-width: 0; min-height: 44px;
+  border-radius: 9px; padding: 4px; font-size: 13px; line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.refined-actions > .button-hint, .refined-actions > .button-give-up {
+  border: 0; border-radius: 9px; background: #e9c45e; color: #57410c;
+  font-size: 13px; font-weight: 600; text-decoration: none; padding: 4px;
+  min-height: 44px; min-width: 0; width: var(--refined-action-width);
+  line-height: 1.2; white-space: normal; overflow-wrap: anywhere;
+}
+.refined-actions > .button-hint:not(:disabled):hover { background: #dfb84d; }
+.refined-actions > .button-give-up { background: #eed6d0; color: #963e32; }
+.refined-actions > .button-give-up:not(:disabled):hover { background: #e6c1b9; }
+.refined-actions > .button-hint:disabled,
+.refined-actions > .button-give-up:disabled { background: #e0e5df; color: #52645a; cursor: not-allowed; }
+.refined-actions > .button-hint:focus-visible,
+.refined-actions > .button-give-up:focus-visible { outline: 2px solid var(--clubhouse); outline-offset: 2px; }
+.refined-give-up-panel {
+  grid-column: 1 / -1; display: grid; gap: 6px; padding: 12px; text-align: center;
+  background: var(--refined-tile, var(--surface-sage)); border-radius: 12px;
+}
+.refined-give-up-panel strong { color: var(--clubhouse-deep); font-size: 14px; }
+.refined-give-up-panel p { margin: 0; color: var(--ink-soft); font-size: 12px; }
+.refined-give-up-buttons { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.refined-give-up-buttons .give-up-confirmation-yes { background: var(--score-red); color: white; }
+.refined-give-up-buttons .give-up-confirmation-yes:hover:not(:disabled) { background: var(--score-red-dark); }
+.refined-give-up-buttons button { min-height: 44px; }
+@media (max-width: 480px) {
+  .at-bat-actions.refined-actions { --refined-action-width: 3.875rem; }
+}
+/* Keep all three actions inline on ordinary compact phones, reserving
+   enough space for the full 16px search placeholder and 44px touch targets. */
+@media (max-width: 389px) {
+  .at-bat-actions.refined-actions { --refined-action-width: 3.5rem; }
+}
+@media (max-width: 374px) {
+  .refined-actions > .search-shell { grid-column: 1 / -1; margin-inline-end: 0; }
+  .refined-actions > .button-hint { grid-column: 2; }
+  .refined-actions > .button-give-up { grid-column: 3; }
+}
+.refined-help { text-align: center; margin: 6px auto 0; }
+.refined-help .daily-how-to-trigger { font-size: 12px; min-height: 44px; }
+@media (max-width: 360px) {
+  .refined-clue .hint-slot { gap: 6px; padding-inline: 4px; }
+}
+@media (max-width: 320px) { .player-navigation-dropdown > a:not(.player-navigation-brand) { padding-inline: 3px; } }
+
+/* Frozen, earned stat pairs only. Grid wraps whole tiles, never clips a stat. */
+.hint-stat-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 48px), 1fr));
+  gap: 4px; margin: 0; min-width: 0;
+}
+.hint-stat-tile {
+  min-width: 0; padding: 5px 2px; text-align: center;
+  border: 1px solid var(--line-soft); border-radius: 6px; background: var(--paper-light);
+}
+.hint-stat-tile dt { color: var(--ink-soft); font-size: 10px; font-weight: 600; }
+.hint-stat-tile dd {
+  margin: 2px 0 0; color: var(--clubhouse-deep);
+  font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+/* Quiet active leaderboard disclosure; keep native details semantics. */
+.game-disclosure.active-leaderboard-disclosure {
+  border: 0; border-radius: 12px; background: transparent;
+}
+.active-leaderboard-disclosure > summary {
+  display: flex; justify-content: center;
+  align-items: center; gap: 6px; min-height: 44px; padding: 8px 9px;
+  border: 0; border-radius: 12px; list-style: none;
+  text-align: center; color: var(--ink-soft); font-size: 14px; font-weight: 500;
+}
+.active-leaderboard-disclosure > summary::-webkit-details-marker { display: none; }
+.active-leaderboard-disclosure > summary:focus-visible { outline: 2px solid var(--clubhouse); outline-offset: 4px; }
+.active-leaderboard-chevron {
+  flex: none; width: 7px; height: 7px;
+  border: solid var(--clubhouse-deep); border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-1.5px) rotate(45deg);
+}
+.active-leaderboard-disclosure[open] .active-leaderboard-chevron { transform: translateY(1.5px) rotate(225deg); }
+.active-leaderboard-disclosure > .daily-nine-leaderboard {
+  margin-top: 16px; border: 1px solid var(--line-soft); border-radius: 12px;
+}
+
+/* Overall game performance stays below the active/resolved card. The native
+   leaderboard disclosure spans the footer so its open panel uses full width. */
+.refined-game-footer {
+  display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start;
+  min-width: 0; padding-top: 5px; border-top: 1px solid var(--line-soft);
+}
+.refined-game-total {
+  grid-column: 1; grid-row: 1; z-index: 1; min-height: 44px;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px;
+  color: var(--ink-soft); font-size: 13px; line-height: 1.4; font-weight: 500;
+}
+.refined-game-total strong {
+  color: var(--clubhouse-deep); font: 700 22px/1.2 var(--display-font);
+  font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+}
+.refined-game-footer > .active-leaderboard-disclosure { grid-column: 1 / -1; grid-row: 1; min-width: 0; }
+.refined-game-footer > .active-leaderboard-disclosure > summary {
+  margin-left: 50%; justify-content: flex-end; border-radius: 0;
+  padding-inline: 8px 0; border-left: 0;
+  font-size: 13px; line-height: 1.4;
+}
+/* One refined leaderboard style for active and completed games. */
+:is(.refined-game-footer .active-leaderboard-disclosure, .game-shell-completed-refined) .daily-nine-leaderboard {
+  margin-top: 8px; border: 0; border-radius: 12px;
+  padding: 12px; gap: 8px; background: var(--refined-tile, var(--surface-sage));
+}
+:is(.refined-game-footer, .game-shell-completed-refined) .daily-nine-leaderboard-heading {
+  display: grid; justify-content: center; justify-items: center; gap: 4px; text-align: center;
+}
+:is(.refined-game-footer, .game-shell-completed-refined) .daily-nine-leaderboard-heading h2 {
+  font-size: clamp(19px, 5vw, 24px);
+}
+:is(.refined-game-footer, .game-shell-completed-refined) .daily-nine-leaderboard-eyebrow { display: none; }
+:is(.refined-game-footer, .game-shell-completed-refined) .daily-nine-leaderboard-row {
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  gap: 8px; padding: 9px 0; color: var(--clubhouse-deep);
+}
+:is(.refined-game-footer, .game-shell-completed-refined) .daily-nine-leaderboard-row:last-child { border-bottom: 0; }
+:is(.refined-game-footer, .game-shell-completed-refined) .daily-nine-leaderboard-note,
+:is(.refined-game-footer, .game-shell-completed-refined) .daily-nine-leaderboard-status { text-align: center; }
+@media (max-width: 365px) {
+  .refined-game-total { font-size: 12px; gap: 3px 5px; }
+  .refined-game-total strong { font-size: 20px; }
+  .refined-game-footer > .active-leaderboard-disclosure > summary { font-size: 12px; }
+}
+
+/* Carry the exact active-game tile vocabulary into the resolved at-bat. */
+.game-shell-refined { --refined-tile: var(--surface-sage); }
+.at-bat-card-resolved-tiles .refined-reveal-outcome {
+  grid-column: 1 / -1; justify-self: center; max-width: 100%;
+  margin: 0; padding: 7px 22px; border-radius: 8px;
+  background: #e0e5df; color: #46594c;
+  font-size: 15px; font-weight: 700; letter-spacing: .035em;
+  line-height: 1.4; text-transform: uppercase; text-align: center;
+}
+:is(.at-bat-card-resolved-tiles, .your-nine-completed .your-nine-outcome) .refined-reveal-outcome--hr { background: #184c35; color: #fff; }
+:is(.at-bat-card-resolved-tiles, .your-nine-completed .your-nine-outcome) .refined-reveal-outcome--3b { background: #a9cbb2; color: #16452d; }
+:is(.at-bat-card-resolved-tiles, .your-nine-completed .your-nine-outcome) .refined-reveal-outcome--2b { background: #e9c45e; color: #57410c; }
+:is(.at-bat-card-resolved-tiles, .your-nine-completed .your-nine-outcome) .refined-reveal-outcome--1b { background: #eee3b9; color: #61512a; }
+:is(.at-bat-card-resolved-tiles, .your-nine-completed .your-nine-outcome) .refined-reveal-outcome--bb { background: #e0e5df; color: #46594c; }
+:is(.at-bat-card-resolved-tiles, .your-nine-completed .your-nine-outcome) .refined-reveal-outcome--k { background: #eed6d0; color: #963e32; }
+.at-bat-card-resolved-tiles .player-reveal-card { gap: 12px; min-width: 0; }
+.at-bat-card-resolved-tiles .player-reveal-heading { text-align: center; gap: 6px; }
+.at-bat-card-resolved-tiles .player-reveal-name {
+  font-size: clamp(28px, 7.5vw, 42px); line-height: 1.15;
+}
+.at-bat-card-resolved-tiles .player-reveal-stat-lines { gap: 8px; }
+.refined-career-tile {
+  background: var(--refined-tile, var(--surface-sage)); border-radius: 12px; padding: 12px;
+}
+.refined-career-tile h3 {
+  color: #52645a; font-size: 12px; font-weight: 500; text-align: center; margin: 0 0 10px;
+}
+.refined-career-grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px;
+  margin: 0; min-width: 0;
+}
+.refined-career-grid > div { min-width: 0; text-align: center; }
+.refined-career-grid > div:last-child:nth-child(3n + 1) { grid-column: 2; }
+.refined-career-grid dt { color: #52645a; font-size: 12px; font-weight: 500; }
+.refined-career-grid dt abbr { text-decoration: none; }
+.refined-career-grid dd {
+  margin: 3px 0 0; color: var(--clubhouse-deep); font-size: 16px; font-weight: 600;
+  font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
+}
+.at-bat-card-resolved-tiles .at-bat-comparison-tiles { gap: 12px; }
+.at-bat-card-resolved-tiles .at-bat-summary-metrics .completed-comparison-tile {
+  min-height: 88px; gap: 6px; padding: 12px 5px; border: 0;
+  border-radius: 12px; background: var(--refined-tile, var(--surface-sage));
+}
+.at-bat-card-resolved-tiles .at-bat-summary-metrics .completed-comparison-label {
+  font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none;
+  overflow-wrap: anywhere;
+}
+.at-bat-card-resolved-tiles .at-bat-summary-metrics .completed-comparison-score,
+.at-bat-card-resolved-tiles .at-bat-summary-metrics .completed-comparison-value {
+  font-size: clamp(23px, 6vw, 34px); overflow-wrap: anywhere; max-width: 100%;
+}
+.at-bat-card-resolved-tiles .player-season-stats > summary,
+.at-bat-card-resolved-tiles .at-bat-distribution-disclosure > summary {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  list-style: none; padding: 8px 4px; color: var(--ink-soft);
+  font: 500 13px/1.4 var(--body-font); text-align: center; letter-spacing: 0;
+}
+.at-bat-card-resolved-tiles details > summary::-webkit-details-marker { display: none; }
+.at-bat-card-resolved-tiles .player-season-stats > summary::after,
+.at-bat-card-resolved-tiles .at-bat-distribution-disclosure > summary::after {
+  content: ''; flex: none; width: 7px; height: 7px; border: solid currentColor;
+  color: var(--clubhouse-deep);
+  border-width: 0 1.5px 1.5px 0; transform: translateY(-1.5px) rotate(45deg);
+}
+.at-bat-card-resolved-tiles .player-season-stats[open] > summary::after,
+.at-bat-card-resolved-tiles .at-bat-distribution-disclosure[open] > summary::after {
+  transform: translateY(1.5px) rotate(225deg);
+}
+.at-bat-card-resolved-tiles details > summary:focus-visible {
+  outline: 2px solid var(--clubhouse); outline-offset: 2px;
+}
+.at-bat-card-resolved-tiles .button-next-at-bat { border-radius: 10px; min-height: 48px; }
+
+.player-navigation-help:empty { display: none; }
+.player-navigation-help { flex: 0 0 auto; align-self: center; }
+.player-navigation-help .daily-how-to-trigger {
+  display: grid; place-items: center; width: 44px; min-height: 44px; padding: 0;
+  color: var(--paper-light); text-decoration: none; font-size: 0; line-height: 1;
+}
+.player-navigation-help .daily-how-to-trigger::before {
+  content: "?"; display: grid; place-items: center; width: 22px; height: 22px;
+  border: 1.5px solid currentColor; border-radius: 50%; font-size: 15px; font-weight: 700;
+}
+.player-navigation-help .daily-how-to-trigger:focus-visible {
+  outline: 2px solid var(--paper-light); outline-offset: -3px;
+}
+.player-navigation-inner:has(.player-navigation-help:not(:empty)) > a:not(.player-navigation-brand),
+.player-navigation-inner:has(.player-navigation-help:not(:empty)) > .featured-lineup-dropdown {
+  flex: 1 1 auto; min-width: 0; text-align: center; white-space: normal; padding-inline: 3px;
+}
+
+/* Completed points-v4: one open cream surface, the same sage tiles and
+   disclosure chevrons as live play. Legacy and active rows stay unchanged. */
+.game-shell-completed-refined { --refined-tile: var(--surface-sage); grid-template-columns: minmax(0, 1fr); gap: 0; padding-block: var(--refined-section-space); }
+.game-shell-completed-refined .your-nine-heading {
+  font: 700 clamp(20px, 5.2vw, 24px)/1.2 var(--display-font);
+  letter-spacing: -.025em;
+}
+.refined-results-summary { display: grid; gap: 10px; padding-bottom: var(--refined-section-space); }
+/* Keep the named score region, without a redundant visual heading. */
+.refined-results-summary > .your-nine-heading { display: none; }
+.refined-results-summary .completed-comparison { gap: 8px; }
+.refined-results-summary .completed-comparison-metrics { gap: 8px; }
+.refined-results-summary .completed-comparison-tile {
+  min-height: 98px; padding: 12px 5px; gap: 8px; align-items: center;
+  text-align: center; border: 0; border-radius: 12px; background: var(--refined-tile);
+}
+.refined-results-summary .completed-comparison-label { font-size: 11px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+.refined-results-summary .completed-comparison-score-line { flex-direction: column; align-items: center; gap: 0; }
+.refined-results-summary .completed-comparison-points-unit { display: none; }
+.refined-results-summary .completed-comparison-score,
+.refined-results-summary .completed-comparison-value { font-size: clamp(26px, 7vw, 40px); overflow-wrap: anywhere; max-width: 100%; }
+.refined-results-summary .completed-comparison-note { border: 0; padding: 0; }
+.game-shell-completed-refined > .your-nine {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0; border: 0; border-radius: 0; border-top: 1px solid var(--line-soft); background: transparent;
+}
+.game-shell-completed-refined > .your-nine:last-child { border-bottom: 1px solid var(--line-soft); }
+.game-shell-completed-refined .your-nine-header { min-height: 48px; padding: 10px 0; align-items: center; }
+.game-shell-completed-refined .your-nine-disclosure-icon {
+  flex: none; width: 7px; height: 7px; font-size: 0; padding: 0;
+  color: var(--clubhouse-deep); border: solid currentColor; border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-1.5px) rotate(45deg);
+}
+.game-shell-completed-refined .your-nine-header[aria-expanded="true"] .your-nine-disclosure-icon {
+  transform: translateY(1.5px) rotate(225deg);
+}
+.game-shell-completed-refined .your-nine-body { grid-template-columns: minmax(0, 1fr); margin-top: 0; padding-bottom: 12px; gap: 10px; }
+.your-nine-completed .your-nine-controls { padding: 0; border: 0; }
+.your-nine-completed .daily-nine-detail-reveal { min-height: 44px; }
+/* A single traditional box score, not nine interactive tiles. Native table
+   layout keeps every numeric column aligned even when revealed names wrap. */
+.your-nine-completed .your-nine-stat-sheet {
+  width: 100%; table-layout: fixed; border-spacing: 0;
+  border: 1px solid var(--clubhouse-deep); border-radius: 8px; overflow: hidden;
+  background: var(--paper-light); color: var(--clubhouse-deep);
+  font: 500 clamp(12px, 3.5vw, 16px)/1.35 var(--body-font);
+  font-variant-numeric: tabular-nums;
+}
+.your-nine-stat-sheet th, .your-nine-stat-sheet td {
+  padding: 10px 6px; text-align: center; vertical-align: middle;
+}
+.your-nine-stat-sheet thead th {
+  background: var(--clubhouse-deep); color: var(--paper-light);
+  font-weight: 700; text-transform: uppercase; font-size: 11px; letter-spacing: .025em;
+}
+.your-nine-stat-sheet th:first-child {
+  width: 49%; text-align: left; padding-inline-start: 10px;
+  overflow-wrap: anywhere;
+}
+.your-nine-stat-sheet th:last-child:not(:first-child) { width: 19%; }
+.your-nine-stat-sheet tbody th { font-weight: 600; }
+.your-nine-stat-sheet tbody tr:nth-child(even) { background: var(--refined-tile); }
+.your-nine-stat-sheet tbody tr + tr > * { border-top: 1px solid var(--line-soft); }
+.your-nine-stat-sheet .your-nine-stat-points { font-weight: 700; }
+.your-nine-stat-sheet .your-nine-stat-average { color: var(--ink-soft); }
+.your-nine-stat-sheet .your-nine-beat { font-weight: 600; }
+.your-nine-completed .score-distribution-panel { padding: 12px; border: 0; border-radius: 12px; background: var(--refined-tile); }
+.your-nine-completed .score-distribution-panel h2 { text-align: center; font-size: clamp(17px, 4.5vw, 21px); }
+.your-nine-completed .score-distribution-panel > p { text-align: center; }
+.your-nine-completed .score-final-bar { fill: #a5baaa; }
+.your-nine-completed .score-final-bar:is(:hover, :focus-visible, .score-final-bar-active) { fill: #508368; }
+/* One selectable text surface, with a compact inline copy action beside its
+   opening lines. Long URLs and table rows scroll internally, never the page. */
+.game-shell-completed-refined > .refined-share-result {
+  min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px;
+  border-top: 1px solid var(--line-soft); padding: 10px 0 0;
+}
+.refined-share-result > .your-nine-heading { margin: 0; }
+.refined-share-result .share-card-compact {
+  min-width: 0; max-width: 100%; padding: 0; background: transparent; border: 0;
+}
+.share-card-compact .share-card-panel { position: relative; min-width: 0; }
+.share-card-compact .share-text {
+  min-width: 0; max-width: 100%; box-sizing: border-box; overflow-x: auto;
+  border: 0; border-radius: 8px; padding: 10px; background: var(--refined-tile, var(--surface-sage));
+}
+.share-card-compact .share-text-lead {
+  display: inline-block; vertical-align: top; min-height: 44px;
+  max-width: calc(100% - 76px); white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.share-card-compact .share-copy-inline {
+  position: absolute; top: 4px; right: 4px; width: 72px; min-height: 44px;
+  padding: 0 4px; background: transparent; border: 0; border-radius: 6px;
+  font: 600 12px/1.2 var(--body-font, sans-serif); color: var(--clubhouse-deep);
+  text-decoration: underline; cursor: pointer;
+}
+.share-card-compact .share-copy-inline:focus-visible { outline: 2px solid var(--clubhouse); outline-offset: -2px; }
+.share-card-compact .share-copy-status { min-height: 0; margin: 0; }
+.share-card-compact .share-copy-status:not(:empty) { margin-top: 4px; }

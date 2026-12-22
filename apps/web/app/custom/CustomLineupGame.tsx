@@ -7,17 +7,19 @@ import {
 } from '../customLineupV2BrowserTransport';
 import { createDailyGameplayRequestController } from '../dailyGameplayRequestController';
 import { CustomLineupScorecard } from './CustomLineupScorecard';
-import { CustomLineupCompletionDisplay } from './CustomLineupCompletionDisplay';
-import { CustomLineupTerminalPanel } from './CustomLineupTerminalPanel';
-import { ConfirmGiveUp } from '../components/ConfirmGiveUp';
+import { CustomLineupCompletedResults } from './CustomLineupCompletedResults';
+import { AtBatCard } from '../components/AtBatCard';
+import { CustomLineupLeaderboard } from './CustomLineupLeaderboard';
+import { RefinedGameFooter } from '../components/DailyGameplayFooter';
+import { ActiveLeaderboardDisclosure } from '../components/DailyNineLeaderboard';
+import { createDailyScorecardPoints } from '../dailyScorecard';
+import { DailyGameplayHeader } from '../components/DailyGameplayHeader';
+import { getDailyAtBatPoints } from '@initial-baseball/engine';
+import { createDailyNineAtBatComparisonState } from '../dailyNineAtBatComparisonState';
+import { useCustomActiveComparison } from './useCustomActiveComparison';
+import { revealLocal, restoreDepth, terminalFact, type Active } from './customAttempt';
 
 type Candidate = { playerId: string; displayName: string };
-function isCandidate(value: unknown): value is Candidate {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
-  const candidate = value as Record<string, unknown>;
-  return typeof candidate.playerId === 'string' && /^ibp_[0-9a-f]{20}$/.test(candidate.playerId)
-    && typeof candidate.displayName === 'string' && candidate.displayName.trim().length > 0;
-}
 function errorMessage(error: unknown): string {
   if (error instanceof CustomLineupV2TransportError) {
     if (error.kind === 'not_found') return 'This lineup is not available.';
@@ -33,19 +35,19 @@ type Terminal = Extract<CustomLineupV2BrowserResolution, { kind: 'terminal' }>;
  * durable first attempt; local state is display-only and never authoritative.
  */
 export function CustomLineupGame({
-  puzzleId, displayTitle = null, completionDisplayEnabled = false,
+  puzzleId, displayTitle = null, creatorAlias = null, completionDisplayEnabled = false, comparisonEnabled = false,
 }: {
-  puzzleId: string; displayTitle?: string | null; completionDisplayEnabled?: boolean;
+  puzzleId: string; displayTitle?: string | null; creatorAlias?: string | null; completionDisplayEnabled?: boolean; comparisonEnabled?: boolean;
 }): JSX.Element {
   // A different puzzle is a different browser request/state lifetime.
   return <CustomLineupGameSession key={puzzleId} puzzleId={puzzleId}
-    displayTitle={displayTitle} completionDisplayEnabled={completionDisplayEnabled} />;
+    displayTitle={displayTitle} creatorAlias={creatorAlias} completionDisplayEnabled={completionDisplayEnabled} comparisonEnabled={comparisonEnabled} />;
 }
 
-function CustomLineupGameSession({ puzzleId, displayTitle, completionDisplayEnabled }: {
-  puzzleId: string; displayTitle: string | null; completionDisplayEnabled: boolean;
+function CustomLineupGameSession({ puzzleId, displayTitle, creatorAlias, completionDisplayEnabled, comparisonEnabled }: {
+  puzzleId: string; displayTitle: string | null; creatorAlias: string | null; completionDisplayEnabled: boolean; comparisonEnabled: boolean;
 }): JSX.Element {
-  const client = useMemo(() => createCustomLineupV2BrowserTransport(), []);
+  const client = useMemo(() => createCustomLineupV2BrowserTransport(undefined, undefined, true), []);
   // Reuse Daily's synchronous single-flight/generation fence, not React's async busy flag.
   const requests = useMemo(() => createDailyGameplayRequestController(), []);
   const [game, setGame] = useState<CustomLineupV2BrowserState | null>(null);
@@ -54,8 +56,15 @@ function CustomLineupGameSession({ puzzleId, displayTitle, completionDisplayEnab
   const [error, setError] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState<Candidate | null>(null);
-  const [suggestions, setSuggestions] = useState<Candidate[]>([]);
-  const [searchBusy, setSearchBusy] = useState(false);
+  const [answers, setAnswers] = useState<Record<number, string>>({});
+  const [wrong, setWrong] = useState<Candidate[]>([]);
+  const [gaveUp, setGaveUp] = useState(false);
+  const [anchor, setAnchor] = useState<Active | null>(null);
+  const open = useCallback((snapshot: CustomLineupV2BrowserState) => {
+    const active = snapshot.attemptMode === 'reserved' ? snapshot : null;
+    setAnchor(active);
+    setGame(active ? restoreDepth(active) : snapshot);
+  }, []);
   const [terminal, setTerminal] = useState<Terminal | null>(null);
   const [admission, setAdmission] = useState<'idle'|'saving'|'saved'|'error'>('idle');
 
@@ -71,15 +80,18 @@ function CustomLineupGameSession({ puzzleId, displayTitle, completionDisplayEnab
     setAdmission('idle');
     setSelected(null);
     setQuery('');
-    setSuggestions([]);
+    setWrong([]);
     void requests.request({
       execute: () => client.bootstrap(puzzleId),
       onStart: () => {},
-      onSuccess: snapshot => { setGame(snapshot); },
+      onSuccess: snapshot => {
+        setAnswers(snapshot.attemptMode === 'creator_preview' ? {} : snapshot.resolvedAnswers ?? {});
+        open(snapshot);
+      },
       onError: err => { setError(errorMessage(err)); },
       onSettled: () => { setLoading(false); },
     });
-  }, [client, puzzleId, requests]);
+  }, [client, puzzleId, requests, open]);
 
   useEffect(() => {
     restore();
@@ -99,35 +111,18 @@ function CustomLineupGameSession({ puzzleId, displayTitle, completionDisplayEnab
     if (game?.attemptMode === 'completed') submitCompletion();
   }, [game?.attemptMode, submitCompletion]);
 
-  const canSearch = !loading && game?.attemptMode === 'reserved' && terminal === null && !busy;
   useEffect(() => {
-    const search = query.trim();
-    if (!canSearch || selected !== null || !/[a-z]{2}/i.test(search) || search.length > 100) {
-      setSuggestions([]);
-      setSearchBusy(false);
-      return;
-    }
-    const controller = new AbortController();
-    setSearchBusy(true);
-    const timer = setTimeout(() => {
-      void fetch('/api/players/search?q=' + encodeURIComponent(search), {
-        credentials: 'same-origin', signal: controller.signal,
-      }).then(async response => {
-        if (!response.ok) throw Error('Search unavailable');
-        const payload: unknown = await response.json();
-        if (payload === null || typeof payload !== 'object'
-          || !('results' in payload) || !Array.isArray(payload.results)) throw Error('Invalid results');
-        if (!controller.signal.aborted) {
-          setSuggestions(payload.results.filter(isCandidate).slice(0, 8));
-        }
-      }).catch(() => {
-        if (!controller.signal.aborted) setSuggestions([]);
-      }).finally(() => {
-        if (!controller.signal.aborted) setSearchBusy(false);
-      });
-    }, 180);
-    return () => { clearTimeout(timer); controller.abort(); };
-  }, [canSearch, query, selected]);
+    if (!anchor || terminal) return;
+    const sync = () => {
+      const restored = restoreDepth(anchor);
+      setGame(current => current?.attemptMode === 'reserved'
+        && current.hintBundle.pitchNumber === anchor.hintBundle.pitchNumber
+        && current.attemptProgress.strikeCount === anchor.attemptProgress.strikeCount
+        && restored.hintBundle.revealedCount > current.hintBundle.revealedCount ? restored : current);
+    };
+    window.addEventListener('storage', sync);
+    return () => window.removeEventListener('storage', sync);
+  }, [anchor, terminal]);
 
   function onFailure(err: unknown): void {
     if (err instanceof CustomLineupV2TransportError
@@ -138,47 +133,36 @@ function CustomLineupGameSession({ puzzleId, displayTitle, completionDisplayEnab
     }
   }
   function revealHint(): void {
-    if (game?.attemptMode !== 'reserved' || game.hintBundle.revealedCount >= 4 || busy) return;
-    const token = game.progressionToken;
-    void requests.request({
-      execute: () => client.revealHint(puzzleId, token),
-      onStart: () => { setBusy(true); setError(null); },
-      onSuccess: revealed => {
-        setGame(current => {
-          if (current?.attemptMode !== 'reserved' || current.progressionToken !== token) return current;
-          const slot = current.hintBundle.revealedCount + 1;
-          return {
-            ...current, progressionToken: revealed.progressionToken,
-            hintBundle: { ...current.hintBundle, revealedCount: slot as 1|2|3|4,
-              hints: [...current.hintBundle.hints, {
-                slot: slot as 1|2|3|4, ...revealed.hint,
-              }] },
-          };
-        });
-      },
-      onError: onFailure,
-      onSettled: () => { setBusy(false); },
-    });
+    if (!anchor || game?.attemptMode !== 'reserved' || game.hintBundle.revealedCount >= 4 || busy) return;
+    setGame(revealLocal(anchor, game));
+    setError(null);
   }
   function resolve(action: { submittedPlayerId: string } | { giveUp: true }): void {
     if (game?.attemptMode !== 'reserved' || busy || terminal !== null) return;
+    const synced = anchor && restoreDepth(anchor);
+    if (synced && synced.hintBundle.revealedCount > game.hintBundle.revealedCount) {
+      setGame(synced);
+      setError('Hints changed in another tab. Check the clues and try again.');
+      return;
+    }
     const token = game.progressionToken;
     const currentPitch = game.attemptProgress.completedAtBats.length + 1;
     void requests.request({
       execute: () => client.resolve(puzzleId, token, currentPitch, game.atBats.length, action),
-      onStart: () => { setBusy(true); setError(null); },
+      onStart: () => { setGaveUp('giveUp' in action); setBusy(true); setError(null); },
       onSuccess: outcome => {
         if (outcome.kind === 'incorrect') {
-          setGame(current => current?.attemptMode === 'reserved'
-            && current.progressionToken === token
-            ? { ...current, progressionToken: outcome.progressionToken,
-              attemptProgress: { ...current.attemptProgress, strikeCount: outcome.strikeCount } }
-            : current);
-          setSelected(null); setQuery(''); setSuggestions([]);
+          if (!outcome.hintBundle || outcome.hintBundle.revealedCount !== game.hintBundle.revealedCount
+            || outcome.strikeCount !== game.attemptProgress.strikeCount + 1) return restore();
+          open({ ...game, progressionToken: outcome.progressionToken, hintBundle: outcome.hintBundle,
+            attemptProgress: { ...game.attemptProgress, strikeCount: outcome.strikeCount } });
+          if (selected) setWrong(previous => [...previous, selected]);
+          setSelected(null); setQuery('');
           setError('Incorrect. Try another player or reveal a clue.');
         } else {
+          setAnswers(current => ({ ...current, [currentPitch]: outcome.reveal.displayName }));
           setTerminal(outcome);
-          setSelected(null); setQuery(''); setSuggestions([]);
+          setSelected(null); setQuery('');
         }
       },
       onError: onFailure,
@@ -190,20 +174,33 @@ function CustomLineupGameSession({ puzzleId, displayTitle, completionDisplayEnab
     : game?.attemptMode === 'completed' ? game.completedAtBats : [];
   const pitches = game?.atBats ?? [];
   const currentPitch = game?.attemptMode === 'reserved' ? facts.length + 1 : null;
+  const fact = game?.attemptMode === 'reserved' && terminal ? terminalFact(game, terminal, gaveUp) : null;
+  function advance() {
+    if (game?.attemptMode !== 'reserved' || !terminal || !fact) return;
+    if (!terminal.hintBundle) return restore();
+    open({ ...game, progressionToken: terminal.progressionToken, hintBundle: terminal.hintBundle,
+      attemptProgress: { strikeCount: 0, completedAtBats: [...facts, fact] } });
+    setWrong([]); setTerminal(null); setError(null);
+  }
   const finished = game?.attemptMode === 'completed';
+  const compareDuringPlay = comparisonEnabled && game?.attemptMode === 'reserved';
+  const peers = useCustomActiveComparison(puzzleId, compareDuringPlay ? pitches.length : null);
+  const terminalPoints = fact ? getDailyAtBatPoints({ ...fact, rulesetVersion: 'points-v4' }) : null;
+  const terminalPeer = fact && peers.comparisons[fact.pitchNumber];
+  const totalPoints = Object.values(createDailyScorecardPoints([...facts], 'points-v4'))
+    .reduce((sum, points) => sum + points, 0) + (terminalPoints ?? 0);
+  const terminalComparison = createDailyNineAtBatComparisonState(
+    terminalPeer || { status: peers.status === 'unavailable' ? 'unavailable' : 'loading' },
+    compareDuringPlay ? terminalPoints : null,
+  );
   return (
-    <main className="custom-lineup-page">
-      <div className="custom-lineup-shell">
-        <header className="custom-lineup-masthead">
-          <a className="custom-lineup-wordmark" href="/" aria-label="Initial Baseball home">IB <span>Initial Baseball</span></a>
-          <div className="custom-lineup-masthead-title">
-            <span className="custom-lineup-kicker">The ballpark · Community lineups</span>
+    <main className="page-shell">
+      <div className="daily-card">
+        <DailyGameplayHeader hideHelp howTo={<></>} identity={
+          <div className="compact-puzzle-identity">
             <h1>{displayTitle ?? 'Custom Lineup'}</h1>
-            <p>Recognize the players from their initials. Every clue costs points.</p>
-          </div>
-          <span className="custom-lineup-length">{pitches.length || '–'} batters</span>
-        </header>
-
+            {creatorAlias === null ? null : <p className="compact-puzzle-meta">Created by {creatorAlias}</p>}
+          </div>} />
         {loading ? <p className="custom-lineup-status" role="status">Opening your lineup…</p> : null}
         {!loading && game === null ? (
           <section className="custom-lineup-panel" role="alert">
@@ -215,105 +212,50 @@ function CustomLineupGameSession({ puzzleId, displayTitle, completionDisplayEnab
           </section>
         ) : null}
         {!loading && game !== null ? (
-          <div className="custom-lineup-grid">
-            <CustomLineupScorecard atBats={pitches} completedAtBats={facts}
-              currentPitch={currentPitch} />
+          <div className={finished ? "game-shell game-shell-completed-refined" : "game-shell game-shell-refined"}>
+            {game.attemptMode !== 'creator_preview' && !finished && <CustomLineupScorecard answers={answers} strikeLimit={game.strikeLimit}
+              strikeCount={game.attemptMode === 'reserved' ? game.attemptProgress.strikeCount : 0}
+              atBats={pitches} completedAtBats={fact ? [...facts, fact] : facts}
+              currentPitch={fact ? null : currentPitch} showCompletedSummary={false}
+              {...(compareDuringPlay ? { comparisons: peers.comparisons, completedComparison: peers.gameAverage } : {})} />}
             {game.attemptMode === 'creator_preview' ? (
               <section className="custom-lineup-panel">
                 <span className="custom-lineup-kicker">Creator preview</span>
                 <h2>Your lineup is locked</h2>
-                <p>This browser created the lineup. Creator plays are excluded from competitive results.</p>
+                <p>You created this lineup. Creator plays are excluded from competitive results.</p>
               </section>
             ) : finished ? (
-              <section className="custom-lineup-panel custom-lineup-finished">
-                <span className="custom-lineup-kicker">Final</span>
-                <h2>Lineup complete</h2>
-                <p>All {pitches.length} batters are in the scorecard. Your original result is preserved on this browser.</p>
-                <p aria-live="polite">{admission === 'saved' ? 'Result saved.'
-                  : admission === 'saving' ? 'Saving your result…'
-                    : admission === 'error' ? 'Could not save the result yet.' : 'Result complete.'}</p>
-                {admission === 'error' ? <button type="button"
-                  className="custom-lineup-secondary" onClick={() => { void submitCompletion(); }}>
-                  Retry saving result
-                </button> : null}
-                {completionDisplayEnabled && admission === 'saved'
-                  ? <CustomLineupCompletionDisplay puzzleId={puzzleId} /> : null}
-              </section>
-            ) : terminal !== null ? (
-              <CustomLineupTerminalPanel terminal={terminal} error={error}
-                loading={loading} onContinue={() => { void restore(); }} />
+              <CustomLineupCompletedResults puzzleId={puzzleId} atBats={pitches} completedAtBats={facts}
+                answers={answers} strikeLimit={game.strikeLimit} admission={admission}
+                retryAdmission={submitCompletion} comparisonEnabled={comparisonEnabled}
+                completionDisplayEnabled={completionDisplayEnabled} />
             ) : game.attemptMode === 'reserved' ? (
-              <section className="custom-lineup-panel" aria-label="Current at-bat">
-                <div className="custom-lineup-active-heading">
-                  <span className="custom-lineup-kicker">At bat {currentPitch} of {pitches.length}</span>
-                  <span className="custom-lineup-strikes" aria-live="polite">
-                    {game.attemptProgress.strikeCount} / {game.strikeLimit} {game.strikeLimit === 1 ? 'strike' : 'strikes'}
-                  </span>
-                </div>
-                <div className="custom-lineup-big-initials" aria-label={'Player initials '+pitches[facts.length]?.initials}>
-                  {pitches[facts.length]?.initials}
-                </div>
-                <div className="custom-lineup-clues">
-                  <div className="custom-lineup-clue-header">
-                    <h3>Clues</h3><span>{game.hintBundle.revealedCount} / 4</span>
-                  </div>
-                  {game.hintBundle.hints.length === 0
-                    ? <p className="custom-lineup-muted">Know the initials? Guess without a clue for maximum points.</p>
-                    : <dl>{game.hintBundle.hints.map(h => (
-                      <div key={h.slot}><dt>{h.hintLabel}</dt><dd>{h.hintValue}</dd></div>
-                    ))}</dl>}
-                </div>
-                <form onSubmit={event => {
-                  event.preventDefault();
-                  if (selected) void resolve({ submittedPlayerId: selected.playerId });
-                }}>
-                  <label className="custom-lineup-search-label" htmlFor="custom-lineup-search">Guess the player</label>
-                  <div className="custom-lineup-search-field">
-                    <input id="custom-lineup-search" type="search" autoComplete="off"
-                      placeholder="Search by full name" value={query} disabled={busy}
-                      onChange={event => {
-                        if ('value' in event.target && typeof event.target.value === 'string') {
-                          setQuery(event.target.value);
-                          setSelected(null);
-                        }
-                      }} />
-                    {selected !== null ? <button type="button" onClick={() => {
-                      setSelected(null); setQuery(''); setSuggestions([]);
-                    }}>Change</button> : null}
-                  </div>
-                  {suggestions.length > 0 && selected === null ? (
-                    <ul className="custom-lineup-suggestions" aria-label="Matching players">
-                      {suggestions.map(candidate => (
-                        <li key={candidate.playerId}><button type="button" disabled={busy}
-                          onClick={() => {
-                            setSelected(candidate); setQuery(candidate.displayName); setSuggestions([]);
-                          }}>{candidate.displayName}</button></li>
-                      ))}
-                    </ul>
-                  ) : null}
-                  {searchBusy ? <p className="custom-lineup-muted" role="status">Searching…</p> : null}
-                  <div className="custom-lineup-actions">
-                    <button type="submit" className="custom-lineup-primary" disabled={busy || !selected}>
-                      {busy ? 'Checking…' : 'Guess player'}
-                    </button>
-                    <button type="button" className="custom-lineup-secondary"
-                      disabled={busy || game.hintBundle.revealedCount === 4}
-                      onClick={() => { void revealHint(); }}>Reveal clue</button>
-                    <ConfirmGiveUp
-                      key={`${currentPitch}:${game.progressionToken}:${selected?.playerId ?? ''}:${query}`}
-                      className="custom-lineup-quiet"
-                      disabled={busy}
-                      onConfirm={() => { void resolve({ giveUp: true }); }}
-                    />
-                  </div>
-                </form>
-                {error ? <p className="custom-lineup-error" role="alert">{error}</p> : null}
-              </section>
+                <AtBatCard key={currentPitch} atBat={pitches[facts.length]!} rulesetVersion="points-v4"
+                  hintLayout={game.hintBundle.hints.map(h => ({ hintType: h.hintType, displayLabel: h.hintLabel }))}
+                  state={{ query, selectedPlayerId: selected?.playerId ?? null, wrongGuesses: wrong,
+                    revealCount: game.hintBundle.revealedCount,
+                    revealedHints: game.hintBundle.hints.slice(0, game.hintBundle.revealedCount),
+                    strikeCount: game.attemptProgress.strikeCount, submittedResult: terminal?.result ?? null,
+                    reveal: terminal?.reveal ?? null }}
+                  requestPending={busy} giveUpPending={busy && gaveUp} requestError={error}
+                  terminalAwardedPoints={terminalPoints}
+                  comparison={terminalComparison} practiceOnly={!compareDuringPlay}
+                  nextActionLabel={terminal?.completed ? 'View results' : 'Next At Bat'}
+                  onQueryChange={value => { setQuery(value); setSelected(null); }}
+                  onSelectPlayer={player => { setSelected(player); setQuery(player.displayName); }}
+                  onRevealHint={revealHint} onGiveUp={() => resolve({ giveUp: true })}
+                  onSubmit={() => { if (selected) resolve({ submittedPlayerId: selected.playerId }); }}
+                  onNextPitch={advance} />
             ) : null}
+            {game.attemptMode === 'reserved' && <RefinedGameFooter totalPoints={totalPoints}>
+              {compareDuringPlay && <ActiveLeaderboardDisclosure>
+                <CustomLineupLeaderboard snapshot={peers.snapshot} status={peers.status === 'unavailable' ? 'unavailable' : 'loading'} />
+              </ActiveLeaderboardDisclosure>}
+            </RefinedGameFooter>}
           </div>
         ) : null}
         <footer className="custom-lineup-footer">
-          <a href="/">Daily game</a>
+          <a href="/" aria-label="Initial Baseball home">Daily Nine</a>
           <span>One attempt per browser · Points-v4</span>
         </footer>
       </div>

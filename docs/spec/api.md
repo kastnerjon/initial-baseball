@@ -9,7 +9,13 @@ Daily routes are thin Next.js adapters over canonical baseball data, engine rule
 
 Every route must validate input, return sanitized data, keep rules in their owning packages, avoid per-action persistence, and never reflect secrets or hidden answer data in errors. Public search returns canonical player IDs. Daily resolution may compare a syntactically canonical submitted ID directly with the server-only canonical answer ID; legacy/noncanonical IDs cross the canonical redirect boundary before comparison.
 
-## Default-disabled anonymous Custom creator HTTP boundary (PR #440)
+## Account-owned private Custom creation with ordered hints
+
+`POST /api/custom-lineup/create` remains default OFF and requires a verified account. New account lineups accept 3–9 distinct canonical player IDs, a title, and optionally four distinct `hintTypes` in reveal order. The initial catalog is `main_decade`, `teams`, `position`, `stats`, and `debut_year` (First MLB season from the canonical player index). Omitting `hintTypes` uses the existing Daily Nine layout. The legacy `hintOrder` preset can still be read, but supplying both fields is invalid. The server validates the layout before reserving quota, materializes all selected values before issuance, and returns only the opaque `puzzleId` plus the scoped preview cookie.
+
+Each lineup freezes one layout and all corresponding clue values, including the canonical first MLB season when selected. The game uses the existing points-v4 progression by slot. Custom v2 readers accept the expanded category and still read historic layouts. Deploy the compatible reader and apply the reviewed isolated database validator before enabling issuance with the new category. A rollback after such a lineup has been issued must use a reader that understands it. Official Daily, legacy Custom, and server feature gates retain their existing rules.
+
+## Historical anonymous Custom creator HTTP boundary (PR #440)
 
 `POST /api/custom-lineup/create` is a staged, **default-OFF** Web-only issuer
 for `{canonicalPlayerIds, title}`: an ordered selection of 1–10 canonical baseball player IDs and a required 3–60-character sanitized human title. It returns
@@ -956,3 +962,13 @@ cross-origin Fetch Metadata, query parameters and extra fields are rejected.
 No automatic scheduling, new public gameplay calls, historical backfill, Archive
 admission or production activation is authorized by this command. Both migrations
 must be installed and independently verified before protected QA enablement.
+
+### Private Custom v2 competitive snapshot (source-staged; disabled)
+
+`POST /api/custom-lineup/challenges/{puzzleId}/attempt/comparison` is available only when both `CUSTOM_LINEUP_V2_GAMEPLAY_TRANSPORT_ENABLED` and `CUSTOM_LINEUP_V2_COMPARISON_READ_ENABLED` are exact true. No request body or query parameters; require exact same origin and the signed challenge-specific attempt cookie, reject verified owners and sticky creator-seen attempts. One service-only invoker RPC verifies that the caller's exact completed ledger is admitted, then derives all score buckets and a bounded top-50 leaderboard from the same eligible population. No arbitrary submission ID, raw ledger/answer data, browser digest, owner UUID, or account identity in output. Peer buckets exclude the caller; leaderboard ranks include all eligible completed first attempts, ties share rank. Names appear only for explicit saved named display choices; missing or anonymous choices have null names. Output: issued at-bat count, own points/rank/display name, eligible count, histogram buckets (pitch 0 = total), and bounded leaderboard rows (rank/points/displayName/isSelf). No public Discover listing. SQL/HTTP changes remain disabled and require full CI, independent review, isolated migration/role/hosted acceptance and production approval.
+
+The same route accepts the `x-ib-comparison: active-v1` header for an existing signed, noncreator browser reservation. It returns the issued at-bat count, exact-challenge peer buckets, and Top 10, including a genuine empty cohort. It excludes the requesting reservation and late-marked creators and omits personal rank, credentials, ledger IDs and player data. The client loads it after opening the lineup and reuses it for game and at-bat averages, the resolved at-bat distribution, and the in-game leaderboard. Hint and guess requests remain independent. Calls without this header retain the admitted-result requirement and personal-rank projection.
+
+### Optional per-lineup creator credit (source-staged; disabled)
+
+`CUSTOM_LINEUP_CREATOR_ATTRIBUTION_ENABLED=true` plus the gameplay and creator Auth flags enables a metadata-only alias on private friend links, and the authenticated `GET/POST /api/account/creations/{puzzleId}/attribution` editor. The server verifies account identity through Auth and SQL matches the exact current creator; POST requires exact same origin, JSON `{alias: string|null}` only, 1–32-character shared display parser, null withdraws consent. Alias defaults absent, can be changed/removed at any time and is removed on account deletion. It is per-lineup unverified presentation, not a unique profile handle or proof of ownership. No email, owner UUID, answer, clue or alias in crawler metadata or share output. Existing gameplay, historical issued rows, and public Discover remain separate. All database table and RPC access stays service-only; no browser grants. Production migration/flag changes require separate approval.

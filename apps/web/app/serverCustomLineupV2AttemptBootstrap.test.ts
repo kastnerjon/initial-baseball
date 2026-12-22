@@ -74,6 +74,7 @@ function setup(n:number, cap:1|2|3=3) {
     repository:vi.fn((_env:Record<string,string|undefined>,_count:number,_cap:1|2|3)=>repo),
     readChallenge:vi.fn(async()=>challenge(n,cap)),
     getSecret:vi.fn(()=>SECRET),
+    resolveName:vi.fn((id:string)=>'Resolved Player '+(IDS.indexOf(id)+1)),
   };
   return {map,repo,deps,service:createServerCustomLineupV2AttemptBootstrap({dependencies:deps})};
 }
@@ -254,6 +255,12 @@ describe('private Custom v2 first-attempt reservation',()=>{
     expect(JSON.stringify(restored)).not.toContain('TEAMS_3');
     expect(JSON.stringify(restored)).not.toContain('DECADE_4');
     expect(s.map.get(digest)?.revision).toBe(6);
+    expect(s.deps.resolveName).not.toHaveBeenCalled();
+    const names=await s.service.bootstrap(ID,cookie,URL,false,true);
+    expect(names).toMatchObject({kind:'ready',resolvedAnswers:{1:'Resolved Player 1',2:'Resolved Player 2'}});
+    expect(s.deps.resolveName.mock.calls).toEqual([[IDS[0]],[IDS[1]]]);
+    expect(JSON.stringify(names)).not.toContain('Resolved Player 3');
+    expect(JSON.stringify(names)).not.toContain('ibp_');
   });
   it.each([1,5,9,10])('reads completed N=%i attempts without issuing live tokens or future clues',async n=>{
     const s=setup(n);
@@ -315,4 +322,22 @@ describe('private Custom v2 first-attempt reservation',()=>{
     await expect(service.bootstrap(ID,null,URL)).rejects.toThrow('Invalid Custom v2 initial progression');
     expect(repo.getOrCreate).not.toHaveBeenCalled();
   });
+});
+
+it('signs only remaining active slots on local-hint resume and keeps creator previews redacted',async()=>{
+ const s=setup(5);
+ const first=await s.service.bootstrap(ID,null,URL,false,true);
+ if(first.kind!=='ready')throw Error('missing reservation');
+ const cookie=first.setCookie!.split(';')[0]!;
+ const digest=[...s.map.keys()][0]!;
+ const claims={...tokens.verify(OPEN),revealCount:2 as const,strikeCount:1 as const};
+ s.map.set(digest,saved(digest,tokens.sign(claims),'active',3));
+ const active=await s.service.bootstrap(ID,cookie,URL,false,true);
+ if(active.kind!=='ready')throw Error('missing resume');
+ expect(active.bootstrap.hintBundle.hints).toHaveLength(4);
+ expect(active.bootstrap.hintBundle.checkpoints.map(c=>tokens.verify(c.progressionToken)))
+   .toEqual([3,4].map(revealCount=>({...claims,revealCount})));
+ expect(JSON.stringify(active)).not.toMatch(/DECADE_2|ibp_/);
+ expect(await s.service.bootstrap(ID,cookie,URL,true,true))
+   .toMatchObject({kind:'preview',bootstrap:{hintBundle:{hints:[],checkpoints:[]}}});
 });

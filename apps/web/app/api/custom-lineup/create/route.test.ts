@@ -52,7 +52,7 @@ beforeEach(() => {
 });
 afterEach(() => { vi.unstubAllEnvs(); vi.clearAllMocks(); });
 
-function request(ids: string[] = ['ibp_00000000000000000001'], headers: Record<string, string> = {}, url = BASE_URL) {
+function request(ids: string[] = ['ibp_00000000000000000001','ibp_00000000000000000002','ibp_00000000000000000003'], headers: Record<string, string> = {}, url = BASE_URL) {
   return new NextRequest(url, {
     method: 'POST',
     headers: { origin: new URL(url).origin, 'content-type': 'application/json', ...headers },
@@ -61,9 +61,33 @@ function request(ids: string[] = ['ibp_00000000000000000001'], headers: Record<s
 }
 
 describe('default-disabled, account-gated Custom v2 creation', () => {
+  it('accepts four distinct ordered hint types, rejecting invalid recipes before quota', async () => {
+    const canonicalPlayerIds = ['ibp_00000000000000000001', 'ibp_00000000000000000002', 'ibp_00000000000000000003'];
+    const hintTypes = ['debut_year', 'teams', 'position', 'stats'];
+    const title = 'Valid title';
+    for (const options of [
+      { hintTypes: null }, { hintTypes: hintTypes.slice(1) },
+      { hintTypes: [...hintTypes, 'main_decade'] }, { hintTypes: ['teams', ...hintTypes.slice(1)] },
+      { hintTypes: ['unsupported', ...hintTypes.slice(1)] }, { hintTypes, hintOrder: 'standard' },
+    ]) {
+      const response = await POST(new NextRequest(request(), {
+        body: JSON.stringify({ canonicalPlayerIds, title, ...options }),
+      }));
+      expect(response.status).toBe(400);
+    }
+    expect(reserve).not.toHaveBeenCalled();
+    expect(issue).not.toHaveBeenCalled();
+    const issued = await POST(new NextRequest(request(), {
+      body: JSON.stringify({ canonicalPlayerIds, title, hintTypes }),
+    }));
+    expect(issued.status).toBe(201);
+    expect(await issued.json()).toEqual({ puzzleId: ID });
+    expect(issue).toHaveBeenCalledWith({ canonicalPlayerIds, hintTypes }, title, ACCOUNT);
+  });
+
   it('keeps optional strike-limit HTTP input closed by default before quota reservation', async () => {
     vi.stubEnv('CUSTOM_LINEUP_VARIABLE_STRIKES_ENABLED', '');
-    const ids = ['ibp_00000000000000000001'];
+    const ids = ['ibp_00000000000000000001','ibp_00000000000000000002','ibp_00000000000000000003'];
     for (const strikeLimit of [1, 2, 3]) {
       const original = request(ids);
       const response = await POST(new NextRequest(original, {
@@ -77,7 +101,7 @@ describe('default-disabled, account-gated Custom v2 creation', () => {
 
   it.each([1, 2, 3] as const)('passes vetted issued cap %i to verified owner service only', async strikeLimit => {
     vi.stubEnv('CUSTOM_LINEUP_VARIABLE_STRIKES_ENABLED', 'true');
-    const ids = ['ibp_00000000000000000001'];
+    const ids = ['ibp_00000000000000000001','ibp_00000000000000000002','ibp_00000000000000000003'];
     const original = request(ids);
     const response = await POST(new NextRequest(original, {
       body: JSON.stringify({ canonicalPlayerIds: ids, title: 'Valid title', strikeLimit }),
@@ -91,7 +115,7 @@ describe('default-disabled, account-gated Custom v2 creation', () => {
 
   it('rejects malformed or extra cap inputs before budget even with readiness enabled', async () => {
     vi.stubEnv('CUSTOM_LINEUP_VARIABLE_STRIKES_ENABLED', 'true');
-    const ids = ['ibp_00000000000000000001'];
+    const ids = ['ibp_00000000000000000001','ibp_00000000000000000002','ibp_00000000000000000003'];
     for (const strikeLimit of [null, 0, 4, -1, 1.5, '2', false, [], {}]) {
       const original = request(ids);
       const result = await POST(new NextRequest(original, {
@@ -143,7 +167,7 @@ describe('default-disabled, account-gated Custom v2 creation', () => {
 
   it('rejects caller-supplied creator IDs instead of authorizing from JSON', async () => {
     const response = await POST(new NextRequest(request(), {
-      body: JSON.stringify({ canonicalPlayerIds: ['ibp_00000000000000000001'],
+      body: JSON.stringify({ canonicalPlayerIds: ['ibp_00000000000000000001','ibp_00000000000000000002','ibp_00000000000000000003'],
         title: 'My challenge', creatorAccountId: ACCOUNT }),
     }));
     expect(response.status).toBe(400);
@@ -151,8 +175,8 @@ describe('default-disabled, account-gated Custom v2 creation', () => {
     expect(issue).not.toHaveBeenCalled();
   });
 
-  it('issues 1–10 verified-account selections only after quota admission, never returning answers', async () => {
-    for (let length = 1; length <= 10; length++) {
+  it('issues 3–9 verified-account selections only after quota admission, never returning answers', async () => {
+    for (let length = 3; length <= 9; length++) {
       const ids = Array.from({ length }, (_, i) => 'ibp_' + String(i + 1).padStart(20, '0'));
       const response = await POST(request(ids));
       expect(response.status).toBe(201);
@@ -163,8 +187,8 @@ describe('default-disabled, account-gated Custom v2 creation', () => {
       expect(response.headers.get('set-cookie')).toContain('ib-custom-lineup-creator-v2-');
       expect(issue).toHaveBeenLastCalledWith({ canonicalPlayerIds: ids }, '1998 Yankees Legends', ACCOUNT);
     }
-    expect(reserve).toHaveBeenCalledTimes(10);
-    expect(issue).toHaveBeenCalledTimes(10);
+    expect(reserve).toHaveBeenCalledTimes(7);
+    expect(issue).toHaveBeenCalledTimes(7);
   });
 
   it('keeps the creator marker when Auth rebuilds refreshed session cookies', async () => {
@@ -203,7 +227,7 @@ describe('default-disabled, account-gated Custom v2 creation', () => {
 
   it('requires a bounded name and rejects invalid public payloads before quota', async () => {
     for (const payload of [
-      { canonicalPlayerIds: ['ibp_00000000000000000001'] },
+      { canonicalPlayerIds: ['ibp_00000000000000000001','ibp_00000000000000000002','ibp_00000000000000000003'] },
       { canonicalPlayerIds: [], title: '' },
       { canonicalPlayerIds: [], title: 'x' },
       { canonicalPlayerIds: [], title: '<script>' },
@@ -240,11 +264,11 @@ describe('default-disabled, account-gated Custom v2 creation', () => {
   it('normalizes a whitespace-heavy name and submits only the title to private issuer', async () => {
     const original = request();
     const response = await POST(new NextRequest(original, {
-      body: JSON.stringify({ canonicalPlayerIds: ['ibp_00000000000000000001'], title: '  The   Big Red  Machine ' }),
+      body: JSON.stringify({ canonicalPlayerIds: ['ibp_00000000000000000001','ibp_00000000000000000002','ibp_00000000000000000003'], title: '  The   Big Red  Machine ' }),
     }));
     expect(response.status).toBe(201);
     expect(issue).toHaveBeenCalledWith({
-      canonicalPlayerIds: ['ibp_00000000000000000001'],
+      canonicalPlayerIds: ['ibp_00000000000000000001','ibp_00000000000000000002','ibp_00000000000000000003'],
     }, 'The Big Red Machine', ACCOUNT);
   });
 
@@ -311,4 +335,11 @@ describe('default-disabled, account-gated Custom v2 creation', () => {
       expect(await result.json()).toEqual({ error: kind });
     }
   });
+});
+
+it.each([1,2,10])('rejects %i players before consuming account creation quota', async length => {
+  const response = await POST(request(Array.from({length}, (_,i) => 'ibp_' + String(i+1).padStart(20,'0'))));
+  expect(response.status).toBe(400);
+  expect(reserve).not.toHaveBeenCalled();
+  expect(issue).not.toHaveBeenCalled();
 });
