@@ -1,5 +1,6 @@
 'use client';
 import React, { useEffect, useState, type JSX } from 'react';
+import AccountProfileEditor from './AccountProfileEditor';
 
 const PROVIDER_LABELS = {
   google: 'Continue with Google',
@@ -7,18 +8,44 @@ const PROVIDER_LABELS = {
   'custom:yahoo': 'Continue with Yahoo',
 } as const;
 
-export default function AccountClient({ status, emailOtpEnabled = false, oauthProviders = ['google'] }: {
+export default function AccountClient({ status, emailOtpEnabled = false, oauthProviders = ['google'], profileEnabled = false }: {
   status?: string | undefined;
   emailOtpEnabled?: boolean;
+  profileEnabled?: boolean;
   oauthProviders?: ReadonlyArray<keyof typeof PROVIDER_LABELS>;
 }): JSX.Element {
   const [accountId, setAccountId] = useState<string | null | undefined>();
   useEffect(() => {
-    fetch('/api/account/session')
-      .then(response => response.ok ? response.json() : { accountId: null })
-      .then(value => setAccountId((value as { accountId?: string | null }).accountId ?? null))
-      .catch(() => setAccountId(null));
-  }, []);
+    let active: AbortController | undefined;
+    function refresh() {
+      active?.abort();
+      const controller = new AbortController();
+      active = controller;
+      // Do not retain another account's form after returning to this tab.
+      setAccountId(undefined);
+      void fetch('/api/account/session', { cache: 'no-store', signal: controller.signal })
+        .then(response => response.ok ? response.json() : { accountId: null })
+        .then(value => {
+          if (!controller.signal.aborted) {
+            const id = (value as { accountId?: unknown }).accountId;
+            setAccountId(typeof id === 'string' && id ? id : null);
+          }
+        })
+        .catch(() => { if (!controller.signal.aborted) setAccountId(null); });
+    }
+    function visible() { if (document.visibilityState === 'visible') refresh(); }
+    function restored(event: PageTransitionEvent) { if (event.persisted) refresh(); }
+    refresh();
+    if (profileEnabled) {
+      document.addEventListener('visibilitychange', visible);
+      window.addEventListener('pageshow', restored);
+    }
+    return () => {
+      active?.abort();
+      document.removeEventListener('visibilitychange', visible);
+      window.removeEventListener('pageshow', restored);
+    };
+  }, [profileEnabled]);
   return <main className="creator-account-page">
     <header className="creator-account-masthead"><h1>My Account</h1></header>
     <div className="creator-account-content">
@@ -27,6 +54,7 @@ export default function AccountClient({ status, emailOtpEnabled = false, oauthPr
       {status === 'unavailable' && <p>Sign-in is temporarily unavailable. Please try again later.</p>}
       {accountId === undefined ? <p>Checking account…</p> : accountId ? <>
         <p>Signed in. View your saved lineups and results.</p>
+        {profileEnabled && <AccountProfileEditor key={accountId} accountId={accountId} />}
         <div className="creator-account-actions">
           <a className="creator-account-primary" href="/account/creations">My Creations</a>
           <a className="creator-account-secondary" href="/results">My Results (this device)</a>

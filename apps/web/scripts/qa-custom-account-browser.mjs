@@ -73,6 +73,7 @@ async function start() {
       VERCEL:'1', VERCEL_ENV:'preview',
       CREATOR_AUTH_ENABLED:'true', CREATOR_AUTH_SITE_URL:base.origin,
       CREATOR_AUTH_EMAIL_OTP_ENABLED:'true',
+      ACCOUNT_PROFILE_ENABLED:'true',
       CUSTOM_LINEUP_V2_GAMEPLAY_TRANSPORT_ENABLED:'true',
       CUSTOM_LINEUP_PUBLIC_CREATION_ENABLED:'true',
       CUSTOM_LINEUP_VARIABLE_STRIKES_ENABLED:'false',
@@ -120,6 +121,75 @@ async function login(context,base,email){
   assert.equal(session.accountId,data.user.id,'Different account was verified');
   return session.accountId;
 }
+async function assertProfile(browser, context, page, base, accountId) {
+  const url=new URL('/api/account/profile',base).href;
+  const headers={origin:base.origin,'x-expected-account-id':accountId};
+  const read=async c=>jsonResponse(await c.request.get(url,{headers}),200);
+  const original=await read(context);
+  const second=await browser.newContext({serviceWorkers:'block'});
+  const alias='QA Profile '+randomBytes(4).toString('hex');
+  const edited={alias,showAnonymous:true};
+  try {
+    const nickname=page.getByLabel('Nickname',{exact:true});
+    const anonymous=page.getByLabel('Show as Anonymous',{exact:true});
+    await nickname.waitFor();
+    await nickname.fill(' '+alias+' ');
+    await anonymous.check();
+    await page.getByRole('button',{name:'Save profile'}).click();
+    await page.getByText('Profile saved.',{exact:true}).waitFor();
+    assert.deepEqual(await read(context),edited);
+    await page.reload();
+    await nickname.waitFor();
+    assert.equal(await nickname.inputValue(),alias);
+    assert.equal(await anonymous.isChecked(),true);
+    assert.equal(await login(second,base,fixtureEmails.owner),accountId);
+    assert.deepEqual(await read(second),edited,'Profile must follow the verified account');
+
+    const pair=[{alias:'QA Race A',showAnonymous:false},{alias:'QA Race B',showAnonymous:true}];
+    const saves=await Promise.all([context,second].map((c,i)=>
+      c.request.post(url,{headers,data:pair[i]})));
+    for(const response of saves)assert.equal(response.status(),200);
+    const actual=await read(context);
+    assert.ok(pair.some(value=>value.alias===actual.alias&&value.showAnonymous===actual.showAnonymous),
+      'Concurrent saves must preserve one complete preference pair');
+
+    await page.reload();
+    await nickname.waitFor();
+    const recovered={alias:'QA Recovered',showAnonymous:false};
+    await nickname.fill(recovered.alias);
+    await anonymous.uncheck();
+    let lost=false;
+    await page.route(url,async route=>{
+      if(route.request().method()==='POST'&&!lost){
+        const response=await route.fetch();
+        assert.equal(response.status(),200);
+        lost=true;await route.abort();return;
+      }
+      await route.continue();
+    });
+    await page.getByRole('button',{name:'Save profile'}).click();
+    await page.getByText('Could not confirm the save. Reload your profile to check.',{exact:true}).waitFor();
+    assert.ok(lost);
+    await page.getByRole('button',{name:'Reload profile'}).click();
+    await nickname.waitFor();
+    assert.equal(await nickname.inputValue(),recovered.alias);
+    assert.equal(await anonymous.isChecked(),false);
+    assert.deepEqual(await read(second),recovered);
+    await page.unroute(url);
+
+    await nickname.fill('');
+    await page.getByRole('button',{name:'Save profile'}).click();
+    await page.getByText('Profile saved.',{exact:true}).waitFor();
+    assert.deepEqual(await read(second),{alias:null,showAnonymous:false});
+    console.log('PASS isolated account profile browser: normalize/edit/clear alias, independent Anonymous, second device, atomic saves, lost response readback');
+  } finally {
+    await page.unroute(url);
+    const restored=await context.request.post(url,{headers,data:original});
+    assert.equal(restored.status(),200,'Restore dedicated QA profile preferences');
+    await second.close();
+  }
+}
+
 async function loginThroughBrowser(context,page,email) {
   const {data,error}=await admin.auth.admin.generateLink({type:'magiclink',email});
   assert.ifError(error);
@@ -219,6 +289,9 @@ try {
   await ownerPage.getByRole('link',{name:'Sign in to save this lineup'}).click();
   await ownerPage.getByRole('button',{name:'Verify code'}).waitFor();
   const ownerId=await loginThroughBrowser(owner,ownerPage,fixtureEmails.owner);
+  const profileUrl=new URL('/api/account/profile',base).href;
+  assert.equal((await guest.request.get(profileUrl,{headers:{'x-expected-account-id':ownerId}})).status(),401);
+  await assertProfile(browser,owner,ownerPage,base,ownerId);
   await ownerPage.getByRole('link',{name:'Return to Custom Lineup draft'}).click();
   await assertRestoredDraft(ownerPage);
 
@@ -366,6 +439,12 @@ try {
   const friend=await browser.newContext({serviceWorkers:'block'});
   const friendId=await login(friend,base,fixtureEmails.friend);
   assert.notEqual(friendId,ownerId,'QA friend and owner identities must differ');
+  const friendProfileHeaders={origin:base.origin,'x-expected-account-id':friendId};
+  const friendProfile=await jsonResponse(await friend.request.get(profileUrl,{headers:friendProfileHeaders}),200);
+  assert.equal((await friend.request.get(profileUrl,{headers:{'x-expected-account-id':ownerId}})).status(),409);
+  assert.equal((await friend.request.post(profileUrl,{headers:{origin:base.origin,'x-expected-account-id':ownerId},
+    data:{alias:'Wrong account',showAnonymous:true}})).status(),409);
+  assert.deepEqual(await jsonResponse(await friend.request.get(profileUrl,{headers:friendProfileHeaders}),200),friendProfile);
   const friendCreations=await jsonResponse(
     await friend.request.get(new URL('/api/account/creations',base).href),200);
   assert.ok(!friendCreations.creations.some(x=>x.puzzleId===id),

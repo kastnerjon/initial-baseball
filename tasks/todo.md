@@ -1,5 +1,11 @@
 # Initial Baseball — Current Work
 
+## December 22 ET — Account profile and verified result ownership
+
+- [x] #829 production migration, merged source, exact CI, protected QA and production activation configuration verified; fixed Dec23 Pacific cutover. Observe first actual eligible result after rollover; retain guarded rollback.
+- [ ] #477 private account nickname and independent Anonymous preference: default-off candidate, exact final review/CI/Preview, isolated migration/authenticated hosted acceptance, explicit production approval.
+- [ ] Secure immutable account-result association, then alias projection and account-linked first eligible leaderboard admission, unified cross-device Results/Stats, creator analytics. No legacy auto-import, practice or competition-gate changes.
+
 ## December 21 ET — Live Custom and unified account experience
 
 - [x] Integrate owner-approved shared navigation on Custom and account routes, direct My Account to the account hub, keep local results accessible to guests and signed-in users, remove private publication status from play title while retaining creator credit. Exact-head review, CI, Preview and live checks.

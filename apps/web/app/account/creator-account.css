@@ -41,3 +41,9 @@
   .creator-account-content { padding-inline: 12px; }
   .creator-account-creation-actions { grid-template-columns: minmax(0, 1fr); }
 }
+
+.creator-account-profile { display: grid; gap: 12px; border-top: 1px solid var(--line-soft); padding-top: 20px; min-width: 0; }
+.creator-account-profile p { margin: 0; color: var(--ink-soft); font-size: 14px; }
+.creator-account-content label.creator-account-anonymous { display: flex; align-items: center; gap: 10px; min-height: 44px; }
+.creator-account-content .creator-account-anonymous input { width: 20px; height: 20px; min-height: 0; padding: 0; accent-color: var(--clubhouse-deep); }
+.creator-account-profile button:disabled { opacity: 0.6; cursor: default; }
