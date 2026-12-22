@@ -28,13 +28,14 @@ begin
     or has_function_privilege('authenticated','public.guard_custom_result_account_provenance()','EXECUTE')
   then raise exception 'Custom ownership privilege boundary'; end if;
   insert into auth.users(id) values(a),(b);
-  for mode in 1..6 loop
+  for mode in 1..7 loop
     aid := gen_random_uuid();
     cid := 'custom-lineup-v2-' || gen_random_uuid()::text;
     digest := md5(cid) || md5(cid || '-browser');
     insert into public.custom_nine_issued_challenges(
-      puzzle_id,schema_version,ruleset_version,canonical_player_ids,clue_snapshot,issued_at
-    ) values(cid,2,'points-v4','["fixture-player-1"]',clues,now());
+      puzzle_id,schema_version,ruleset_version,canonical_player_ids,clue_snapshot,issued_at,creator_account_id
+    ) values(cid,2,'points-v4','["fixture-player-1"]',clues,now(),
+      case when mode in (5,7) then a else b end);
     owner := case when mode in (1,4,5,6) then a else null end;
     insert into public.custom_nine_attempt_states(
       challenge_id,browser_key_digest,attempt_id,revision,current_progression_token,
@@ -42,6 +43,13 @@ begin
     ) values(cid,digest,aid,0,'fixture-start','[]','active',owner is not null,owner,
       case when owner is not null then 0 else null end);
     if mode=6 then deleted_active := aid; continue; end if;
+    if mode=1 then
+      -- Existing marker adapter's UPDATE on a shared browser. Suppress the
+      -- write under the row lock even with the old/default-off application.
+      update public.custom_nine_attempt_states set creator_seen=true where attempt_id=aid;
+      if found or exists(select 1 from public.custom_nine_attempt_states
+        where attempt_id=aid and creator_seen) then raise exception 'Foreign creator marked active attempt'; end if;
+    end if;
     if mode in (1,4,5) then
       begin
         update public.custom_nine_attempt_states set result_account_id=b where attempt_id=aid;
@@ -74,8 +82,15 @@ begin
         raise exception 'Completed anonymous/tombstoned attempt claimed';
       exception when check_violation then null; end;
     end if;
-    if mode=5 then
+    if mode=1 then
       update public.custom_nine_attempt_states set creator_seen=true where attempt_id=aid;
+      if found or exists(select 1 from public.custom_nine_attempt_states
+        where attempt_id=aid and creator_seen) then raise exception 'Foreign creator marked completed attempt'; end if;
+    end if;
+    if mode in (5,7) then
+      update public.custom_nine_attempt_states set creator_seen=true where attempt_id=aid;
+      if not found or not exists(select 1 from public.custom_nine_attempt_states
+        where attempt_id=aid and creator_seen) then raise exception 'Own or unbound creator mark suppressed'; end if;
       begin
         perform * from public.admit_custom_lineup_v2_completed_attempt(cid,digest,summary,array[4::numeric]);
         raise exception 'Creator completion accepted';

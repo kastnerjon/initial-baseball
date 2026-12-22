@@ -492,11 +492,18 @@ try {
     assert.equal((await shared.request.post(attempt(base,id,'resolve'),{
       headers:originHeader,data:{progressionToken:friendOpening.progressionToken,giveUp:true},
     })).status(),403,'Different account advanced owned game');
+    // A creator on the same browser still gets a preview, but cannot
+    // permanently disqualify another verified player's bound attempt.
+    assert.equal(await login(shared,base,fixtureEmails.owner),ownerId);
+    await bootstrap(shared,base,id,'creator_preview');
+    assert.equal((await shared.request.post(attempt(base,id,'resolve'),{
+      headers:originHeader,data:{progressionToken:friendOpening.progressionToken,giveUp:true},
+    })).status(),403,'Creator advanced foreign bound game');
     const {data:bound,error:be}=await admin.from('custom_nine_attempt_states')
-      .select('revision,result_account_bound,result_account_id,result_account_verified_revision')
+      .select('revision,creator_seen,result_account_bound,result_account_id,result_account_verified_revision')
       .eq('challenge_id',id).eq('result_account_id',friendId).single();
     assert.ifError(be);
-    assert.deepEqual(bound,{revision:0,result_account_bound:true,
+    assert.deepEqual(bound,{revision:0,creator_seen:false,result_account_bound:true,
       result_account_id:friendId,result_account_verified_revision:0});
   } finally { await shared.close(); }
   const peerSnapshot=await jsonResponse(await compare(friend,true),200);
@@ -624,7 +631,7 @@ try {
   assert.deepEqual(retriedLinks,links,'Later sign-in claimed a completed guest result');
   assert.equal((await guest.request.post(new URL('/api/account/auth/signout',base).href,{
     headers:originHeader,maxRedirects:0})).status(),303);
-  console.log('PASS isolated Custom account ownership: bound reservation, signed-out and cross-account denial, verified terminal link, guest retry remains unowned');
+  console.log('PASS isolated Custom account ownership: bound reservation, signed-out and cross-account denial, foreign creator preview isolation, verified terminal link, guest retry remains unowned');
   const {data:attempts,error:ae}=await admin.from('custom_nine_attempt_states')
     .select('creator_seen,status').eq('challenge_id',id);
   assert.ifError(ae);

@@ -30,6 +30,20 @@ begin
     end if;
     return new;
   end if;
+  -- Creator exclusion is monotone for the creator's own or unbound browser
+  -- attempt, not a right to disqualify a different verified player's game.
+  -- Evaluate under the SAME row lock as binding/completion, including older
+  -- default-off marker writers. A suppressed UPDATE returns no rows, which
+  -- the existing marker adapter treats as harmless; creator preview remains.
+  if not old.creator_seen and new.creator_seen
+    and old.result_account_id is not null
+    and not exists (
+      select 1 from public.custom_nine_issued_challenges issued
+      where issued.puzzle_id = old.challenge_id
+        and issued.creator_account_id = old.result_account_id
+    ) then
+    return null;
+  end if;
   if old.result_account_bound and
      (not new.result_account_bound or
        (new.result_account_id is not null and

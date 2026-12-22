@@ -34,7 +34,9 @@ async function query<T>(perform: () => PromiseLike<T>): Promise<T> {
 }
 
 /** Monotone creator provenance update; the database trigger forbids clearing true.
- * Missing attempts are harmless because there is no reserved row to mark.
+ * Missing attempts and database-suppressed foreign-account marks are harmless.
+ * The provenance trigger checks the issued creator against the locked bound
+ * attempt, including old/default-off callers; never pre-read then mark.
  */
 export async function markCustomLineupV2CreatorSeen(
   client: SupabaseClient, key: CustomLineupV2ReservationKey,

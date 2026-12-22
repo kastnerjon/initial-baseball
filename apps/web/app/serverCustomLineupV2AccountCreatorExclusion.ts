@@ -69,7 +69,8 @@ export async function inspectCustomLineupV2AccountCreator(
 
   // An owner could have played as a guest before logging in. The attempt row
   // becomes irrevocably noncompetitive; the RPC checks under its FOR UPDATE
-  // lock, so signout cannot erase the observation.
+  // lock, so signout cannot erase the observation. The additive provenance
+  // trigger suppresses marks against another verified player's bound attempt.
   const browser = createCustomLineupV2AttemptBrowserCredential(getDailyProgressionSecret())
     .inspect(cookieHeader, puzzleId);
   if (browser.kind === 'valid') {
