@@ -6,6 +6,7 @@ import { isFeaturedLineupTickerEnabled } from './featuredLineup';
 import { isOfficialDailyEditionChooserVisible } from './serverOfficialDailyEditionChoice';
 import { isOfficialDailyArchiveVisible } from './serverOfficialDailyArchiveSection';
 import { isCustomLineupV2GameplayTransportEnabled } from './serverCustomLineupV2GameplayHttp';
+import { creatorAuthEnvironment } from './serverCreatorAccountAuth';
 import { isCustomBuilderVisualPreview } from './customBuilderVisualPreview';
 import './styles.css';
 import './daily-shell.css';
@@ -38,6 +39,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }):
       archiveAvailable={isOfficialDailyArchiveVisible()}
       createAvailable={(process.env.CUSTOM_LINEUP_PUBLIC_CREATION_ENABLED === 'true' && isCustomLineupV2GameplayTransportEnabled()) || isCustomBuilderVisualPreview()}
       featuredAvailable={featuredAvailable}
+      accountAvailable={creatorAuthEnvironment() !== null}
+      customAvailable={isCustomLineupV2GameplayTransportEnabled()}
     />
     {children}
   </>;

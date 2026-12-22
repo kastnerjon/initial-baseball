@@ -8,8 +8,8 @@ vi.mock('next/navigation', () => ({ usePathname: () => state.path }));
 (globalThis as Record<string, unknown>).React = React;
 
 describe('Shared player navigation', () => {
-  const render = (chooserAvailable = false, archiveAvailable = false, createAvailable = false) =>
-    renderToStaticMarkup(<PlayerNavigation {...{ chooserAvailable, archiveAvailable, createAvailable }} />);
+  const render = (chooserAvailable = false, archiveAvailable = false, createAvailable = false, accountAvailable = false, customAvailable = false) =>
+    renderToStaticMarkup(<PlayerNavigation {...{ chooserAvailable, archiveAvailable, createAvailable, accountAvailable, customAvailable }} />);
 
   it('preserves gated destinations and does not link to unavailable creation', () => {
     state.path = '/';
@@ -31,10 +31,32 @@ describe('Shared player navigation', () => {
     expect(render(true, true)).toContain('href="/archive" aria-current="location">Discover');
   });
 
-  it('does not introduce navigation into admin, auth or private challenge surfaces', () => {
+  it('keeps admin, callback and invalid Custom paths outside player navigation', () => {
     for (const path of ['/admin/daily/editions','/admin/auth','/auth/callback','/custom/example']) {
       state.path = path;
-      expect(render(true, true, true)).toBe('');
+      expect(render(true, true, true, true, true)).toBe('');
     }
+  });
+  it('uses the account hub only when auth is configured; retains local results fallback', () => {
+    state.path = '/';
+    expect(render()).toContain('href="/results">My Account');
+    expect(render(true, true, true, true)).toContain('href="/account">My Account');
+    for (const path of ['/account', '/account/creations']) {
+      state.path = path;
+      expect(render(true, true, false, true)).toContain('href="/account" aria-current="location">My Account');
+      expect(render(true, true, false, false)).toBe('');
+    }
+    state.path = '/results';
+    expect(render(true, true, false, true)).toContain('href="/account" aria-current="location">My Account');
+  });
+
+  it('shows shared navigation on exact Custom gameplay URLs independent of issuance', () => {
+    state.path = '/custom/custom-lineup-v2-907f33db-c38f-43c3-8e6b-a3aaf19bbd08';
+    expect(render(true, true, true, true, false)).toBe('');
+    const markup = render(true, true, false, true, true);
+    expect(markup).toContain('href="/account">My Account');
+    expect(markup).toContain('href="/archive">Discover');
+    expect(markup).not.toContain('href="/create"');
+    expect(render(true, true, true, true, true)).toContain('href="/create">Create');
   });
 });

@@ -1,6 +1,13 @@
 # Initial Baseball — Current Work
 
-## December 21 — Account and private Custom release
+## December 21 ET — Live Custom and unified account experience
+
+- [ ] Integrate owner-approved shared navigation on Custom and account routes, direct My Account to the account hub, keep local results accessible to guests and signed-in users, remove private publication status from play title while retaining creator credit. Exact-head review, CI, Preview and live checks.
+- [ ] #477: automatic eligible anonymous rankings, editable alias, verified result ownership, cross-device history and derived statistics. Preserve first eligible results, exact puzzle/ruleset, privacy and #656/#657 competition gates. No new practice mode or old local-history import.
+- [ ] Future email codes need approved sender/domain; currently off.
+- [x] Production private Custom launch: all three social providers verified, production issuance and a real friend completed result verified; see #441. Issuance-only rollback retained.
+
+## December 21 — Account and private Custom release (historical; superseded above)
 
 - [ ] Verify #826 account/My Creations visual alignment and the owner-approved Google/Microsoft/Yahoo sign-in. Verify default-off optional provider admission and email routes, isolated QA fixture opt-in, full exact-head CI, independent code/security review and matching Preview.
 - [ ] Future email-code rollout requires an approved sender, six-digit templates for first-time and returning players, and real inbox delivery/verification in isolated QA. Social-provider release does not depend on sender setup.

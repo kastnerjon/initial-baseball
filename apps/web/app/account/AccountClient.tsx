@@ -20,16 +20,17 @@ export default function AccountClient({ status, emailOtpEnabled = false, oauthPr
       .catch(() => setAccountId(null));
   }, []);
   return <main className="creator-account-page">
-    <header className="creator-account-masthead"><h1>Initial Baseball account</h1></header>
+    <header className="creator-account-masthead"><h1>My Account</h1></header>
     <div className="creator-account-content">
       {emailOtpEnabled && status === 'sent' && <p>If the address is eligible, a sign-in code has been sent. Enter it below.</p>}
       {status === 'invalid' && <p>That sign-in attempt could not be verified. Please try again.</p>}
       {status === 'unavailable' && <p>Sign-in is temporarily unavailable. Please try again later.</p>}
       {accountId === undefined ? <p>Checking account…</p> : accountId ? <>
-        <p>Signed in. Return to your Custom Lineup draft to save and share it when creation is enabled.</p>
+        <p>Signed in. View your saved lineups and results.</p>
         <div className="creator-account-actions">
-          <a className="creator-account-primary" href="/create">Return to Custom Lineup draft</a>
-          <a className="creator-account-secondary" href="/account/creations">My Creations</a>
+          <a className="creator-account-primary" href="/account/creations">My Creations</a>
+          <a className="creator-account-secondary" href="/results">My Results (this device)</a>
+          <a className="creator-account-secondary" href="/create">Return to Custom Lineup draft</a>
           <form method="post" action="/api/account/auth/signout"><button className="creator-account-secondary" type="submit">Sign out</button></form>
         </div>
       </> : <>
@@ -37,6 +38,7 @@ export default function AccountClient({ status, emailOtpEnabled = false, oauthPr
         <form method="post" action="/api/account/auth/start">
           {oauthProviders.map(provider => <button key={provider} className="creator-account-primary" name="provider" value={provider} type="submit">{PROVIDER_LABELS[provider]}</button>)}
         </form>
+        <a className="creator-account-secondary" href="/results">My Results (this device)</a>
         {emailOtpEnabled && <section className="creator-account-email" aria-label="Sign in with email">
           <h2>Or sign in with email</h2>
           <form method="post" action="/api/account/auth/start">

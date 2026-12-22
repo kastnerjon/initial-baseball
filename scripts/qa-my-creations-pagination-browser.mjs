@@ -158,9 +158,11 @@ try {
         if (signedIn) {
           await page.getByRole('link', { name: 'My Creations', exact: true }).waitFor();
           assert.equal(await page.getByRole('link', { name: 'My Creations' }).getAttribute('href'), '/account/creations');
+          assert.equal(await page.getByRole('link', { name: 'My Results (this device)' }).getAttribute('href'), '/results');
           assert.equal(await page.locator('form').getAttribute('action'), '/api/account/auth/signout');
         } else {
           await page.getByRole('button', { name: 'Continue with Google' }).waitFor();
+          assert.equal(await page.getByRole('link', { name: 'My Results (this device)' }).getAttribute('href'), '/results');
           assert.equal(await page.getByRole('button', { name: 'Continue with Google' }).getAttribute('value'), 'google');
           for (const [name, value] of [['Continue with Microsoft', 'azure'], ['Continue with Yahoo', 'custom:yahoo']]) {
             const button = page.getByRole('button', { name, exact: true });
