@@ -78,7 +78,7 @@ function validateSingleHint(value: unknown): value is DailyHintResponse {
  * Daily. Only the active pitch's hints may be present; strict shapes reject
  * answer IDs, nested future-batter hints and additional token fields.
  */
-function validateCurrentBatterBundle(value: unknown): value is DailyHintBundle {
+function validateCurrentBatterBundle(value: unknown, maximumTokenLength = 4096): value is DailyHintBundle {
   if (!isRecord(value)
       || !hasKeys(value, ['pitchNumber', 'revealedCount', 'hints', 'checkpoints'])
       || !Number.isSafeInteger(value.pitchNumber)
@@ -103,7 +103,7 @@ function validateCurrentBatterBundle(value: unknown): value is DailyHintBundle {
       && checkpoint.revealedCount === (value.revealedCount as number) + index + 1
       && typeof checkpoint.progressionToken === 'string'
       && checkpoint.progressionToken.length > 0
-      && checkpoint.progressionToken.length <= 4096);
+      && checkpoint.progressionToken.length <= maximumTokenLength);
 }
 
 const HITTER_DISPLAY_FIELDS = ['AB', 'H', 'HR', 'BA', 'R', 'RBI', 'SB', 'OBP', 'SLG', 'OPS'] as const;
@@ -188,13 +188,13 @@ function validatePublicReveal(value: unknown): boolean {
     && publicTeamIds(season.teamIds) && validateStatLines(season.lines));
 }
 
-export function validateOfficialDailyPublicPuzzle(puzzle: unknown, puzzleId: string, date: string): DailyBootstrap['puzzle'] {
+export function validateOfficialDailyPublicPuzzle(puzzle: unknown, puzzleId: string, date: string, originalPrimary = false): DailyBootstrap['puzzle'] {
   if (!isRecord(puzzle)
       || !hasKeys(puzzle, ['id', 'puzzleNumber', 'puzzleDate', 'status', 'hintConfig', 'statsHintConfig', 'pitches'])
       || puzzle.id !== puzzleId || puzzle.puzzleDate !== date
       || !Number.isSafeInteger(puzzle.puzzleNumber)
       || (puzzle.puzzleNumber as number) < 1
-      || (puzzle.status !== 'published' && puzzle.status !== 'archived')
+      || (originalPrimary ? puzzle.status !== 'scheduled' && puzzle.status !== 'published' : puzzle.status !== 'published' && puzzle.status !== 'archived')
       || !validatePublicHintConfig(puzzle.hintConfig)
       || !validatePublicStatsHintConfig(puzzle.statsHintConfig)
       || !Array.isArray(puzzle.pitches) || puzzle.pitches.length !== 9
@@ -206,18 +206,18 @@ export function validateOfficialDailyPublicPuzzle(puzzle: unknown, puzzleId: str
 
 /** Strict public-only contract used before both HTTP returns and SSR client-prop serialization. */
 export function validateOfficialDailyEditionBootstrap(
-  value: unknown, puzzleId: string, date: string, allowResumedAtBat = false,
+  value: unknown, puzzleId: string, date: string, allowResumedAtBat = false, originalPrimary = false,
 ): DailyBootstrap {
   if (!isRecord(value)
       || !hasKeys(value, ['rulesetVersion', 'puzzle', 'progressionToken', 'hintBundle'])
       || value.rulesetVersion !== POINTS_V4_DAILY_RULESET_VERSION
       || typeof value.progressionToken !== 'string'
-      || value.progressionToken.length === 0 || value.progressionToken.length > 4096
-      || !validateCurrentBatterBundle(value.hintBundle)
+      || value.progressionToken.length === 0 || value.progressionToken.length > (originalPrimary ? 16384 : 4096)
+      || !validateCurrentBatterBundle(value.hintBundle, originalPrimary ? 16384 : 4096)
       || (!allowResumedAtBat && (value.hintBundle.pitchNumber !== 1 || value.hintBundle.revealedCount !== 0))) {
     incompatible();
   }
-  validateOfficialDailyPublicPuzzle(value.puzzle, puzzleId, date);
+  validateOfficialDailyPublicPuzzle(value.puzzle, puzzleId, date, originalPrimary);
   return value as DailyBootstrap;
 }
 
@@ -257,21 +257,21 @@ async function requestEditionJson(
 }
 
 /** Shared strict parser; the competitive endpoint cannot return untrusted hints or future answers. */
-export function validateOfficialDailyEditionHintsResponse(value: unknown): DailyHintBundleResponse {
+export function validateOfficialDailyEditionHintsResponse(value: unknown, originalPrimary = false): DailyHintBundleResponse {
   if (!isRecord(value) || !hasKeys(value, ['hintBundle'])
-      || !validateCurrentBatterBundle(value.hintBundle)) incompatible();
+      || !validateCurrentBatterBundle(value.hintBundle, originalPrimary ? 16384 : 4096)) incompatible();
   return value as DailyHintBundleResponse;
 }
 
 /** Same public-only resolution schema for practice and signed competitive play. */
-export function validateOfficialDailyEditionResolutionResponse(value: unknown): DailyResolutionResponse {
+export function validateOfficialDailyEditionResolutionResponse(value: unknown, originalPrimary = false): DailyResolutionResponse {
   if (!isRecord(value) || !hasKeys(value, ['result', 'reveal', 'progressionToken', 'hintBundle'])
       || typeof value.progressionToken !== 'string'
-      || value.progressionToken.length === 0 || value.progressionToken.length > 4096
+      || value.progressionToken.length === 0 || value.progressionToken.length > (originalPrimary ? 16384 : 4096)
       || !validatePublicResult(value.result)
       || (isRecord(value.result) && (value.result.kind === 'incorrect'
         ? value.reveal !== null : !validatePublicReveal(value.reveal)))
-      || (value.hintBundle !== null && !validateCurrentBatterBundle(value.hintBundle))) {
+      || (value.hintBundle !== null && !validateCurrentBatterBundle(value.hintBundle, originalPrimary ? 16384 : 4096))) {
     incompatible();
   }
   return value as DailyResolutionResponse;

@@ -20,6 +20,7 @@ import { requireHintBundle, requireReveal } from '../dailyRuntimeResponseRequire
 import { createOfficialDailyEditionHttpTransport } from '../officialDailyEditionHttpTransport';
 import { restoreCompetitiveWrongGuessesSafely, saveCompetitiveHintSafely, saveCompetitiveWrongGuessesSafely } from '../competitiveDailyLocalHint';
 import type { restoreCompetitiveScorecard } from '../restoreCompetitiveScorecard';
+import { createOriginalPrimaryAttemptHttpTransport } from '../originalPrimaryAttemptHttpTransport';
 import { createOfficialDailyCompetitiveHttpTransport } from '../officialDailyCompetitiveHttpTransport';
 import { createOfficialEditionResolutionTransport } from '../officialEditionResolutionTransport';
 import type { CanonicalRevealViewModel } from '../canonicalRevealViewModel';
@@ -60,6 +61,7 @@ type DailyInningGameProps = {
   editionTitle?: string | undefined;
   competitiveCard?: Extract<ReturnType<typeof restoreCompetitiveScorecard>, { status: 'active' }>;
   onCompetitiveActionFailure?: () => void;
+  originalPrimaryAttempt?: boolean;
 };
 export function DailyInningGame({
   header,
@@ -69,18 +71,19 @@ export function DailyInningGame({
   initialProgressionToken,
   initialHintBundle,
   archivePath,
-  editionTitle, officialEditionPractice = false, competitiveCard, onCompetitiveActionFailure,
+  editionTitle, officialEditionPractice = false, competitiveCard, onCompetitiveActionFailure, originalPrimaryAttempt = false,
 }: DailyInningGameProps): JSX.Element {
   const archive = isArchiveDailyPuzzleId(puzzle.id);
   const editionPractice = officialEditionPractice && isSecondaryOfficialDailyEditionId(puzzle.id);
   const competitive = competitiveCard !== undefined;
   const competitiveAnchor = useRef(competitiveCard?.bootstrap.progressionToken ?? '');
   const isolatedEdition = editionPractice || competitive;
-  const editionTransport = useMemo(() => competitive ? createOfficialDailyCompetitiveHttpTransport(puzzle.id)
-    : editionPractice ? createOfficialDailyEditionHttpTransport(puzzle.id) : null, [competitive, editionPractice, puzzle.id]);
+  const editionTransport = useMemo(() => originalPrimaryAttempt ? createOriginalPrimaryAttemptHttpTransport(puzzle.id)
+    : competitive ? createOfficialDailyCompetitiveHttpTransport(puzzle.id)
+    : editionPractice ? createOfficialDailyEditionHttpTransport(puzzle.id) : null, [competitive, editionPractice, puzzle.id, originalPrimaryAttempt]);
   const editionResolution = useMemo(() => editionTransport === null
-    ? undefined : createOfficialEditionResolutionTransport(puzzle.id, editionTransport, competitive),
-    [editionTransport, puzzle.id, competitive]);
+    ? undefined : createOfficialEditionResolutionTransport(puzzle.id, editionTransport, competitive, originalPrimaryAttempt),
+    [editionTransport, puzzle.id, competitive, originalPrimaryAttempt]);
   const [gameState, setGameState] = useState<DailyGameState>(() => competitiveCard?.gameState ?? createInitialDailyGameState(puzzle, rulesetVersion));
   const [scorecardAnswers, setScorecardAnswers] = useState<DailyScorecardAnswers>(competitiveCard?.scorecardAnswers ?? {});
   const [currentPitchIndex, setCurrentPitchIndex] = useState(competitiveCard?.gameState.completedAtBats.length ?? 0);
@@ -130,7 +133,7 @@ export function DailyInningGame({
     onPersistenceSessionInvalidated: resolutionRequests.invalidate,
     submitCompletedResultCreationIfEligible: completedResultSubmission.submitCreationIfEligible,
   });
-  const primaryLeaderboard = !archive && !isolatedEdition && gameState.rulesetVersion === POINTS_V4_DAILY_RULESET_VERSION;
+  const primaryLeaderboard = !archive && (!isolatedEdition || originalPrimaryAttempt) && gameState.rulesetVersion === POINTS_V4_DAILY_RULESET_VERSION;
   const comparisonExcludedResultId = competitive ? null : gameplayPersistence.comparisonExcludedResultId;
   const completedComparison = useDailyNineCompletedComparison(!hasLoadedSavedState || editionPractice ? null : createDailyNineCompletedComparisonInput({
     puzzle,
@@ -209,7 +212,7 @@ export function DailyInningGame({
         atBatPoints={scorecardPoints}
         atBatComparisons={scorecardComparisons.comparisons}
         {...(completedInningScoreboard !== undefined ? { inningScoreboard: completedInningScoreboard } : {})}
-        leaderboard={competitive ? { puzzle, officialEdition: true } : primaryLeaderboard ? {
+        leaderboard={originalPrimaryAttempt ? { puzzle, viewOnly: true } : competitive ? { puzzle, officialEdition: true } : primaryLeaderboard ? {
           puzzle, completedAtBats: gameState.completedAtBats,
           attemptId: gameplayPersistence.contribution?.status === 'active' ? gameplayPersistence.contribution.attemptId : null,
         } : undefined}
@@ -319,7 +322,7 @@ export function DailyInningGame({
         <InningScoreboard {...inningScoreboard} />
       )}
       {performanceLayout ? [scorecard, atBatCard] : [atBatCard, scorecard]}
-      <DailyGameplayFooter refined={performanceLayout} totalPoints={displayedPoints.points} puzzle={puzzle} officialEdition={competitive} showLeaderboard={competitive || primaryLeaderboard} />
+      <DailyGameplayFooter refined={performanceLayout} totalPoints={displayedPoints.points} puzzle={puzzle} officialEdition={competitive && !originalPrimaryAttempt} showLeaderboard={competitive || primaryLeaderboard} />
     </div>,
     performanceLayout ? null : progress,
   );

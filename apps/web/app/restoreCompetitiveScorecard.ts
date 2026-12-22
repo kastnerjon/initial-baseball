@@ -14,7 +14,7 @@ function exact(value: Record<string, unknown>, keys: string[]): boolean {
 function invalid(): never { throw new Error('Official Daily scorecard is incompatible.'); }
 
 /** Rebuild display state from server-verified terminal facts under the issued ruleset. */
-export function restoreCompetitiveScorecard(value: unknown, puzzleId: string, date: string) {
+export function restoreCompetitiveScorecard(value: unknown, puzzleId: string, date: string, originalPrimary = false) {
   if (!record(value) || value.rulesetVersion !== POINTS_V4_DAILY_RULESET_VERSION ||
       !Number.isSafeInteger(value.revision) || !Array.isArray(value.atBats)) return invalid();
   const { status, atBats } = value;
@@ -25,7 +25,7 @@ export function restoreCompetitiveScorecard(value: unknown, puzzleId: string, da
   const fields = ['resolvedNames', 'puzzle', 'rulesetVersion', 'revision', 'atBats', 'status'];
   if (!exact(value, fields.concat(status === 'active'
     ? ['progressionToken', 'strikeCount', 'hintBundle'] : ['summary']))) return invalid();
-  const puzzle = validateOfficialDailyPublicPuzzle(value.puzzle, puzzleId, date);
+  const puzzle = validateOfficialDailyPublicPuzzle(value.puzzle, puzzleId, date, originalPrimary);
   const names = value.resolvedNames;
   if (!Array.isArray(names) || names.length !== atBats.length ||
       !names.every(name => typeof name === 'string' && name.length > 0 && name.length <= 180)) return invalid();
@@ -52,7 +52,7 @@ export function restoreCompetitiveScorecard(value: unknown, puzzleId: string, da
   if (!Number.isInteger(value.strikeCount) || (value.strikeCount as number) < 0 ||
       (value.strikeCount as number) > 2) return invalid();
   const bootstrap = validateOfficialDailyEditionBootstrap({ puzzle, rulesetVersion,
-    progressionToken: value.progressionToken, hintBundle: value.hintBundle }, puzzleId, date, true);
+    progressionToken: value.progressionToken, hintBundle: value.hintBundle }, puzzleId, date, true, originalPrimary);
   if (bootstrap.hintBundle.pitchNumber !== atBats.length + 1) return invalid();
   return { status: 'active' as const, scorecardAnswers, gameState, revision, bootstrap, strikeCount: value.strikeCount as number };
 }
