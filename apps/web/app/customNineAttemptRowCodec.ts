@@ -2,6 +2,12 @@ import { validateCustomNinePuzzleId, validateCustomLineupPuzzleId } from '@initi
 import { normalizeDailyTerminalAtBat } from '@initial-baseball/engine';
 import type { DailyCompletedAtBat, DailyPublicPuzzle } from '@initial-baseball/shared';
 
+export type CustomResultAccountProvenance = Readonly<{
+  bound: boolean;
+  id: string | null;
+  verifiedRevision: number | null;
+}>;
+
 export type CustomNineAttemptState = Readonly<{
   challengeId: string;
   browserKeyDigest: string;
@@ -15,6 +21,8 @@ export type CustomNineAttemptState = Readonly<{
   completedAt: string | null;
   /** Monotonic server-observed v2 creator exclusion; omitted for legacy/false rows. */
   creatorSeen?: true;
+  /** Private v2-only provenance; omitted in legacy/default-off reads. */
+  resultAccount?: CustomResultAccountProvenance;
 }>;
 
 export class CustomNineAttemptRepositoryError extends Error {
@@ -83,6 +91,18 @@ function decodeCustomAttemptRow(raw: unknown, atBatCount: number,
   requireCustomNineProgressionToken(raw.current_progression_token);
   const facts = normalizeCustomNineAttemptFacts(raw.terminal_at_bats, atBatCount, cap);
   if (raw.creator_seen !== undefined && typeof raw.creator_seen !== 'boolean') throw invalid();
+  const hasAccount = ['result_account_bound', 'result_account_id', 'result_account_verified_revision']
+    .some(key => Object.hasOwn(raw, key));
+  let resultAccount: CustomResultAccountProvenance | undefined;
+  if (hasAccount) {
+    const bound = raw.result_account_bound, id = raw.result_account_id;
+    const verifiedRevision = raw.result_account_verified_revision;
+    if (version !== 'v2' || typeof bound !== 'boolean'
+      || !(id === null || typeof id === 'string' && isCustomAccountUuid(id))
+      || (id === null ? verifiedRevision !== null
+        : !bound || verifiedRevision !== raw.revision)) throw invalid();
+    resultAccount = { bound, id, verifiedRevision: verifiedRevision as number | null };
+  }
   const completedAt = raw.completed_at;
   if (completedAt !== null && !timestamp(completedAt)) throw invalid();
   if (raw.revision < facts.length
@@ -96,6 +116,7 @@ function decodeCustomAttemptRow(raw: unknown, atBatCount: number,
     terminalAtBats: facts, status: raw.status,
     createdAt: raw.created_at, updatedAt: raw.updated_at, completedAt,
     ...(raw.creator_seen === true ? { creatorSeen: true as const } : {}),
+    ...(resultAccount ? { resultAccount } : {}),
   };
 }
 
@@ -112,6 +133,10 @@ export function requireCustomNineAttemptState(state: CustomNineAttemptState): Cu
     updated_at: state.updatedAt,
     completed_at: state.completedAt,
   });
+}
+
+export function isCustomAccountUuid(value: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(value);
 }
 
 function timestamp(value: unknown): value is string {

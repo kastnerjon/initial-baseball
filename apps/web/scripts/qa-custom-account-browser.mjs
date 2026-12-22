@@ -29,6 +29,7 @@ let browser;
 const fixtureEmails = {
   owner:'qa-robot-owner-initial-baseball@example.com',
   friend:'qa-robot-friend-initial-baseball@example.com',
+  other:'qa-robot-other-initial-baseball@example.com',
 };
 const testName = 'QA account browser regression ' + Date.now();
 const recipe = ['debut_year','teams','position','stats'];
@@ -74,6 +75,7 @@ async function start() {
       CREATOR_AUTH_ENABLED:'true', CREATOR_AUTH_SITE_URL:base.origin,
       CREATOR_AUTH_EMAIL_OTP_ENABLED:'true',
       ACCOUNT_PROFILE_ENABLED:'true',
+      CUSTOM_RESULT_ACCOUNT_LINKS_ENABLED:'true',
       CUSTOM_LINEUP_V2_GAMEPLAY_TRANSPORT_ENABLED:'true',
       CUSTOM_LINEUP_PUBLIC_CREATION_ENABLED:'true',
       CUSTOM_LINEUP_VARIABLE_STRIKES_ENABLED:'false',
@@ -474,6 +476,29 @@ try {
   const friendOpening=await bootstrap(friend,base,id,'reserved',true);
   assert.equal(friendOpening.atBats.length,3);
   assert.equal(friendOpening.hintBundle.hints[0].hintType,'debut_year');
+  // The exact browser attempt alone is no longer authority to advance a
+  // bound active game. A signed-out or different noncreator account must fail.
+  const attemptCookies=(await friend.cookies()).filter(c=>
+    c.name.startsWith('ib-custom-lineup-v2-attempt-'));
+  assert.equal(attemptCookies.length,1,'Missing scoped Custom browser credential');
+  const shared=await browser.newContext({serviceWorkers:'block',
+    storageState:{cookies:attemptCookies,origins:[]}});
+  let otherId;
+  try {
+    assert.equal((await shared.request.post(attempt(base,id,'bootstrap'),{
+      headers:originHeader})).status(),403,'Signed-out browser advanced owned game');
+    otherId=await login(shared,base,fixtureEmails.other);
+    assert.ok(otherId!==friendId&&otherId!==ownerId,'Distinct QA identity required');
+    assert.equal((await shared.request.post(attempt(base,id,'resolve'),{
+      headers:originHeader,data:{progressionToken:friendOpening.progressionToken,giveUp:true},
+    })).status(),403,'Different account advanced owned game');
+    const {data:bound,error:be}=await admin.from('custom_nine_attempt_states')
+      .select('revision,result_account_bound,result_account_id,result_account_verified_revision')
+      .eq('challenge_id',id).eq('result_account_id',friendId).single();
+    assert.ifError(be);
+    assert.deepEqual(bound,{revision:0,result_account_bound:true,
+      result_account_id:friendId,result_account_verified_revision:0});
+  } finally { await shared.close(); }
   const peerSnapshot=await jsonResponse(await compare(friend,true),200);
   assert.equal(peerSnapshot.peerCount,1);
   assert.deepEqual(peerSnapshot.leaderboard,[{rank:1,points:11,displayName:'QA Guest',isSelf:false}]);
@@ -583,6 +608,23 @@ try {
   assert.ifError(re);
   assert.equal(results.length,2,'Only friend and guest can have results');
   assert.deepEqual(results.map(r=>r.summary.points).sort((a,b)=>a-b),[0,11]);
+  const {data:links,error:le}=await admin.from('custom_result_account_links')
+    .select('submission_id,account_id').in('submission_id',results.map(row=>row.submission_id));
+  assert.ifError(le);
+  assert.deepEqual(links,[{submission_id:results.find(row=>row.summary.points===0).submission_id,account_id:friendId}],
+    'Only the verified friend result may be linked');
+  // Sign in after the guest completion and retry the existing admission.
+  // Neither the guest result nor the friend's link may be reassigned.
+  assert.equal(await login(guest,base,fixtureEmails.other),otherId);
+  assert.deepEqual(await jsonResponse(await guest.request.post(attempt(base,id,'submit'),{
+    headers:originHeader}),200),{status:'existing'});
+  const {data:retriedLinks,error:rle}=await admin.from('custom_result_account_links')
+    .select('submission_id,account_id').in('submission_id',results.map(row=>row.submission_id));
+  assert.ifError(rle);
+  assert.deepEqual(retriedLinks,links,'Later sign-in claimed a completed guest result');
+  assert.equal((await guest.request.post(new URL('/api/account/auth/signout',base).href,{
+    headers:originHeader,maxRedirects:0})).status(),303);
+  console.log('PASS isolated Custom account ownership: bound reservation, signed-out and cross-account denial, verified terminal link, guest retry remains unowned');
   const {data:attempts,error:ae}=await admin.from('custom_nine_attempt_states')
     .select('creator_seen,status').eq('challenge_id',id);
   assert.ifError(ae);

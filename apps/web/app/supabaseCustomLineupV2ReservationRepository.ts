@@ -5,7 +5,8 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   CustomNineAttemptRepositoryError, decodeCustomLineupV2AttemptRow,
   normalizeCustomNineAttemptFacts,
-  requireCustomNineProgressionToken, type CustomNineAttemptState,
+  requireCustomNineProgressionToken, isCustomAccountUuid, type CustomNineAttemptState,
+  type CustomResultAccountProvenance,
 } from './customNineAttemptRowCodec';
 
 const TABLE = 'custom_nine_attempt_states';
@@ -56,28 +57,62 @@ function revisionAfterAction(priorRevision: number, additionalHints: number): nu
   return priorRevision + 1 + additionalHints;
 }
 
+/** Undefined is the default-off/legacy path; null is a verified guest context.
+ * An account UUID comes only from the request-scoped server Auth adapter. */
+export type CustomResultAccountScope = string | null | undefined;
+function provenanceColumns(account: CustomResultAccountProvenance) {
+  return {
+    result_account_bound: account.bound,
+    result_account_id: account.id,
+    result_account_verified_revision: account.verifiedRevision,
+  };
+}
+
 /** Immutable-N v2 reservation only. No v1 nine-only CAS completion method is exposed. */
 export function createSupabaseCustomLineupV2ReservationRepository(
   client: SupabaseClient, immutableAtBatCount: number, cap: 1 | 2 | 3 = 3,
+  accountScope?: CustomResultAccountScope,
 ) {
   if (!Number.isInteger(immutableAtBatCount) || immutableAtBatCount < 1 || immutableAtBatCount > 10
     || (cap !== 1 && cap !== 2 && cap !== 3)) {
     throw invalid();
   }
+  const scoped = accountScope !== undefined;
+  if (typeof accountScope === 'string' && !isCustomAccountUuid(accountScope)) throw invalid();
+  const columns = scoped
+    ? COLUMNS + ',result_account_bound,result_account_id,result_account_verified_revision' : COLUMNS;
   function decode(row: unknown, key: CustomLineupV2ReservationKey): CustomNineAttemptState {
     const saved = decodeCustomLineupV2AttemptRow(row, immutableAtBatCount, cap);
-    if (saved.challengeId !== key.challengeId || saved.browserKeyDigest !== key.browserKeyDigest) {
+    if (saved.challengeId !== key.challengeId || saved.browserKeyDigest !== key.browserKeyDigest
+      || scoped !== (saved.resultAccount !== undefined)) {
       throw invalid();
     }
     return saved;
   }
+  function canAdvance(state: CustomNineAttemptState): boolean {
+    const provenance = state.resultAccount;
+    return !scoped || !provenance?.bound || provenance.id === null || provenance.id === accountScope;
+  }
+  function nextProvenance(state: CustomNineAttemptState, revision: number): CustomResultAccountProvenance | undefined {
+    if (!scoped) return undefined;
+    const prior = state.resultAccount;
+    if (!prior) throw invalid();
+    if (prior.bound && prior.id === null) return prior;
+    const id = prior.id ?? accountScope ?? null;
+    return { bound: prior.bound || id !== null, id, verifiedRevision: id === null ? null : revision };
+  }
+  function matchesProvenance(state: CustomNineAttemptState, expected: CustomResultAccountProvenance | undefined) {
+    return JSON.stringify(state.resultAccount) === JSON.stringify(expected);
+  }
   async function getByKey(key: CustomLineupV2ReservationKey): Promise<CustomNineAttemptState | null> {
     requireKey(key);
-    const result = await query(() => client.from(TABLE).select(COLUMNS)
+    const result = await query(() => client.from(TABLE).select(columns)
       .eq('challenge_id', key.challengeId)
       .eq('browser_key_digest', key.browserKeyDigest).maybeSingle());
     if (result.error !== null) throw failure();
-    return result.data === null ? null : decode(result.data, key);
+    if (result.data === null) return null;
+    const saved = decode(result.data, key);
+    return saved.status === 'active' && !canAdvance(saved) ? null : saved;
   }
   return {
     getByKey,
@@ -95,13 +130,17 @@ export function createSupabaseCustomLineupV2ReservationRepository(
         terminal_at_bats: expected.terminalAtBats, status: expected.status,
         created_at: expected.createdAt, updated_at: expected.updatedAt,
         completed_at: expected.completedAt, creator_seen: expected.creatorSeen === true,
+        ...(expected.resultAccount ? provenanceColumns(expected.resultAccount) : {}),
       }, { challengeId: expected.challengeId, browserKeyDigest: expected.browserKeyDigest });
-      if (prior.creatorSeen === true) return { status: 'conflict' };
+      if (prior.creatorSeen === true || !canAdvance(prior)) return { status: 'conflict' };
       const nextRevision = revisionAfterAction(prior.revision, additionalHints);
       if (prior.status !== 'active') throw invalid();
       requireCustomNineProgressionToken(successorToken);
       if (successorToken === prior.currentProgressionToken) throw invalid();
-      const result = await query(() => client.from(TABLE).update({
+      const provenance = nextProvenance(prior, nextRevision);
+      const result = await query(() => {
+        let update = client.from(TABLE).update({
+        ...(provenance ? provenanceColumns(provenance) : {}),
         revision: nextRevision,
         current_progression_token: successorToken,
         updated_at: new Date().toISOString(),
@@ -110,11 +149,18 @@ export function createSupabaseCustomLineupV2ReservationRepository(
         .eq('attempt_id', prior.attemptId)
         .eq('revision', prior.revision)
         .eq('current_progression_token', prior.currentProgressionToken)
-        .eq('status', 'active').eq('creator_seen', false).select(COLUMNS).maybeSingle());
+        .eq('status', 'active').eq('creator_seen', false);
+        if (prior.resultAccount) {
+          update = update.eq('result_account_bound', prior.resultAccount.bound);
+          if (prior.resultAccount.id !== null) update = update.eq('result_account_id', prior.resultAccount.id);
+        }
+        return update.select(columns).maybeSingle();
+      });
       if (result.error !== null) throw failure();
       if (result.data === null) return { status: 'conflict' };
       const next = decode(result.data, prior);
-      if (next.attemptId !== prior.attemptId || next.revision !== nextRevision
+      if (!matchesProvenance(next, provenance)
+        || next.attemptId !== prior.attemptId || next.revision !== nextRevision
         || next.currentProgressionToken !== successorToken || next.status !== 'active'
         || next.completedAt !== null
         || JSON.stringify(next.terminalAtBats) !== JSON.stringify(prior.terminalAtBats)) throw invalid();
@@ -138,8 +184,9 @@ export function createSupabaseCustomLineupV2ReservationRepository(
         terminal_at_bats: expected.terminalAtBats, status: expected.status,
         created_at: expected.createdAt, updated_at: expected.updatedAt,
         completed_at: expected.completedAt, creator_seen: expected.creatorSeen === true,
+        ...(expected.resultAccount ? provenanceColumns(expected.resultAccount) : {}),
       }, { challengeId: expected.challengeId, browserKeyDigest: expected.browserKeyDigest });
-      if (prior.creatorSeen === true) return { status: 'conflict' };
+      if (prior.creatorSeen === true || !canAdvance(prior)) return { status: 'conflict' };
       const nextRevision = revisionAfterAction(prior.revision, additionalHints);
       if (prior.status !== 'active' || additionalHints > terminalAtBat.hintsRevealed) throw invalid();
       requireCustomNineProgressionToken(successorToken);
@@ -150,7 +197,10 @@ export function createSupabaseCustomLineupV2ReservationRepository(
       if (facts.length !== prior.terminalAtBats.length + 1) throw invalid();
       const completed = facts.length === immutableAtBatCount;
       const now = new Date().toISOString();
-      const result = await query(() => client.from(TABLE).update({
+      const provenance = nextProvenance(prior, nextRevision);
+      const result = await query(() => {
+        let update = client.from(TABLE).update({
+        ...(provenance ? provenanceColumns(provenance) : {}),
         revision: nextRevision,
         current_progression_token: successorToken,
         terminal_at_bats: facts,
@@ -162,11 +212,18 @@ export function createSupabaseCustomLineupV2ReservationRepository(
         .eq('attempt_id', prior.attemptId)
         .eq('revision', prior.revision)
         .eq('current_progression_token', prior.currentProgressionToken)
-        .eq('status', 'active').eq('creator_seen', false).select(COLUMNS).maybeSingle());
+        .eq('status', 'active').eq('creator_seen', false);
+        if (prior.resultAccount) {
+          update = update.eq('result_account_bound', prior.resultAccount.bound);
+          if (prior.resultAccount.id !== null) update = update.eq('result_account_id', prior.resultAccount.id);
+        }
+        return update.select(columns).maybeSingle();
+      });
       if (result.error !== null) throw failure();
       if (result.data === null) return { status: 'conflict' };
       const next = decode(result.data, prior);
-      if (next.attemptId !== prior.attemptId || next.revision !== nextRevision
+      if (!matchesProvenance(next, provenance)
+        || next.attemptId !== prior.attemptId || next.revision !== nextRevision
         || next.currentProgressionToken !== successorToken
         || next.status !== (completed ? 'completed' : 'active')
         || (completed ? next.completedAt === null : next.completedAt !== null)
@@ -177,11 +234,16 @@ export function createSupabaseCustomLineupV2ReservationRepository(
       requireKey(key);
       requireCustomNineProgressionToken(initialToken);
       const attemptId = randomUUID();
+      const provenance: CustomResultAccountProvenance | undefined = scoped
+        ? { bound: accountScope !== null, id: accountScope ?? null,
+          verifiedRevision: accountScope === null ? null : 0 }
+        : undefined;
       const result = await query(() => client.from(TABLE).insert({
+        ...(provenance ? provenanceColumns(provenance) : {}),
         challenge_id: key.challengeId, browser_key_digest: key.browserKeyDigest,
         attempt_id: attemptId, revision: 0, current_progression_token: initialToken,
         terminal_at_bats: [], status: 'active', completed_at: null,
-      }).select(COLUMNS).single());
+      }).select(columns).single());
       if (result.error !== null) {
         if (result.error.code !== '23505') throw failure();
         const winner = await getByKey(key);
@@ -189,7 +251,8 @@ export function createSupabaseCustomLineupV2ReservationRepository(
         return { status: 'existing' as const, state: winner };
       }
       const inserted = decode(result.data, key);
-      if (inserted.attemptId !== attemptId || inserted.revision !== 0
+      if (!matchesProvenance(inserted, provenance)
+        || inserted.attemptId !== attemptId || inserted.revision !== 0
         || inserted.currentProgressionToken !== initialToken
         || inserted.terminalAtBats.length !== 0 || inserted.status !== 'active') throw invalid();
       return { status: 'inserted' as const, state: inserted };

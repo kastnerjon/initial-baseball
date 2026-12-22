@@ -414,3 +414,33 @@ describe('independently gated Custom comparison endpoint',()=>{
     expect((await send('comparison')).status).toBe(403);
   });
 });
+
+ describe('private account-linked Custom gameplay scope',()=>{
+  const accountId='123e4567-e89b-42d3-a456-426614174099';
+  it('passes only verified request identity to active gameplay; no owner is accepted at submit',async()=>{
+    vi.stubEnv('CUSTOM_RESULT_ACCOUNT_LINKS_ENABLED','true');
+    vi.mocked(inspectCustomLineupV2AccountCreator).mockResolvedValue({
+      owner:false,accountId,finish:r=>r,
+    });
+    const boot=await send('bootstrap',{headers:{'x-account-id':'forged'}});
+    expect(boot.status).toBe(200);
+    expect(JSON.stringify(await boot.json())).not.toContain(accountId);
+    expect(createServerCustomLineupV2AttemptBootstrap).toHaveBeenCalledWith({accountScope:accountId});
+    expect((await send('hint',{body:JSON.stringify({progressionToken:'signed-open'})})).status).toBe(200);
+    expect(createServerCustomLineupV2AttemptHintService).toHaveBeenCalledWith({accountScope:accountId});
+    expect((await send('resolve',{body:JSON.stringify({progressionToken:'signed-open',submittedPlayerId:player})})).status).toBe(200);
+    expect(createServerCustomLineupV2IncorrectGuessService).toHaveBeenCalledWith({accountScope:accountId});
+    expect((await send('submit')).status).toBe(201);
+    expect(createServerCustomLineupV2CompletedAdmissionService).toHaveBeenCalledWith();
+    expect(submit).toHaveBeenCalledWith(ID,cookie);
+  });
+  it('distinguishes guest from default-off and ignores spoofed client identity',async()=>{
+    vi.stubEnv('CUSTOM_RESULT_ACCOUNT_LINKS_ENABLED','true');
+    expect((await send('bootstrap',{headers:{'x-account-id':accountId}})).status).toBe(200);
+    expect(createServerCustomLineupV2AttemptBootstrap).toHaveBeenLastCalledWith({accountScope:null});
+    vi.stubEnv('CUSTOM_RESULT_ACCOUNT_LINKS_ENABLED','false');
+    vi.mocked(inspectCustomLineupV2AccountCreator).mockResolvedValue({owner:false,accountId,finish:r=>r});
+    expect((await send('bootstrap')).status).toBe(200);
+    expect(createServerCustomLineupV2AttemptBootstrap).toHaveBeenLastCalledWith(undefined);
+  });
+ });
