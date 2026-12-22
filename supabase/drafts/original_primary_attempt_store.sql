@@ -120,7 +120,7 @@ begin
       or v_receipt->>'issued_at' is null or (v_receipt->>'issued_at')::timestamptz > v_observed
       or v_receipt->>'editorial_revision' is null or v_ed->>'revision' is null
       or (v_ed->>'revision')::integer < (v_receipt->>'editorial_revision')::integer +
-        case when v_ed->>'status' = 'scheduled' then 1 else 2 end then
+        (case when v_ed->>'status' = 'scheduled' then 1 else 2 end) then
       raise exception 'Marked Primary cohort unavailable.' using errcode='22023';
     end if;
     v_clues := v_receipt->'clue_snapshot';

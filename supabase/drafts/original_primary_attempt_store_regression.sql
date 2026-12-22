@@ -108,7 +108,7 @@ begin
     if (select count(*) from public.daily_completed_results where submission_id=sid)<>1
       or (select count(*) from public.daily_at_bat_results where attempt_id=sid)<>9
       or (select account_id from public.daily_result_account_links where submission_id=sid) is distinct from owner_id
-      or (select count(*) from public.daily_result_account_links where submission_id=sid)<>case when mode=1 then 1 else 0 end
+      or (select count(*) from public.daily_result_account_links where submission_id=sid)<>(case when mode=1 then 1 else 0 end)
     then raise exception 'Atomic final ownership mismatch'; end if;
     if mode=1 then signed_id:=sid; else guest_id:=sid; end if;
   end loop;
