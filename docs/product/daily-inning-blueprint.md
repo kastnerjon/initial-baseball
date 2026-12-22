@@ -282,6 +282,10 @@ Daily Nine v1 preloads all nine exact-slot at-bat comparison averages after save
 
 "Reset today’s results" is beta-only and must leave the public UI before broad launch. Any retained admin/test mechanism must not contribute to comparisons.
 
+## Unified account navigation (December 21 owner approval)
+
+Use shared player navigation on Custom gameplay URLs and account pages; My Account opens the configured account hub (legacy device-local My Results remains available when auth is unavailable). Keep gameplay titles free of private publication status, preserving optional creator attribution and unlisted URL protections. My Creations and existing device-local My Results are immediately accessible from the hub. Future #477 integrates account alias and synchronized game history with summary statistics on one results surface, separated by Official/Custom; do not present unimplemented sync/statistics as available. No new practice mode or change to competitive eligibility.
+
 ## Archive and personal history direction
 
 October 7 owner requirement: each completed Daily automatically acquires its archive copy after the Pacific day ends. Stored scheduled lineups are first published to lock their final order; the archive preserves exact issued players/clues and never regenerates an existing copy. Original Daily records remain published for delayed result delivery. Today/future lineups remain outside public archive play. Missing historical authority fails explicitly rather than inventing a past lineup. The app operation and private scheduler are deployed in separately reviewed releases. The active private job runs at 07:00/08:00 UTC to cover Pacific midnight in either DST state and retries completed-date catch-up; no site visit or owner click is required. Scope: `tasks/plans/automatic-archive-rollover.md`.

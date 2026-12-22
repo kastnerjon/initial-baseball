@@ -199,7 +199,7 @@ function CustomLineupGameSession({ puzzleId, displayTitle, creatorAlias, complet
         <DailyGameplayHeader hideHelp howTo={<></>} identity={
           <div className="compact-puzzle-identity">
             <h1>{displayTitle ?? 'Custom Lineup'}</h1>
-            <p className="compact-puzzle-meta">Private lineup{creatorAlias===null?null:<> · Created by {creatorAlias}</>}</p>
+            {creatorAlias === null ? null : <p className="compact-puzzle-meta">Created by {creatorAlias}</p>}
           </div>} />
         {loading ? <p className="custom-lineup-status" role="status">Opening your lineup…</p> : null}
         {!loading && game === null ? (
