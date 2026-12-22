@@ -72,6 +72,7 @@ async function start() {
       ...env, PORT:String(port), HOSTNAME:'127.0.0.1',
       VERCEL:'1', VERCEL_ENV:'preview',
       CREATOR_AUTH_ENABLED:'true', CREATOR_AUTH_SITE_URL:base.origin,
+      CREATOR_AUTH_EMAIL_OTP_ENABLED:'true',
       CUSTOM_LINEUP_V2_GAMEPLAY_TRANSPORT_ENABLED:'true',
       CUSTOM_LINEUP_PUBLIC_CREATION_ENABLED:'true',
       CUSTOM_LINEUP_VARIABLE_STRIKES_ENABLED:'false',

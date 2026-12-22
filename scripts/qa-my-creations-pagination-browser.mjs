@@ -2,6 +2,7 @@
 /** Mounted production component with synthetic loopback HTTP only; no Auth or DB proof. */
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
+import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { isAbsolute } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -22,21 +23,27 @@ const bundle = await build({
     contents: `import React from 'react';
       import { createRoot } from 'react-dom/client';
       import App from './app/account/creations/MyCreationsClient';
-      createRoot(document.getElementById('root')).render(<App />);`,
+      import Account from './app/account/AccountClient';
+      createRoot(document.getElementById('root')).render(location.pathname === '/account' ? <Account emailOtpEnabled={location.hash === '#email-otp'} oauthProviders={location.hash === '#social' ? ['google', 'azure', 'custom:yahoo'] : ['google']} /> : <App />);`,
     resolveDir: webRoot, loader: 'tsx',
   },
   bundle: true, write: false, platform: 'browser', format: 'iife',
   define: { 'process.env.NODE_ENV': '"production"' },
 });
 assert.equal(bundle.outputFiles.length, 1, 'Expected one in-memory component bundle');
+const styles = ['styles.css', 'account/creator-account.css'].map(path =>
+  readFileSync(new URL('../apps/web/app/' + path, import.meta.url), 'utf8')).join('\n');
 const server = createServer((request, response) => {
   response.setHeader('cache-control', 'no-store');
   if (request.method === 'GET' && request.url === '/app.js') {
     response.setHeader('content-type', 'application/javascript');
     response.end(bundle.outputFiles[0].text);
-  } else if (request.method === 'GET' && request.url === '/') {
+  } else if (request.method === 'GET' && request.url === '/app.css') {
+    response.setHeader('content-type', 'text/css');
+    response.end(styles);
+  } else if (request.method === 'GET' && ['/', '/account'].includes(request.url)) {
     response.setHeader('content-type', 'text/html');
-    response.end('<!doctype html><html><head><meta charset="utf-8"></head>'
+    response.end('<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/app.css"></head>'
       + '<body><div id="root"></div><script src="/app.js"></script></body></html>');
   } else {
     response.writeHead(404).end();
@@ -51,6 +58,16 @@ const creation = index => ({
   puzzleId: puzzleId(index), title: 'Synthetic lineup ' + index,
   issuedAt: '2026-11-10T12:00:00Z',
 });
+
+async function assertLayout(page) {
+  const layout = await page.locator('main').evaluate(main => ({
+    fits: document.documentElement.scrollWidth <= innerWidth,
+    masthead: getComputedStyle(main.querySelector('header')).backgroundColor,
+    targets: [...main.querySelectorAll('button, input:not([type=hidden]), a.creator-account-primary, a.creator-account-secondary')]
+      .filter(node => node.getClientRects().length > 0).every(node => node.getBoundingClientRect().height >= 44),
+  }));
+  assert.deepEqual(layout, { fits: true, masthead: 'rgb(232, 236, 225)', targets: true });
+}
 
 let browser;
 try {
@@ -98,6 +115,7 @@ try {
           assert.equal((await page.goto(base, { waitUntil: 'domcontentloaded' }))?.status(), 200);
           await page.getByRole('button', { name: 'Show older lineups', exact: true }).waitFor();
           assert.equal(await page.locator('li').count(), 40, 'First page must show 40 rows');
+          await assertLayout(page);
           await page.getByRole('button', { name: 'Show older lineups', exact: true }).click();
           if (switched) {
             await page.getByRole('link', { name: 'Reload your creations', exact: true }).waitFor();
@@ -124,6 +142,49 @@ try {
     }
   }
   assert.equal(scenarios, 8);
+  for (const width of [320, 390, 1280]) {
+    for (const state of ['guest', 'social', 'email-otp', 'signed-in']) {
+      const signedIn = state === 'signed-in';
+      const context = await browser.newContext({ viewport: { width, height: 900 }, serviceWorkers: 'block' });
+      try {
+        await context.route('**/*', route => {
+          const url = new URL(route.request().url());
+          if (url.origin !== base) return route.abort();
+          if (url.pathname === '/api/account/session') return route.fulfill({ json: { accountId: signedIn ? 'synthetic' : null } });
+          return route.continue();
+        });
+        const page = await context.newPage();
+        await page.goto(base + (state === 'email-otp' ? '/account#email-otp' : state === 'social' ? '/account#social' : '/account'));
+        if (signedIn) {
+          await page.getByRole('link', { name: 'My Creations', exact: true }).waitFor();
+          assert.equal(await page.getByRole('link', { name: 'My Creations' }).getAttribute('href'), '/account/creations');
+          assert.equal(await page.locator('form').getAttribute('action'), '/api/account/auth/signout');
+        } else {
+          await page.getByRole('button', { name: 'Continue with Google' }).waitFor();
+          assert.equal(await page.getByRole('button', { name: 'Continue with Google' }).getAttribute('value'), 'google');
+          for (const [name, value] of [['Continue with Microsoft', 'azure'], ['Continue with Yahoo', 'custom:yahoo']]) {
+            const button = page.getByRole('button', { name, exact: true });
+            assert.equal(await button.count(), state === 'social' ? 1 : 0);
+            if (state === 'social') {
+              assert.equal(await button.getAttribute('value'), value);
+              assert.equal(await button.getAttribute('name'), 'provider');
+            }
+          }
+          if (state === 'email-otp') {
+            assert.equal(await page.locator('form[action="/api/account/auth/start"]').count(), 2);
+            assert.equal(await page.locator('form[action="/api/account/auth/verify"] input[name=token]').getAttribute('pattern'), '[0-9]{6}');
+            assert.equal(await page.locator('form[method=post]').count(), 3);
+          } else {
+            assert.equal(await page.locator('form[method=post]').count(), 1);
+            assert.equal(await page.locator('form[action="/api/account/auth/start"]').count(), 1);
+            assert.equal(await page.locator('input[name="email"], input[name="token"]').count(), 0);
+          }
+        }
+        await assertLayout(page);
+      } finally { await context.close(); }
+    }
+  }
+  console.log('PASS Account: default Google, opted-in social providers, opt-in email, and signed-in presentation at 320px/390px/1280px.');
   console.log('PASS My Creations: 8 mounted Chromium pagination/account-switch scenarios at 390px/1280px.');
   console.log('Synthetic loopback HTTP only; hosted Auth, Supabase and physical-device acceptance are NOT established.');
 } finally {
