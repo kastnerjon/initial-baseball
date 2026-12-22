@@ -47,13 +47,17 @@ export function appendCreationsPage(
 export function CreationRow({ creation, copyStatus, onCopy, attributionEnabled = false }: {
   creation: Creation; copyStatus: CopyStatus; onCopy: (id: string) => void; attributionEnabled?: boolean;
 }): JSX.Element {
-  return <li>
-    <strong>{creation.title}</strong>
-    {' · '}{new Date(creation.issuedAt).toLocaleDateString()}
-    {' · '}<a href={'/custom/' + encodeURIComponent(creation.puzzleId)}>Open friend link</a>
-    {' · '}<button type="button" onClick={() => onCopy(creation.puzzleId)}>
-      Copy friend link
-    </button>
+  return <li className="creator-account-creation">
+    <div className="creator-account-creation-heading">
+      <strong>{creation.title}</strong>
+      <time dateTime={creation.issuedAt}>{new Date(creation.issuedAt).toLocaleDateString()}</time>
+    </div>
+    <div className="creator-account-creation-actions">
+      <a className="creator-account-secondary" href={'/custom/' + encodeURIComponent(creation.puzzleId)}>Open friend link</a>
+      <button className="creator-account-primary" type="button" onClick={() => onCopy(creation.puzzleId)}>
+        Copy friend link
+      </button>
+    </div>
     {copyStatus?.id === creation.puzzleId ? (
       <span role="status">{copyStatus.ok
         ? ' Link copied.' : ' Copy unavailable; open the friend link and copy its address.'}</span>
@@ -152,25 +156,30 @@ export default function MyCreationsClient({attributionEnabled=false}:{attributio
     }
   }
 
-  return <main style={{ maxWidth: 640, margin: '3rem auto', padding: '1rem' }}>
-    <h1>My Creations</h1>
+  return <main className="creator-account-page creator-account-creations-page">
+    <header className="creator-account-masthead"><h1>My Creations</h1></header>
+    <div className="creator-account-content">
     <p>Private, unlisted Custom Lineups saved by this account. Your friends can play using each sharing link.</p>
-    <p><a href="/create">Create another lineup</a> · <a href="/account">Account</a></p>
+    <div className="creator-account-creation-actions">
+      <a className="creator-account-primary" href="/create">Create another lineup</a>
+      <a className="creator-account-secondary" href="/account">Account</a>
+    </div>
     {error === 'sign-in' ? <p role="alert">Sign in to view your creations. <a href="/account">Sign in</a></p> : null}
     {error === 'account-changed' ? <p role="alert">Your account changed. <a href="/account/creations">Reload your creations</a>.</p> : null}
     {error === 'unavailable' ? <p role="alert">Your creations are temporarily unavailable. Try again later.</p> : null}
     {creations === null && error === null ? <p role="status">Loading creations…</p> : null}
     {creations?.length === 0 ? <p>No saved lineups yet.</p> : null}
-    {creations && creations.length > 0 ? <ol>
+    {creations && creations.length > 0 ? <ol className="creator-account-creation-list">
       {creations.map(creation => <CreationRow key={creation.puzzleId}
         creation={creation} copyStatus={copyStatus} attributionEnabled={attributionEnabled}
         onCopy={id => { void copyFriendLink(id); }} />)}
     </ol> : null}
     {nextCursor && error === null ? <p>
-      <button type="button" disabled={loadingMore} onClick={() => { void loadOlder(); }}>
+      <button className="creator-account-secondary" type="button" disabled={loadingMore} onClick={() => { void loadOlder(); }}>
         {loadingMore ? 'Loading older lineups…' : 'Show older lineups'}
       </button>
     </p> : null}
     {olderError ? <p role="alert">Older lineups are temporarily unavailable. Try again.</p> : null}
+    </div>
   </main>;
 }

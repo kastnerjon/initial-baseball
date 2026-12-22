@@ -72,6 +72,7 @@ async function start() {
       ...env, PORT:String(port), HOSTNAME:'127.0.0.1',
       VERCEL:'1', VERCEL_ENV:'preview',
       CREATOR_AUTH_ENABLED:'true', CREATOR_AUTH_SITE_URL:base.origin,
+      CREATOR_AUTH_EMAIL_OTP_ENABLED:'true',
       CUSTOM_LINEUP_V2_GAMEPLAY_TRANSPORT_ENABLED:'true',
       CUSTOM_LINEUP_PUBLIC_CREATION_ENABLED:'true',
       CUSTOM_LINEUP_VARIABLE_STRIKES_ENABLED:'false',
@@ -385,8 +386,23 @@ try {
   await friendPage.getByRole('heading',{name:'My Creations'}).waitFor();
   await friendCreationsLoaded;
   await friendPage.getByText('Loading creations…',{exact:true}).waitFor({state:'hidden'});
-  assert.equal(await friendPage.getByRole('alert').count(),0);
-  assert.equal(await friendPage.getByText(testName,{exact:true}).count(),0,
+  // Next.js mounts a global route announcer with role="alert". Only alerts
+  // inside the actual My Creations content indicate a failed ownership view.
+  const friendContent=friendPage.getByRole('main');
+  assert.equal(await friendContent.getByRole('alert').count(),0,
+    'My Creations reported an application error');
+  // Require a successful rendered response, not just the absence of the
+  // owner's lineup (which would also be true for an empty or failed page).
+  if (friendCreations.creations.length===0) {
+    await friendContent.getByText('No saved lineups yet.',{exact:true}).waitFor();
+  } else {
+    for (const creation of friendCreations.creations) {
+      await friendContent.locator('a[href="/custom/'+encodeURIComponent(creation.puzzleId)+'"]').waitFor();
+    }
+  }
+  assert.equal(await friendContent.getByRole('link',{name:'Open friend link'}).count(),
+    friendCreations.creations.length,'My Creations did not render the verified account results');
+  assert.equal(await friendContent.getByText(testName,{exact:true}).count(),0,
     'My Creations displayed a lineup from a different account');
   const hintUrl=attempt(base,id,'hint');
   const resolveUrl=attempt(base,id,'resolve');
