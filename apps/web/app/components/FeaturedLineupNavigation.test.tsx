@@ -19,11 +19,11 @@ function response(tiles: FeaturedLineupTile[] = [tile]) {
   return new Response(JSON.stringify({ tiles }));
 }
 function selected() { return [...host.querySelectorAll('.featured-lineup-strip [aria-current]')].map(node => node.getAttribute('href')); }
-function render(path: string, identity?: React.ReactNode, enabled = true, createAvailable = false, archiveAvailable = true, chooserAvailable = true) {
+function render(path: string, identity?: React.ReactNode, enabled = true, createAvailable = false, archiveAvailable = true, chooserAvailable = true, accountOrigin: string | null = null, customAvailable = false) {
   state.path = path;
   return act(async () => {
     root.render(<FeaturedLineupIdentityProvider>
-      <PlayerNavigation chooserAvailable={chooserAvailable} archiveAvailable={archiveAvailable} createAvailable={createAvailable} featuredAvailable={enabled} />
+      <PlayerNavigation chooserAvailable={chooserAvailable} archiveAvailable={archiveAvailable} createAvailable={createAvailable} featuredAvailable={enabled} accountOrigin={accountOrigin} customAvailable={customAvailable} />
       {identity}
     </FeaturedLineupIdentityProvider>);
   });
@@ -127,6 +127,31 @@ describe('optional featured navigation', () => {
     details.open = true;
     await render('/archive');
     expect(host.querySelector<HTMLDetailsElement>('.featured-lineup-dropdown')?.open).toBe(false);
+  });
+
+  it('uses the account hub only on the configured origin, with local results elsewhere', async () => {
+    const origin = window.location.origin;
+    const accountLink = () => host.querySelector('.player-navigation a[href="/account"]');
+    const resultsLink = () => host.querySelector('.player-navigation a[href="/results"]');
+    await render('/', undefined, false, true, true, true, origin);
+    expect(accountLink()?.textContent).toBe('My Account');
+    expect(resultsLink()).toBeNull();
+    for (const path of ['/account', '/account/creations', '/results']) {
+      await render(path, undefined, false, true, true, true, origin);
+      expect(accountLink()?.getAttribute('aria-current')).toBe(path === '/account' ? 'page' : 'location');
+    }
+    await render('/custom/custom-lineup-v2-907f33db-c38f-43c3-8e6b-a3aaf19bbd08', undefined, false, false, true, true, origin, true);
+    expect(accountLink()?.textContent).toBe('My Account');
+    await render('/', undefined, false, true, true, true, 'https://other.example');
+    expect(accountLink()).toBeNull();
+    expect(resultsLink()?.textContent).toBe('My Account');
+    await render('/results', undefined, false, true, true, true, 'https://other.example');
+    expect(resultsLink()?.getAttribute('aria-current')).toBe('page');
+    await render('/account', undefined, false, true, true, true, 'https://other.example');
+    expect(host.textContent).toBe('');
+    await render('/', undefined, false, true, true, true, null);
+    expect(resultsLink()?.textContent).toBe('My Account');
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 
   it('keeps the legacy navigation and makes no request with the feature disabled', async () => {
