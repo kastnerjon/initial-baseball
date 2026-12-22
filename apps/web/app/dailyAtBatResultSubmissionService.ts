@@ -1,3 +1,4 @@
+import { isReservedOriginalPrimaryResultId } from './originalPrimaryResultIdentity';
 import { validateDailyAtBatResult } from '@initial-baseball/engine';
 import {
   createDailyAtBatResultService,
@@ -72,7 +73,7 @@ function readRoutingFields(
       puzzleId: string;
     }
   | { ok: false; error: DailyAtBatResultError } {
-  if (!isRecord(submission)) return reject('invalid_submission');
+  if (!isRecord(submission) || isReservedOriginalPrimaryResultId(submission.attemptId)) return reject('invalid_submission');
   if (submission.schemaVersion !== DAILY_AT_BAT_RESULT_SCHEMA_VERSION) {
     return reject('unsupported_schema');
   }

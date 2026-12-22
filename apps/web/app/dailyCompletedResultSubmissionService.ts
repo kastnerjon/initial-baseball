@@ -1,3 +1,4 @@
+import { isReservedOriginalPrimaryResultId } from './originalPrimaryResultIdentity';
 import {
   CLASSIC_DAILY_RULESET_VERSION,
   DAILY_COMPLETED_RESULT_SCHEMA_VERSION,
@@ -73,7 +74,7 @@ function readRoutingFields(
       puzzleId: string;
     }
   | { ok: false; error: DailyCompletedResultError } {
-  if (!isRecord(submission)) return reject('invalid_submission');
+  if (!isRecord(submission) || isReservedOriginalPrimaryResultId(submission.submissionId)) return reject('invalid_submission');
   if (submission.schemaVersion !== DAILY_COMPLETED_RESULT_SCHEMA_VERSION) {
     return reject('unsupported_schema');
   }
