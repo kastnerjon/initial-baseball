@@ -1,5 +1,6 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { automaticDailyLeaderboardCutover } from './dailyAnonymousLeaderboardPolicy';
 import type {
   DailyNineLeaderboardRepository,
   DailyNineLeaderboardRow,
@@ -41,12 +42,14 @@ export function createSupabaseDailyNineLeaderboardRepository(client: SupabaseCli
       return existing.data.display_name === displayName ? 'existing' : 'conflict';
     },
     async read(identity, ownSubmissionId) {
-      const { data, error } = await client.rpc('daily_nine_leaderboard_v1', {
+      const cutoff = automaticDailyLeaderboardCutover(identity.puzzleDate);
+      const { data, error } = await client.rpc(cutoff === null ? 'daily_nine_leaderboard_v1' : 'daily_nine_leaderboard_v2', {
         p_puzzle_id: identity.puzzleId,
         p_puzzle_date: identity.puzzleDate,
         p_puzzle_number: identity.puzzleNumber,
         p_ruleset_version: identity.rulesetVersion,
         p_own_submission_id: ownSubmissionId,
+        ...(cutoff === null ? {} : { p_cutover_date: cutoff }),
       });
       if (error) fail('read leaderboard', error);
       if (!Array.isArray(data)) invalid('Leaderboard rows must be an array.');
@@ -60,7 +63,9 @@ export function createSupabaseDailyNineLeaderboardRepository(client: SupabaseCli
           || row.display_name.length > 32 || !Number.isFinite(points)
           || points < 0 || points > 36 || !Number.isSafeInteger(points * 2)
           || rank < 1 || total < rank || typeof row.is_own_entry !== 'boolean') invalid('Invalid leaderboard row.');
+        if (cutoff !== null && typeof row.has_stored_name !== 'boolean') invalid('Missing stored-name state.');
         return {
+          ...(cutoff === null ? {} : { hasStoredName: row.has_stored_name as boolean }),
           displayName: row.display_name, points, rank,
           isOwnEntry: row.is_own_entry, totalEntries: total,
         };

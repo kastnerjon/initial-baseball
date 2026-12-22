@@ -1,6 +1,11 @@
 # Initial Baseball — Start Here
 
-## December 21 ET — Private Custom live; navigation integration and accounts next
+## December 21 ET — Automatic Daily leaderboard candidate
+
+- #828 merged at `b6faa1466f7781db5e17a6e60317b8f0ac3f1815`; exact independent review, PR CI 50970636298, main CI 50971520134 and production READY/read-only smoke verified. Live mobile interaction not independently rerun. Prior issuance-off rollback retained.
+- #477 active: forward-cutover automatic eligible Anonymous projection, optional immutable guest names and explicit stored-name state. Source candidate only; no database migration or activation. Full independent review, CI, exact Preview, isolated SQL/hosted QA and explicit production authorization required. See #477 eligibility checkpoint; aliases, account result linkage, combined history/stats and creator analytics follow.
+
+## December 21 ET — Private Custom live; navigation integration (historical)
 
 - Production release verified on exact main `d1cdc1b64938774872a383a5f6ea0d8fa03ed529`, full main CI 50930941399 SUCCESS, Vercel issuance-enabled `dpl_DBaTSrzQrCvZFtDJaw11f3w8Bb2S` READY and canonical alias serving. Google/Microsoft/Yahoo real production callbacks returned verified matching identities on one account. First real owner-created lineup and friend completion confirmed durable, noncreator eligible result and display name; prior isolated hosted mobile/rollback acceptance passed. Preserve issuance-off rollback `dpl_Dhj5W1iJVHvuEzYU1Np2KsbwniAN`; email-code login remains off. See [#441 release evidence](https://github.com/kastnerjon/initial-baseball/issues/441).
 - Owner approved shared green navigation on Custom gameplay and account pages, routing My Account to the real account hub while retaining honest local results, and omitting Private lineup from gameplay titles (creator credit retained). This source candidate is not deployed yet. Require full exact-head CI, independent review, matching Preview and live navigation/creation smoke. No changes to auth authority, scores, hidden content, publication or production flags.

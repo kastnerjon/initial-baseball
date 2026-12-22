@@ -104,6 +104,20 @@ describe('official Daily leaderboard exact-edition authority', () => {
     }
   });
 
+  it('requires an eligible automatic entry before naming, even for a stored completion', async () => {
+    vi.stubEnv('DAILY_ANONYMOUS_LEADERBOARD_FROM', DATE);
+    try {
+      mocks.find.mockResolvedValue(completion(A));
+      expect((await name(A, cookie(A))).status).toBe(404);
+      expect(mocks.insert).not.toHaveBeenCalled();
+      const row = { displayName: 'Anonymous', points: 18, rank: 1, totalEntries: 1, isOwnEntry: true, hasStoredName: false };
+      mocks.read.mockResolvedValueOnce([row]).mockResolvedValueOnce([{ ...row, displayName: 'Player', hasStoredName: true }]);
+      const response = await name(A, cookie(A));
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({ automaticEntries: true, ownEntry: { displayName: 'Player', hasStoredName: true } });
+    } finally { vi.unstubAllEnvs(); }
+  });
+
   it('supports a retained signing key and idempotent naming; refuses conflicting replacement', async () => {
     const legacy = createOfficialDailyAttemptBrowserCredential('synthetic-legacy-secret-12345678901234567890');
     const header = legacy.issue(A, origin).setCookie.split(';')[0]!;

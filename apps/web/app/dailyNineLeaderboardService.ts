@@ -1,5 +1,6 @@
 import { parseCompletionDisplayName } from '@initial-baseball/shared';
 import { isSecondaryOfficialDailyEditionId } from './dailyGameplayPersistenceAuthority';
+import { automaticDailyLeaderboardCutover } from './dailyAnonymousLeaderboardPolicy';
 
 export type LeaderboardIdentity = {
   puzzleId: string;
@@ -16,12 +17,14 @@ export type DailyNineLeaderboardRow = {
   rank: number;
   isOwnEntry: boolean;
   totalEntries: number;
+  hasStoredName?: boolean;
 };
 
 export type DailyNineLeaderboardView = {
   totalEntries: number;
   leaders: Array<{ displayName: string; points: number; rank: number }>;
-  ownEntry: { displayName: string; points: number; rank: number } | null;
+  ownEntry: { displayName: string; points: number; rank: number; hasStoredName?: boolean } | null;
+  automaticEntries?: true;
 };
 
 export interface DailyNineLeaderboardRepository {
@@ -37,23 +40,29 @@ export function createDailyNineLeaderboardService(repository: DailyNineLeaderboa
     async read(input: unknown): Promise<Result<DailyNineLeaderboardView>> {
       const identity = readIdentity(input);
       if (identity === null) return { ok: false, error: 'invalid_request' };
-      return { ok: true, value: formatLeaderboard(await repository.read(identity, null)) };
+      return { ok: true, value: formatLeaderboard(await repository.read(identity, null), automaticDailyLeaderboardCutover(identity.puzzleDate) !== null) };
     },
     async submit(input: unknown): Promise<Result<DailyNineLeaderboardView>> {
       const request = readSubmission(input);
       if (request === null) return { ok: false, error: 'invalid_request' };
       const completion = await repository.findCompletion(request.submissionId);
       if (completion === null || !eligibleCompletion(completion)) return { ok: false, error: 'not_eligible' };
+      const identity = identityFromCompletion(completion);
+      const automatic = automaticDailyLeaderboardCutover(identity.puzzleDate) !== null;
+      // After cutover a name must not bypass automatic-entry eligibility.
+      if (automatic && !hasOwnLeaderboardEntry(await repository.read(identity, request.submissionId))) {
+        return { ok: false, error: 'not_eligible' };
+      }
       const status = await repository.insertName(request.submissionId, request.displayName);
       if (status === 'conflict') return { ok: false, error: 'name_conflict' };
-      return { ok: true, value: formatLeaderboard(await repository.read(identityFromCompletion(completion), request.submissionId)) };
+      return { ok: true, value: formatLeaderboard(await repository.read(identity, request.submissionId), automatic) };
     },
     async rank(input: unknown): Promise<Result<DailyNineLeaderboardView>> {
       const id = readSubmissionId(input);
       if (id === null) return { ok: false, error: 'invalid_request' };
       const completion = await repository.findCompletion(id);
       if (completion === null || !eligibleCompletion(completion)) return { ok: false, error: 'not_eligible' };
-      return { ok: true, value: formatLeaderboard(await repository.read(identityFromCompletion(completion), id)) };
+      return { ok: true, value: formatLeaderboard(await repository.read(identityFromCompletion(completion), id), automaticDailyLeaderboardCutover(completion.puzzleDate) !== null) };
     },
   };
 }
@@ -98,14 +107,21 @@ function readSubmission(input: unknown): { submissionId: string; displayName: st
   return { submissionId: id, displayName: parsed.displayName };
 }
 
-export function formatLeaderboard(rows: readonly DailyNineLeaderboardRow[]): DailyNineLeaderboardView {
+export function hasOwnLeaderboardEntry(rows: readonly DailyNineLeaderboardRow[]): boolean {
+  return rows.some(row => row.isOwnEntry && typeof row.hasStoredName === 'boolean');
+}
+
+export function formatLeaderboard(rows: readonly DailyNineLeaderboardRow[], automatic = false): DailyNineLeaderboardView {
   const leaders = rows.slice(0, 10).map(row => ({ displayName: row.displayName, points: row.points, rank: row.rank }));
   const own = rows.find(row => row.isOwnEntry);
+  if (automatic && own && typeof own.hasStoredName !== 'boolean') throw new Error('Missing stored-name state.');
   return {
+    ...(automatic ? { automaticEntries: true as const } : {}),
     totalEntries: rows[0]?.totalEntries ?? 0,
     leaders,
     ownEntry: own === undefined ? null
-      : { displayName: own.displayName, points: own.points, rank: own.rank },
+      : { displayName: own.displayName, points: own.points, rank: own.rank,
+        ...(automatic && typeof own.hasStoredName === 'boolean' ? { hasStoredName: own.hasStoredName } : {}) },
   };
 }
 

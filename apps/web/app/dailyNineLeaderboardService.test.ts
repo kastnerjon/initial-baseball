@@ -1,4 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { automaticDailyLeaderboardCutover } from './dailyAnonymousLeaderboardPolicy';
+afterEach(() => vi.unstubAllEnvs());
 import {
   createDailyNineLeaderboardService,
   type DailyNineLeaderboardRepository,
@@ -106,6 +108,27 @@ describe('Daily Nine leaderboard submission and read orchestration', () => {
     const result = await createDailyNineLeaderboardService(repo).rank({ submissionId: 'attempt1' });
     expect(result).toMatchObject({ ok: true, value: { ownEntry: { rank: 48 } } });
     expect(JSON.stringify(result)).not.toContain('attempt1');
+  });
+
+  it('enables only valid forward cutovers and preserves default-off behavior', () => {
+    for (const cutoff of [undefined, '', '2026-02-30', '2026-10-09']) {
+      expect(automaticDailyLeaderboardCutover(IDENTITY.puzzleDate, { DAILY_ANONYMOUS_LEADERBOARD_FROM: cutoff })).toBeNull();
+    }
+    expect(automaticDailyLeaderboardCutover(IDENTITY.puzzleDate, { DAILY_ANONYMOUS_LEADERBOARD_FROM: '2026-10-08' })).toBe('2026-10-08');
+  });
+
+  it('returns anonymous own rank without a stored name and blocks naming an ineligible result', async () => {
+    vi.stubEnv('DAILY_ANONYMOUS_LEADERBOARD_FROM', IDENTITY.puzzleDate);
+    const repo = fakeRepository();
+    const svc = createDailyNineLeaderboardService(repo);
+    const anonymous = { displayName: 'Anonymous', points: 12, rank: 11, isOwnEntry: true, totalEntries: 11, hasStoredName: false };
+    vi.mocked(repo.read).mockResolvedValueOnce([anonymous]);
+    await expect(svc.rank({ submissionId: 'attempt1' })).resolves.toMatchObject({ ok: true, value: { automaticEntries: true, ownEntry: { hasStoredName: false, rank: 11 } } });
+    vi.mocked(repo.read).mockResolvedValueOnce([]);
+    await expect(svc.submit({ submissionId: 'attempt1', displayName: 'Anonymous' })).resolves.toEqual({ ok: false, error: 'not_eligible' });
+    expect(repo.insertName).not.toHaveBeenCalled();
+    vi.mocked(repo.read).mockResolvedValueOnce([anonymous]).mockResolvedValueOnce([{ ...anonymous, hasStoredName: true }]);
+    await expect(svc.submit({ submissionId: 'attempt1', displayName: 'Anonymous' })).resolves.toMatchObject({ ok: true, value: { ownEntry: { displayName: 'Anonymous', hasStoredName: true } } });
   });
 
   it('rejects invalid puzzle identity and hides non-v4 data', async () => {

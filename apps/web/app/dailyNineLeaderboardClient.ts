@@ -3,7 +3,8 @@ import type { DailyPublicPuzzle } from '@initial-baseball/shared';
 export type DailyNineLeaderboardView = {
   totalEntries: number;
   leaders: Array<{ displayName: string; points: number; rank: number }>;
-  ownEntry: { displayName: string; points: number; rank: number } | null;
+  ownEntry: { displayName: string; points: number; rank: number; hasStoredName?: boolean } | null;
+  automaticEntries?: true;
 };
 const PATH = '/api/daily/leaderboard';
 export async function readDailyNineLeaderboard(
@@ -64,8 +65,16 @@ export function decodeDailyNineLeaderboard(value: unknown): DailyNineLeaderboard
     || value.leaders.length > 10) throw new Error('Invalid leaderboard response.');
   const totalEntries = value.totalEntries as number;
   const leaders = value.leaders.map((row: unknown) => decodeEntry(row, totalEntries));
-  const ownEntry = value.ownEntry === null ? null : decodeEntry(value.ownEntry, totalEntries);
-  return { totalEntries, leaders, ownEntry };
+  if (value.automaticEntries !== undefined && value.automaticEntries !== true) throw new Error('Invalid leaderboard mode.');
+  const automatic = value.automaticEntries === true;
+  const own = value.ownEntry;
+  const decodedOwn = own === null ? null : decodeEntry(own, totalEntries);
+  if (automatic && decodedOwn !== null && (!record(own) || typeof own.hasStoredName !== 'boolean')) {
+    throw new Error('Missing stored-name state.');
+  }
+  const ownEntry = decodedOwn !== null && automatic && record(own)
+    ? { ...decodedOwn, hasStoredName: own.hasStoredName as boolean } : decodedOwn;
+  return { totalEntries, leaders, ownEntry, ...(automatic ? { automaticEntries: true as const } : {}) };
 }
 function decodeEntry(value: unknown, totalEntries: number) {
   if (!record(value) || typeof value.displayName !== 'string'
@@ -78,4 +87,10 @@ function decodeEntry(value: unknown, totalEntries: number) {
 }
 function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** A fallback Anonymous entry does not prove an immutable name was saved. */
+export function savedLeaderboardNameMatches(view: DailyNineLeaderboardView, expected: string): boolean {
+  return view.ownEntry !== null && view.ownEntry.displayName === expected.trim()
+    && (!view.automaticEntries || view.ownEntry.hasStoredName === true);
 }

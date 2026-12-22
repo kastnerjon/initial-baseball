@@ -3,7 +3,7 @@ import type { JSX } from 'react';
 import { useEffect, useState } from 'react';
 import type { DailyCompletedAtBat, DailyPublicPuzzle } from '@initial-baseball/shared';
 import { submitCompletedDailyResultIfNeeded } from '../dailyCompletedResultClient';
-import { readDailyNineLeaderboard, readOwnDailyNineLeaderboardRank, submitDailyNineLeaderboardName, readOfficialDailyNineLeaderboard, submitOfficialDailyNineLeaderboardName, type DailyNineLeaderboardView } from '../dailyNineLeaderboardClient';
+import { readDailyNineLeaderboard, readOwnDailyNineLeaderboardRank, submitDailyNineLeaderboardName, readOfficialDailyNineLeaderboard, submitOfficialDailyNineLeaderboardName, savedLeaderboardNameMatches, type DailyNineLeaderboardView } from '../dailyNineLeaderboardClient';
 
 export type DailyNineLeaderboardProps = {
   showHeading?: boolean;
@@ -41,14 +41,37 @@ export function DailyNineLeaderboard({ puzzle, showHeading = true, ...submission
           }
         }
         if (!controller.signal.aborted) { setView(result); setLoading(false); }
+        // Completion and the final per-batter write can arrive in either order.
+        // Retry reads only for a completed, potentially eligible first attempt.
+        if (result.automaticEntries && canName && result.ownEntry === null) {
+          for (const delay of [250, 500, 1000, 2000, 4000]) {
+            await new Promise<void>(resolve => setTimeout(resolve, delay));
+            if (controller.signal.aborted) return;
+            try {
+              if (submission.officialEdition) {
+                result = await readOfficialDailyNineLeaderboard(puzzle, controller.signal);
+              } else if (attemptId !== null && !submission.viewOnly) {
+                await submitCompletedDailyResultIfNeeded({ puzzle, rulesetVersion: 'points-v4',
+                  completedAtBats: submission.completedAtBats }, { allowCreate: false });
+                if (controller.signal.aborted) return;
+                result = await readOwnDailyNineLeaderboardRank(attemptId, controller.signal);
+              }
+              if (controller.signal.aborted) return;
+              setView(result);
+              if (result.ownEntry !== null || !result.automaticEntries) break;
+            } catch { /* Pending delivery or transient outage; never create a new attempt. */ }
+          }
+        }
       } catch {
         if (!controller.signal.aborted) { setLoading(false); setUnavailable(true); }
       }
     })();
     return () => controller.abort();
-  }, [puzzle.id, puzzle.puzzleDate, puzzle.puzzleNumber, attemptId, officialEdition]);
+  }, [puzzle.id, puzzle.puzzleDate, puzzle.puzzleNumber, attemptId, officialEdition, canName]);
 
   const own = view?.ownEntry ?? null;
+  const automatic = view?.automaticEntries === true;
+  const canShowName = canName && (automatic ? own?.hasStoredName === false : own === null);
   return (
     <section className="daily-nine-leaderboard" aria-label="Daily Nine leaderboard">
       <div className="daily-nine-leaderboard-heading">
@@ -56,7 +79,7 @@ export function DailyNineLeaderboard({ puzzle, showHeading = true, ...submission
           <p className="daily-nine-leaderboard-eyebrow">Daily #{puzzle.puzzleNumber}</p>
           {showHeading ? <h2>Today's Top 10</h2> : null}
         </div>
-        <span className="daily-nine-leaderboard-count">{view?.totalEntries ?? 0} named entries</span>
+        <span className="daily-nine-leaderboard-count">{view?.totalEntries ?? 0} {automatic ? 'entries' : 'named entries'}</span>
       </div>
       {loading ? <p className="daily-nine-leaderboard-status" role="status">Loading leaderboard…</p>
         : unavailable ? <p className="daily-nine-leaderboard-status">Leaderboard unavailable right now.</p>
@@ -70,15 +93,17 @@ export function DailyNineLeaderboard({ puzzle, showHeading = true, ...submission
               </li>
             ))}
           </ol>
-        ) : <p className="daily-nine-leaderboard-status">No named scores yet. You could be first.</p>}
-      {submission.viewOnly ? <p className="daily-nine-leaderboard-note">Only eligible first attempts can be submitted after completion.</p> : own !== null ? <p className="daily-nine-leaderboard-own" role="status">
+        ) : <p className="daily-nine-leaderboard-status">{automatic ? 'No eligible scores yet.' : 'No named scores yet. You could be first.'}</p>}
+      {submission.viewOnly ? <p className="daily-nine-leaderboard-note">{automatic ? 'Eligible first attempts appear automatically after completion.' : 'Only eligible first attempts can be submitted after completion.'}</p> : null}
+      {!submission.viewOnly && own !== null ? <p className="daily-nine-leaderboard-own" role="status">
         Your rank: #{own.rank} of {view?.totalEntries} · {own.points} points
-      </p> : canName ? (
+      </p> : null}
+      {!submission.viewOnly && canShowName ? (
         <form className="daily-nine-leaderboard-form" onSubmit={(event) => {
           event.preventDefault();
           void submitName();
         }}>
-          <label htmlFor="daily-nine-leaderboard-name">Add your first-attempt score</label>
+          <label htmlFor="daily-nine-leaderboard-name">{automatic ? 'Add your name' : 'Add your first-attempt score'}</label>
           <div className="daily-nine-leaderboard-fields">
             <input id="daily-nine-leaderboard-name" type="text" maxLength={32}
               placeholder="Name or nickname" autoComplete="nickname"
@@ -89,18 +114,19 @@ export function DailyNineLeaderboard({ puzzle, showHeading = true, ...submission
               }}
               disabled={submitting} required />
             <button className="button-primary" type="submit" disabled={submitting || name.trim().length === 0}>
-              {submitting ? 'Submitting…' : 'Submit score'}
+              {submitting ? 'Submitting…' : automatic ? 'Save name' : 'Submit score'}
             </button>
           </div>
-          <p className="daily-nine-leaderboard-note">Optional. Your name and score will be public. Only your first attempt counts.</p>
+          <p className="daily-nine-leaderboard-note">{automatic ? 'Optional. Your score is listed as Anonymous unless you add a public name.' : 'Optional. Your name and score will be public. Only your first attempt counts.'}</p>
         </form>
-      ) : <p className="daily-nine-leaderboard-note">Only the first eligible attempt can be submitted. Replays do not qualify.</p>}
+      ) : !submission.viewOnly && own === null && !canName ? <p className="daily-nine-leaderboard-note">Only the first eligible attempt can be submitted. Replays do not qualify.</p>
+        : !submission.viewOnly && automatic && own === null && canName ? <p className="daily-nine-leaderboard-note">Your eligible score appears after its result is recorded. Refresh if it is not yet listed.</p> : null}
       {message === null ? null : <p className="daily-nine-leaderboard-status" role="status">{message}</p>}
     </section>
   );
 
   async function submitName(): Promise<void> {
-    if (!canName || submission.viewOnly || submitting || name.trim().length === 0) return;
+    if (!canShowName || submission.viewOnly || submitting || name.trim().length === 0) return;
     setSubmitting(true);
     setMessage(null);
     try {
@@ -125,16 +151,16 @@ export function DailyNineLeaderboard({ puzzle, showHeading = true, ...submission
       setName('');
     } catch {
       // A lost response may already have committed the immutable name.
-      if (submission.officialEdition) {
-        try {
-          const restored = await readOfficialDailyNineLeaderboard(puzzle);
-          if (restored.ownEntry !== null) {
-            setView(restored);
-            setName('');
-            return;
-          }
-        } catch { /* Keep the normal retry message. */ }
-      }
+      try {
+        const restored = submission.officialEdition
+          ? await readOfficialDailyNineLeaderboard(puzzle)
+          : attemptId !== null ? await readOwnDailyNineLeaderboardRank(attemptId, new AbortController().signal) : null;
+        if (restored && savedLeaderboardNameMatches(restored, name)) {
+          setView(restored);
+          setName('');
+          return;
+        }
+      } catch { /* Keep the normal retry message. */ }
       setMessage('Could not submit your name. Please try again.');
     } finally {
       setSubmitting(false);
