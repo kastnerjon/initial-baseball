@@ -9,6 +9,7 @@ export default function AccountProfileEditor({ accountId }: { accountId: string 
   const [anonymous, setAnonymous] = useState(false);
   const [status, setStatus] = useState<Status>('loading');
   const [message, setMessage] = useState('');
+  const [uncertainSave, setUncertainSave] = useState(false);
   const [reload, setReload] = useState(0);
   const active = useRef<AbortController | null>(null);
   const busy = useRef(false);
@@ -66,6 +67,7 @@ export default function AccountProfileEditor({ accountId }: { accountId: string 
     } catch {
       if (!controller.signal.aborted) {
         setAlias(''); setAnonymous(false); setStatus('unavailable');
+        setUncertainSave(true);
         setMessage('Could not confirm the save. Reload your profile to check.');
       }
     } finally {
@@ -92,6 +94,7 @@ export default function AccountProfileEditor({ accountId }: { accountId: string 
           {status === 'saving' ? 'Saving…' : 'Save profile'}
         </button>
         {message && <p role="status">{message}</p>}
+        {uncertainSave && <p role="status">An earlier unconfirmed save may still finish. Reload to check the latest stored settings.</p>}
       </form>}
   </section>;
 }

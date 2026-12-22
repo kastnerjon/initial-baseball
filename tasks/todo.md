@@ -9,7 +9,7 @@
 ## December 21 ET — Live Custom and unified account experience
 
 - [x] Integrate owner-approved shared navigation on Custom and account routes, direct My Account to the account hub, keep local results accessible to guests and signed-in users, remove private publication status from play title while retaining creator credit. Exact-head review, CI, Preview and live checks.
-- [ ] #477 active automatic eligible anonymous rankings: source candidate default-off; full review, CI/Preview, isolated migration/SQL/browser QA, production approval and live acceptance. Then editable alias, verified result ownership, cross-device history and derived statistics. Preserve first eligible results, exact puzzle/ruleset, privacy and #656/#657 competition gates. No new practice mode or old local-history import.
+- [ ] #829 automatic eligible anonymous rankings: observe first actual production result after Dec23 Pacific rollover; release/configuration already verified above. Preserve first eligible results, exact puzzle/ruleset, privacy and #656/#657 competition gates. No new practice mode or old local-history import.
 - [ ] Future email codes need approved sender/domain; currently off.
 - [x] Production private Custom launch: all three social providers verified, production issuance and a real friend completed result verified; see #441. Issuance-only rollback retained.
 

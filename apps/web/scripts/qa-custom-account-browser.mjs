@@ -135,6 +135,22 @@ async function assertProfile(browser, context, page, base, accountId) {
     await nickname.waitFor();
     await nickname.fill(' '+alias+' ');
     await anonymous.check();
+    // Delay real session verification; the draft stays mounted but hidden/inert.
+    const sessionUrl=new URL('/api/account/session',base).href;
+    let releaseSession;
+    const hold=new Promise(resolve=>{releaseSession=resolve;});
+    await page.route(sessionUrl,async route=>{await hold;await route.continue();},{times:1});
+    const checking=page.waitForRequest(sessionUrl);
+    await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+    await checking;
+    try {
+      await page.getByText('Checking account…',{exact:true}).waitFor();
+      await nickname.waitFor({state:'hidden'});
+      assert.equal(await nickname.count(),1,'Draft editor must remain mounted');
+    } finally {releaseSession();}
+    await nickname.waitFor();
+    assert.equal(await nickname.inputValue(),' '+alias+' ');
+    assert.equal(await anonymous.isChecked(),true);
     await page.getByRole('button',{name:'Save profile'}).click();
     await page.getByText('Profile saved.',{exact:true}).waitFor();
     assert.deepEqual(await read(context),edited);
@@ -175,6 +191,7 @@ async function assertProfile(browser, context, page, base, accountId) {
     assert.equal(await nickname.inputValue(),recovered.alias);
     assert.equal(await anonymous.isChecked(),false);
     assert.deepEqual(await read(second),recovered);
+    await page.getByText('An earlier unconfirmed save may still finish. Reload to check the latest stored settings.',{exact:true}).waitFor();
     await page.unroute(url);
 
     await nickname.fill('');
@@ -424,7 +441,9 @@ try {
     headers:{origin:base.origin}}),200),{status:'existing'});
   await guestPage.getByText('Result saved.',{exact:true}).waitFor();
   assert.equal(guestHintRequests,0,'Anonymous local hint must not call the server');
-  await guestPage.getByText('Private lineup · Created by QA Creator',{exact:true}).waitFor();
+  await guestPage.getByRole('heading',{name:testName,exact:true}).waitFor();
+  await guestPage.locator('.compact-puzzle-meta').waitFor();
+  assert.equal(await guestPage.locator('.compact-puzzle-meta').innerText(),'Created by QA Creator');
   assert.deepEqual(await jsonResponse(await guest.request.get(displayUrl),200),{status:'not_set'});
   await guestPage.getByLabel('Display name (optional)').fill('QA Guest');
   await guestPage.getByRole('button',{name:'Save name',exact:true}).click();
@@ -525,7 +544,8 @@ try {
   await savedLineup.getByText('Creator credit removed.',{exact:true}).waitFor();
   assert.deepEqual(await jsonResponse(await owner.request.get(attributionUrl),200),{alias:null});
   await guestPage.reload();
-  await guestPage.getByText('Private lineup',{exact:true}).waitFor();
+  await guestPage.getByRole('heading',{name:testName,exact:true}).waitFor();
+  await guestPage.locator('.compact-puzzle-meta').waitFor({state:'detached'});
   await guestPage.getByText('Name saved:',{exact:false}).waitFor();
 
   // Restore only durable browser cookies to model closing and reopening the browser.

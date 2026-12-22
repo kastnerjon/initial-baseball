@@ -15,25 +15,32 @@ export default function AccountClient({ status, emailOtpEnabled = false, oauthPr
   oauthProviders?: ReadonlyArray<keyof typeof PROVIDER_LABELS>;
 }): JSX.Element {
   const [accountId, setAccountId] = useState<string | null | undefined>();
+  const [checking, setChecking] = useState(true);
   useEffect(() => {
     let active: AbortController | undefined;
     function refresh() {
       active?.abort();
       const controller = new AbortController();
       active = controller;
-      // Do not retain another account's form after returning to this tab.
-      setAccountId(undefined);
+      // Hide private UI until verification; preserve the draft only for the same account.
+      setChecking(true);
       void fetch('/api/account/session', { cache: 'no-store', signal: controller.signal })
         .then(response => response.ok ? response.json() : { accountId: null })
         .then(value => {
           if (!controller.signal.aborted) {
             const id = (value as { accountId?: unknown }).accountId;
             setAccountId(typeof id === 'string' && id ? id : null);
+            setChecking(false);
           }
         })
-        .catch(() => { if (!controller.signal.aborted) setAccountId(null); });
+        .catch(() => {
+          if (!controller.signal.aborted) { setAccountId(null); setChecking(false); }
+        });
     }
-    function visible() { if (document.visibilityState === 'visible') refresh(); }
+    function visible() {
+      if (document.visibilityState === 'visible') refresh();
+      else { active?.abort(); setChecking(true); }
+    }
     function restored(event: PageTransitionEvent) { if (event.persisted) refresh(); }
     refresh();
     if (profileEnabled) {
@@ -52,16 +59,19 @@ export default function AccountClient({ status, emailOtpEnabled = false, oauthPr
       {emailOtpEnabled && status === 'sent' && <p>If the address is eligible, a sign-in code has been sent. Enter it below.</p>}
       {status === 'invalid' && <p>That sign-in attempt could not be verified. Please try again.</p>}
       {status === 'unavailable' && <p>Sign-in is temporarily unavailable. Please try again later.</p>}
-      {accountId === undefined ? <p>Checking account…</p> : accountId ? <>
-        <p>Signed in. View your saved lineups and results.</p>
-        {profileEnabled && <AccountProfileEditor key={accountId} accountId={accountId} />}
-        <div className="creator-account-actions">
+      {checking && <p role="status">Checking account…</p>}
+      {accountId ? <>
+        {!checking && <p>Signed in. View your saved lineups and results.</p>}
+        {profileEnabled && <div hidden={checking} inert={checking}>
+          <AccountProfileEditor key={accountId} accountId={accountId} />
+        </div>}
+        {!checking && <div className="creator-account-actions">
           <a className="creator-account-primary" href="/account/creations">My Creations</a>
           <a className="creator-account-secondary" href="/results">My Results (this device)</a>
           <a className="creator-account-secondary" href="/create">Return to Custom Lineup draft</a>
           <form method="post" action="/api/account/auth/signout"><button className="creator-account-secondary" type="submit">Sign out</button></form>
-        </div>
-      </> : <>
+        </div>}
+      </> : !checking && <>
         <p>Sign in to save and share a Custom Lineup. You can still play Daily Nine and issued Custom games as a guest.</p>
         <form method="post" action="/api/account/auth/start">
           {oauthProviders.map(provider => <button key={provider} className="creator-account-primary" name="provider" value={provider} type="submit">{PROVIDER_LABELS[provider]}</button>)}
