@@ -6,11 +6,12 @@ import { decodeDailyNineLeaderboard, savedLeaderboardNameMatches } from '../dail
 (globalThis as Record<string, unknown>).React = React;
 const puzzle = { id: 'daily-2026-10-08-editorial-v1', puzzleDate: '2026-10-08', puzzleNumber: 165 };
 describe('Daily Nine leaderboard', () => {
-  it('renders a name form only for the first active attempt', () => {
+  it('waits for the leaderboard read before offering a name form', () => {
     const eligible = renderToStaticMarkup(<DailyNineLeaderboard puzzle={puzzle} completedAtBats={[]} attemptId="first-attempt" />);
     expect(eligible).toContain('Top 10');
-    expect(eligible).toContain('Submit score');
-    expect(eligible).toContain('Only your first attempt counts');
+    expect(eligible).toContain('Loading leaderboard');
+    expect(eligible).not.toContain('Submit score');
+    expect(eligible).not.toContain('<form');
     const replay = renderToStaticMarkup(<DailyNineLeaderboard puzzle={puzzle} completedAtBats={[]} attemptId={null} />);
     expect(replay).not.toContain('Submit score');
     expect(replay).toContain('Replays do not qualify');
@@ -29,8 +30,8 @@ describe('Daily Nine leaderboard', () => {
     expect(playing).toContain('Top 10');
     expect(playing).not.toContain('Submit score');
     const completed = renderToStaticMarkup(<DailyNineLeaderboard puzzle={edition} officialEdition />);
-    expect(completed).toContain('Submit score');
-    expect(completed).toContain('Only your first attempt counts');
+    expect(completed).toContain('Loading leaderboard');
+    expect(completed).not.toContain('Submit score');
   });
   it('keeps a native collapsed active disclosure with a decorative chevron and read-only content', () => {
     for (const officialEdition of [false, true]) {

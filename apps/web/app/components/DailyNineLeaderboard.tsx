@@ -71,7 +71,9 @@ export function DailyNineLeaderboard({ puzzle, showHeading = true, ...submission
 
   const own = view?.ownEntry ?? null;
   const automatic = view?.automaticEntries === true;
-  const canShowName = canName && (automatic ? own?.hasStoredName === false : own === null);
+  // Do not present the legacy score opt-in while the server mode/eligibility is unknown.
+  const canShowName = canName && !loading && !unavailable && view !== null
+    && (automatic ? own?.hasStoredName === false : own === null);
   return (
     <section className="daily-nine-leaderboard" aria-label="Daily Nine leaderboard">
       <div className="daily-nine-leaderboard-heading">

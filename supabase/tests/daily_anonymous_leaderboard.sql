@@ -51,6 +51,48 @@ begin
   then raise exception 'Saved literal Anonymous indistinguishable'; end if;
 end $test$;
 
+-- Negative primary cases: a complete-looking score is not sufficient.
+-- Each case has nine observations; exactly one proof condition is violated.
+do $negative$
+declare
+  d date := (now() at time zone 'America/Los_Angeles')::date;
+  p text := 'daily-'||d::text||'-editorial-'||left(gen_random_uuid()::text,8);
+  sibling text := 'daily-'||d::text||'-editorial-'||left(gen_random_uuid()::text,8);
+  practice text := 'archive-beta-v1-daily-'||right(gen_random_uuid()::text,12);
+  id text;
+  journal_id text;
+  result_puzzle text;
+  scenario text;
+  facts jsonb;
+begin
+  select jsonb_agg(jsonb_build_object('pitchNumber',s,'initials','AB','outcome','K',
+    'hintsRevealed',4,'wrongGuesses',3,'resolution','strikeout') order by s)
+    into facts from generate_series(1,9) s;
+  foreach scenario in array array['compatibility','fixture','fact','score','date','number',
+      'sibling','ruleset','early_receipt','slot_order','practice'] loop
+    id := case when scenario='fixture' then 'qa-fixture-'||gen_random_uuid()::text else gen_random_uuid()::text end;
+    journal_id := case when scenario='compatibility' then gen_random_uuid()::text else id end;
+    result_puzzle := case when scenario='practice' then practice else p end;
+    insert into public.daily_completed_results
+      (submission_id,schema_version,puzzle_id,puzzle_date,puzzle_number,ruleset_version,completed_at_bats,summary)
+      values(id,1,result_puzzle,d,12345,'points-v4',
+        case when scenario='slot_order' then jsonb_set(facts,'{8,pitchNumber}','8'::jsonb) else facts end,
+        jsonb_build_object('points',case when scenario='score' then 0.5 else 0 end));
+    insert into public.daily_at_bat_results
+      (attempt_id,schema_version,puzzle_id,puzzle_date,puzzle_number,ruleset_version,pitch_number,initials,outcome,
+       hints_revealed,wrong_guesses,resolution,awarded_points,created_at)
+      select journal_id,1,case when scenario='sibling' then sibling else result_puzzle end,
+        case when scenario='date' then d-1 else d end,
+        case when scenario='number' then 12346 else 12345 end,
+        case when scenario='ruleset' then 'points-v3' else 'points-v4' end,
+        s,'AB','K',case when scenario='fact' and s=9 then 3 else 4 end,3,'strikeout',0,
+        case when scenario='early_receipt' then (d::timestamp at time zone 'America/Los_Angeles') - interval '1 second' else now() end
+      from generate_series(1,9) s;
+    if exists(select 1 from public.daily_nine_leaderboard_v2(result_puzzle,d,12345,'points-v4',id,d))
+    then raise exception 'Ineligible primary case admitted: %',scenario; end if;
+  end loop;
+end $negative$;
+
 -- Same-roster named editions preserve ranked archive first starts, but not
 -- legacy-practice siblings, even when an old completion exists.
 do $official$
@@ -86,6 +128,27 @@ begin
       values(result_id,1,p,d,12345,'points-v4',facts,jsonb_build_object('points',4.5));
     if p=ranked_id then ranked_result:=result_id; end if;
   end loop;
+  -- A result with no server-owned completion cannot inherit its sibling's rank.
+  result_id:='official-'||ranked_id||'-'||gen_random_uuid()::text;
+  insert into public.daily_completed_results
+    (submission_id,schema_version,puzzle_id,puzzle_date,puzzle_number,ruleset_version,completed_at_bats,summary)
+    values(result_id,1,ranked_id,d,12345,'points-v4',facts,jsonb_build_object('points',4.5));
+  if exists(select 1 from public.daily_nine_leaderboard_v2(ranked_id,d,12345,'points-v4',result_id,d) where is_own_entry)
+  then raise exception 'Unbound signed result admitted'; end if;
+
+  -- A completed state with different terminal facts must not authorize ranking.
+  attempt:=gen_random_uuid();
+  result_id:='official-'||ranked_id||'-'||attempt::text;
+  insert into public.official_daily_attempt_states
+    (puzzle_id,browser_key_digest,attempt_id,revision,current_progression_token,terminal_at_bats,status,started_at,updated_at,completed_at)
+    values(ranked_id,repeat('b',64),attempt,9,'qa-token',facts,'completed',now(),now(),now());
+  insert into public.daily_completed_results
+    (submission_id,schema_version,puzzle_id,puzzle_date,puzzle_number,ruleset_version,completed_at_bats,summary)
+    values(result_id,1,ranked_id,d,12345,'points-v4',
+      jsonb_set(facts,'{8,hintsRevealed}','3'::jsonb),jsonb_build_object('points',4.5));
+  if exists(select 1 from public.daily_nine_leaderboard_v2(ranked_id,d,12345,'points-v4',result_id,d) where is_own_entry)
+  then raise exception 'Mismatched signed terminal facts admitted'; end if;
+
   if not exists(select 1 from public.daily_nine_leaderboard_v2(ranked_id,d,12345,'points-v4',ranked_result,d)
       where is_own_entry and not has_stored_name and rank_number=1 and total_entries=1)
     or exists(select 1 from public.daily_nine_leaderboard_v2(practice_id,d,12345,'points-v4',null,d))
