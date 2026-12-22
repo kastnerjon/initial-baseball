@@ -239,7 +239,8 @@ export function createOriginalPrimaryAttemptGame(input: {
       const saved = checked(row);
       if (!saved.proof || !saved.claims) return null;
       const scores = scorecard(saved.proof, saved.claims.completed);
-      const common = { puzzle, revision: row.revision, atBats: scores.atBats.map(x => x.atBat) };
+      const common = { puzzle, revision: row.revision, atBats: scores.atBats.map(x => x.atBat),
+        comparisonResultId: 'original-primary-' + row.attemptId };
       if (saved.claims.completed) {
         if (!scores.completion) return fail();
         return { ...common, status: 'completed' as const, summary: scores.completion.summary };

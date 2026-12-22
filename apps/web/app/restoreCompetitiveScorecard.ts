@@ -23,6 +23,12 @@ export function restoreCompetitiveScorecard(value: unknown, puzzleId: string, da
       (status === 'completed') !== (atBats.length === 9) ||
       revision < atBats.length || revision > 36) return invalid();
   const fields = ['resolvedNames', 'puzzle', 'rulesetVersion', 'revision', 'atBats', 'status'];
+  const comparisonResultId = value.comparisonResultId;
+  if (originalPrimary) {
+    if (typeof comparisonResultId !== 'string' || !/^original-primary-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(comparisonResultId)) return invalid();
+    fields.push('comparisonResultId');
+  }
+  const comparison = originalPrimary && typeof comparisonResultId === 'string' ? { comparisonResultId } : {};
   if (!exact(value, fields.concat(status === 'active'
     ? ['progressionToken', 'strikeCount', 'hintBundle'] : ['summary']))) return invalid();
   const puzzle = validateOfficialDailyPublicPuzzle(value.puzzle, puzzleId, date, originalPrimary);
@@ -47,12 +53,12 @@ export function restoreCompetitiveScorecard(value: unknown, puzzleId: string, da
     const summary = value.summary;
     if (!record(summary) || !exact(summary, Object.keys(expected)) ||
         Object.entries(expected).some(([key, item]) => summary[key] !== item)) return invalid();
-    return { status: 'completed' as const, scorecardAnswers, gameState: { ...gameState, status: 'completed' as const }, revision };
+    return { ...comparison, status: 'completed' as const, scorecardAnswers, gameState: { ...gameState, status: 'completed' as const }, revision };
   }
   if (!Number.isInteger(value.strikeCount) || (value.strikeCount as number) < 0 ||
       (value.strikeCount as number) > 2) return invalid();
   const bootstrap = validateOfficialDailyEditionBootstrap({ puzzle, rulesetVersion,
     progressionToken: value.progressionToken, hintBundle: value.hintBundle }, puzzleId, date, true, originalPrimary);
   if (bootstrap.hintBundle.pitchNumber !== atBats.length + 1) return invalid();
-  return { status: 'active' as const, scorecardAnswers, gameState, revision, bootstrap, strikeCount: value.strikeCount as number };
+  return { ...comparison, status: 'active' as const, scorecardAnswers, gameState, revision, bootstrap, strikeCount: value.strikeCount as number };
 }

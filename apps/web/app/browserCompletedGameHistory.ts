@@ -48,11 +48,11 @@ export function readBrowserCompletedGameHistory(storage: ReadOnlyStorage | null)
   try {
     const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i));
     for (const key of keys) {
-      if (key?.startsWith(EDITION_HISTORY)) {
+      if (key?.startsWith(EDITION_HISTORY) || key?.startsWith(PRIMARY_HISTORY)) {
         const raw = storage.getItem(key);
         if (raw === null) continue;
         try {
-          const game = readEdition(key, JSON.parse(raw));
+          const game = key.startsWith(PRIMARY_HISTORY) ? readPrimary(key, JSON.parse(raw)) : readEdition(key, JSON.parse(raw));
           if (game) games.push(game);
           else unreadableRecords++;
         } catch { unreadableRecords++; }
@@ -165,4 +165,34 @@ export function rememberCompletedEdition(storage: Pick<Storage, 'setItem'>, titl
     facts: game.completedAtBats.map(({ pitchNumber, initials, outcome, hintsRevealed, wrongGuesses, resolution }) =>
       ({ pitchNumber, initials, outcome, hintsRevealed, wrongGuesses, resolution })) };
   if (readEdition(key, row)) storage.setItem(key, JSON.stringify(row));
+}
+
+/** Server-owned original result history is display-only, separate from the
+ * legacy upload outbox. It must never become a new submission. */
+const PRIMARY_HISTORY = 'initial-baseball:original-primary-history:v1:';
+function readPrimary(key: string, value: unknown): BrowserCompletedGame | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const { puzzleId, puzzleDate, puzzleNumber, rulesetVersion, facts, comparisonResultId } = value as Record<string, unknown>;
+  if (typeof puzzleId !== 'string' || typeof puzzleDate !== 'string' || !isCalendarDate(puzzleDate)
+    || !isOriginalPrimaryPuzzleId(puzzleDate, puzzleId)
+    || key !== PRIMARY_HISTORY + puzzleId + ':' + puzzleDate
+    || typeof puzzleNumber !== 'number' || !Number.isSafeInteger(puzzleNumber) || puzzleNumber < 1
+    || rulesetVersion !== 'points-v4' || !Array.isArray(facts) || facts.length !== 9
+    || typeof comparisonResultId !== 'string'
+    || !/^original-primary-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(comparisonResultId)) return null;
+  const replay = replayCompletedAtBats(facts, rulesetVersion);
+  if (!replay) return null;
+  return { key,puzzleId,puzzleDate,puzzleNumber,rulesetVersion,mode:'Daily',originalPrimaryReplay:true,
+    comparisonResultId, submissionStatus:'submitted',score:replay.state.points.points,
+    maximum:replay.state.points.maximumPoints,totalAtBats:9,atBats:replay.atBats };
+}
+export function rememberCompletedOriginalPrimary(storage: Pick<Storage,'setItem'>, game: Pick<DailyGameState,'rulesetVersion'|'completedAtBats'> & {
+  puzzle: Pick<DailyGameState['puzzle'],'id'|'puzzleDate'|'puzzleNumber'>;
+}, comparisonResultId: string) {
+  const { id:puzzleId,puzzleDate,puzzleNumber } = game.puzzle;
+  const key=PRIMARY_HISTORY+puzzleId+':'+puzzleDate;
+  const row={puzzleId,puzzleDate,puzzleNumber,rulesetVersion:game.rulesetVersion,comparisonResultId,
+    facts:game.completedAtBats.map(({pitchNumber,initials,outcome,hintsRevealed,wrongGuesses,resolution})=>
+      ({pitchNumber,initials,outcome,hintsRevealed,wrongGuesses,resolution}))};
+  if (readPrimary(key,row)) storage.setItem(key,JSON.stringify(row));
 }

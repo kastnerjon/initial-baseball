@@ -62,6 +62,7 @@ type DailyInningGameProps = {
   competitiveCard?: Extract<ReturnType<typeof restoreCompetitiveScorecard>, { status: 'active' }>;
   onCompetitiveActionFailure?: () => void;
   originalPrimaryAttempt?: boolean;
+  originalPrimaryResultId?: string;
 };
 export function DailyInningGame({
   header,
@@ -71,7 +72,7 @@ export function DailyInningGame({
   initialProgressionToken,
   initialHintBundle,
   archivePath,
-  editionTitle, officialEditionPractice = false, competitiveCard, onCompetitiveActionFailure, originalPrimaryAttempt = false,
+  editionTitle, officialEditionPractice = false, competitiveCard, onCompetitiveActionFailure, originalPrimaryAttempt = false, originalPrimaryResultId,
 }: DailyInningGameProps): JSX.Element {
   const archive = isArchiveDailyPuzzleId(puzzle.id);
   const editionPractice = officialEditionPractice && isSecondaryOfficialDailyEditionId(puzzle.id);
@@ -134,7 +135,8 @@ export function DailyInningGame({
     submitCompletedResultCreationIfEligible: completedResultSubmission.submitCreationIfEligible,
   });
   const primaryLeaderboard = !archive && (!isolatedEdition || originalPrimaryAttempt) && gameState.rulesetVersion === POINTS_V4_DAILY_RULESET_VERSION;
-  const comparisonExcludedResultId = competitive ? null : gameplayPersistence.comparisonExcludedResultId;
+  const comparisonExcludedResultId = originalPrimaryAttempt ? originalPrimaryResultId ?? null
+    : competitive ? null : gameplayPersistence.comparisonExcludedResultId;
   const completedComparison = useDailyNineCompletedComparison(!hasLoadedSavedState || editionPractice ? null : createDailyNineCompletedComparisonInput({
     puzzle,
     rulesetVersion: gameState.rulesetVersion,
@@ -184,7 +186,7 @@ export function DailyInningGame({
     () => createCompletedDailyShareResult(gameState, isGameComplete, archivePath),
     [gameState, isGameComplete, archivePath],
   );
-  useCompletedEditionHistory(competitive ? editionTitle : undefined, shareResult ? gameState : null);
+  useCompletedEditionHistory(competitive ? editionTitle : undefined, shareResult ? gameState : null, originalPrimaryAttempt ? originalPrimaryResultId : undefined);
   if (gameplayPersistence.access === 'checking'
     || gameplayPersistence.access === 'follower'
     || gameplayPersistence.access === 'blocked') {
@@ -434,6 +436,7 @@ export function DailyInningGame({
     setRequestError(null);
   }
   function handleResetToday(): void {
+    if (competitive) { onCompetitiveActionFailure?.(); return; }
     if (!gameplayPersistence.resetPersistedState()) return;
     completedComparison.invalidate();
     scorecardComparisons.invalidate();
