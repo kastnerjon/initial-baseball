@@ -1,4 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { automaticDailyLeaderboardCutover, dailyLeaderboardNamingPaused } from './dailyAnonymousLeaderboardPolicy';
+afterEach(() => vi.unstubAllEnvs());
 import {
   createDailyNineLeaderboardService,
   type DailyNineLeaderboardRepository,
@@ -106,6 +108,47 @@ describe('Daily Nine leaderboard submission and read orchestration', () => {
     const result = await createDailyNineLeaderboardService(repo).rank({ submissionId: 'attempt1' });
     expect(result).toMatchObject({ ok: true, value: { ownEntry: { rank: 48 } } });
     expect(JSON.stringify(result)).not.toContain('attempt1');
+  });
+
+  it('enables only valid forward cutovers and preserves default-off behavior', () => {
+    for (const cutoff of [undefined, '', '2026-02-30', '2026-10-09']) {
+      expect(automaticDailyLeaderboardCutover(IDENTITY.puzzleDate, { DAILY_ANONYMOUS_LEADERBOARD_FROM: cutoff })).toBeNull();
+    }
+    expect(automaticDailyLeaderboardCutover(IDENTITY.puzzleDate, { DAILY_ANONYMOUS_LEADERBOARD_FROM: '2026-10-08' })).toBe('2026-10-08');
+  });
+
+  it('returns anonymous own rank without a stored name and blocks naming an ineligible result', async () => {
+    vi.stubEnv('DAILY_ANONYMOUS_LEADERBOARD_FROM', IDENTITY.puzzleDate);
+    const repo = fakeRepository();
+    const svc = createDailyNineLeaderboardService(repo);
+    const anonymous = { displayName: 'Anonymous', points: 12, rank: 11, isOwnEntry: true, totalEntries: 11, hasStoredName: false };
+    vi.mocked(repo.read).mockResolvedValueOnce([anonymous]);
+    await expect(svc.rank({ submissionId: 'attempt1' })).resolves.toMatchObject({ ok: true, value: { automaticEntries: true, ownEntry: { hasStoredName: false, rank: 11 } } });
+    vi.mocked(repo.read).mockResolvedValueOnce([]);
+    await expect(svc.submit({ submissionId: 'attempt1', displayName: 'Anonymous' })).resolves.toEqual({ ok: false, error: 'not_eligible' });
+    expect(repo.insertName).not.toHaveBeenCalled();
+    vi.mocked(repo.read).mockResolvedValueOnce([anonymous]).mockResolvedValueOnce([{ ...anonymous, hasStoredName: true }]);
+    await expect(svc.submit({ submissionId: 'attempt1', displayName: 'Anonymous' })).resolves.toMatchObject({ ok: true, value: { ownEntry: { displayName: 'Anonymous', hasStoredName: true } } });
+  });
+
+  it('keeps the forward cutoff during read rollback and pauses affected naming, not older dates', async () => {
+    vi.stubEnv('DAILY_ANONYMOUS_LEADERBOARD_FROM', IDENTITY.puzzleDate);
+    vi.stubEnv('DAILY_ANONYMOUS_LEADERBOARD_READ_ROLLBACK', 'true');
+    expect(automaticDailyLeaderboardCutover(IDENTITY.puzzleDate)).toBeNull();
+    expect(dailyLeaderboardNamingPaused('2026-10-07')).toBe(false);
+    expect(dailyLeaderboardNamingPaused(IDENTITY.puzzleDate)).toBe(true);
+    expect(dailyLeaderboardNamingPaused('2026-10-09')).toBe(true);
+    const repo = fakeRepository();
+    const svc = createDailyNineLeaderboardService(repo);
+    await expect(svc.read(IDENTITY)).resolves.toMatchObject({ ok: true, value: { namingPaused: true } });
+    await expect(svc.rank({ submissionId: 'attempt1' })).resolves.toMatchObject({ ok: true, value: { namingPaused: true } });
+    await expect(svc.submit({ submissionId: 'attempt1', displayName: 'Player' })).resolves.toEqual({ ok: false, error: 'not_eligible' });
+    expect(repo.insertName).not.toHaveBeenCalled();
+    vi.mocked(repo.findCompletion).mockResolvedValueOnce({ ...IDENTITY, puzzleDate: '2026-10-07', submissionId: 'attempt1' });
+    await expect(svc.submit({ submissionId: 'attempt1', displayName: 'Player' })).resolves.toMatchObject({ ok: true });
+    expect(repo.insertName).toHaveBeenCalledTimes(1);
+    vi.stubEnv('DAILY_ANONYMOUS_LEADERBOARD_FROM', '');
+    expect(dailyLeaderboardNamingPaused('2026-10-07')).toBe(true);
   });
 
   it('rejects invalid puzzle identity and hides non-v4 data', async () => {

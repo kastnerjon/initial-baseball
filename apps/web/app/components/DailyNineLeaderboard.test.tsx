@@ -2,15 +2,16 @@ import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { ActiveDailyNineLeaderboard, DailyNineLeaderboard } from './DailyNineLeaderboard';
-import { decodeDailyNineLeaderboard } from '../dailyNineLeaderboardClient';
+import { decodeDailyNineLeaderboard, savedLeaderboardNameMatches } from '../dailyNineLeaderboardClient';
 (globalThis as Record<string, unknown>).React = React;
 const puzzle = { id: 'daily-2026-10-08-editorial-v1', puzzleDate: '2026-10-08', puzzleNumber: 165 };
 describe('Daily Nine leaderboard', () => {
-  it('renders a name form only for the first active attempt', () => {
+  it('waits for the leaderboard read before offering a name form', () => {
     const eligible = renderToStaticMarkup(<DailyNineLeaderboard puzzle={puzzle} completedAtBats={[]} attemptId="first-attempt" />);
     expect(eligible).toContain('Top 10');
-    expect(eligible).toContain('Submit score');
-    expect(eligible).toContain('Only your first attempt counts');
+    expect(eligible).toContain('Loading leaderboard');
+    expect(eligible).not.toContain('Submit score');
+    expect(eligible).not.toContain('<form');
     const replay = renderToStaticMarkup(<DailyNineLeaderboard puzzle={puzzle} completedAtBats={[]} attemptId={null} />);
     expect(replay).not.toContain('Submit score');
     expect(replay).toContain('Replays do not qualify');
@@ -29,8 +30,8 @@ describe('Daily Nine leaderboard', () => {
     expect(playing).toContain('Top 10');
     expect(playing).not.toContain('Submit score');
     const completed = renderToStaticMarkup(<DailyNineLeaderboard puzzle={edition} officialEdition />);
-    expect(completed).toContain('Submit score');
-    expect(completed).toContain('Only your first attempt counts');
+    expect(completed).toContain('Loading leaderboard');
+    expect(completed).not.toContain('Submit score');
   });
   it('keeps a native collapsed active disclosure with a decorative chevron and read-only content', () => {
     for (const officialEdition of [false, true]) {
@@ -40,6 +41,17 @@ describe('Daily Nine leaderboard', () => {
       expect(html).toContain('class="active-leaderboard-chevron" aria-hidden="true"');
       expect(html).not.toContain('Submit score');
       expect(html).toContain('Top 10');
+    }
+  });
+  it('distinguishes the automatic fallback from a saved literal Anonymous name', () => {
+    const own = { displayName: 'Anonymous', points: 4, rank: 1 };
+    const base = { totalEntries: 1, leaders: [own], automaticEntries: true };
+    expect(() => decodeDailyNineLeaderboard({ ...base, ownEntry: own })).toThrow();
+    for (const hasStoredName of [false, true]) {
+      const decoded = decodeDailyNineLeaderboard({ ...base, ownEntry: { ...own, hasStoredName } });
+      expect(decoded.ownEntry?.hasStoredName).toBe(hasStoredName);
+      expect(savedLeaderboardNameMatches(decoded, 'Anonymous')).toBe(hasStoredName);
+      expect(savedLeaderboardNameMatches(decoded, 'Other')).toBe(false);
     }
   });
   it('decodes ties while rejecting invalid leaderboard results', () => {
