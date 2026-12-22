@@ -19,6 +19,8 @@ export function PlayerNavigation({ chooserAvailable, archiveAvailable, createAva
   const featuredOnRoute = featuredAvailable && path !== '/create';
   const today = path === '/' || path === '/classic' || path === '/daily/editions';
   const archive = path === '/archive' || path.startsWith('/archive/');
+  const accountHref = accountAvailable ? '/account' : '/results';
+  const accountCurrent = path === accountHref ? 'page' : account || path === '/results' ? 'location' : undefined;
   return (
     <nav className="player-navigation" aria-label="Main navigation">
       <div className={featuredOnRoute ? "player-navigation-inner player-navigation-dropdown" : "player-navigation-inner"}>
@@ -27,7 +29,7 @@ export function PlayerNavigation({ chooserAvailable, archiveAvailable, createAva
         {!archiveAvailable && (!featuredOnRoute || chooserAvailable) && <a href={chooserAvailable ? '/daily/editions' : '/'} aria-current={today ? 'location' : undefined}>Today</a>}
         <a href="/archive" aria-current={archive ? 'location' : undefined}>{archiveAvailable ? 'Discover' : 'Archive'}</a>
         {createAvailable ? <a href="/create" aria-current={path === '/create' ? 'page' : undefined}>Create</a> : null}
-        <a href={accountAvailable ? '/account' : '/results'} aria-current={(account || path === '/results') ? 'location' : undefined}>My Account</a>
+        <a href={accountHref} aria-current={accountCurrent}>My Account</a>
         <span id="daily-navigation-help" className="player-navigation-help" />
       </div>
     </nav>

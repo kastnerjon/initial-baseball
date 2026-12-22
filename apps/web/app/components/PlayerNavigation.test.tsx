@@ -43,10 +43,11 @@ describe('Shared player navigation', () => {
     expect(render(true, true, true, true)).toContain('href="/account">My Account');
     for (const path of ['/account', '/account/creations']) {
       state.path = path;
-      expect(render(true, true, false, true)).toContain('href="/account" aria-current="location">My Account');
+      expect(render(true, true, false, true)).toContain('href="/account" aria-current="' + (path === '/account' ? 'page' : 'location') + '">My Account');
       expect(render(true, true, false, false)).toBe('');
     }
     state.path = '/results';
+    expect(render()).toContain('href="/results" aria-current="page">My Account');
     expect(render(true, true, false, true)).toContain('href="/account" aria-current="location">My Account');
   });
 
