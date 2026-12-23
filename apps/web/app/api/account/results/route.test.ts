@@ -32,7 +32,7 @@ beforeEach(() => {
   vi.stubEnv('SUPABASE_URL', 'https://qa.supabase.co');
   vi.stubEnv('SUPABASE_PUBLISHABLE_KEY', 'sb_publishable_test');
   vi.mocked(inspectCreatorAccountSession).mockReset().mockResolvedValue({ kind: 'verified', id: owner });
-  vi.mocked(listVerifiedAccountGameResults).mockReset().mockResolvedValue({ results: [], nextCursor: null });
+  vi.mocked(listVerifiedAccountGameResults).mockReset().mockResolvedValue({ results: [], nextCursor: null, stats: { games: 0, points: 0, maximumPoints: 0, atBats: 0, strikeouts: 0 } });
 });
 afterEach(() => vi.unstubAllEnvs());
 it('fails closed for disabled route, foreign origin, stale account, or injected selector', async () => {
@@ -58,7 +58,7 @@ it('reads only the freshly verified owner and returns no-store responses', async
   const response = await GET(request());
   expect(response.status).toBe(200);
   expect(response.headers.get('cache-control')).toBe('private, no-store');
-  expect(await response.json()).toEqual({ results: [], nextCursor: null });
+  expect(await response.json()).toEqual({ results: [], nextCursor: null, stats: { games: 0, points: 0, maximumPoints: 0, atBats: 0, strikeouts: 0 } });
   expect(listVerifiedAccountGameResults).toHaveBeenCalledWith(expect.anything(), owner, null);
   vi.mocked(listVerifiedAccountGameResults).mockRejectedValueOnce(new Error('PRIVATE SQL'));
   expect(await (await GET(request())).json()).toEqual({ error: 'results_unavailable' });

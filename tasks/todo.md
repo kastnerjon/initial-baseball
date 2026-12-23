@@ -1,5 +1,11 @@
 # Initial Baseball — Current Work
 
+## December 22 ET — Shared account Results & Stats (#836)
+
+- [x] Extend verified history with title, number, terminal facts and whole-account normalized stats. Isolated combined rollback regression PASS. Mount common account history/stats in existing /results with stale-account/visibility fence, separate device history, bounded pages. New exact CI/review/Preview pending.
+- [ ] Exact lineup completed-state restore across devices, scoped local gameplay state and signed guest history, exact signed deep links, Custom nickname/private practice parity, outbox fairness/compaction. Finish migration, isolated concurrency, hosted/device performance, independent review and production authorization. Do not activate partial delivery.
+
+
 ## December 22 ET — Signed leaderboard integration (#836)
 
 - [x] Wire existing leaderboard to exact signed cohort, fresh owner/browser scope and account profile/guest name projection; suppress legacy rank/name, preserve same UI and refresh after delivery. Correct prior TypeScript fixture failure; new CI/review outstanding.

@@ -9,26 +9,40 @@ returns table (
   result_source text, result_id text, lineup_id text, lineup_date date,
   ruleset_version text, recorded_at timestamptz, points numeric,
   maximum_points numeric, lineup_length integer, strikeouts integer,
-  population_admitted boolean
+  population_admitted boolean, lineup_title text, lineup_number integer,
+  terminal_facts jsonb, strike_limit integer, history_games bigint, history_points numeric,
+  history_maximum_points numeric, history_at_bats bigint, history_strikeouts bigint
 )
 language sql stable security invoker set search_path='' as $read$
   with owned as (
     select 'custom_v2'::text as result_source, r.submission_id as result_id,
       r.challenge_id as lineup_id, null::date as lineup_date, r.ruleset_version,
-      r.created_at as recorded_at, r.summary, true as population_admitted
+      r.created_at as recorded_at, r.summary, true as population_admitted,
+      coalesce(i.display_title,'Custom Lineup') as lineup_title, null::integer as lineup_number,
+      r.completed_at_bats as terminal_facts, coalesce(i.strike_limit,3)::integer as strike_limit
     from public.custom_result_account_links l
     join public.custom_nine_completed_results r on r.submission_id=l.submission_id
+    join public.custom_nine_issued_challenges i on i.puzzle_id=r.challenge_id and i.schema_version=2
+      and i.ruleset_version=r.ruleset_version
     where l.account_id=p_account_id and r.schema_version=2
     union all
     select 'primary_signed'::text, c.submission_id, c.puzzle_id,c.puzzle_date,
-      c.ruleset_version,c.created_at,c.result_row->'summary',c.eligible
+      c.ruleset_version,c.created_at,c.result_row->'summary',c.eligible,
+      'Daily Nine'::text,(c.result_row->>'puzzle_number')::integer,c.result_row->'completed_at_bats',3
     from public.primary_daily_signed_completions c
     where c.account_id=p_account_id and c.account_bound
+  ), totals as (
+    select count(*) as games, coalesce(sum((summary->>'points')::numeric),0) as points,
+      coalesce(sum((summary->>'maximumPoints')::numeric),0) as maximum_points,
+      coalesce(sum((summary->>'totalAtBats')::integer),0) as at_bats,
+      coalesce(sum((summary->>'strikeouts')::integer),0) as strikeouts
+    from owned
   )
   select o.result_source,o.result_id,o.lineup_id,o.lineup_date,o.ruleset_version,o.recorded_at,
     (o.summary->>'points')::numeric,(o.summary->>'maximumPoints')::numeric,
-    (o.summary->>'totalAtBats')::integer,(o.summary->>'strikeouts')::integer,o.population_admitted
-  from owned o
+    (o.summary->>'totalAtBats')::integer,(o.summary->>'strikeouts')::integer,o.population_admitted,
+    o.lineup_title,o.lineup_number,o.terminal_facts,o.strike_limit,t.games,t.points,t.maximum_points,t.at_bats,t.strikeouts
+  from owned o cross join totals t
   where p_account_id is not null and (
     (p_before_at is null and p_before_source is null and p_before_result_id is null)
     or (p_before_at is not null and isfinite(p_before_at)

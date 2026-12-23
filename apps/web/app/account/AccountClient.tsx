@@ -8,10 +8,11 @@ const PROVIDER_LABELS = {
   'custom:yahoo': 'Continue with Yahoo',
 } as const;
 
-export default function AccountClient({ status, emailOtpEnabled = false, oauthProviders = ['google'], profileEnabled = false }: {
+export default function AccountClient({ status, emailOtpEnabled = false, oauthProviders = ['google'], profileEnabled = false, accountResultsEnabled = false }: {
   status?: string | undefined;
   emailOtpEnabled?: boolean;
   profileEnabled?: boolean;
+  accountResultsEnabled?: boolean;
   oauthProviders?: ReadonlyArray<keyof typeof PROVIDER_LABELS>;
 }): JSX.Element {
   const [accountId, setAccountId] = useState<string | null | undefined>();
@@ -67,7 +68,7 @@ export default function AccountClient({ status, emailOtpEnabled = false, oauthPr
         </div>}
         {!checking && <div className="creator-account-actions">
           <a className="creator-account-primary" href="/account/creations">My Creations</a>
-          <a className="creator-account-secondary" href="/results">My Results (this device)</a>
+          <a className="creator-account-secondary" href="/results">{accountResultsEnabled ? 'My Results & Stats' : 'My Results (this device)'}</a>
           <a className="creator-account-secondary" href="/create">Return to Custom Lineup draft</a>
           <form method="post" action="/api/account/auth/signout"><button className="creator-account-secondary" type="submit">Sign out</button></form>
         </div>}

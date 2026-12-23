@@ -113,8 +113,8 @@ begin
   -- Same account, two distinct verified completion authorities; no copied data.
   custom_id:='custom-lineup-v2-'||gen_random_uuid()::text;
   custom_digest:=md5(custom_id)||md5(custom_id||'-browser');
-  insert into public.custom_nine_issued_challenges(puzzle_id,schema_version,ruleset_version,canonical_player_ids,clue_snapshot,issued_at,creator_account_id)
-    values(custom_id,2,'points-v4','["fixture-player-1"]',custom_clues,now(),b);
+  insert into public.custom_nine_issued_challenges(puzzle_id,schema_version,ruleset_version,canonical_player_ids,clue_snapshot,issued_at,creator_account_id,display_title)
+    values(custom_id,2,'points-v4','["fixture-player-1"]',custom_clues,now(),b,'Fixture Custom');
   insert into public.custom_nine_attempt_states(challenge_id,browser_key_digest,attempt_id,revision,current_progression_token,
     terminal_at_bats,status,result_account_bound,result_account_id,result_account_verified_revision)
     values(custom_id,custom_digest,custom_attempt,0,'fixture-start','[]','active',true,a,0);
@@ -131,7 +131,13 @@ begin
     or exists(select 1 from public.read_account_game_results_v1(null))
     or not exists(select 1 from public.read_account_game_results_v1(a)
       where result_source='custom_v2' and lineup_id=custom_id and result_id=custom_attempt::text
-        and lineup_date is null and points=4 and maximum_points=4 and lineup_length=1)
+        and lineup_date is null and points=4 and maximum_points=4 and lineup_length=1
+        and lineup_title='Fixture Custom' and lineup_number is null and terminal_facts=custom_facts)
+    or not exists(select 1 from public.read_account_game_results_v1(a)
+      where result_id=saved_id and lineup_title='Daily Nine' and lineup_number=1
+        and jsonb_array_length(terminal_facts)=9)
+    or exists(select 1 from public.read_account_game_results_v1(a) where history_games<>4
+      or history_points<>4 or history_maximum_points<>112 or history_at_bats<>28 or history_strikeouts<>27)
     or (select count(*) from public.read_account_game_results_v1(a) where not population_admitted)<>2
     or exists(select 1 from public.read_account_game_results_v1(a) where result_id in (guest_id,other_id))
     or exists(select 1 from public.read_account_game_results_v1(b) where result_id in (saved_id,custom_attempt::text))
@@ -139,7 +145,7 @@ begin
   select * into cursor_row from public.read_account_game_results_v1(a) limit 1;
   if (select count(*) from public.read_account_game_results_v1(a,cursor_row.recorded_at,cursor_row.result_source,cursor_row.result_id))<>3
     or exists(select 1 from public.read_account_game_results_v1(a,cursor_row.recorded_at,cursor_row.result_source,cursor_row.result_id)
-      where result_id=cursor_row.result_id)
+      where result_id=cursor_row.result_id or history_games<>4 or history_maximum_points<>112)
     or exists(select 1 from public.read_account_game_results_v1(a,cursor_row.recorded_at,null,null))
   then raise exception 'Universal history cursor mismatch'; end if;
   delete from auth.users u where u.id=a;
