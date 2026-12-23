@@ -59,6 +59,42 @@ describe('signed completion outbox', () => {
   });
 });
 
+it.each(['request', 'response body'] as const)('bounds a stalled %s, advances the queue, and retries the exact proof', async stall => {
+  vi.useFakeTimers();
+  try {
+    const db = storage();
+    const secondAttempt = attempt.slice(0, -2) + 'aa';
+    const secondId = 'primary-signed-' + secondAttempt;
+    const secondToken = 'primary-daily-signed-attempt-v1.' + Buffer.from(JSON.stringify({ attemptId: secondAttempt })).toString('base64url') + '.proof';
+    const prefix = 'initial-baseball:signed-completion:v1:';
+    db.setItem(prefix + id, JSON.stringify({ token }));
+    db.setItem(prefix + secondId, JSON.stringify({ token: secondToken }));
+    let firstSignal: AbortSignal | null | undefined;
+    const post = vi.fn<typeof fetch>(async (_url, init) => {
+      const sent = JSON.parse(String(init?.body)).progressionToken;
+      return Response.json({ status: 'existing', submissionId: signedGameResultId(sent), eligible: true });
+    });
+    post.mockImplementationOnce(async (_url, init) => {
+      firstSignal = init?.signal;
+      if (stall === 'request') return new Promise<Response>(() => {});
+      return new Response(new ReadableStream<Uint8Array>({ start() {} }));
+    });
+    const recovery = retryPendingSignedGameCompletions(db, post);
+    expect(post).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(15_000);
+    await recovery;
+    expect(firstSignal?.aborted).toBe(true);
+    expect(post).toHaveBeenCalledTimes(2);
+    expect(JSON.parse(db.getItem(prefix + id)!).token).toBe(token);
+    expect(JSON.parse(db.getItem(prefix + id)!).receipt).toBeUndefined();
+    expect(JSON.parse(db.getItem(prefix + secondId)!).receipt).toEqual({ submissionId: secondId, eligible: true });
+    await retryPendingSignedGameCompletions(db, post);
+    expect(post).toHaveBeenCalledTimes(3);
+    expect(JSON.parse(String(post.mock.calls[2]![1]?.body)).progressionToken).toBe(token);
+    expect(JSON.parse(db.getItem(prefix + id)!).receipt).toEqual({ submissionId: id, eligible: true });
+  } finally { vi.useRealTimers(); }
+});
+
 it('rotates bounded retry batches even when all older completions are inaccessible', async () => {
   const db = storage();
   const queued = Array.from({length:25},(_,i)=>{

@@ -7,6 +7,7 @@ declare
   digest text:=repeat('a',64); ts timestamptz:=clock_timestamp();
   facts jsonb; rows jsonb; result jsonb; response jsonb; saved_id text;
   owner_id uuid; purpose text; i integer; n integer; guest_id text; other_id text; duplicate_id text;
+  failed_constraint text; expected_games integer;
   custom_attempt uuid:=gen_random_uuid(); custom_id text; custom_digest text; custom_row record; cursor_row record;
   custom_facts jsonb:='[{"pitchNumber":1,"initials":"P1","outcome":"HR","hintsRevealed":0,"wrongGuesses":0,"resolution":"correct"}]';
   custom_summary jsonb:='{"points":4,"maximumPoints":4,"atBatsCompleted":1,"totalAtBats":1,"completed":true,"strikeouts":0}';
@@ -44,6 +45,25 @@ begin
         raise exception 'Incorrect summary accepted';
       exception when invalid_parameter_value then null; end;
       if exists(select 1 from public.primary_daily_signed_completions where submission_id=sid) then raise exception 'Partial receipt'; end if;
+      -- Inject a failure at the LAST write, after receipt and nine at-bats.
+      -- The inner subtransaction also rolls back the fixture-only constraint.
+      begin
+        execute format('alter table public.daily_completed_results add constraint fixture_signed_terminal_failure check (submission_id <> %L) not valid',sid);
+        perform public.commit_primary_daily_signed_completion(id,ts,digest,a,purpose,result,rows);
+        raise exception 'Late completion failure not triggered';
+      exception when check_violation then
+        get stacked diagnostics failed_constraint = constraint_name;
+        if failed_constraint is distinct from 'fixture_signed_terminal_failure' then raise; end if;
+      end;
+      if exists(select 1 from public.primary_daily_signed_completions where submission_id=sid)
+        or exists(select 1 from public.daily_completed_results where submission_id=sid)
+        or exists(select 1 from public.daily_at_bat_results where attempt_id=sid)
+        or exists(select 1 from public.daily_nine_completed_score_buckets_v2(pid,d,1,'points-v4',null))
+      then raise exception 'Late completion failure left an orphaned population'; end if;
+      for i in 1..9 loop
+        if exists(select 1 from public.daily_nine_at_bat_score_buckets_v2(pid,d,1,'points-v4',i::smallint,null))
+        then raise exception 'Late completion failure left a statistical contribution'; end if;
+      end loop;
     end if;
     response:=public.commit_primary_daily_signed_completion(id,ts,digest,owner_id,purpose,result,rows);
     if response is distinct from jsonb_build_object('status','created','eligible',n in (1,3,4))
@@ -54,6 +74,22 @@ begin
     if (select count(*) from public.daily_completed_results where submission_id=sid)<>(case when n in (1,3,4) then 1 else 0 end)
       or (select count(*) from public.daily_at_bat_results where attempt_id=sid)<>(case when n in (1,3,4) then 9 else 0 end)
       then raise exception 'Competitive population mismatch'; end if;
+    -- Exercise the actual Discover and per-batter comparison bucket readers,
+    -- after the exact retry and after each private/eligible admission decision.
+    expected_games:=case when n<=2 then 1 when n=3 then 2 else 3 end;
+    if (select coalesce(sum(result_count),0) from public.daily_nine_completed_score_buckets_v2(pid,d,1,'points-v4',null))<>expected_games
+      or (select count(*) from public.daily_completed_results where puzzle_id=pid and ruleset_version='points-v4')<>expected_games
+      or (select count(*) from public.daily_at_bat_results where puzzle_id=pid and ruleset_version='points-v4')<>9*expected_games
+      or exists(select 1 from public.daily_at_bat_results ab
+        left join public.daily_completed_results done on done.submission_id=ab.attempt_id
+          and done.puzzle_id=ab.puzzle_id and done.puzzle_date=ab.puzzle_date
+          and done.puzzle_number=ab.puzzle_number and done.ruleset_version=ab.ruleset_version
+        where ab.puzzle_id=pid and ab.ruleset_version='points-v4' and done.submission_id is null)
+    then raise exception 'Completed game and at-bat population divergence'; end if;
+    for i in 1..9 loop
+      if (select coalesce(sum(result_count),0) from public.daily_nine_at_bat_score_buckets_v2(pid,d,1,'points-v4',i::smallint,null))<>expected_games
+      then raise exception 'Duplicate or missing statistical contribution for slot %',i; end if;
+    end loop;
     if n=1 then saved_id:=sid; end if;
     if n=2 then duplicate_id:=sid; end if;
     if n=3 then other_id:=sid; end if;

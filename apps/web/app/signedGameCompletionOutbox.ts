@@ -74,18 +74,34 @@ function decode(raw: string | null, id: string): RecordValue | null {
       || typeof item.receipt.eligible !== 'boolean'))) throw new Error('Invalid saved completion.');
   return item;
 }
+const COMPLETION_REQUEST_TIMEOUT_MS = 15_000;
 async function submit(token: string, id: string, post: typeof fetch): Promise<Receipt | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const response = await post('/api/daily/signed-completion', {
-      method: 'POST', headers: { 'content-type': 'application/json' },
-      cache: 'no-store', body: JSON.stringify({ progressionToken: token }),
+    const controller = new AbortController();
+    // Bound the entire delivery, including body consumption. An interrupted
+    // request may already have committed; retain the same proof for exact retry.
+    const deadline = new Promise<null>(resolve => {
+      timer = setTimeout(() => {
+        controller.abort();
+        resolve(null);
+      }, COMPLETION_REQUEST_TIMEOUT_MS);
     });
-    if (!response.ok) return null;
-    const result = await response.json() as Record<string, unknown>;
-    if (result.submissionId !== id || typeof result.eligible !== 'boolean'
-      || (result.status !== 'created' && result.status !== 'existing')) return null;
-    return { submissionId: id, eligible: result.eligible };
+    const request = async (): Promise<Receipt | null> => {
+      const response = await post('/api/daily/signed-completion', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        cache: 'no-store', body: JSON.stringify({ progressionToken: token }),
+        signal: controller.signal,
+      });
+      if (!response.ok) return null;
+      const result = await response.json() as Record<string, unknown>;
+      if (result.submissionId !== id || typeof result.eligible !== 'boolean'
+        || (result.status !== 'created' && result.status !== 'existing')) return null;
+      return { submissionId: id, eligible: result.eligible };
+    };
+    return await Promise.race([request(), deadline]);
   } catch { return null; }
+  finally { if (timer !== undefined) clearTimeout(timer); }
 }
 
 /** Synchronously freeze the terminal proof before sending it. The independent

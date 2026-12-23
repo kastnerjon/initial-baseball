@@ -1,5 +1,11 @@
 # Initial Baseball — Current Work
 
+## December 23 ET — Completion reliability / statistical population consistency
+
+- [x] Independent review 6481181337: require bounded completion delivery; confirm prior lock/title corrections at source level.
+- [x] Stage deadline/abort and stalled request/body fixtures; add late-insert rollback and exact aggregate population regression to isolated SQL draft fixture. Tests not executed.
+- [ ] Verify exact full CI/Preview, independent final-head review and isolated regression execution. Protected hosted QA must test interrupted/ambiguous completion delivery and concurrent exact retry: one eligible completion / nine observations, no orphans or duplicates, same exact Discover/leaderboard/slot statistics and account history. Verify private/practice exclusion, true transaction/browser races, mobile latency/share/restore and safe rollback; obtain explicit production authorization. Preserve historical results, no legacy backfill.
+
 ## December 23 ET — Completion reliability and sharing
 
 - [x] Verify prior browser-support head `1741763` full CI/Preview; production #241 incident diagnosed to pre-insert completion failure (exact trigger unknown).
