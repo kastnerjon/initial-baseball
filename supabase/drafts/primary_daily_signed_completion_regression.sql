@@ -6,7 +6,7 @@ declare
   pid text:='daily-'||d::text||'-editorial-'||left(md5(gen_random_uuid()::text),8);
   digest text:=repeat('a',64); ts timestamptz:=clock_timestamp();
   facts jsonb; rows jsonb; result jsonb; response jsonb; saved_id text;
-  owner_id uuid; purpose text; i integer; n integer;
+  owner_id uuid; purpose text; i integer; n integer; guest_id text; other_id text; duplicate_id text;
 begin
   if not (select relrowsecurity from pg_class where oid='public.primary_daily_signed_completions'::regclass)
     or has_table_privilege('anon','public.primary_daily_signed_completions','SELECT,INSERT,UPDATE,DELETE')
@@ -51,6 +51,9 @@ begin
       or (select count(*) from public.daily_at_bat_results where attempt_id=sid)<>(case when n in (1,3,4) then 9 else 0 end)
       then raise exception 'Competitive population mismatch'; end if;
     if n=1 then saved_id:=sid; end if;
+    if n=2 then duplicate_id:=sid; end if;
+    if n=3 then other_id:=sid; end if;
+    if n=4 then guest_id:=sid; end if;
     if n=4 then
       begin
         perform public.commit_primary_daily_signed_completion(id,ts,digest,b,purpose,result,rows);
@@ -71,7 +74,44 @@ begin
     values(gen_random_uuid()::text,1,pid,d,1,'points-v4',1,'HP','K',0,0,'give_up',0);
     raise exception 'Legacy at-bat bypass';
   exception when check_violation then null; end;
+  -- Signed winner projection is independent of the legacy UUID/name path.
+  if has_function_privilege('anon','public.daily_nine_primary_signed_leaderboard(text,date,integer,text,uuid,text,date)','EXECUTE')
+    or has_function_privilege('authenticated','public.name_primary_daily_signed_guest(text,text,text)','EXECUTE')
+    or has_table_privilege('service_role','public.primary_daily_signed_guest_names','INSERT,UPDATE,DELETE')
+  then raise exception 'Signed projection privilege failure'; end if;
+  insert into public.account_profiles(account_id,display_alias,show_anonymous) values(a,'First Player',false),(b,'Hidden Alias',true);
+  if (select count(*) from public.daily_nine_primary_signed_leaderboard(pid,d,1,'points-v4',a,null,d))<>3
+    or not exists(select 1 from public.daily_nine_primary_signed_leaderboard(pid,d,1,'points-v4',a,null,d)
+      where is_own_entry and display_name='First Player' and has_stored_name and total_entries=3)
+    or exists(select 1 from public.daily_nine_primary_signed_leaderboard(pid,d,1,'points-v4',null,repeat('b',64),d) where is_own_entry)
+    or exists(select 1 from public.daily_nine_primary_signed_leaderboard(pid,d,1,'points-v4',a,null,d) where display_name='Hidden Alias')
+    or exists(select 1 from public.daily_nine_primary_signed_leaderboard(pid,d,1,'points-v4',a,null,d+1))
+    or exists(select 1 from public.daily_nine_primary_signed_leaderboard(pid,d,2,'points-v4',a,null,d))
+  then raise exception 'Signed leaderboard admission or own scope mismatch'; end if;
+  if public.name_primary_daily_signed_guest(saved_id,digest,'Forbidden')<>'not_eligible'
+    or public.name_primary_daily_signed_guest(duplicate_id,digest,'Forbidden')<>'not_eligible'
+    or public.name_primary_daily_signed_guest(guest_id,repeat('b',64),'Forbidden')<>'not_eligible'
+    or public.name_primary_daily_signed_guest(guest_id,digest,'Guest Player')<>'created'
+    or public.name_primary_daily_signed_guest(guest_id,digest,'Guest Player')<>'existing'
+    or public.name_primary_daily_signed_guest(guest_id,digest,'Other')<>'conflict'
+  then raise exception 'Signed guest naming boundary failed'; end if;
+  if not exists(select 1 from public.daily_nine_primary_signed_leaderboard(pid,d,1,'points-v4',null,digest,d)
+    where is_own_entry and display_name='Guest Player' and has_stored_name)
+  then raise exception 'Signed guest rank missing'; end if;
+  begin
+    insert into public.daily_nine_leaderboard_entries(submission_id,display_name) values(saved_id,'Forbidden');
+    raise exception 'Legacy name bypass';
+  exception when check_violation then null; end;
+  update public.account_profiles set display_alias='Edited Alias' where account_id=a;
+  if not exists(select 1 from public.daily_nine_primary_signed_leaderboard(pid,d,1,'points-v4',a,null,d)
+    where is_own_entry and display_name='Edited Alias')
+  then raise exception 'Alias not projected dynamically'; end if;
   delete from auth.users u where u.id=a;
+  if exists(select 1 from public.daily_nine_primary_signed_leaderboard(pid,d,1,'points-v4',a,null,d)
+    where is_own_entry or display_name='Edited Alias')
+    or public.name_primary_daily_signed_guest(saved_id,digest,'Forbidden')<>'not_eligible'
+    or (select count(*) from public.daily_nine_primary_signed_leaderboard(pid,d,1,'points-v4',null,null,d))<>3
+  then raise exception 'Deletion changed rank or leaked alias'; end if;
   if not exists(select 1 from public.primary_daily_signed_completions where submission_id=saved_id and account_bound and account_id is null and eligible)
     or not exists(select 1 from public.daily_completed_results where submission_id=saved_id)
     then raise exception 'Deletion lost score or tombstone'; end if;

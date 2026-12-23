@@ -66,6 +66,32 @@ describe('source-only stateless Primary Daily signed attempts', () => {
     const correct = await rig().resolveAtBat({ progressionToken: wrong.progressionToken, submittedPlayerId: ANSWER });
     expect(proofs.verify(correct.progressionToken).atBats).toMatchObject([{ pitchNumber: 1, hintsRevealed: 2, wrongGuesses: 1, resolution: 'correct' }]);
   });
+  it('admits the first actual action without resetting pre-guess hint depth or a start request', async () => {
+    const inner = createDailyProgressionTokenCodec(SECRET);
+    const initial = inner.verify(proofs.verify((await start()).progressionToken).progressionToken);
+    const game = rig({ currentVerifiedAccount: ACCOUNT });
+    for (const revealCount of [0, 1, 2, 3, 4] as const) {
+      const token = inner.sign({ ...initial, revealCount });
+      const response = await game.admitAndResolve({ progressionToken: token, submittedPlayerId: ANSWER },
+        { purpose: 'ranked', verifiedAccountId: ACCOUNT });
+      expect(proofs.verify(response.progressionToken).atBats).toMatchObject([
+        { pitchNumber: 1, hintsRevealed: revealCount, resolution: 'correct', wrongGuesses: 0 },
+      ]);
+    }
+    const token = inner.sign(initial);
+    const guest = await rig({ currentVerifiedAccount: null }).admitAndResolve({ progressionToken: token, giveUp: true },
+      { purpose: 'ranked', verifiedAccountId: null });
+    expect(proofs.verify(guest.progressionToken).owner).toEqual({ kind: 'guest' });
+    for (const changed of [{ ...initial, pitchNumber: 2 }, { ...initial, strikeCount: 1 as const },
+      { ...initial, completed: true }, { ...initial, puzzleId: ID + 'wrong' }]) {
+      await expect(game.admitAndResolve({ progressionToken: inner.sign(changed), giveUp: true },
+        { purpose: 'ranked', verifiedAccountId: ACCOUNT })).rejects.toThrow();
+    }
+    await expect(game.admitAndResolve({ progressionToken: token, giveUp: true },
+      { purpose: 'ranked', verifiedAccountId: OTHER })).rejects.toThrow();
+    await expect(rig().admitAndResolve({ progressionToken: token, giveUp: true },
+      { purpose: 'ranked', verifiedAccountId: ACCOUNT })).rejects.toThrow();
+  });
   it('rejects tampering, a different browser, known account switch or sign-out, and other exact IDs', async () => {
     const token = (await start()).progressionToken;
     for (const other of [rig({ browserDigest: 'b'.repeat(64) }), rig({ currentVerifiedAccount: OTHER }),

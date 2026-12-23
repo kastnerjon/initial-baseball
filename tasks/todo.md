@@ -1,5 +1,12 @@
 # Initial Baseball — Current Work
 
+## December 22 ET — Signed Daily integration after #835
+
+- [x] Merge inactive proof/atomic completion foundation after exact-head full CI, Preview and independent review.
+- [x] Stage first-action admission and exact signed leaderboard/profile/guest projection draft; combined isolated SQL regression passed with clean rollback.
+- [ ] Full source verification and final independent review; mount default-off transport, verified scope, terminal outbox and reader dispatch; prove legacy/new cutover and rollback, cross-device results and actual mobile latency. CLI migration and production authorization remain required. #656/#657 gates unchanged.
+
+
 ## December 22 ET — #477 approved lightweight Daily ownership (active)
 
 - [x] Record owner-approved first eligible committed result and stateless signed Daily architecture; preserve full-ledger WIP as reference only.

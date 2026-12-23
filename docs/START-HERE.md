@@ -1,5 +1,12 @@
 # Initial Baseball — Start Here
 
+## December 22 ET — #477 signed Daily gameplay integration (active)
+
+- #835 merged to main `21a4e03a0d9c6ca7f368e486c4bac6dd81001f1f` with exact reviewed tree `4ba70a71640ab16f69f2b2ae60762002d7f47dcf`, full PR CI 51216137011 SUCCESS and matching Preview. Main CI 51218476892 in progress at checkpoint. No activation, no persistent schema change. CodeRabbit finding: signed eligible scores must be recognized before new cohort cutover.
+- Active integration candidate: first actual resolve can admit verified account or guest using an original first-pitch checkpoint at any reveal depth, rejecting advanced legacy state and mismatched identity. Adds separate signed-only service reader with exact eligible receipt, current profile/Anonymous and browser-scoped immutable guest name, protecting old naming path against signed-ID bypass. SQL is draft-only. Isolated QA rollback-only combined completion + leaderboard regression PASS (completion blob 555bad417e856d715d3a94e4388ed160f812821d, projection 13246afac0a501192ee8cf09a6174ea5d35f5ef1, regression 82fa357f6f64a0478a6a020fd7c5d723a93b6023); 37 results/333 observations unchanged, no draft tables or function remain. Load BOTH draft SQL files in order before regression. TypeScript additions not tested yet.
+- Continue same integration branch: actual first-action HTTP admission and verified scoped browser/session continuity, existing hint/guess routes, no added ordinary-guess attempt DB/Auth calls, durable terminal outbox, authorized signed rank/name and cross-device completion readers, old/new cohort routing, reviewed CLI migration and isolated two-connection races/hosted mobile acceptance. Preserve Dec23 cutoff, old cohorts and secondary scoring HOLD. Signed reader is not mounted; no production activation authorized. [Checkpoint](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-7974925155).
+
+
 ## December 22 ET — Lightweight Daily ownership, completion foundation (source-only candidate)
 
 - Owner approved lean Daily signed gameplay, first eligible committed result per account/exact lineup/ruleset, and the residual casual anti-fork limitation: [#477 decision](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-7973618849). Preserve instant hints, guest play, sealed identity, existing scores, the Dec23 Pacific automatic-name cutoff, and #656/#657 gates. Full-ledger prototype `443ed56` remains HOLD.
