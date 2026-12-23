@@ -7,6 +7,7 @@ import { createPrimaryDailyProofCodec } from './primaryDailyAttemptProof';
 import { createPrimaryDailySignedRuntime } from './primaryDailySignedRuntime';
 import { createOfficialDailyCompetitiveProofCodec } from './officialDailyCompetitiveProof';
 import { gzipSync } from 'node:zlib';
+import { createPrimaryDailyCompletionService, type PrimaryDailyCompletionStore } from './primaryDailyCompletionService';
 vi.mock('server-only', () => ({}));
 
 const DATE = '2026-12-22';
@@ -33,7 +34,7 @@ function rig(options: { browserDigest?: string; currentVerifiedAccount?: string 
     career: { primaryPosition: 'CF', firstSeason: 2000, lastSeason: 2001, teamIds: [],
       batting: null, pitching: null, advanced: null }, seasons: [] } as unknown as CanonicalPlayerReveal;
   return createPrimaryDailySignedRuntime({ frozenPuzzle: options.puzzle ?? frozen(),
-    browserDigest: options.browserDigest ?? BROWSER, currentVerifiedAccount: options.currentVerifiedAccount,
+    browserDigest: options.browserDigest ?? BROWSER, ...(options.currentVerifiedAccount === undefined ? {} : { currentVerifiedAccount: options.currentVerifiedAccount }),
     progressionTokens: createDailyProgressionTokenCodec(SECRET), secret: SECRET, now: () => NOW,
     resolveLegacyPlayerId: id => id, getCanonicalReveal: () => reveal });
 }
@@ -106,6 +107,25 @@ describe('source-only stateless Primary Daily signed attempts', () => {
     const resumed = await rig().getHintBundle(token);
     expect(resumed.hintBundle.checkpoints.every(x => x.progressionToken.length <= 4096)).toBe(true);
     expect(gzipSync(JSON.stringify(resumed)).length).toBeLessThan(5120); // fixture budget, not a hosted latency benchmark
+  });
+  it('persists only a server-verified completed proof using a single canonical result identity', async () => {
+    const commit = vi.fn<PrimaryDailyCompletionStore['commit']>(async () => ({ status: 'created', eligible: true }));
+    const service = createPrimaryDailyCompletionService(rig(), { commit });
+    const active = await start();
+    await expect(service.submit(active.progressionToken, ACCOUNT)).rejects.toThrow();
+    const final = await complete();
+    await expect(service.submit(final, OTHER)).rejects.toThrow();
+    expect(commit).not.toHaveBeenCalled();
+    const result = await service.submit(final, ACCOUNT);
+    expect(commit).toHaveBeenCalledTimes(1);
+    const written = commit.mock.calls[0]![0];
+    expect(written.accountId).toBe(ACCOUNT);
+    expect(written.browserDigest).toBe(BROWSER);
+    expect(written.completion.submissionId).toBe(result.submissionId);
+    expect(written.atBats).toHaveLength(9);
+    expect(written.atBats.every(row => row.attemptId === result.submissionId)).toBe(true);
+    expect(written.completion.summary).toMatchObject({ points: 0, maximumPoints: 36 });
+    expect(result).toMatchObject({ status: 'created', eligible: true });
   });
   it('rejects nonsealed and unreleased puzzles', () => {
     const unsealed = frozen(); delete unsealed.originalPrimarySealed;

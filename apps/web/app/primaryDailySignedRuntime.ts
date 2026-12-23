@@ -112,7 +112,7 @@ export function createPrimaryDailySignedRuntime(input: {
       const proof = proofs.verify(token);
       if (!verifyTranscript(proof).completed) return fail();
       const accountId = proofs.verifyCompletionOwner(token, input.browserDigest, verifiedAccountId);
-      return { proof, accountId, puzzle };
+      return { proof, accountId, puzzle, browserDigest: input.browserDigest };
     },
   };
 }
