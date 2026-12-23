@@ -44,7 +44,7 @@ describe('Custom Lineup v2 strict browser transport, 1–10',()=>{
     const s=setup([ok({...opening(n),PRIVATE_EXTRA:'PRIVATE_SECRET'})]);
     expect(await s.client.bootstrap(ID)).toEqual(opening(n));
     expect(s.request).toHaveBeenCalledWith(URL+'bootstrap',{
-      method:'POST',credentials:'same-origin',
+      method:'POST',credentials:'same-origin',signal:expect.any(AbortSignal),
     });
     expect(JSON.stringify(s.request.mock.calls)).not.toContain('attemptId');
   });
@@ -243,7 +243,7 @@ describe('Custom Lineup v2 strict browser transport, 1–10',()=>{
     expect(await s.client.submit(ID)).toBe('created');
     expect(await s.client.submit(ID)).toBe('existing');
     expect(s.request).toHaveBeenCalledWith(URL+'submit',{
-      method:'POST',credentials:'same-origin',
+      method:'POST',credentials:'same-origin',signal:expect.any(AbortSignal),
     });
     for(const [status,error,kind] of [
       [404,'not_found','not_found'],[403,'forbidden','invalid_credential'],
@@ -315,6 +315,37 @@ describe('Custom Lineup v2 cross-tab first-bootstrap coordination (#470)', () =>
     );
   });
 
+
+  it.each(['headers','body'] as const)('aborts stalled %s before releasing the bootstrap lock', async phase => {
+    vi.useFakeTimers();
+    try {
+      const browserLocks = locks();
+      let firstSignal: AbortSignal | undefined;
+      const request = vi.fn(async (_url:string, init:RequestInit) => {
+        if (firstSignal) {
+          expect(firstSignal.aborted).toBe(true);
+          return ok(opening(1));
+        }
+        firstSignal = init.signal!;
+        return stalledCustomResponse(firstSignal, phase);
+      });
+      const a = createCustomLineupV2BrowserTransport(request,browserLocks);
+      const b = createCustomLineupV2BrowserTransport(request,browserLocks);
+      const both = Promise.allSettled([a.bootstrap(ID),b.bootstrap(ID)]);
+      await vi.advanceTimersByTimeAsync(0);
+      expect(request).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(14_999);
+      expect(request).toHaveBeenCalledTimes(1);
+      expect(firstSignal?.aborted).toBe(false);
+      await vi.advanceTimersByTimeAsync(1);
+      const [first,second] = await both;
+      expect(first).toMatchObject({status:'rejected',reason:{kind:'unavailable'}});
+      expect(second).toMatchObject({status:'fulfilled',value:opening(1)});
+      expect(request).toHaveBeenCalledTimes(2);
+      expect(vi.getTimerCount()).toBe(0);
+    } finally { vi.useRealTimers(); }
+  });
+
   it('fails closed without cross-tab coordination, rather than silently racing', async () => {
     const network = vi.fn(async () => ok(opening(1)));
     const client = createCustomLineupV2BrowserTransport(network, null);
@@ -357,4 +388,40 @@ it('carries the frozen expected-account fence on bootstrap and submit without us
     expect(fetcher.mock.calls[1]?.[1].headers).toEqual({'x-expected-account-id':expected??'guest'});
     expect(fetcher.mock.calls[1]?.[1].body).toBeUndefined();
   }
+});
+
+/** Model native fetch/body rejection when the supplied signal aborts. */
+function stalledCustomResponse(signal: AbortSignal, phase: 'headers' | 'body'): Promise<Response> {
+  const stall = () => new Promise<never>((_resolve,reject) => {
+    const abort = () => reject(new DOMException('Aborted','AbortError'));
+    if (signal.aborted) abort();
+    else signal.addEventListener('abort',abort,{once:true});
+  });
+  if (phase === 'headers') return stall();
+  const response = ok({});
+  vi.spyOn(response,'json').mockImplementation(stall);
+  return Promise.resolve(response);
+}
+
+it.each(['headers','body'] as const)('bounds a stalled Custom submit %s and allows exact recovery',async phase=>{
+  vi.useFakeTimers();
+  try {
+    let firstSignal: AbortSignal | undefined;
+    const request=vi.fn(async (_url:string,init:RequestInit)=>{
+      if (!firstSignal) {
+        firstSignal=init.signal!;
+        return stalledCustomResponse(firstSignal,phase);
+      }
+      return ok({status:'existing',populationAdmitted:false});
+    });
+    const client=createCustomLineupV2BrowserTransport(request,immediateLocks,false,null);
+    const first=expect(client.submit(ID)).rejects.toMatchObject({kind:'unavailable'});
+    await vi.advanceTimersByTimeAsync(15_000);
+    await first;
+    expect(firstSignal?.aborted).toBe(true);
+    await expect(client.submit(ID)).resolves.toBe('private');
+    expect(request.mock.calls.map(([url,init])=>({url,body:init.body,headers:init.headers}))).toEqual(
+      Array(2).fill({url:URL+'submit',body:undefined,headers:{'x-expected-account-id':'guest'}}));
+    expect(vi.getTimerCount()).toBe(0);
+  } finally { vi.useRealTimers(); }
 });
