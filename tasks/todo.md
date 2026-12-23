@@ -1,5 +1,11 @@
 # Initial Baseball — Current Work
 
+## December 23 ET — Completion reliability and sharing
+
+- [x] Verify prior browser-support head `1741763` full CI/Preview; production #241 incident diagnosed to pre-insert completion failure (exact trigger unknown).
+- [x] Stage exact eight-point signed-runtime/terminal-outbox recovery fixture and issued Custom title share/copy parity correction on existing #836. Tests authored, not executed.
+- [ ] Verify final head and independent review; protected CLI migration/isolated QA, true transaction and browser races, interruption/reload, Discover/leaderboard/history parity and physical-device latency, safe rollback and production authorization. Do not backfill legacy results without separate reviewed provenance and approval.
+
 ## December 23 ET — Owner-approved minimum browser support
 
 - [x] Verify scoped-lock correction head `e64a984`: full CI 51259057358 SUCCESS, matching READY Preview.

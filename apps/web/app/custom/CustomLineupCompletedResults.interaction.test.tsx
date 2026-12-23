@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+// @vitest-environment-options {"url":"https://example.test/"}
 import React,{act} from 'react';
 import {createRoot} from 'react-dom/client';
 import {afterEach,expect,it,vi} from 'vitest';
@@ -117,4 +118,29 @@ it('retains the private duplicate score without a second leaderboard entry or na
   expect(host.querySelector('form')).toBeNull();
   expect(fetchMock).not.toHaveBeenCalled();
  }finally{act(()=>root.unmount());host.remove();}
+});
+
+it('renders and copies the issued title on restored Custom results without leaking answers',async()=>{
+ vi.stubGlobal('React',React);vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT',true);
+ const writeText=vi.fn(async(_text:string)=>{});
+ const original=Object.getOwnPropertyDescriptor(navigator,'clipboard');
+ Object.defineProperty(navigator,'clipboard',{configurable:true,value:{writeText}});
+ const host=document.createElement('div');document.body.append(host);const root=createRoot(host);
+ const title='Classic Mets and players they were traded for';
+ try{
+  await act(async()=>root.render(<CustomLineupCompletedResults puzzleId={ID} displayTitle={title}
+   atBats={atBats} completedAtBats={completedAtBats} answers={{1:'PRIVATE ANSWER'}}
+   strikeLimit={3} admission="saved" retryAdmission={()=>{}} comparisonEnabled={false}
+   completionDisplayEnabled={false} verifiedSnapshot={null}/>));
+  const share=host.querySelector('.share-text')!.textContent!;
+  expect(share.split('\n').slice(0,2)).toEqual([title,'by Initial Baseball']);
+  expect(share).toContain('/custom/'+ID);
+  expect(share).not.toContain('PRIVATE ANSWER');
+  await act(async()=>host.querySelector<HTMLButtonElement>('.share-copy-inline')!.click());
+  expect(writeText).toHaveBeenCalledWith(share);
+ }finally{
+  act(()=>root.unmount());host.remove();
+  if(original)Object.defineProperty(navigator,'clipboard',original);
+  else Reflect.deleteProperty(navigator,'clipboard');
+ }
 });

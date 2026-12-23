@@ -1,5 +1,12 @@
 # Initial Baseball — Start Here
 
+## December 23 ET — Missing completion incident regression and Custom share title (HOLD)
+
+- Verified exact prior head `17417635cc2fd72604eb1d06265e41a6394a648e` full CI 51352917835 SUCCESS, metadata rerun 51353086005 SUCCESS, Preview dpl_ELWSpcTg7frnx5jFFgrn3rJQT6Ue READY; main remains 21a4e03. Owner-approved browser support correction verified. No production change.
+- Production #241 incident: eight-point attempt with all nine rows but missing completed result, 46 exact lookup requests and zero completion insert requests in inspected window. Exact pre-insert cause still unknown; Discover and leaderboard count only the two persisted results. See #477 comments 7995881694, 7996027298, 7996242365. Do not synthesize production results or alter historical eligibility.
+- Added regression using synthetic puzzle and observed 0/0/3/0/2/2/1/0/0 sequence through actual signed runtime, terminal transport, durable outbox and completion service; injected failed first delivery, recovery without View Results, same-ID facts and single mock commit. This is not hosted/browser/transactional DB evidence. Named Custom share now passes existing issued display title through live and verified account-restored result components using shared title validation; unnamed fallback and private friend URL preserved. No new network, database or gameplay latency changes. New tests authored, not yet run.
+- Final acceptance: exact latest full CI/Preview, independent review of corrected head, protected CLI-generated migration and isolated QA transfer, real terminal close/reload/offline/races, agreement of leaderboard/Discover/Results population, actual mobile share/copy and performance budgets, rollback and explicit production authorization. No new PR or expansion.
+
 ## December 23 ET — Approved signed Primary browser support (HOLD)
 
 - Owner approved requiring Web Locks for new signed Daily admission, including guests, on December 23. Safari/iOS 15.4+, Chrome/Android 69+, Firefox 96+ support it. Feature detection, not UA sniffing. Existing historical unsigned gameplay and already-admitted signed continuation/outbox recovery remain unchanged. Unsupported new admission shows a browser update message and sends no first resolve; a rejected Web Lock never falls back to an unlocked request. No new round trip, hint request, attempt DB read, or ordinary signed guess lock. Browser feature support is not server authorization; all existing proof/owner/cohort checks remain authoritative.

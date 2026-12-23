@@ -18,3 +18,14 @@ it('withholds a share from incomplete or mismatched facts and invalid URLs',()=>
  expect(createCustomLineupResultShareText('daily-1','https://example.test',2,bats)).toBeNull();
  expect(createCustomLineupResultShareText(ID,'https://example.test',2,[bats[1]!,bats[0]!])).toBeNull();
 });
+
+it('uses the issued title for the share while rejecting line/control injection and retaining the legacy fallback',()=>{
+ const title='Classic Mets and players they were traded for';
+ const text=createCustomLineupResultShareText(ID,'https://example.test',2,bats,title);
+ expect(text?.split('\n').slice(0,2)).toEqual([title,'by Initial Baseball']);
+ expect(text).toContain('https://example.test/custom/'+ID);
+ expect(text).not.toContain('PRIVATE_INITIALS');
+ for(const unsafe of [null,'', 'Fake title\nInjected score', 'Fake\u202E title', '<script>']) {
+  expect(createCustomLineupResultShareText(ID,'https://example.test',2,bats,unsafe)?.split('\n')[0]).toBe('Custom Lineup');
+ }
+});

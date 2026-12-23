@@ -18,7 +18,7 @@ import { ResultsDisclosure } from '../components/ResultsDisclosure';
 import { createCustomLineupResultShareText } from './customLineupResultShare';
 
 type Props={
-  puzzleId:string; atBats:readonly CustomLineupV2PublicAtBat[];
+  puzzleId:string; displayTitle?:string|null; atBats:readonly CustomLineupV2PublicAtBat[];
   completedAtBats:readonly DailyCompletedAtBat[]; answers:DailyScorecardAnswers;
   strikeLimit:number; admission:'idle'|'saving'|'saved'|'private'|'error';
   retryAdmission:()=>void; comparisonEnabled:boolean; completionDisplayEnabled:boolean;
@@ -28,7 +28,7 @@ type Props={
 type ReadState={kind:'loading'|'unavailable'}|{kind:'ready';snapshot:CustomCompetitiveSnapshot;
   presentation:ReturnType<typeof createCustomCompetitivePresentation>};
 export function CustomLineupCompletedResults(props:Props): JSX.Element {
-  const {puzzleId,atBats,completedAtBats,answers,strikeLimit,admission,retryAdmission,
+  const {puzzleId,displayTitle,atBats,completedAtBats,answers,strikeLimit,admission,retryAdmission,
     comparisonEnabled,completionDisplayEnabled,verifiedSnapshot}=props;
   const expectedAccount=useAccountLineupContext()?.accountId;
   const score=Object.values(createDailyScorecardPoints([...completedAtBats],'points-v4')).reduce((a,b)=>a+b,0);
@@ -37,7 +37,7 @@ export function CustomLineupCompletedResults(props:Props): JSX.Element {
   const refresh=useCallback(()=>setRevision(value=>value+1),[]);
   const [origin,setOrigin]=useState('');
   useEffect(()=>{ setOrigin((globalThis as { location?:{origin:string} }).location?.origin ?? ''); },[]);
-  const shareText=admission==='saved'?createCustomLineupResultShareText(puzzleId,origin,atBats.length,completedAtBats):null;
+  const shareText=admission==='saved'?createCustomLineupResultShareText(puzzleId,origin,atBats.length,completedAtBats,displayTitle):null;
   const identity=puzzleId+':'+atBats.length+':'+score;
   const [read,setRead]=useState<{identity:string;revision:number; state:ReadState}|null>(null);
   useEffect(()=>{

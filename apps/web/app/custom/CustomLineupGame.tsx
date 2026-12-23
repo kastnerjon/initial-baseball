@@ -52,7 +52,7 @@ export function CustomLineupGame({
       </div>} />
       <div className="game-shell game-shell-completed-refined">
         {context.completedDetails?.resolvedNames == null && <p role="status">Player reveals are temporarily unavailable.</p>}
-        <CustomLineupCompletedResults puzzleId={puzzleId} atBats={result.atBats} completedAtBats={result.atBats}
+        <CustomLineupCompletedResults puzzleId={puzzleId} displayTitle={displayTitle ?? result.lineupTitle} atBats={result.atBats} completedAtBats={result.atBats}
           answers={answers} strikeLimit={result.strikeLimit} admission={result.populationAdmitted ? 'saved' : 'private'}
           retryAdmission={() => {}} comparisonEnabled={comparisonEnabled} completionDisplayEnabled={false}
           verifiedSnapshot={context.completedDetails?.customSnapshot ?? null} />
@@ -257,7 +257,7 @@ function CustomLineupGameSession({ puzzleId, displayTitle, creatorAlias, complet
                 <p>You created this lineup. Creator plays are excluded from competitive results.</p>
               </section>
             ) : finished ? (
-              <CustomLineupCompletedResults puzzleId={puzzleId} atBats={pitches} completedAtBats={facts}
+              <CustomLineupCompletedResults puzzleId={puzzleId} displayTitle={displayTitle} atBats={pitches} completedAtBats={facts}
                 answers={answers} strikeLimit={game.strikeLimit} admission={admission}
                 retryAdmission={submitCompletion} comparisonEnabled={comparisonEnabled}
                 completionDisplayEnabled={completionDisplayEnabled} />
