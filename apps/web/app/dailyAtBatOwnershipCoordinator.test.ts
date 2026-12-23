@@ -297,7 +297,7 @@ class FakeLocks implements DailyAtBatExclusiveLockPort {
   private held = false;
   private queue: LockRequest[] = [];
 
-  requestExclusive(name: string, signal: AbortSignal, callback: () => Promise<void>): Promise<void> {
+  requestExclusive(name: string, signal: Parameters<DailyAtBatExclusiveLockPort['requestExclusive']>[1], callback: () => Promise<void>): Promise<void> {
     this.names.push(name);
     return new Promise((resolve, reject) => {
       const request: LockRequest = { callback, resolve, reject, signal, started: false };
@@ -331,7 +331,7 @@ type LockRequest = {
   callback: () => Promise<void>;
   resolve: () => void;
   reject: (reason?: unknown) => void;
-  signal: AbortSignal;
+  signal: Parameters<DailyAtBatExclusiveLockPort['requestExclusive']>[1];
   started: boolean;
 };
 
