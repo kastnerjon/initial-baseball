@@ -8,6 +8,7 @@ import { readSignedDailyNineLeaderboard, submitSignedDailyNineLeaderboardName, r
 
 export type DailyNineLeaderboardProps = {
   showHeading?: boolean;
+  expectedAccountId?: string | null;
   puzzle: Pick<DailyPublicPuzzle, 'id' | 'puzzleDate' | 'puzzleNumber'>;
 } & (
   | { viewOnly: true; officialEdition?: boolean; signedPrimary?: boolean; deliveryStatus?: never; completedAtBats?: never; attemptId?: never }
@@ -15,7 +16,7 @@ export type DailyNineLeaderboardProps = {
   | { signedPrimary: true; officialEdition?: false; viewOnly?: false; deliveryStatus: SignedCompletionDelivery; completedAtBats?: never; attemptId?: never }
   | { officialEdition?: false; signedPrimary?: false; viewOnly?: false; deliveryStatus?: never; completedAtBats: DailyCompletedAtBat[]; attemptId: string | null }
 );
-export function DailyNineLeaderboard({ puzzle, showHeading = true, ...submission }: DailyNineLeaderboardProps): JSX.Element {
+export function DailyNineLeaderboard({ puzzle, showHeading = true, expectedAccountId = null, ...submission }: DailyNineLeaderboardProps): JSX.Element {
   const officialEdition = submission.officialEdition === true;
   const signedPrimary = submission.signedPrimary === true;
   const attemptId = submission.officialEdition || submission.signedPrimary || submission.viewOnly ? null : submission.attemptId;
@@ -43,7 +44,7 @@ export function DailyNineLeaderboard({ puzzle, showHeading = true, ...submission
     void (async () => {
       try {
         let result = signedPrimary
-          ? await readSignedDailyNineLeaderboard(puzzle, canName, controller.signal)
+          ? await readSignedDailyNineLeaderboard(puzzle, canName, controller.signal, expectedAccountId)
           : officialEdition ? await readOfficialDailyNineLeaderboard(puzzle, controller.signal)
           : await readDailyNineLeaderboard(puzzle, controller.signal);
         if (!signedPrimary && !officialEdition && attemptId !== null) {
@@ -80,13 +81,14 @@ export function DailyNineLeaderboard({ puzzle, showHeading = true, ...submission
       }
     })();
     return () => controller.abort();
-  }, [puzzle.id, puzzle.puzzleDate, puzzle.puzzleNumber, attemptId, officialEdition, canName, signedPrimary, signedDelivery, readGeneration, submission.viewOnly]);
+  }, [puzzle.id, puzzle.puzzleDate, puzzle.puzzleNumber, attemptId, officialEdition, canName, signedPrimary, signedDelivery, readGeneration, submission.viewOnly, expectedAccountId]);
 
   const own = signedPrimary && signedDelivery !== 'saved' ? null : view?.ownEntry ?? null;
   const automatic = view?.automaticEntries === true;
   // Do not present the legacy score opt-in while the server mode/eligibility is unknown.
   const canShowName = canName && !loading && !unavailable && view !== null
     && view.namingPaused !== true && (!signedPrimary || automatic)
+    && (!signedPrimary || expectedAccountId === null)
     && (automatic ? own?.hasStoredName === false : own === null);
   return (
     <section className="daily-nine-leaderboard" aria-label="Daily Nine leaderboard">
@@ -150,7 +152,7 @@ export function DailyNineLeaderboard({ puzzle, showHeading = true, ...submission
     setMessage(null);
     try {
       if (submission.signedPrimary) {
-        setView(await submitSignedDailyNineLeaderboardName(puzzle, name.trim()));
+        setView(await submitSignedDailyNineLeaderboardName(puzzle, name.trim(), expectedAccountId));
         setName('');
         return;
       }
@@ -177,7 +179,7 @@ export function DailyNineLeaderboard({ puzzle, showHeading = true, ...submission
       // A lost response may already have committed the immutable name.
       try {
         const restored = submission.signedPrimary
-          ? await readSignedDailyNineLeaderboard(puzzle, true)
+          ? await readSignedDailyNineLeaderboard(puzzle, true, undefined, expectedAccountId)
           : submission.officialEdition ? await readOfficialDailyNineLeaderboard(puzzle)
           : attemptId !== null ? await readOwnDailyNineLeaderboardRank(attemptId, new AbortController().signal) : null;
         if (restored) {

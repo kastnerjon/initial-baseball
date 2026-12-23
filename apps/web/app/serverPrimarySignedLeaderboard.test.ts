@@ -22,8 +22,8 @@ const auth = 'sb-qa-auth-token=verified';
 const browser = credentials.browser(null, url, true);
 const browserCookie = browser.setCookie!.split(';')[0]!;
 const row = { display_name: 'Anonymous', points: 20, rank_number: 1, total_entries: 1, is_own_entry: true, has_stored_name: false };
-function request(cookie = '', method = 'GET', origin = 'https://game.example') {
-  return new Request(url, { method, headers: { cookie, origin, 'content-type': 'application/json' } });
+function request(cookie = '', method = 'GET', origin = 'https://game.example', expected = cookie.includes(auth) ? owner : 'guest') {
+  return new Request(url, { method, headers: { cookie, origin, 'content-type': 'application/json', 'x-expected-account-id': expected } });
 }
 const named = { ...identity, action: 'signed_name', displayName: 'Yoni' };
 beforeEach(() => {
@@ -77,6 +77,13 @@ describe('signed leaderboard scope', () => {
     expect((await handlePrimarySignedLeaderboard(request('', 'POST'), named, 'name')).status).toBe(404);
     expect((await handlePrimarySignedLeaderboard(request(browserCookie, 'POST', 'https://foreign.example'), named, 'name')).status).toBe(403);
     expect(mocks.from).toHaveBeenCalledTimes(1);
+  });
+  it('rejects stale guest and account tabs before any personal database read or write', async () => {
+    expect((await handlePrimarySignedLeaderboard(request(auth + '; ' + browserCookie, 'GET', 'https://game.example', 'guest'), identity, 'own')).status).toBe(409);
+    expect((await handlePrimarySignedLeaderboard(request(browserCookie, 'POST', 'https://game.example', owner), named, 'name')).status).toBe(409);
+    expect((await handlePrimarySignedLeaderboard(request(auth, 'GET', 'https://game.example', '123e4567-e89b-42d3-a456-426614174088'), identity, 'own')).status).toBe(409);
+    expect((await handlePrimarySignedLeaderboard(new Request(url), identity, 'own')).status).toBe(409);
+    expect(mocks.db).not.toHaveBeenCalled();
   });
   it('does not fall back to guest scope during an Auth outage or to legacy during rollback', async () => {
     mocks.auth.mockResolvedValue({ kind: 'unavailable' });

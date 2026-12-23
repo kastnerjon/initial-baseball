@@ -94,6 +94,11 @@ export async function handlePrimarySignedLeaderboard(
         if (observed.kind === 'unavailable') throw fail();
         if (observed.kind === 'verified') scope.accountId = observed.id;
       }
+      // A stale tab must not read another account's own rank or name a guest
+      // result after sign-out. Fresh verified Auth remains the sole authority.
+      if (request.headers.get('x-expected-account-id') !== (scope.accountId ?? 'guest')) {
+        return respond({ error: 'account_changed' }, 409);
+      }
       if (scope.accountId === null) {
         try { scope.browserDigest = createPrimaryGameRequestCredentials(getDailyProgressionSecret())
           .browser(cookies, request.url, false).browserDigest; }

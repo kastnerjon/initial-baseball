@@ -94,7 +94,7 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children }: {
           <ul className="my-results-list scorebook-list"><AccountResultCard result={context.result} expanded /></ul>
           {context.result.lineupDate !== null && context.result.lineupNumber !== null &&
             <DailyNineLeaderboard puzzle={{ id: context.result.lineupId, puzzleDate: context.result.lineupDate,
-              puzzleNumber: context.result.lineupNumber }} signedPrimary deliveryStatus={context.result.populationAdmitted ? "saved" : "private"} />}
+              puzzleNumber: context.result.lineupNumber }} signedPrimary expectedAccountId={context.accountId} deliveryStatus={context.result.populationAdmitted ? "saved" : "private"} />}
           <a className="button-secondary" href="/results">My Results &amp; Stats</a>
         </section>
       </div> : <LineupContext.Provider key={context.saveScope} value={context}>{children}</LineupContext.Provider>}
