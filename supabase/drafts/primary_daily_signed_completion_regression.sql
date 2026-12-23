@@ -266,7 +266,29 @@ begin
   then raise exception 'Private duplicate leaked account snapshot'; end if;
   select * into custom_row from public.admit_custom_lineup_v2_completed_attempt(custom_id,repeat('e',64),custom_summary,array[4::numeric]);
   if custom_row.created then raise exception 'Custom duplicate retry not idempotent'; end if;
-    delete from auth.users u where u.id=a;
+  -- Complete a second verified attempt but do not submit until deletion wins.
+  insert into public.custom_nine_attempt_states(challenge_id,browser_key_digest,attempt_id,revision,current_progression_token,
+    terminal_at_bats,status,result_account_bound,result_account_id,result_account_verified_revision)
+    values(custom_id,repeat('d',64),gen_random_uuid(),0,'fixture-deletion-start','[]','active',true,a,0)
+    returning attempt_id into id;
+  update public.custom_nine_attempt_states set revision=1,current_progression_token='fixture-deletion-final',
+    terminal_at_bats=custom_facts,status='completed',completed_at=now(),result_account_verified_revision=1
+    where attempt_id=id;
+  delete from auth.users u where u.id=a;
+  begin
+    perform public.admit_custom_lineup_v2_completed_attempt(custom_id,repeat('d',64),custom_summary,array[4::numeric]);
+    raise exception 'Deleted duplicate became a guest completion';
+  exception when check_violation then
+    if sqlerrm <> 'Custom completion account provenance is unavailable.' then raise; end if;
+  end;
+  if exists(select 1 from public.custom_nine_completed_results where submission_id=id::text)
+    or exists(select 1 from public.custom_nine_at_bat_results where attempt_id=id::text)
+    or exists(select 1 from public.custom_result_account_links where submission_id=id::text)
+    or exists(select 1 from public.custom_account_competition_admissions where submission_id=id::text)
+  then raise exception 'Tombstoned submission left partial population'; end if;
+  -- The already-admitted original remains an exact idempotent SQL retry.
+  select * into custom_row from public.admit_custom_lineup_v2_completed_attempt(custom_id,custom_digest,custom_summary,array[4::numeric]);
+  if custom_row.created then raise exception 'Deleted owner existing retry duplicated score'; end if;
   if not exists(select 1 from public.read_custom_lineup_v2_completion_display(custom_id,custom_digest)
       where display_mode='anonymous' and display_name is null)
     or (public.custom_lineup_v2_competitive_snapshot_v1(custom_id,custom_digest)->>'eligibleCount')::int<>2
