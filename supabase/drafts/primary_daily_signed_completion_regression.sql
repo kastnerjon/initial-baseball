@@ -179,6 +179,16 @@ begin
     or exists(select 1 from public.read_account_game_results_v1(a) where result_id in (guest_id,other_id))
     or exists(select 1 from public.read_account_game_results_v1(b) where result_id in (saved_id,custom_attempt::text))
   then raise exception 'Universal account history or privacy mismatch'; end if;
+  -- Exact account readback uses the same eligible cohort without returning the browser digest.
+  if has_function_privilege('anon','public.read_account_custom_completed_snapshot_v1(uuid,text,text)','EXECUTE')
+    or has_function_privilege('authenticated','public.read_account_custom_completed_snapshot_v1(uuid,text,text)','EXECUTE')
+    or not has_function_privilege('service_role','public.read_account_custom_completed_snapshot_v1(uuid,text,text)','EXECUTE')
+    or public.read_account_custom_completed_snapshot_v1(a,custom_id,custom_attempt::text)
+       is distinct from public.custom_lineup_v2_competitive_snapshot_v1(custom_id,custom_digest)
+    or public.read_account_custom_completed_snapshot_v1(b,custom_id,custom_attempt::text) is not null
+    or public.read_account_custom_completed_snapshot_v1(null,custom_id,custom_attempt::text) is not null
+    or public.read_account_custom_completed_snapshot_v1(a,'wrong',custom_attempt::text) is not null
+  then raise exception 'Custom exact account snapshot isolation failed'; end if;
   -- Exact open chooses the admitted winner, never a later duplicate/practice.
   if (select count(*) from public.read_account_game_results_v1(a,null,null,null,pid))<>1
     or not exists(select 1 from public.read_account_game_results_v1(a,null,null,null,pid)
@@ -216,6 +226,8 @@ begin
     or has_table_privilege('anon','public.custom_account_competition_admissions','SELECT')
     or has_table_privilege('authenticated','public.custom_account_competition_admissions','INSERT')
   then raise exception 'Custom duplicate private admission mismatch'; end if;
+  if public.read_account_custom_completed_snapshot_v1(a,custom_id,custom_row.submission_id) is not null
+  then raise exception 'Private duplicate leaked account snapshot'; end if;
   select * into custom_row from public.admit_custom_lineup_v2_completed_attempt(custom_id,repeat('e',64),custom_summary,array[4::numeric]);
   if custom_row.created then raise exception 'Custom duplicate retry not idempotent'; end if;
     delete from auth.users u where u.id=a;
@@ -227,6 +239,8 @@ begin
     or (select count(*) from public.read_account_game_results_v1(b))<>1
     or not exists(select 1 from public.custom_nine_completed_results where submission_id=custom_attempt::text)
   then raise exception 'Universal history deletion mismatch'; end if;
+  if public.read_account_custom_completed_snapshot_v1(a,custom_id,custom_attempt::text) is not null
+  then raise exception 'Deleted account snapshot remained accessible'; end if;
   if exists(select 1 from public.daily_nine_primary_signed_leaderboard(pid,d,1,'points-v4',a,null,d)
     where is_own_entry or display_name='Edited Alias')
     or public.name_primary_daily_signed_guest(saved_id,digest,'Forbidden')<>'not_eligible'

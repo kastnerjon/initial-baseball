@@ -64,3 +64,26 @@ revoke all on function public.read_account_game_results_v1(uuid,timestamptz,text
 grant execute on function public.read_account_game_results_v1(uuid,timestamptz,text,text,text) to service_role;
 comment on function public.read_account_game_results_v1(uuid,timestamptz,text,text,text) is
   'Private cross-lineup account history. Only verified immutable ownership. Population admission is not current public leaderboard eligibility. No account IDs, browser digests or hidden answers returned.';
+
+-- DRAFT: exact completed account readback across devices. Resolve the internal
+-- browser capability inside SQL only, through the same verified result link,
+-- terminal facts and eligibility authority; never expose or mint the digest.
+create function public.read_account_custom_completed_snapshot_v1(
+  p_account_id uuid,p_challenge_id text,p_submission_id text
+) returns jsonb language sql stable security invoker set search_path='' as $snapshot$
+  select public.custom_lineup_v2_competitive_snapshot_v1(r.challenge_id,a.browser_key_digest)
+  from public.custom_result_account_links l
+  join public.custom_nine_completed_results r on r.submission_id=l.submission_id
+  join public.custom_nine_attempt_states a on a.attempt_id::text=r.submission_id
+    and a.challenge_id=r.challenge_id and a.status='completed' and a.completed_at is not null
+    and a.terminal_at_bats=r.completed_at_bats and a.creator_seen is false
+    and a.result_account_bound and a.result_account_id=l.account_id
+    and a.result_account_verified_revision=a.revision
+  where l.account_id=p_account_id and r.challenge_id=p_challenge_id
+    and r.submission_id=p_submission_id and r.schema_version=2 and r.ruleset_version='points-v4'
+    and exists (select 1 from public.custom_lineup_v2_eligible_scores_v1(p_challenge_id) e
+      where e.submission_id=r.submission_id);
+$snapshot$;
+revoke all on function public.read_account_custom_completed_snapshot_v1(uuid,text,text)
+  from public,anon,authenticated,service_role;
+grant execute on function public.read_account_custom_completed_snapshot_v1(uuid,text,text) to service_role;

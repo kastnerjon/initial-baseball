@@ -9,6 +9,8 @@ vi.mock('../../../serverCreatorAccountAuth', async importOriginal => {
 });
 vi.mock('../../../serverSupabaseClient', () => ({ createServerSupabaseClient: vi.fn(() => ({})) }));
 vi.mock('../../../serverAccountGameResults', () => ({ readVerifiedAccountLineupResult: vi.fn() }));
+vi.mock('../../../serverAccountCompletedLineup', () => ({ readAccountCompletedDetails: vi.fn() }));
+import { readAccountCompletedDetails } from '../../../serverAccountCompletedLineup';
 import { GET } from './route';
 import { inspectCreatorAccountSession } from '../../../serverCreatorAccountAuth';
 import { readVerifiedAccountLineupResult } from '../../../serverAccountGameResults';
@@ -44,6 +46,7 @@ describe('verified exact lineup open', () => {
     expect(await response.json()).toEqual({ accountId: null, saveScope: 'guest', result: null });
     expect(inspectCreatorAccountSession).not.toHaveBeenCalled();
     expect(createServerSupabaseClient).not.toHaveBeenCalled();
+    expect(readAccountCompletedDetails).not.toHaveBeenCalled();
   });
   it('reads both lineup families only for the verified account, with a stable owner-specific local scope', async () => {
     const cookie = 'sb-qa-auth-token=value';
@@ -58,6 +61,19 @@ describe('verified exact lineup open', () => {
     const b = await (await GET(req(daily,cookie))).json();
     expect(b.accountId).toBe(other);
     expect(b.saveScope).not.toBe(a.saveScope);
+    expect(readAccountCompletedDetails).not.toHaveBeenCalled();
+  });
+  it('projects names only from an exact result belonging to the freshly verified owner', async () => {
+    const result = { resultKey: 'custom_v2:123e4567-e89b-42d3-a456-426614174097', lineupId: custom,
+      lineupTitle: 'My lineup', lineupNumber: null, lineupDate: null, rulesetVersion: 'points-v4' as const,
+      recordedAt: '2026-12-23T01:00:00Z', points: 4, maximumPoints: 4, lineupLength: 1, strikeouts: 0,
+      populationAdmitted: true, strikeLimit: 3 as const, atBats: [{ pitchNumber: 1, initials: 'AB',
+        outcome: 'HR' as const, hintsRevealed: 0 as const, wrongGuesses: 0, resolution: 'correct' as const, score: 4 }] };
+    vi.mocked(readVerifiedAccountLineupResult).mockResolvedValueOnce(result);
+    vi.mocked(readAccountCompletedDetails).mockResolvedValueOnce({ resolvedNames: ['A Batter'], customSnapshot: null });
+    const response = await GET(req(custom, 'sb-qa-auth-token=value'));
+    expect(await response.json()).toMatchObject({ accountId: owner, completedDetails: { resolvedNames: ['A Batter'], customSnapshot: null } });
+    expect(readAccountCompletedDetails).toHaveBeenCalledWith(expect.anything(), owner, result);
   });
   it('fails closed for unverified/malformed scope, selectors and inactive cohorts', async () => {
     const cookie = 'sb-qa-auth-token=value';

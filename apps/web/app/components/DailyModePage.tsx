@@ -78,7 +78,7 @@ export async function DailyModePage({ rulesetVersion, requestedDate }: DailyMode
           classicInningEnabled={isClassicInningEnabled()}
         />
         {exactPath && <OriginalPrimaryReplayHistoryMarker puzzleDate={puzzleDate} puzzleId={id} />}
-        {signedCompletion ? <AccountLineupGate key={puzzleDate + ':' + bootstrap.puzzle.id} lineupId={bootstrap.puzzle.id}
+        {signedCompletion ? <AccountLineupGate key={puzzleDate + ':' + bootstrap.puzzle.id} lineupId={bootstrap.puzzle.id} restoreCompleted
           initiallyGuest={!(await lineupOpenNeedsAccountVerification())}>
           <DailyInningGame header={header} signedCompletion={signedCompletion}
           {...(exactPath === undefined ? {} : { archivePath: exactPath })}

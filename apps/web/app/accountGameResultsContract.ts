@@ -1,3 +1,4 @@
+import { decodeCustomCompetitiveSnapshot, type CustomCompetitiveSnapshot } from './customCompetitiveSnapshot';
 import { getDailyAtBatPoints, normalizeDailyTerminalAtBat } from '@initial-baseball/engine';
 import { parseCustomLineupTitle, type DailyCompletedAtBat } from '@initial-baseball/shared';
 
@@ -129,19 +130,35 @@ export function isAccountResultLineupId(value: unknown): value is string {
   return match !== null && validDate(match[1]);
 }
 
+export type AccountCompletedDetails = Readonly<{ resolvedNames: readonly string[] | null; customSnapshot: CustomCompetitiveSnapshot | null }>;
+
 export type AccountLineupContext = Readonly<{
   accountId: string | null;
   saveScope: string;
   result: AccountGameResult | null;
+  completedDetails?: AccountCompletedDetails;
 }>;
 export const GUEST_LINEUP_CONTEXT: AccountLineupContext = { accountId: null, saveScope: 'guest', result: null };
 
 export function decodeAccountLineupContext(value: unknown, lineupId: string): AccountLineupContext | null {
   if (!resultRecord(value) || !isAccountResultLineupId(lineupId)) return null;
-  if (value.accountId === null) return value.saveScope === 'guest' && value.result === null ? GUEST_LINEUP_CONTEXT : null;
+  if (value.accountId === null) return value.saveScope === 'guest' && value.result === null && value.completedDetails === undefined ? GUEST_LINEUP_CONTEXT : null;
   if (typeof value.accountId !== 'string' || !ACCOUNT_ID.test(value.accountId)
     || typeof value.saveScope !== 'string' || !/^[a-f0-9]{64}$/.test(value.saveScope)) return null;
   const result = value.result === null ? null : decodeAccountGameResult(value.result);
   if (value.result !== null && (result === null || result.lineupId !== lineupId)) return null;
-  return { accountId: value.accountId, saveScope: value.saveScope, result };
+  let completedDetails: AccountCompletedDetails | undefined;
+  if (value.completedDetails !== undefined) {
+    const details = value.completedDetails;
+    if (!result || !resultRecord(details) || (details.resolvedNames !== null && (!Array.isArray(details.resolvedNames)
+      || details.resolvedNames.length !== result.lineupLength || !details.resolvedNames.every(name =>
+        typeof name === 'string' && name.trim().length > 0 && name.length <= 200)))) return null;
+    try {
+      const customSnapshot = details.customSnapshot === null ? null : decodeCustomCompetitiveSnapshot(details.customSnapshot);
+      if (customSnapshot && (result.lineupDate !== null || !result.populationAdmitted
+        || customSnapshot.atBatCount !== result.lineupLength || customSnapshot.ownPoints !== result.points)) return null;
+      completedDetails = { resolvedNames: details.resolvedNames as readonly string[] | null, customSnapshot };
+    } catch { return null; }
+  }
+  return { accountId: value.accountId, saveScope: value.saveScope, result, ...(completedDetails === undefined ? {} : { completedDetails }) };
 }

@@ -41,6 +41,24 @@ export function CustomLineupGame({
 }: {
   puzzleId: string; displayTitle?: string | null; creatorAlias?: string | null; completionDisplayEnabled?: boolean; comparisonEnabled?: boolean;
 }): JSX.Element {
+  const context = useAccountLineupContext();
+  if (context?.result) {
+    const result = context.result;
+    if (result.lineupId !== puzzleId || result.lineupDate !== null) return <p role="status">Your result is saved. Scorecard unavailable.</p>;
+    const answers = Object.fromEntries((context.completedDetails?.resolvedNames ?? []).map((name, index) => [index + 1, name]));
+    return <main className="page-shell"><div className="daily-card">
+      <DailyGameplayHeader hideHelp howTo={<></>} identity={<div className="compact-puzzle-identity">
+        <h1>{displayTitle ?? result.lineupTitle}</h1>{creatorAlias !== null && <p className="compact-puzzle-meta">Created by {creatorAlias}</p>}
+      </div>} />
+      <div className="game-shell game-shell-completed-refined">
+        {context.completedDetails?.resolvedNames == null && <p role="status">Player reveals are temporarily unavailable.</p>}
+        <CustomLineupCompletedResults puzzleId={puzzleId} atBats={result.atBats} completedAtBats={result.atBats}
+          answers={answers} strikeLimit={result.strikeLimit} admission={result.populationAdmitted ? 'saved' : 'private'}
+          retryAdmission={() => {}} comparisonEnabled={comparisonEnabled} completionDisplayEnabled={false}
+          verifiedSnapshot={context.completedDetails?.customSnapshot ?? null} />
+      </div><footer className="custom-lineup-footer"><a href="/" aria-label="Initial Baseball home">Daily Nine</a></footer>
+    </div></main>;
+  }
   // A different puzzle is a different browser request/state lifetime.
   return <CustomLineupGameSession key={puzzleId} puzzleId={puzzleId}
     displayTitle={displayTitle} creatorAlias={creatorAlias} completionDisplayEnabled={completionDisplayEnabled} comparisonEnabled={comparisonEnabled} />;

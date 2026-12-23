@@ -90,6 +90,20 @@ it('shows a server-projected account name without offering a per-game name form'
  }finally{act(()=>root.unmount());host.remove();}
 });
 
+it('restores a verified cross-device snapshot without browser credential requests or naming',async()=>{
+ vi.stubGlobal('React',React);vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT',true);
+ const fetchMock=vi.fn();vi.stubGlobal('fetch',fetchMock);
+ const host=document.createElement('div');document.body.append(host);const root=createRoot(host);
+ try{
+  await act(async()=>root.render(<CustomLineupCompletedResults puzzleId={ID} atBats={atBats}
+   completedAtBats={completedAtBats} answers={{1:'PRIVATE ANSWER'}} strikeLimit={3} admission="saved"
+   retryAdmission={()=>{}} comparisonEnabled completionDisplayEnabled={false} verifiedSnapshot={snapshot('Account Alias')}/>));
+  expect(host.textContent).toContain('Your rank: #1 of 2');
+  expect(host.textContent).toContain('Account Alias (you)');
+  expect(host.querySelector('form')).toBeNull();
+  expect(fetchMock).not.toHaveBeenCalled();
+ }finally{act(()=>root.unmount());host.remove();}
+});
 it('retains the private duplicate score without a second leaderboard entry or naming form',async()=>{
  vi.stubGlobal('React',React);vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT',true);
  const fetchMock=vi.fn();vi.stubGlobal('fetch',fetchMock);

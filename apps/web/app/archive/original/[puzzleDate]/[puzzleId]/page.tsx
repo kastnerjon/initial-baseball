@@ -48,7 +48,7 @@ export default async function OriginalPrimaryReplayPage({ params }: {
       <FeaturedLineupIdentity kind="original-primary" puzzleId={puzzleId} puzzleDate={puzzleDate} path={originalPrimaryReplayPath(puzzleDate, puzzleId)} />
       <section className="daily-card">
         <OriginalPrimaryReplayHistoryMarker puzzleDate={puzzleDate} puzzleId={puzzleId} />
-        {signedCompletion ? <AccountLineupGate key={puzzleDate + ':' + bootstrap.puzzle.id} lineupId={bootstrap.puzzle.id}
+        {signedCompletion ? <AccountLineupGate key={puzzleDate + ':' + bootstrap.puzzle.id} lineupId={bootstrap.puzzle.id} restoreCompleted
           initiallyGuest={!(await lineupOpenNeedsAccountVerification())}>
           <DailyInningGame header={header} signedCompletion={signedCompletion} key={puzzleId} puzzle={bootstrap.puzzle} rulesetVersion={bootstrap.rulesetVersion}
           initialProgressionToken={bootstrap.progressionToken} initialHintBundle={bootstrap.hintBundle}

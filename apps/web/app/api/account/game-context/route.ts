@@ -6,12 +6,14 @@ import { getDailyProgressionSecret } from '../../../dailyProgressionSecret';
 import { gameAuthCookieFingerprint } from '../../../primaryGameRequestCredentials';
 import { isPrimarySignedCohort } from '../../../primarySignedCohort';
 import { isAccountResultLineupId, GUEST_LINEUP_CONTEXT } from '../../../accountGameResultsContract';
+import { readAccountCompletedDetails } from '../../../serverAccountCompletedLineup';
 import { readVerifiedAccountLineupResult } from '../../../serverAccountGameResults';
 
 const respond = (value: unknown, status = 200) => creatorAuthResponse(NextResponse.json(value, { status }));
 
 /** One exact verified owner read when opening a lineup on another device.
- * No client-selected owner; no receipt, hidden answers or browser credential.
+ * No client-selected owner or browser credential. Names only after an exact
+ * verified terminal result; active and guest openings never receive answers.
  * Initial guest pages can skip this request entirely.
  */
 export async function GET(request: NextRequest): Promise<NextResponse> {
@@ -40,9 +42,11 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const observed = await inspectCreatorAccountSession(auth.client);
     if (observed.kind === 'unavailable') throw new Error('Unavailable');
     if (observed.kind === 'guest') return finish(respond(GUEST_LINEUP_CONTEXT));
-    const result = await readVerifiedAccountLineupResult(createServerSupabaseClient(), observed.id, lineupId);
+    const db = createServerSupabaseClient();
+    const result = await readVerifiedAccountLineupResult(db, observed.id, lineupId);
+    const completedDetails = result === null ? undefined : await readAccountCompletedDetails(db, observed.id, result);
     const saveScope = createHmac('sha256', getDailyProgressionSecret())
       .update(JSON.stringify(['initial-baseball:account-local-save:v1', config.origin, observed.id])).digest('hex');
-    return finish(respond({ accountId: observed.id, saveScope, result }));
+    return finish(respond({ accountId: observed.id, saveScope, result, ...(completedDetails === undefined ? {} : { completedDetails }) }));
   } catch { return finish(respond({ error: 'results_unavailable' }, 503)); }
 }

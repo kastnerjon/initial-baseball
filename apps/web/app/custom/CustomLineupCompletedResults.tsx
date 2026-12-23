@@ -22,12 +22,14 @@ type Props={
   completedAtBats:readonly DailyCompletedAtBat[]; answers:DailyScorecardAnswers;
   strikeLimit:number; admission:'idle'|'saving'|'saved'|'private'|'error';
   retryAdmission:()=>void; comparisonEnabled:boolean; completionDisplayEnabled:boolean;
+  /** Defined only on verified account readback. No browser credential read or naming write. */
+  verifiedSnapshot?:CustomCompetitiveSnapshot|null;
 };
 type ReadState={kind:'loading'|'unavailable'}|{kind:'ready';snapshot:CustomCompetitiveSnapshot;
   presentation:ReturnType<typeof createCustomCompetitivePresentation>};
 export function CustomLineupCompletedResults(props:Props): JSX.Element {
   const {puzzleId,atBats,completedAtBats,answers,strikeLimit,admission,retryAdmission,
-    comparisonEnabled,completionDisplayEnabled}=props;
+    comparisonEnabled,completionDisplayEnabled,verifiedSnapshot}=props;
   const expectedAccount=useAccountLineupContext()?.accountId;
   const score=Object.values(createDailyScorecardPoints([...completedAtBats],'points-v4')).reduce((a,b)=>a+b,0);
   const canRead=comparisonEnabled && admission==='saved';
@@ -39,7 +41,7 @@ export function CustomLineupCompletedResults(props:Props): JSX.Element {
   const identity=puzzleId+':'+atBats.length+':'+score;
   const [read,setRead]=useState<{identity:string;revision:number; state:ReadState}|null>(null);
   useEffect(()=>{
-    if(!canRead) { setRead(null); return; }
+    if(!canRead || verifiedSnapshot !== undefined) { setRead(null); return; }
     const controller=new AbortController();
     setRead({identity,revision,state:{kind:'loading'}});
     void readCustomCompetitiveSnapshot(puzzleId,controller.signal,undefined,expectedAccount).then(snapshot=>{
@@ -50,8 +52,11 @@ export function CustomLineupCompletedResults(props:Props): JSX.Element {
       if(!controller.signal.aborted) setRead({identity,revision,state:{kind:'unavailable'}});
     });
     return ()=>controller.abort();
-  },[canRead,puzzleId,atBats.length,score,revision,identity,expectedAccount]);
-  const state=canRead && read?.identity===identity && read.revision===revision ? read.state : null;
+  },[canRead,puzzleId,atBats.length,score,revision,identity,expectedAccount,verifiedSnapshot]);
+  const state: ReadState|null = !canRead ? null : verifiedSnapshot !== undefined
+    ? verifiedSnapshot === null ? {kind:'unavailable'} : {kind:'ready',snapshot:verifiedSnapshot,
+        presentation:createCustomCompetitivePresentation(verifiedSnapshot,atBats.length,score)}
+    : read?.identity===identity && read.revision===revision ? read.state : null;
   const presentation=state?.kind==='ready'?state.presentation:null;
   const comparison:DailyNineCompletedComparisonState|undefined=!comparisonEnabled||admission==='private'?undefined:
     presentation?.completed ?? {status:admission==='error'||state?.kind==='unavailable'?'unavailable':'loading',ownPoints:score};
@@ -69,7 +74,7 @@ export function CustomLineupCompletedResults(props:Props): JSX.Element {
       <CustomLineupLeaderboard
         snapshot={state?.kind === 'ready' ? state.snapshot : undefined}
         status={state?.kind === 'unavailable' ? 'unavailable' : 'loading'}
-        refresh={refresh} />
+        {...(verifiedSnapshot === undefined ? {refresh} : {})} />
     </ResultsDisclosure>}
     {completionDisplayEnabled && admission==='saved' &&
       <CustomLineupCompletionDisplay key={puzzleId} puzzleId={puzzleId} onSaved={refresh}/>}

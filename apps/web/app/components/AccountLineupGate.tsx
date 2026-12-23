@@ -10,8 +10,8 @@ export function useAccountLineupContext() { return useContext(LineupContext); }
 /** Account-bound data is never rendered for an unverified new session. The
  * completed view contains verified score facts, not a fabricated game token.
  */
-export function AccountLineupGate({ lineupId, initiallyGuest, children }: {
-  lineupId: string; initiallyGuest: boolean; children: ReactNode;
+export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreCompleted = false }: {
+  lineupId: string; initiallyGuest: boolean; children: ReactNode; restoreCompleted?: boolean;
 }): JSX.Element {
   const [context, setContext] = useState<AccountLineupContext | null>(initiallyGuest ? GUEST_LINEUP_CONTEXT : null);
   const verifiedContext = useRef(context);
@@ -87,7 +87,7 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children }: {
     </div>}
     {!waiting && unavailable && context?.saveScope === 'guest' && <p role="status">Account check unavailable. Your guest game is still available. <button type="button" className="button-secondary" onClick={() => setRetry(value => value + 1)}>Try again</button></p>}
     {context !== null && <div hidden={waiting} inert={waiting}>
-      {context.result !== null ? <div className="game-shell">
+      {context.result !== null && !restoreCompleted ? <div className="game-shell">
         <section className="at-bat-card">
           <h2>Already completed</h2>
           <p>This score is saved to your account.</p>

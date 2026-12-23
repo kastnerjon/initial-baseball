@@ -1,4 +1,5 @@
 'use client';
+import { AccountCompletedDailyGame } from './AccountCompletedDailyGame';
 import { useAccountLineupContext } from './AccountLineupGate';
 import { signedGameResultId } from '../signedGameCompletionOutbox';
 import { useSignedGameCompletion, signedGameResolutionTransport } from '../useSignedGameCompletion';
@@ -60,7 +61,13 @@ type DailyInningGameProps = {
   competitiveCard?: Extract<ReturnType<typeof restoreCompetitiveScorecard>, { status: 'active' }>;
   onCompetitiveActionFailure?: () => void;
 };
-export function DailyInningGame({
+export function DailyInningGame(props: DailyInningGameProps): JSX.Element {
+  const context = useAccountLineupContext();
+  if (context?.result) return <AccountCompletedDailyGame puzzle={props.puzzle} result={context.result}
+    details={context.completedDetails} accountId={context.accountId} header={props.header} archivePath={props.archivePath} />;
+  return <DailyInningGameSession {...props} />;
+}
+function DailyInningGameSession({
   header,
   headerProgressTarget,
   puzzle,

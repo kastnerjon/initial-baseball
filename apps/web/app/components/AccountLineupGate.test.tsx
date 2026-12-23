@@ -65,6 +65,24 @@ describe('account-aware lineup gate',()=>{
     expect(host.textContent).not.toContain('Favorite Mets');
     expect(host.textContent).toContain('Account game');
   });
+  it('passes reveal data only to a verified completed renderer and clears it after switch',async()=>{
+    function Renderer() {const ctx=useAccountLineupContext();return <p>{ctx?.result ? ctx.completedDetails?.resolvedNames?.[0] : 'Active game'}</p>;}
+    mockFetch.mockResolvedValueOnce(Response.json({accountId:owner,saveScope:'a'.repeat(64),result,
+      completedDetails:{resolvedNames:['A Batter'],customSnapshot:null}}));
+    await act(async()=>{root.render(<AccountLineupGate lineupId={id} initiallyGuest={false} restoreCompleted><Renderer/></AccountLineupGate>);});
+    expect(host.textContent).toContain('A Batter');
+    mockFetch.mockResolvedValueOnce(Response.json({accountId:other,saveScope:'b'.repeat(64),result:null}));
+    await act(async()=>{window.dispatchEvent(new Event('focus'));});
+    expect(host.textContent).not.toContain('A Batter');
+    expect(host.textContent).toContain('Active game');
+  });
+  it('rejects reveal data on an active context',async()=>{
+    mockFetch.mockResolvedValueOnce(Response.json({accountId:owner,saveScope:'a'.repeat(64),result:null,
+      completedDetails:{resolvedNames:['A Batter'],customSnapshot:null}}));
+    await act(async()=>{root.render(<AccountLineupGate lineupId={id} initiallyGuest={false}><Game/></AccountLineupGate>);});
+    expect(host.textContent).toContain('Could not verify your saved game');
+    expect(host.textContent).not.toContain('A Batter');
+  });
   it('rejects a result for a different lineup and does not silently open a guest game',async()=>{
     mockFetch.mockResolvedValueOnce(Response.json({accountId:owner,saveScope:'a'.repeat(64),
       result:{...result,lineupId:'custom-lineup-v2-'+other}}));

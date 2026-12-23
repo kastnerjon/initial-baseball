@@ -39,6 +39,6 @@ export default async function CustomLineupPage({
     : {title:await readCustomLineupV2DisplayTitle(puzzleId),creatorAlias:null};
   const game = <CustomLineupGame puzzleId={puzzleId} displayTitle={metadata?.title ?? null} creatorAlias={metadata?.creatorAlias ?? null}
     comparisonEnabled={isCustomLineupV2CompetitiveReadEnabled()} completionDisplayEnabled={isCustomV2CompletionDisplayHttpEnabled()} />;
-  return process.env.ACCOUNT_GAME_RESULTS_ENABLED === 'true' ? <AccountLineupGate key={puzzleId} lineupId={puzzleId}
+  return process.env.ACCOUNT_GAME_RESULTS_ENABLED === 'true' ? <AccountLineupGate key={puzzleId} lineupId={puzzleId} restoreCompleted
     initiallyGuest={!(await lineupOpenNeedsAccountVerification())}>{game}</AccountLineupGate> : game;
 }

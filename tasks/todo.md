@@ -1,5 +1,11 @@
 # Initial Baseball — Current Work
 
+## December 22 ET — #836 completed readback candidate
+
+- [x] Stage and verify prior stale-account Primary leaderboard fence (package/runtime/doc/plan lanes and exact Preview passed; aggregate pending at observation).
+- [x] Stage verified owner-only reveal details, normal read-only Daily/Custom completed UI and exact Custom snapshot RPC with regression fixtures. Source only, SQL draft only.
+- [ ] Final exact CI/Preview, combined isolated rollback SQL, independent review and CLI-generated migration; real browser/concurrency/offline/identity/mobile performance and readback acceptance, rollback and explicit production authorization. No new feature stream.
+
 ## December 22 ET — #836 independent correction checkpoint
 
 - [x] Verify exact original head/base, full CI and corrected documentation gate, matching original Preview and unchanged main production. Review identified concrete blocking defects; no approval.
