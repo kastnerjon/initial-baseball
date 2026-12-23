@@ -1,5 +1,7 @@
 # Initial Baseball — Current Work
 
+- [ ] #836: finish deletion-race correction (20261223190349), independent exact-head review and full CI/Preview, protected QA additive migration/transfer, remaining hosted account/Custom acceptance and terminal reveal latency release gate. Actual deletion ordering and integrated rollback regression passed locally/isolated; guard not installed persistently. See current START-HERE and #477. Production unchanged.
+
 - [ ] #836/#837: resolve independent review 6482133046 Custom recovery deadline; verify final exact CI/Preview and independent source/transfer review, fresh #788 OIDC readiness, isolated migration/hosted races and mobile latency, compatible rollback, production approval. No new implementation stream.
 
 ## December 23 ET — Actual concurrency and first-admission recovery
