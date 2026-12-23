@@ -88,11 +88,11 @@ export function AccountResultsList({ page }: { page: AccountGameResultsPage }): 
     </>}
   </>;
 }
-export function AccountResultCard({ result }: { result: AccountGameResult }): JSX.Element {
+export function AccountResultCard({ result, expanded = false }: { result: AccountGameResult; expanded?: boolean }): JSX.Element {
   const title = result.lineupNumber === null ? result.lineupTitle : result.lineupTitle + ' #' + result.lineupNumber;
   const date = result.lineupDate ?? result.recordedAt;
   const dateValue = result.lineupDate === null ? new Date(date) : new Date(date + 'T00:00:00Z');
-  return <li><details className="my-result">
+  return <li><details className="my-result" open={expanded || undefined}>
     <summary className="scorebook-row scorebook-results-grid">
       <span className="my-result-title">
         <strong title={title}>{title}</strong>

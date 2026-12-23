@@ -3,7 +3,8 @@
 -- The server supplies the freshly verified account UUID. No public EXECUTE.
 create function public.read_account_game_results_v1(
   p_account_id uuid, p_before_at timestamptz default null,
-  p_before_source text default null, p_before_result_id text default null
+  p_before_source text default null, p_before_result_id text default null,
+  p_lineup_id text default null
 )
 returns table (
   result_source text, result_id text, lineup_id text, lineup_date date,
@@ -25,12 +26,14 @@ language sql stable security invoker set search_path='' as $read$
     join public.custom_nine_issued_challenges i on i.puzzle_id=r.challenge_id and i.schema_version=2
       and i.ruleset_version=r.ruleset_version
     where l.account_id=p_account_id and r.schema_version=2
+      and (p_lineup_id is null or r.challenge_id=p_lineup_id)
     union all
     select 'primary_signed'::text, c.submission_id, c.puzzle_id,c.puzzle_date,
       c.ruleset_version,c.created_at,c.result_row->'summary',c.eligible,
       'Daily Nine'::text,(c.result_row->>'puzzle_number')::integer,c.result_row->'completed_at_bats',3
     from public.primary_daily_signed_completions c
     where c.account_id=p_account_id and c.account_bound
+      and (p_lineup_id is null or c.puzzle_id=p_lineup_id)
   ), totals as (
     select count(*) as games, coalesce(sum((summary->>'points')::numeric),0) as points,
       coalesce(sum((summary->>'maximumPoints')::numeric),0) as maximum_points,
@@ -43,18 +46,20 @@ language sql stable security invoker set search_path='' as $read$
     (o.summary->>'totalAtBats')::integer,(o.summary->>'strikeouts')::integer,o.population_admitted,
     o.lineup_title,o.lineup_number,o.terminal_facts,o.strike_limit,t.games,t.points,t.maximum_points,t.at_bats,t.strikeouts
   from owned o cross join totals t
-  where p_account_id is not null and (
+  where p_account_id is not null and (p_lineup_id is null or
+    (p_before_at is null and p_before_source is null and p_before_result_id is null)) and (
     (p_before_at is null and p_before_source is null and p_before_result_id is null)
     or (p_before_at is not null and isfinite(p_before_at)
       and p_before_source in ('custom_v2','primary_signed')
       and p_before_result_id is not null
       and (o.recorded_at,o.result_source,o.result_id)<(p_before_at,p_before_source,p_before_result_id))
   )
-  order by o.recorded_at desc,o.result_source desc,o.result_id desc
-  limit 51;
+  order by case when p_lineup_id is not null then o.population_admitted end desc,
+    o.recorded_at desc,o.result_source desc,o.result_id desc
+  limit case when p_lineup_id is null then 51 else 1 end;
 $read$;
-revoke all on function public.read_account_game_results_v1(uuid,timestamptz,text,text)
+revoke all on function public.read_account_game_results_v1(uuid,timestamptz,text,text,text)
   from public,anon,authenticated,service_role;
-grant execute on function public.read_account_game_results_v1(uuid,timestamptz,text,text) to service_role;
-comment on function public.read_account_game_results_v1(uuid,timestamptz,text,text) is
+grant execute on function public.read_account_game_results_v1(uuid,timestamptz,text,text,text) to service_role;
+comment on function public.read_account_game_results_v1(uuid,timestamptz,text,text,text) is
   'Private cross-lineup account history. Only verified immutable ownership. Population admission is not current public leaderboard eligibility. No account IDs, browser digests or hidden answers returned.';

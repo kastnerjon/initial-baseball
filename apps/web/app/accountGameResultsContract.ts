@@ -120,3 +120,28 @@ export function decodeAccountGameResultsPage(value: unknown): AccountGameResults
   if (!stats || stats.games < results.length || new Set(results.map(item => item.resultKey)).size !== results.length) return null;
   return { results, stats, nextCursor: value.nextCursor as string | null };
 }
+
+/** Exact immutable lineup identity, not a date-only or roster selector. */
+export function isAccountResultLineupId(value: unknown): value is string {
+  if (typeof value !== 'string') return false;
+  if (value.startsWith('custom-lineup-v2-')) return ATTEMPT.test(value.slice(17));
+  const match = /^daily-(\d{4}-\d{2}-\d{2})-editorial-[a-f0-9]{8}$/.exec(value);
+  return match !== null && validDate(match[1]);
+}
+
+export type AccountLineupContext = Readonly<{
+  accountId: string | null;
+  saveScope: string;
+  result: AccountGameResult | null;
+}>;
+export const GUEST_LINEUP_CONTEXT: AccountLineupContext = { accountId: null, saveScope: 'guest', result: null };
+
+export function decodeAccountLineupContext(value: unknown, lineupId: string): AccountLineupContext | null {
+  if (!resultRecord(value) || !isAccountResultLineupId(lineupId)) return null;
+  if (value.accountId === null) return value.saveScope === 'guest' && value.result === null ? GUEST_LINEUP_CONTEXT : null;
+  if (typeof value.accountId !== 'string' || !ACCOUNT_ID.test(value.accountId)
+    || typeof value.saveScope !== 'string' || !/^[a-f0-9]{64}$/.test(value.saveScope)) return null;
+  const result = value.result === null ? null : decodeAccountGameResult(value.result);
+  if (value.result !== null && (result === null || result.lineupId !== lineupId)) return null;
+  return { accountId: value.accountId, saveScope: value.saveScope, result };
+}

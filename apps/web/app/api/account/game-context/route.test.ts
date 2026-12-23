@@ -1,0 +1,74 @@
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
+import { NextRequest } from 'next/server';
+vi.mock('server-only', () => ({}));
+vi.mock('../../../serverCreatorAccountAuth', async importOriginal => {
+  const actual = await importOriginal<typeof import('../../../serverCreatorAccountAuth')>();
+  return { ...actual, creatorAuthClient: vi.fn(() => ({
+    client: {}, finish: (response: Response) => response,
+  })), inspectCreatorAccountSession: vi.fn() };
+});
+vi.mock('../../../serverSupabaseClient', () => ({ createServerSupabaseClient: vi.fn(() => ({})) }));
+vi.mock('../../../serverAccountGameResults', () => ({ readVerifiedAccountLineupResult: vi.fn() }));
+import { GET } from './route';
+import { inspectCreatorAccountSession } from '../../../serverCreatorAccountAuth';
+import { readVerifiedAccountLineupResult } from '../../../serverAccountGameResults';
+import { createServerSupabaseClient } from '../../../serverSupabaseClient';
+const origin = 'https://game.example';
+const owner = '123e4567-e89b-42d3-a456-426614174099';
+const other = '123e4567-e89b-42d3-a456-426614174098';
+const daily = 'daily-2026-12-23-editorial-abcdef01';
+const custom = 'custom-lineup-v2-123e4567-e89b-42d3-a456-426614174097';
+function req(id = daily, cookie = '', extra = '', host = origin) {
+  return new NextRequest(host + '/api/account/game-context?lineupId=' + id + extra,
+    { headers: { cookie } });
+}
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.stubEnv('ACCOUNT_GAME_RESULTS_ENABLED','true');
+  vi.stubEnv('PRIMARY_DAILY_SIGNED_FROM','2026-12-23');
+  vi.stubEnv('CUSTOM_LINEUP_V2_GAMEPLAY_TRANSPORT_ENABLED','true');
+  vi.stubEnv('CREATOR_AUTH_ENABLED','true');
+  vi.stubEnv('CREATOR_AUTH_SITE_URL',origin);
+  vi.stubEnv('SUPABASE_URL','https://qa.supabase.co');
+  vi.stubEnv('SUPABASE_PUBLISHABLE_KEY','sb_publishable_test');
+  vi.stubEnv('DAILY_PROGRESSION_SECRET','test-secret-for-account-open-1234567890');
+  vi.mocked(inspectCreatorAccountSession).mockResolvedValue({ kind: 'verified', id: owner });
+  vi.mocked(readVerifiedAccountLineupResult).mockResolvedValue(null);
+});
+afterEach(() => vi.unstubAllEnvs());
+describe('verified exact lineup open', () => {
+  it('keeps guests free of Auth or database reads', async () => {
+    const response = await GET(req());
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toBe('private, no-store');
+    expect(await response.json()).toEqual({ accountId: null, saveScope: 'guest', result: null });
+    expect(inspectCreatorAccountSession).not.toHaveBeenCalled();
+    expect(createServerSupabaseClient).not.toHaveBeenCalled();
+  });
+  it('reads both lineup families only for the verified account, with a stable owner-specific local scope', async () => {
+    const cookie = 'sb-qa-auth-token=value';
+    const a = await (await GET(req(daily,cookie))).json();
+    const c = await (await GET(req(custom,cookie))).json();
+    expect(a.accountId).toBe(owner);
+    expect(a.saveScope).toMatch(/^[a-f0-9]{64}$/);
+    expect(c.saveScope).toBe(a.saveScope);
+    expect(readVerifiedAccountLineupResult).toHaveBeenCalledWith(expect.anything(),owner,daily);
+    expect(readVerifiedAccountLineupResult).toHaveBeenCalledWith(expect.anything(),owner,custom);
+    vi.mocked(inspectCreatorAccountSession).mockResolvedValue({kind:'verified',id:other});
+    const b = await (await GET(req(daily,cookie))).json();
+    expect(b.accountId).toBe(other);
+    expect(b.saveScope).not.toBe(a.saveScope);
+  });
+  it('fails closed for unverified/malformed scope, selectors and inactive cohorts', async () => {
+    const cookie = 'sb-qa-auth-token=value';
+    expect((await GET(req(daily,cookie,'&accountId='+other))).status).toBe(400);
+    expect((await GET(req(daily,cookie,'&lineupId='+custom))).status).toBe(400);
+    expect((await GET(req('daily-2026-12-22-editorial-abcdef01',cookie))).status).toBe(404);
+    expect((await GET(req(daily,cookie,'','https://foreign.example'))).status).toBe(404);
+    vi.mocked(inspectCreatorAccountSession).mockResolvedValue({kind:'unavailable'});
+    expect((await GET(req(daily,cookie))).status).toBe(503);
+    expect(readVerifiedAccountLineupResult).not.toHaveBeenCalled();
+    vi.stubEnv('ACCOUNT_GAME_RESULTS_ENABLED','false');
+    expect((await GET(req())).status).toBe(404);
+  });
+});

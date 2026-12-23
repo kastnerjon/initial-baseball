@@ -1,5 +1,10 @@
 # Architecture and launch-scale plan
 
+## Candidate account-aware lineup opening (#836; performance gate)
+
+A verified exact-lineup completion read is needed on a different device before offering another competitive play. The common owner projection filters by exact immutable lineup and prefers the existing admitted result. Candidate client gate skips an initial network request for cookieless guest SSR, but adds a single fresh Auth + exact DB GET for signed-in opening. Revalidate on visibility/focus, keep prior account UI hidden/inert until scope is verified, use separate local save namespaces and fail closed on stale expected-account header. This is a measurable change to signed-in first-open cost, not a change to ordinary guess/hint cost or an authorization to exceed the prior latency budget. If p95 first-open regression exceeds target, integrate the read into existing page/bootstrap instead; no production activation before acceptance. No mandatory start reservation, no per-guess attempt DB calls.
+
+
 ## Proposed signed browser delivery boundary (#836; default off)
 
 Protected cohort selection is shared between server-rendered Today/original archive and request dispatch. A signed-v1 request marker rejects old-client first guesses and prevents silent fallback when configuration changes. Retain the existing browser gameplay save/lock, bypass the legacy observation journal and completed result writer for this cohort. At the terminal response, freeze the exact signed proof in an independent durable outbox before UI state update or asynchronous delivery; retries are idempotent, scoped by the server, survive reset/reconnect and never invent score or owner. Keep unacknowledged entries; surface unavailable storage/failed delivery, and measure retention and recovery under actual multi-tab and account-switch scenarios before activation. Existing per-puzzle browser display state is not proof of account ownership; the universal verified account history reader must own cross-device results. Signed leaderboard and scoped account/local restore are still required. No additional hint requests or ordinary guess network round trips.

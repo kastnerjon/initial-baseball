@@ -123,9 +123,9 @@ begin
     where attempt_id=custom_attempt;
   select * into custom_row from public.admit_custom_lineup_v2_completed_attempt(custom_id,custom_digest,custom_summary,array[4::numeric]);
   if not custom_row.created then raise exception 'Custom admission fixture failed'; end if;
-  if has_function_privilege('anon','public.read_account_game_results_v1(uuid,timestamptz,text,text)','EXECUTE')
-    or has_function_privilege('authenticated','public.read_account_game_results_v1(uuid,timestamptz,text,text)','EXECUTE')
-    or not has_function_privilege('service_role','public.read_account_game_results_v1(uuid,timestamptz,text,text)','EXECUTE')
+  if has_function_privilege('anon','public.read_account_game_results_v1(uuid,timestamptz,text,text,text)','EXECUTE')
+    or has_function_privilege('authenticated','public.read_account_game_results_v1(uuid,timestamptz,text,text,text)','EXECUTE')
+    or not has_function_privilege('service_role','public.read_account_game_results_v1(uuid,timestamptz,text,text,text)','EXECUTE')
     or (select count(*) from public.read_account_game_results_v1(a))<>4
     or (select count(*) from public.read_account_game_results_v1(b))<>1
     or exists(select 1 from public.read_account_game_results_v1(null))
@@ -142,6 +142,16 @@ begin
     or exists(select 1 from public.read_account_game_results_v1(a) where result_id in (guest_id,other_id))
     or exists(select 1 from public.read_account_game_results_v1(b) where result_id in (saved_id,custom_attempt::text))
   then raise exception 'Universal account history or privacy mismatch'; end if;
+  -- Exact open chooses the admitted winner, never a later duplicate/practice.
+  if (select count(*) from public.read_account_game_results_v1(a,null,null,null,pid))<>1
+    or not exists(select 1 from public.read_account_game_results_v1(a,null,null,null,pid)
+      where result_id=saved_id and history_games=3)
+    or not exists(select 1 from public.read_account_game_results_v1(a,null,null,null,custom_id)
+      where result_id=custom_attempt::text and history_games=1)
+    or exists(select 1 from public.read_account_game_results_v1(b,null,null,null,custom_id))
+    or exists(select 1 from public.read_account_game_results_v1(a,null,null,null,'missing'))
+    or exists(select 1 from public.read_account_game_results_v1(a,ts,'primary_signed',saved_id,pid))
+  then raise exception 'Exact lineup ownership lookup failed'; end if;
   select * into cursor_row from public.read_account_game_results_v1(a) limit 1;
   if (select count(*) from public.read_account_game_results_v1(a,cursor_row.recorded_at,cursor_row.result_source,cursor_row.result_id))<>3
     or exists(select 1 from public.read_account_game_results_v1(a,cursor_row.recorded_at,cursor_row.result_source,cursor_row.result_id)

@@ -33,8 +33,8 @@ const claims = { version: 1 as const, rulesetVersion: 'points-v4' as const, puzz
 const initial = legacy.sign(claims);
 const auth = 'sb-qa-auth-token=account-a';
 const url = 'https://game.example/api/daily/resolve';
-function req(cookies = '', origin = 'https://game.example', marked = true) {
-  return new Request(url, { method: 'POST', headers: { origin, 'content-type': 'application/json', cookie: cookies, ...(marked ? { 'x-ib-game-protocol': 'signed-v1' } : {}) } });
+function req(cookies = '', origin = 'https://game.example', marked = true, expected = cookies.includes('sb-qa-auth-token=') ? owner : 'guest') {
+  return new Request(url, { method: 'POST', headers: { origin, 'content-type': 'application/json', cookie: cookies, ...(marked ? { 'x-ib-game-protocol': 'signed-v1', 'x-expected-account-id': expected } : {}) } });
 }
 function browserFrom(response: NextResponse) {
   return response.headers.get('set-cookie')!.match(/ib-primary-game-browser-v1=[^;,]+/)![0];
@@ -102,4 +102,15 @@ describe('signed game HTTP boundary', () => {
     expect((await handlePrimarySignedGameRequest(req('', 'https://foreign.example'), 'resolve', { progressionToken: initial, giveUp: true }))?.status).toBe(403);
     expect(mocks.resolve).not.toHaveBeenCalled();
   });
+});
+
+it('rejects an initial request rendered for a different account or guest before admission', async () => {
+  expect((await handlePrimarySignedGameRequest(req(auth, 'https://game.example', true, other),
+    'resolve', { progressionToken: initial, giveUp: true }))?.status).toBe(409);
+  expect((await handlePrimarySignedGameRequest(req(auth, 'https://game.example', true, 'guest'),
+    'resolve', { progressionToken: initial, giveUp: true }))?.status).toBe(409);
+  expect((await handlePrimarySignedGameRequest(req('', 'https://game.example', true, owner),
+    'resolve', { progressionToken: initial, giveUp: true }))?.status).toBe(409);
+  expect(mocks.admit).not.toHaveBeenCalled();
+  expect(mocks.runtime).not.toHaveBeenCalled();
 });

@@ -1,5 +1,11 @@
 # Initial Baseball — Current Work
 
+## December 22 ET — Exact verified lineup open (#836)
+
+- [x] Shared exact lineup account lookup, isolated rollback regression, read-only completed gate, separate signed local save partitions and stale-account request fence. Prior unified Results/Stats head full CI/Preview success. New source CI/review pending.
+- [ ] Verify signed-in opening latency (new GET candidate; no guest startup round trip), same-device/remote scorecard fidelity, account switching and in-flight result capture. Finish signed guest history/deep links, Custom nickname and private practice parity, outbox fairness, rollback, migration, hosted acceptance and independent review. No activation.
+
+
 ## December 22 ET — Shared account Results & Stats (#836)
 
 - [x] Extend verified history with title, number, terminal facts and whole-account normalized stats. Isolated combined rollback regression PASS. Mount common account history/stats in existing /results with stale-account/visibility fence, separate device history, bounded pages. New exact CI/review/Preview pending.

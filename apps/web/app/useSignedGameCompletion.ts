@@ -4,11 +4,17 @@ import type { DailyResolutionResponse } from './dailyRuntimeContracts';
 import { postDailyGameplayJson } from './dailyGameplayRequestController';
 import { deliverSignedGameCompletion, type SignedCompletionDelivery } from './signedGameCompletionOutbox';
 
-export const signedGameResolutionTransport = {
+export function signedGameResolutionTransport(accountId: string | null) { return {
   path: '/api/daily/resolve',
-  postJson: (path: string, body: Record<string, unknown>) =>
-    postDailyGameplayJson<DailyResolutionResponse>(path, body, { 'x-ib-game-protocol': 'signed-v1' }),
-};
+  postJson: async (path: string, body: Record<string, unknown>) => {
+    const response = await postDailyGameplayJson<DailyResolutionResponse>(path, body,
+      { 'x-ib-game-protocol': 'signed-v1', 'x-expected-account-id': accountId ?? 'guest' });
+    // A late terminal response must survive a tab/session remount even if the
+    // request controller intentionally suppresses its stale UI callback.
+    if (response.hintBundle === null) void deliverSignedGameCompletion(response.progressionToken);
+    return response;
+  },
+}; }
 
 /** Freeze at the terminal response, not only after the player clicks Results.
  * Restore also retries from the durable gameplay save and outbox.

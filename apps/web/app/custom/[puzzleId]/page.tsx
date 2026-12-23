@@ -1,3 +1,5 @@
+import { AccountLineupGate } from '../../components/AccountLineupGate';
+import { lineupOpenNeedsAccountVerification } from '../../serverLineupOpenHint';
 import React, { type JSX } from 'react';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
@@ -35,6 +37,8 @@ export default async function CustomLineupPage({
   const metadata = isCustomLineupCreatorAttributionEnabled()
     ? await readCustomLineupDisplayMetadata(puzzleId)
     : {title:await readCustomLineupV2DisplayTitle(puzzleId),creatorAlias:null};
-  return <CustomLineupGame puzzleId={puzzleId} displayTitle={metadata?.title ?? null} creatorAlias={metadata?.creatorAlias ?? null}
+  const game = <CustomLineupGame puzzleId={puzzleId} displayTitle={metadata?.title ?? null} creatorAlias={metadata?.creatorAlias ?? null}
     comparisonEnabled={isCustomLineupV2CompetitiveReadEnabled()} completionDisplayEnabled={isCustomV2CompletionDisplayHttpEnabled()} />;
+  return process.env.ACCOUNT_GAME_RESULTS_ENABLED === 'true' ? <AccountLineupGate key={puzzleId} lineupId={puzzleId}
+    initiallyGuest={!(await lineupOpenNeedsAccountVerification())}>{game}</AccountLineupGate> : game;
 }

@@ -1,7 +1,7 @@
 import 'server-only';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ACCOUNT_ID, ACCOUNT_RESULTS_PAGE_SIZE, EMPTY_ACCOUNT_GAME_STATS, decodeAccountGameResult,
-  decodeAccountGameStats, decodeAccountGameResultsPage, isValidAccountResultsCursor, resultRecord, resultNumber,
+  decodeAccountGameStats, decodeAccountGameResultsPage, isValidAccountResultsCursor, isAccountResultLineupId, resultRecord, resultNumber,
   type AccountGameResult, type AccountGameResultsPage, type AccountGameStats } from './accountGameResultsContract';
 export { isValidAccountResultsCursor } from './accountGameResultsContract';
 export type { AccountGameResult, AccountGameResultsPage } from './accountGameResultsContract';
@@ -48,4 +48,22 @@ export async function listVerifiedAccountGameResults(
     nextCursor: rows.length > ACCOUNT_RESULTS_PAGE_SIZE ? page[ACCOUNT_RESULTS_PAGE_SIZE - 1]!.cursor : null });
   if (!decoded) return fail();
   return decoded;
+}
+
+/** Exact lineup open: prefer the eligible winner; otherwise latest verified
+ * private result. The SQL path filters before aggregation, not a history scan.
+ */
+export async function readVerifiedAccountLineupResult(
+  db: Pick<SupabaseClient, 'rpc'>, verifiedAccountId: string, lineupId: string,
+): Promise<AccountGameResult | null> {
+  if (!ACCOUNT_ID.test(verifiedAccountId) || !isAccountResultLineupId(lineupId)) return fail();
+  try {
+    const response = await db.rpc('read_account_game_results_v1', { p_account_id: verifiedAccountId,
+      p_before_at: null, p_before_source: null, p_before_result_id: null, p_lineup_id: lineupId });
+    if (response.error || !Array.isArray(response.data) || response.data.length > 1) return fail();
+    if (response.data.length === 0) return null;
+    const result = decode(response.data[0]).item;
+    if (result.lineupId !== lineupId) return fail();
+    return result;
+  } catch { return fail(); }
 }

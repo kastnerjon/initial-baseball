@@ -1,0 +1,53 @@
+// @vitest-environment jsdom
+import React, { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
+import { AccountLineupGate, useAccountLineupContext } from './AccountLineupGate';
+import type { AccountGameResult } from '../accountGameResultsContract';
+const owner = '123e4567-e89b-42d3-a456-426614174099';
+const other = '123e4567-e89b-42d3-a456-426614174098';
+const attempt = '123e4567-e89b-42d3-a456-426614174097';
+const id = 'custom-lineup-v2-'+attempt;
+const result: AccountGameResult = {
+  resultKey: 'custom_v2:'+attempt, lineupId: id, lineupTitle:'Favorite Mets', lineupNumber:null,
+  lineupDate:null, rulesetVersion:'points-v4', recordedAt:'2026-12-22T12:00:00Z',
+  points:4, maximumPoints:4, lineupLength:1, strikeouts:0, populationAdmitted:true, strikeLimit:3,
+  atBats:[{pitchNumber:1,initials:'AB',outcome:'HR',hintsRevealed:0,wrongGuesses:0,resolution:'correct',score:4}],
+};
+const mockFetch = vi.fn<typeof fetch>();
+let root: Root, host: HTMLDivElement;
+(globalThis as Record<string,unknown>).React=React;
+function Game() { const ctx=useAccountLineupContext(); return <p>{ctx?.saveScope==='guest'?'Guest game':'Account game'}</p>; }
+beforeEach(() => {
+  Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true});
+  mockFetch.mockReset();
+  vi.stubGlobal('fetch',mockFetch);
+  vi.spyOn(document,'visibilityState','get').mockReturnValue('visible');
+  host=document.createElement('div');document.body.append(host);root=createRoot(host);
+});
+afterEach(() => {act(()=>root.unmount());host.remove();vi.restoreAllMocks();vi.unstubAllGlobals();});
+describe('account-aware lineup gate',()=>{
+  it('opens a known cookieless guest immediately without a new startup request',async()=>{
+    await act(async()=>{root.render(<AccountLineupGate lineupId={id} initiallyGuest><Game/></AccountLineupGate>);});
+    expect(host.textContent).toContain('Guest game');
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
+  it('restores a completed account result, not a fresh game, and clears it after an account switch',async()=>{
+    mockFetch.mockResolvedValueOnce(Response.json({accountId:owner,saveScope:'a'.repeat(64),result}));
+    await act(async()=>{root.render(<AccountLineupGate lineupId={id} initiallyGuest={false}><Game/></AccountLineupGate>);});
+    expect(host.textContent).toContain('Already completed');
+    expect(host.textContent).toContain('Favorite Mets');
+    expect(host.textContent).not.toContain('Account game');
+    mockFetch.mockResolvedValueOnce(Response.json({accountId:other,saveScope:'b'.repeat(64),result:null}));
+    await act(async()=>{window.dispatchEvent(new Event('focus'));});
+    expect(host.textContent).not.toContain('Favorite Mets');
+    expect(host.textContent).toContain('Account game');
+  });
+  it('rejects a result for a different lineup and does not silently open a guest game',async()=>{
+    mockFetch.mockResolvedValueOnce(Response.json({accountId:owner,saveScope:'a'.repeat(64),
+      result:{...result,lineupId:'custom-lineup-v2-'+other}}));
+    await act(async()=>{root.render(<AccountLineupGate lineupId={id} initiallyGuest={false}><Game/></AccountLineupGate>);});
+    expect(host.textContent).toContain('Could not verify your saved game');
+    expect(host.textContent).not.toContain('Guest game');
+  });
+});

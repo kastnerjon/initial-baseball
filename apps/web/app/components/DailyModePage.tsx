@@ -1,3 +1,5 @@
+import { AccountLineupGate } from './AccountLineupGate';
+import { lineupOpenNeedsAccountVerification } from '../serverLineupOpenHint';
 import { isPrimarySignedCohort } from '../primarySignedCohort';
 import React, { type JSX } from 'react';
 import { connection } from 'next/server';
@@ -76,13 +78,22 @@ export async function DailyModePage({ rulesetVersion, requestedDate }: DailyMode
           classicInningEnabled={isClassicInningEnabled()}
         />
         {exactPath && <OriginalPrimaryReplayHistoryMarker puzzleDate={puzzleDate} puzzleId={id} />}
-        <DailyInningGame header={header} signedCompletion={signedCompletion}
+        {signedCompletion ? <AccountLineupGate key={puzzleDate + ':' + bootstrap.puzzle.id} lineupId={bootstrap.puzzle.id}
+          initiallyGuest={!(await lineupOpenNeedsAccountVerification())}>
+          <DailyInningGame header={header} signedCompletion={signedCompletion}
           {...(exactPath === undefined ? {} : { archivePath: exactPath })}
           puzzle={bootstrap.puzzle}
           rulesetVersion={bootstrap.rulesetVersion}
           initialProgressionToken={bootstrap.progressionToken}
           initialHintBundle={bootstrap.hintBundle}
         />
+        </AccountLineupGate> : <DailyInningGame header={header} signedCompletion={signedCompletion}
+          {...(exactPath === undefined ? {} : { archivePath: exactPath })}
+          puzzle={bootstrap.puzzle}
+          rulesetVersion={bootstrap.rulesetVersion}
+          initialProgressionToken={bootstrap.progressionToken}
+          initialHintBundle={bootstrap.hintBundle}
+        />}
 
         {mode.path === '/classic' && <DailyFooter createLineupAvailable={
           process.env.CUSTOM_LINEUP_PUBLIC_CREATION_ENABLED === 'true'

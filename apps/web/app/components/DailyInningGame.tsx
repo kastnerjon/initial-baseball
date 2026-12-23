@@ -1,4 +1,5 @@
 'use client';
+import { useAccountLineupContext } from './AccountLineupGate';
 import { signedGameResultId } from '../signedGameCompletionOutbox';
 import { useSignedGameCompletion, signedGameResolutionTransport } from '../useSignedGameCompletion';
 import { useCompletedEditionHistory } from '../useCompletedEditionHistory';
@@ -70,6 +71,7 @@ export function DailyInningGame({
   signedCompletion = false,
   editionTitle, officialEditionPractice = false, competitiveCard, onCompetitiveActionFailure,
 }: DailyInningGameProps): JSX.Element {
+  const accountContext = useAccountLineupContext();
   const archive = isArchiveDailyPuzzleId(puzzle.id);
   const editionPractice = officialEditionPractice && isSecondaryOfficialDailyEditionId(puzzle.id);
   const competitive = competitiveCard !== undefined;
@@ -100,7 +102,7 @@ export function DailyInningGame({
   const resolutionRequests = useDailyGameplayResolutionRequests(message => {
     setRequestError(message);
     if (message !== null && competitive) onCompetitiveActionFailure?.();
-  }, editionResolution ?? (signedCompletion ? signedGameResolutionTransport : undefined));
+  }, editionResolution ?? (signedCompletion ? signedGameResolutionTransport(accountContext?.accountId ?? null) : undefined));
   const [savedGameRestoreController] = useState(() => createDailySavedGameRestoreController(
     editionTransport === null ? undefined : token => editionTransport.hints(token),
   ));
@@ -114,6 +116,7 @@ export function DailyInningGame({
   const gameplayPersistence = useDailyGameplayPersistence({
     serverOwned: competitive,
     signedCompletion,
+    signedSaveScope: accountContext?.saveScope ?? '',
     puzzle,
     rulesetVersion,
     initialProgressionToken,

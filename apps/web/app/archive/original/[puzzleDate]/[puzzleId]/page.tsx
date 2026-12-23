@@ -1,3 +1,5 @@
+import { AccountLineupGate } from '../../../../components/AccountLineupGate';
+import { lineupOpenNeedsAccountVerification } from '../../../../serverLineupOpenHint';
 import { isPrimarySignedCohort } from '../../../../primarySignedCohort';
 import { MAIN_LINEUP_TITLE } from '../../../../officialDiscoverQuery';
 import React, { type JSX } from 'react';
@@ -46,9 +48,14 @@ export default async function OriginalPrimaryReplayPage({ params }: {
       <FeaturedLineupIdentity kind="original-primary" puzzleId={puzzleId} puzzleDate={puzzleDate} path={originalPrimaryReplayPath(puzzleDate, puzzleId)} />
       <section className="daily-card">
         <OriginalPrimaryReplayHistoryMarker puzzleDate={puzzleDate} puzzleId={puzzleId} />
-        <DailyInningGame header={header} signedCompletion={signedCompletion} key={puzzleId} puzzle={bootstrap.puzzle} rulesetVersion={bootstrap.rulesetVersion}
+        {signedCompletion ? <AccountLineupGate key={puzzleDate + ':' + bootstrap.puzzle.id} lineupId={bootstrap.puzzle.id}
+          initiallyGuest={!(await lineupOpenNeedsAccountVerification())}>
+          <DailyInningGame header={header} signedCompletion={signedCompletion} key={puzzleId} puzzle={bootstrap.puzzle} rulesetVersion={bootstrap.rulesetVersion}
           initialProgressionToken={bootstrap.progressionToken} initialHintBundle={bootstrap.hintBundle}
           archivePath={originalPrimaryReplayPath(puzzleDate, puzzleId)} />
+        </AccountLineupGate> : <DailyInningGame header={header} signedCompletion={signedCompletion} key={puzzleId} puzzle={bootstrap.puzzle} rulesetVersion={bootstrap.rulesetVersion}
+          initialProgressionToken={bootstrap.progressionToken} initialHintBundle={bootstrap.hintBundle}
+          archivePath={originalPrimaryReplayPath(puzzleDate, puzzleId)} />}
       </section>
     </main>
   );

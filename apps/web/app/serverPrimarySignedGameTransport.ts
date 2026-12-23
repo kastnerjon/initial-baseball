@@ -12,6 +12,7 @@ import { createPrimaryDailyCompletionService } from './primaryDailyCompletionSer
 import { createSupabasePrimaryDailyCompletionStore } from './supabasePrimaryDailyCompletionStore';
 import { createServerSupabaseClient } from './serverSupabaseClient';
 import { automaticDailyLeaderboardCutover } from './dailyAnonymousLeaderboardPolicy';
+import { ACCOUNT_ID } from './accountGameResultsContract';
 import { isPrimarySignedCohort, primarySignedCutover } from './primarySignedCohort';
 
 type Action = 'resolve' | 'hints' | 'hint' | 'complete';
@@ -102,6 +103,17 @@ export async function handlePrimarySignedGameRequest(
     if (proof !== null) {
       try { proofs.verifyProgression(input.progressionToken, browser.browserDigest, accountId); }
       catch { return response({ error: 'account_changed' }, 409); }
+    }
+    // The verified account must agree with the client display partition.
+    // This header is only a stale-view fence, never an owner selector.
+    if (action === 'resolve') {
+      const expected = request.headers.get('x-expected-account-id');
+      if (expected !== 'guest' && (expected === null || !ACCOUNT_ID.test(expected))) {
+        return response({ error: 'reload_required' }, 409);
+      }
+      if (expected !== (accountId ?? 'guest') || (proof?.owner.kind === 'guest' && fingerprint !== null)) {
+        return response({ error: 'account_changed' }, 409);
+      }
     }
     const runtime = await createServerPrimarySignedRuntime(claims.puzzleId, claims.puzzleDate, browser.browserDigest, accountId);
     let result: unknown;
