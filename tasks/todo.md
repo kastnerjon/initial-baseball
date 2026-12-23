@@ -1,5 +1,11 @@
 # Initial Baseball — Current Work
 
+## December 22 ET — Guest history build recovery (#836)
+
+- [x] Diagnose failed CI 51247608805 and Preview at 952bdc4; stage nullable puzzle-number compatibility fixes.
+- [ ] Verify new exact-head full CI/Preview and proceed through independent review and release acceptance. No production activation.
+
+
 ## December 22 ET — Guest history and exact links (#836)
 
 - [x] Prior shared-device isolation exact CI/Preview success. Stage signed guest device history from durable outbox with exact metadata, pending/private distinction and account proof exclusion; successful guest Custom local display history and exact links. Stage exact signed account selection instead of unrelated paged history.

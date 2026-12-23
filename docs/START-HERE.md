@@ -1,5 +1,12 @@
 # Initial Baseball — Start Here
 
+## December 22 ET — Guest history compatibility correction (#836, draft)
+
+- Prior guest-history head `952bdc4b8a92500dd09145b4cdc21795c39cd862` CI 51247608805 failed at web typecheck and production build; matching Vercel build failed. Logs identified only the nullable Custom puzzle number reaching the existing Discover Daily comparison request and a secondary-edition recovery test passing a widened history type. No runtime acceptance or independent review inferred.
+- New candidate adds explicit non-null number guard in the existing Discover read and uses the exact numbered selection in the recovery fixture. No scoring, ownership, migration, or activation change. Rerun full exact-head CI/Preview and inspect actual test results before review. Earlier isolated SQL rehearsal and shared-browser isolation evidence remain useful, but are not final integrated acceptance.
+- Continue sole #836; no discretionary expansion. Remaining gates: independent final review, full reveal/share/Custom rank restore parity, established CLI migration, isolated hosted and real race testing, mobile latency, compatible rollback and explicit production approval. Main unchanged `21a4e03a0d9c6ca7f368e486c4bac6dd81001f1f`. #656/#657 unchanged.
+
+
 ## December 22 ET — Guest results and exact navigation (#836, draft)
 
 - Prior shared-browser isolation head `9d947599bf13c3b6d3b25f9f3f3c9277494f30f2` full CI 51246145110 SUCCESS, matching Vercel success. Main unchanged `21a4e03a0d9c6ca7f368e486c4bac6dd81001f1f`.
