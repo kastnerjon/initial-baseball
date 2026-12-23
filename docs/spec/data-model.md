@@ -1,5 +1,7 @@
 # Data Model Spec
 
+New Custom v2 completion inserts require non-tombstoned verified account provenance when previously bound. An admission-time row lock serializes with account deletion/legacy invalidation; deletion-first rejects the new completion atomically instead of admitting it as a guest, while admission-first preserves the existing anonymized result. Genuine unbound guest attempts and exact existing retries are unchanged. No additional resolve or hint access. Additive migration follows the signed account-results migration; no historical rewrite.
+
 ## Device-only guest history (draft #836)
 
 Signed Primary guest terminal outbox retains local exact lineup ID/date/number for display, validated against guest-kind token payload. History uses normalized engine facts and confirmed receipt admission only; never displays account-owned token facts, treats token decoding as proof, creates a legacy submission, or transfers local guest results into account totals. Pending records remain retryable; acknowledged proof compaction is deferred. Custom guest history is a separate device-only presentation record keyed by exact challenge, written only after successful guest terminal admission, with normalized facts and issued length/strike cap, validated title, and completion date for display (no calendar puzzle number or Daily comparison). Canonical server scores and ownership unchanged. Exact signed account selection reuses verified account lineup context and checks date/number/session; links open exact lineup, not a particular duplicate receipt. No schema change.
