@@ -29,7 +29,7 @@ describe('exact selected Daily scorecard recovery', () => {
     const deps = dependencies();
     const mismatches: Partial<BrowserCompletedGame>[] = [
       { puzzleId: 'sibling' }, { puzzleDate: '2026-12-10' }, { puzzleNumber: 228 }, { mode: 'Archive' },
-      { rulesetVersion: 'points-v3' }, { submissionStatus: 'submitted' }, { submissionStatus: 'conflict' },
+      { rulesetVersion: 'points-v3' }, { submissionStatus: 'submitted' }, { submissionStatus: 'conflict' }, { signedPrimary: true },
       { submissionStatus: 'rejected' },
     ];
     for (const mismatch of mismatches) {

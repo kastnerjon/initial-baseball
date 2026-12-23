@@ -13,7 +13,7 @@ export const RESULTS_PAGE_SIZE = 15;
 const MAX_CONCURRENT_READS = 3;
 
 export function resultComparisonKey(game: BrowserCompletedGame): DailyNineCompletedComparisonRequestKey | null {
-  if (game.rulesetVersion !== POINTS_V4_DAILY_RULESET_VERSION || game.totalAtBats !== 9
+  if (game.mode === 'Custom' || game.puzzleNumber === null || game.rulesetVersion !== POINTS_V4_DAILY_RULESET_VERSION || game.totalAtBats !== 9
     || game.maximum !== 36 || game.submissionStatus !== 'submitted') return null;
   const secondary = isSecondaryOfficialDailyEditionId(game.puzzleId);
   if (!secondary && game.comparisonResultId === undefined) return null;

@@ -1,28 +1,66 @@
 // Client delivery only. Parsed token identity is a local storage key, never
 // authentication or scoring authority. The server verifies the entire proof.
+import { isOriginalPrimaryPuzzleId } from './originalPrimaryReplayIdentity';
+import type { DailyResultSelection } from './dailyResultNavigation';
 const PREFIX = 'primary-daily-signed-attempt-v1.';
-const STORAGE_PREFIX = 'initial-baseball:signed-completion:v1:';
+export const SIGNED_GAME_HISTORY_CHANGED = 'ib-signed-game-history-changed';
+export const SIGNED_COMPLETION_STORAGE_PREFIX = 'initial-baseball:signed-completion:v1:';
 const MAX_TOKEN = 4096;
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 type StoragePort = Pick<Storage, 'getItem' | 'setItem' | 'key' | 'length'>;
 export type SignedCompletionDelivery = 'saved' | 'pending' | 'not_saved' | 'conflict';
 type Receipt = { submissionId: string; eligible: boolean };
-type RecordValue = { token: string; receipt?: Receipt; lastAttemptAt?: number };
+type RecordValue = { token: string; receipt?: Receipt; lastAttemptAt?: number; guestLineup?: DailyResultSelection };
 const inFlight = new Map<string, Promise<SignedCompletionDelivery>>();
 
 export function isSignedPrimaryGameToken(token: string): boolean {
   return token.startsWith(PREFIX);
 }
-export function signedGameResultId(token: string): string | null {
+function tokenPayload(token: string): Record<string, unknown> | null {
   if (!isSignedPrimaryGameToken(token) || token.length > MAX_TOKEN) return null;
   try {
     const parts = token.split('.');
     if (parts.length !== 3 || !parts[1] || !parts[2]) return null;
-    const payload = JSON.parse(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/'))) as unknown;
-    if (!payload || typeof payload !== 'object' || !('attemptId' in payload)
-      || typeof payload.attemptId !== 'string' || !ID.test(payload.attemptId)) return null;
-    return 'primary-signed-' + payload.attemptId;
+    const payload: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true })
+      .decode(Uint8Array.from(atob(parts[1].replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))));
+    return payload !== null && typeof payload === 'object' && !Array.isArray(payload)
+      ? payload as Record<string, unknown> : null;
   } catch { return null; }
+}
+export function signedGameResultId(token: string): string | null {
+  const payload = tokenPayload(token);
+  return typeof payload?.attemptId === 'string' && ID.test(payload.attemptId)
+    ? 'primary-signed-' + payload.attemptId : null;
+}
+function guestLineup(token: string, identity: unknown): DailyResultSelection | null {
+  const payload = tokenPayload(token);
+  if (!payload || payload.version !== 1 || payload.rulesetVersion !== 'points-v4'
+    || !payload.owner || typeof payload.owner !== 'object' || !('kind' in payload.owner)
+    || payload.owner.kind !== 'guest' || !Array.isArray(payload.atBats) || payload.atBats.length !== 9
+    || !identity || typeof identity !== 'object') return null;
+  const { puzzleId, puzzleDate, puzzleNumber } = identity as Record<string, unknown>;
+  if (typeof puzzleDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(puzzleDate)
+    || !isOriginalPrimaryPuzzleId(puzzleDate, puzzleId) || payload.puzzleId !== puzzleId
+    || payload.puzzleDate !== puzzleDate || typeof puzzleNumber !== 'number'
+    || !Number.isSafeInteger(puzzleNumber) || puzzleNumber < 1) return null;
+  return { puzzleId, puzzleDate, puzzleNumber };
+}
+function notifyHistory() {
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(SIGNED_GAME_HISTORY_CHANGED));
+}
+
+/** Local presentation only. Never accepts account-bound receipts, never sends
+ * these facts for scoring, and never treats decoded token data as authority. */
+export function readSignedGuestCompletion(key: string, raw: string | null): {
+  identity: DailyResultSelection; facts: unknown[]; receipt?: Receipt;
+} | null {
+  if (!key.startsWith(SIGNED_COMPLETION_STORAGE_PREFIX)) return null;
+  const entry = decode(raw, key.slice(SIGNED_COMPLETION_STORAGE_PREFIX.length));
+  if (!entry?.guestLineup) return null; // account and old unannotated outboxes stay private
+  const identity = guestLineup(entry.token, entry.guestLineup);
+  const payload = tokenPayload(entry.token);
+  if (!identity || !Array.isArray(payload?.atBats)) throw new Error('Invalid guest history.');
+  return { identity, facts: payload.atBats, ...(entry.receipt ? { receipt: entry.receipt } : {}) };
 }
 function browserStorage(): StoragePort | null {
   try { return globalThis.localStorage ?? null; } catch { return null; }
@@ -58,17 +96,23 @@ async function submit(token: string, id: string, post: typeof fetch): Promise<Re
  */
 export function deliverSignedGameCompletion(
   token: string, storage: StoragePort | null = browserStorage(), post: typeof fetch = fetch,
+  lineup?: DailyResultSelection,
 ): Promise<SignedCompletionDelivery> {
   const id = signedGameResultId(token);
   if (id === null) return Promise.resolve('not_saved');
-  const key = STORAGE_PREFIX + id;
+  const key = SIGNED_COMPLETION_STORAGE_PREFIX + id;
   let durable = false;
   try {
     if (storage !== null) {
       const previous = decode(storage.getItem(key), id);
       if (previous !== null && previous.token !== token) return Promise.resolve('conflict');
+      const identity = guestLineup(token, lineup);
+      if (previous === null || (identity !== null && previous.guestLineup === undefined)) {
+        storage.setItem(key, JSON.stringify({ ...(previous ?? { token }),
+          ...(identity ? { guestLineup: identity } : {}) }));
+        if (identity) notifyHistory();
+      }
       if (previous?.receipt) return Promise.resolve('saved');
-      if (previous === null) storage.setItem(key, JSON.stringify({ token }));
       durable = true;
     }
   } catch { /* still try the server; do not pretend persistence succeeded */ }
@@ -88,7 +132,10 @@ export function deliverSignedGameCompletion(
     if (receipt === null) return durable ? 'pending' : 'not_saved';
     try {
       const current = storage === null ? null : decode(storage.getItem(key), id);
-      if (current?.token === token) storage?.setItem(key, JSON.stringify({ token, receipt }));
+      if (current?.token === token) {
+        storage?.setItem(key, JSON.stringify({ ...current, receipt }));
+        if (current.guestLineup) notifyHistory();
+      }
     } catch { /* the server committed; a later exact retry is safe */ }
     return 'saved';
   })();
@@ -108,9 +155,9 @@ export async function retryPendingSignedGameCompletions(
   try {
     for (let i = 0; i < storage.length; i++) {
       const key = storage.key(i);
-      if (!key?.startsWith(STORAGE_PREFIX)) continue;
+      if (!key?.startsWith(SIGNED_COMPLETION_STORAGE_PREFIX)) continue;
       try {
-        const item = decode(storage.getItem(key), key.slice(STORAGE_PREFIX.length));
+        const item = decode(storage.getItem(key), key.slice(SIGNED_COMPLETION_STORAGE_PREFIX.length));
         if (item && !item.receipt) pending.push({ token: item.token, lastAttemptAt: item.lastAttemptAt ?? 0, key });
       } catch { /* never discard an unreadable record automatically */ }
     }

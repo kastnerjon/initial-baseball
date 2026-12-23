@@ -1,14 +1,15 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
 import { AccountHistoryError, readAccountHistoryPage, readHistoryAccount } from '../accountGameResultsClient';
-import type { AccountGameResultsPage } from '../accountGameResultsContract';
+import { decodeAccountLineupContext, type AccountGameResult, type AccountGameResultsPage } from '../accountGameResultsContract';
+import type { DailyResultSelection } from '../dailyResultNavigation';
 
 type Ready = { kind: 'ready'; accountId: string; page: AccountGameResultsPage };
-export type AccountHistoryState = Ready | { kind: 'checking' | 'guest' | 'unavailable' | 'account_changed' };
+export type AccountHistoryState = Ready | { kind: 'selected'; result: AccountGameResult | null } | { kind: 'checking' | 'guest' | 'unavailable' | 'account_changed' };
 
 /** Private rows only live in memory; never reuse a different account's
  * cursor/results, and clear them before visibility/session re-verification. */
-export function useAccountGameHistory(enabled: boolean) {
+export function useAccountGameHistory(enabled: boolean, selection: DailyResultSelection | null = null) {
   const [state, setState] = useState<AccountHistoryState>({ kind: 'checking' });
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [olderError, setOlderError] = useState(false);
@@ -30,6 +31,22 @@ export function useAccountGameHistory(enabled: boolean) {
       const accountId = await readHistoryAccount(controller.signal);
       if (controller.signal.aborted) return;
       if (accountId === null) { setState({ kind: 'guest' }); return; }
+      if (selection !== null) {
+        const response = await fetch('/api/account/game-context?lineupId=' + encodeURIComponent(selection.puzzleId),
+          { cache: 'no-store', credentials: 'same-origin', signal: controller.signal });
+        if (!response.ok) throw new Error('Unavailable');
+        const context = decodeAccountLineupContext(await response.json(), selection.puzzleId);
+        if (!context || context.accountId !== accountId) {
+          if (!controller.signal.aborted) setState({ kind: 'account_changed' });
+          return;
+        }
+        const result = context.result;
+        if (result && (result.lineupDate !== selection.puzzleDate || result.lineupNumber !== selection.puzzleNumber)) {
+          throw new Error('Wrong lineup');
+        }
+        if (!controller.signal.aborted) setState({ kind: 'selected', result });
+        return;
+      }
       const page = await readAccountHistoryPage(accountId, null, controller.signal);
       if (!controller.signal.aborted) setState({ kind: 'ready', accountId, page });
     } catch (error) {
@@ -60,7 +77,7 @@ export function useAccountGameHistory(enabled: boolean) {
       window.removeEventListener('pagehide', hide);
       window.removeEventListener('pageshow', restored);
     };
-  }, [enabled]);
+  }, [enabled, selection?.puzzleId, selection?.puzzleDate, selection?.puzzleNumber]);
 
   async function loadOlder() {
     if (!enabled || state.kind !== 'ready' || state.page.nextCursor === null || loadingOlder) return;

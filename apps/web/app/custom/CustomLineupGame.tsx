@@ -5,6 +5,7 @@ import {
   createCustomLineupV2BrowserTransport, CustomLineupV2TransportError,
   type CustomLineupV2BrowserState, type CustomLineupV2BrowserResolution,
 } from '../customLineupV2BrowserTransport';
+import { rememberCompletedGuestCustom } from '../browserCompletedGameHistory';
 import { useAccountLineupContext } from '../components/AccountLineupGate';
 import { createDailyGameplayRequestController } from '../dailyGameplayRequestController';
 import { CustomLineupScorecard } from './CustomLineupScorecard';
@@ -104,13 +105,22 @@ function CustomLineupGameSession({ puzzleId, displayTitle, creatorAlias, complet
 
   const submitCompletion = useCallback(() => {
     void requests.request({
-      execute: () => client.submit(puzzleId),
+      execute: async () => {
+        const status = await client.submit(puzzleId);
+        // A successful guest save survives even a stale UI callback/remount.
+        if (expectedAccount === null && game?.attemptMode === 'completed' && status !== 'private') {
+          try { rememberCompletedGuestCustom(localStorage, { puzzleId, title: displayTitle ?? 'Custom Lineup',
+            completedAt: game.completedAt, strikeLimit: game.strikeLimit, facts: game.completedAtBats }); }
+          catch { /* Device history is optional; server admission remains authoritative. */ }
+        }
+        return status;
+      },
       onStart: () => { setAdmission('saving'); },
       onSuccess: status => { setAdmission(status === 'private' ? 'private' : 'saved'); },
       onError: () => { setAdmission('error'); },
       onSettled: () => {},
     });
-  }, [client, puzzleId, requests]);
+  }, [client, puzzleId, requests, expectedAccount, game, displayTitle]);
   useEffect(() => {
     if (game?.attemptMode === 'completed') submitCompletion();
   }, [game?.attemptMode, submitCompletion]);

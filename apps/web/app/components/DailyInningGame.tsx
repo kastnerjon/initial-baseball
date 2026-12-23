@@ -102,7 +102,7 @@ export function DailyInningGame({
   const resolutionRequests = useDailyGameplayResolutionRequests(message => {
     setRequestError(message);
     if (message !== null && competitive) onCompetitiveActionFailure?.();
-  }, editionResolution ?? (signedCompletion ? signedGameResolutionTransport(accountContext?.accountId ?? null) : undefined));
+  }, editionResolution ?? (signedCompletion ? signedGameResolutionTransport(accountContext?.accountId ?? null, { puzzleId: puzzle.id, puzzleDate: puzzle.puzzleDate, puzzleNumber: puzzle.puzzleNumber }) : undefined));
   const [savedGameRestoreController] = useState(() => createDailySavedGameRestoreController(
     editionTransport === null ? undefined : token => editionTransport.hints(token),
   ));
@@ -146,7 +146,7 @@ export function DailyInningGame({
   const performanceLayout = isYourNineEnabled(gameState.rulesetVersion);
   const isGameComplete = gameState.points.completed || gameState.score.completed || currentPitchIndex >= puzzle.pitches.length;
   const signedDelivery = useSignedGameCompletion(signedCompletion, progressionToken, hasLoadedSavedState
-    && (isGameComplete || pendingAdvance?.points.completed === true || pendingAdvance?.score.completed === true));
+    && (isGameComplete || pendingAdvance?.points.completed === true || pendingAdvance?.score.completed === true), { puzzleId: puzzle.id, puzzleDate: puzzle.puzzleDate, puzzleNumber: puzzle.puzzleNumber });
   const requestPending = resolutionRequests.pendingAction !== null;
   const isRestoringActiveHints = hasLoadedSavedState && hintBundle === null
     && pendingAdvance === null && !isGameComplete;

@@ -2,6 +2,7 @@
 import React, { useSyncExternalStore, type JSX } from 'react';
 import type { AccountGameResult, AccountGameStats, AccountGameResultsPage } from '../accountGameResultsContract';
 import { readDailyResultSelection } from '../dailyResultNavigation';
+import { originalPrimaryReplayPath } from '../originalPrimaryReplayIdentity';
 import { isPrimarySignedCohort } from '../primarySignedCohort';
 import { ResultsView } from './ResultsView';
 import { useAccountGameHistory } from './useAccountGameHistory';
@@ -26,19 +27,28 @@ export function AccountGameResultsView({ accountOrigin, signedCutover = null, or
   const legacySelection = query.has('archivePuzzleId') || (selection !== null
     && !isPrimarySignedCohort({ ...selection, rulesetVersion: 'points-v4' }, signedCutover));
   const enabled = accountOrigin !== null && accountOrigin === origin && !legacySelection;
-  const { state, loadOlder, refresh, loadingOlder, olderError } = useAccountGameHistory(enabled);
+  const { state, loadOlder, refresh, loadingOlder, olderError } = useAccountGameHistory(enabled, enabled ? selection : null);
   if (!enabled) return <DeviceHistory originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />;
   if (state.kind === 'guest') return <>
     <p className="library-note"><a href="/account">Sign in</a> to see completed games saved to your account across devices.</p>
     <DeviceHistory originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />
   </>;
   if (state.kind === 'checking') return <p role="status">Checking your account…</p>;
+  if (state.kind === 'selected') return <>
+    <p><a href="/results">Show all saved results</a></p>
+    {state.result ? <ul className="my-results-list scorebook-list" aria-label="Selected account result">
+      <AccountResultCard result={state.result} expanded />
+    </ul> : <>
+      <p>No completed result is saved to your account for this lineup.</p>
+      <DeviceHistory originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />
+    </>}
+  </>;
   if (state.kind !== 'ready') return <>
     <p role="status">{state.kind === 'account_changed' ? 'Your account changed. Refresh to see its results.' : 'Account results are temporarily unavailable.'}</p>
     <button className="button-secondary" type="button" onClick={() => { void refresh(); }}>Refresh</button>
   </>;
   return <>
-    <AccountResultsList page={state.page} />
+    <AccountResultsList page={state.page} originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />
     {state.page.nextCursor !== null && <p className="my-results-pagination">
       <button type="button" className="button-secondary" disabled={loadingOlder} onClick={() => { void loadOlder(); }}>
         {loadingOlder ? 'Loading…' : 'Show older games'}
@@ -72,7 +82,7 @@ export function AccountStats({ stats }: { stats: AccountGameStats }): JSX.Elemen
     <p className="my-results-legend">All verified account results, including noncompetitive games. Average score is points earned as a percentage of possible points.</p>
   </section>;
 }
-export function AccountResultsList({ page }: { page: AccountGameResultsPage }): JSX.Element {
+export function AccountResultsList({ page, originalPrimaryReplayEnabled = false }: { page: AccountGameResultsPage; originalPrimaryReplayEnabled?: boolean }): JSX.Element {
   return <>
     <AccountStats stats={page.stats} />
     <h2>My Results</h2>
@@ -83,12 +93,12 @@ export function AccountResultsList({ page }: { page: AccountGameResultsPage }): 
         <span>Lineup</span><span>Score</span><span>Score %</span><span />
       </div>
       <ul className="my-results-list scorebook-list" aria-label="Your account results">
-        {page.results.map(result => <AccountResultCard key={result.resultKey} result={result} />)}
+        {page.results.map(result => <AccountResultCard key={result.resultKey} result={result} originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />)}
       </ul>
     </>}
   </>;
 }
-export function AccountResultCard({ result, expanded = false }: { result: AccountGameResult; expanded?: boolean }): JSX.Element {
+export function AccountResultCard({ result, expanded = false, originalPrimaryReplayEnabled = false }: { result: AccountGameResult; expanded?: boolean; originalPrimaryReplayEnabled?: boolean }): JSX.Element {
   const title = result.lineupNumber === null ? result.lineupTitle : result.lineupTitle + ' #' + result.lineupNumber;
   const date = result.lineupDate ?? result.recordedAt;
   const dateValue = result.lineupDate === null ? new Date(date) : new Date(date + 'T00:00:00Z');
@@ -104,6 +114,8 @@ export function AccountResultCard({ result, expanded = false }: { result: Accoun
     </summary>
     <div className="my-result-detail">
       <p className="my-result-status">Saved to your account{result.populationAdmitted ? '' : ' · Noncompetitive result'}</p>
+      {!expanded && result.lineupDate === null && <p><a href={'/custom/' + result.lineupId}>Open lineup</a></p>}
+      {!expanded && result.lineupDate !== null && originalPrimaryReplayEnabled && <p><a href={originalPrimaryReplayPath(result.lineupDate, result.lineupId)}>Open lineup</a></p>}
       <table className="my-result-table">
         <caption>{title} · At-bat results</caption>
         <thead><tr><th scope="col">AB</th><th scope="col">Initials</th><th scope="col">Outcome</th><th scope="col">Points</th></tr></thead>

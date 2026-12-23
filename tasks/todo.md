@@ -1,5 +1,11 @@
 # Initial Baseball — Current Work
 
+## December 22 ET — Guest history and exact links (#836)
+
+- [x] Prior shared-device isolation exact CI/Preview success. Stage signed guest device history from durable outbox with exact metadata, pending/private distinction and account proof exclusion; successful guest Custom local display history and exact links. Stage exact signed account selection instead of unrelated paged history.
+- [ ] Latest CI/review/Preview; freeze and verify integrated release. CLI migration, real isolated concurrent/hosted/identity/mobile/latency/rollback acceptance, complete restore/scorecard/reveal/share and Custom leaderboard parity, explicit production approval. Compaction deferred pending retention review. No production activation or creator analytics expansion.
+
+
 ## December 22 ET — Custom scoped browser continuity (#836)
 
 - [x] Verify prior exact head full CI/Preview. Stage account/guest scoped credential wrapper and legacy bootstrap adoption, expected-account fence on every Custom endpoint, separated local hint markers, existing creator guard preservation. New focused tests authored.

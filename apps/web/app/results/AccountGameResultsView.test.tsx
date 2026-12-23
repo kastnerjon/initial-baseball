@@ -46,7 +46,7 @@ describe('unified account Results and Stats', () => {
     expect(html).toContain('4 / 4');
     expect(html).toContain('AB</td>');
     expect(html).not.toContain(result.resultKey);
-    expect(html).not.toContain(result.lineupId);
+    expect(html).toContain('/custom/' + result.lineupId);
     expect(html).not.toContain(owner);
   });
   it('reads server account only, clears private results when account changes, does not join account pages', async () => {
@@ -73,4 +73,28 @@ describe('unified account Results and Stats', () => {
     expect(host.textContent).toContain('Your account changed');
     expect(host.textContent).not.toContain('Favorite Mets');
   });
+});
+
+it('opens an exact signed Daily result rather than the first page of account history',async()=>{
+  const date='2026-12-23',id='daily-'+date+'-editorial-abcdef12';
+  const atBats=Array.from({length:9},(_,i)=>({pitchNumber:i+1,initials:'P'+(i+1),outcome:'HR' as const,
+    hintsRevealed:0 as const,wrongGuesses:0,resolution:'correct' as const,score:4}));
+  const exact={...result,resultKey:'primary_signed:primary-signed-'+attempt,lineupId:id,lineupTitle:'Daily Nine',
+    lineupNumber:240,lineupDate:date,points:36,maximumPoints:36,lineupLength:9,atBats};
+  const previous=window.location.pathname+window.location.search;
+  window.history.replaceState(null,'','/results?dailyPuzzleId='+id+'&date='+date+'&puzzleNumber=240');
+  try {
+    fetchMock.mockResolvedValueOnce(Response.json({accountId:owner}))
+      .mockResolvedValueOnce(Response.json({accountId:owner,saveScope:'a'.repeat(64),result:exact}));
+    await act(async()=>{root.render(<AccountGameResultsView accountOrigin={window.location.origin} signedCutover={date}/>);});
+    expect(host.textContent).toContain('Daily Nine #240');
+    expect(host.textContent).toContain('36 / 36');
+    expect(host.textContent).not.toContain('My Stats');
+    expect(fetchMock.mock.calls[1]?.[0]).toBe('/api/account/game-context?lineupId='+id);
+    fetchMock.mockResolvedValueOnce(Response.json({accountId:other}))
+      .mockResolvedValueOnce(Response.json({accountId:owner,saveScope:'a'.repeat(64),result:exact}));
+    await act(async()=>{window.dispatchEvent(new Event('focus'));});
+    expect(host.textContent).not.toContain('36 / 36');
+    expect(host.textContent).toContain('Your account changed');
+  } finally {window.history.replaceState(null,'',previous);}
 });
