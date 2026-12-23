@@ -97,3 +97,20 @@ export function savedLeaderboardNameMatches(view: DailyNineLeaderboardView, expe
   return view.ownEntry !== null && view.ownEntry.displayName === expected.trim()
     && (!view.automaticEntries || view.ownEntry.hasStoredName === true);
 }
+
+/** No result ID, account ID, score, or facts are accepted from the browser. */
+async function postOriginalPrimaryLeaderboard(puzzle:Pick<DailyPublicPuzzle,'id'|'puzzleDate'>,
+  action:'leaderboard'|'name', displayName?:string, signal?:AbortSignal):Promise<DailyNineLeaderboardView> {
+  return readResponse(await fetch('/api/daily/original/'+encodeURIComponent(puzzle.id)+'/'+action,{
+    method:'POST',cache:'no-store',credentials:'same-origin',redirect:'error',
+    headers:{'content-type':'application/json'},
+    body:JSON.stringify({date:puzzle.puzzleDate,...(displayName===undefined?{}:{displayName})}),
+    ...(signal===undefined?{}:{signal}),
+  }));
+}
+export function readOriginalPrimaryLeaderboard(puzzle:Pick<DailyPublicPuzzle,'id'|'puzzleDate'>,signal?:AbortSignal) {
+  return postOriginalPrimaryLeaderboard(puzzle,'leaderboard',undefined,signal);
+}
+export function submitOriginalPrimaryLeaderboardName(puzzle:Pick<DailyPublicPuzzle,'id'|'puzzleDate'>,displayName:string) {
+  return postOriginalPrimaryLeaderboard(puzzle,'name',displayName);
+}

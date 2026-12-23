@@ -114,5 +114,5 @@ function CompletedOriginalPrimary({card,header,archivePath}:{card:Extract<Card,{
   return <><DailyGameplayHeader {...header} hideHelp/><GameCompleteView scorecardAnswers={scorecardAnswers}
     shareResult={share} shareText={formatDailyShareText(share)} comparison={comparison.state}
     atBatComparisons={atBats.comparisons} atBatPoints={createDailyScorecardPoints(gameState.completedAtBats,rulesetVersion)}
-    leaderboard={{puzzle,viewOnly:true}}/><DailyBannerHelp>{header.howTo}</DailyBannerHelp></>;
+    leaderboard={{puzzle,originalPrimary:true}}/><DailyBannerHelp>{header.howTo}</DailyBannerHelp></>;
 }

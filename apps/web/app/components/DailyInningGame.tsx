@@ -214,7 +214,7 @@ export function DailyInningGame({
         atBatPoints={scorecardPoints}
         atBatComparisons={scorecardComparisons.comparisons}
         {...(completedInningScoreboard !== undefined ? { inningScoreboard: completedInningScoreboard } : {})}
-        leaderboard={originalPrimaryAttempt ? { puzzle, viewOnly: true } : competitive ? { puzzle, officialEdition: true } : primaryLeaderboard ? {
+        leaderboard={originalPrimaryAttempt ? { puzzle, originalPrimary: true } : competitive ? { puzzle, officialEdition: true } : primaryLeaderboard ? {
           puzzle, completedAtBats: gameState.completedAtBats,
           attemptId: gameplayPersistence.contribution?.status === 'active' ? gameplayPersistence.contribution.attemptId : null,
         } : undefined}
