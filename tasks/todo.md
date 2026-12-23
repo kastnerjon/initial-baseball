@@ -1,5 +1,7 @@
 # Initial Baseball — Current Work
 
+- [ ] #836/#837: resolve independent review 6482133046 Custom recovery deadline; verify final exact CI/Preview and independent source/transfer review, fresh #788 OIDC readiness, isolated migration/hosted races and mobile latency, compatible rollback, production approval. No new implementation stream.
+
 ## December 23 ET — Actual concurrency and first-admission recovery
 
 - [x] Exact prior head `5bbe4c7`: all five CI jobs and Preview passed; disposable actual PostgreSQL Primary same-ID/distinct account/guest/rollback races and exact public population sums passed; fresh full QA rollback fixture passed, unchanged postflight.
