@@ -6,6 +6,7 @@ const mocked = vi.hoisted(() => ({
   read: vi.fn(),
   record: vi.fn(),
 }));
+vi.mock('./serverCustomAttemptOwnerRead', () => ({ permitsCustomAttemptRead: vi.fn(async () => true) }));
 vi.mock('./serverCustomLineupV2AccountCreatorExclusion', () => ({
   inspectCustomLineupV2AccountCreator: mocked.inspect,
 }));
@@ -16,6 +17,7 @@ vi.mock('./serverCustomV2CompletionDisplayRead', () => ({
   createServerCustomV2CompletionDisplayReadService: vi.fn(() => ({ read: mocked.read })),
 }));
 
+import { permitsCustomAttemptRead } from './serverCustomAttemptOwnerRead';
 import { handleCustomV2CompletionDisplay } from './serverCustomV2CompletionDisplayHttp';
 const ID = 'custom-lineup-v2-123e4567-e89b-42d3-a456-426614174000';
 const URL = 'https://example.test/api/custom-lineup/challenges/' + ID + '/completion/display';
@@ -197,4 +199,16 @@ describe('default-OFF same-browser Custom v2 completion display HTTP', () => {
       .toBe(400);
     expect(mocked.inspect).not.toHaveBeenCalled();
   });
+});
+
+it('rejects signed-in or guest access to a different account-bound browser result before reading or recording',async()=>{
+  vi.stubEnv('CUSTOM_RESULT_ACCOUNT_LINKS_ENABLED','true');
+  const accountId='123e4567-e89b-42d3-a456-426614174099';
+  mocked.inspect.mockResolvedValue({owner:false,accountId,finish:(r:Response)=>r});
+  vi.mocked(permitsCustomAttemptRead).mockResolvedValueOnce(false).mockResolvedValueOnce(false);
+  expect((await handleCustomV2CompletionDisplay(get(),context(),'read')).status).toBe(403);
+  expect((await handleCustomV2CompletionDisplay(post(),context(),'record')).status).toBe(403);
+  expect(permitsCustomAttemptRead).toHaveBeenCalledWith(ID,'private-signed-cookie',accountId);
+  expect(mocked.read).not.toHaveBeenCalled();
+  expect(mocked.record).not.toHaveBeenCalled();
 });

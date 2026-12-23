@@ -16,10 +16,10 @@ export async function retrySelectedDailyResult(history: BrowserCompletedGameHist
     eligible: typeof isDailyResultCollectionEnabled;
   }): Promise<boolean> {
   if (selection === null || history.status !== 'ready') return false;
-  const game = history.games.find(candidate => candidate.submissionStatus === 'pending'
+  const game = history.games.find(candidate => candidate.submissionStatus === 'pending' && candidate.signedPrimary !== true
     && matchesDailyResultSelection(candidate, selection));
   if (!game || !dependencies.eligible(game.puzzleId)) return false;
-  await dependencies.submit({ puzzle: { id: game.puzzleId, puzzleDate: game.puzzleDate, puzzleNumber: game.puzzleNumber },
+  await dependencies.submit({ puzzle: { id: game.puzzleId, puzzleDate: game.puzzleDate, puzzleNumber: selection.puzzleNumber },
     rulesetVersion: 'points-v4', completedAtBats: [] }, { allowCreate: false });
   return true;
 }

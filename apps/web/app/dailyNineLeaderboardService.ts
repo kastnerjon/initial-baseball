@@ -1,3 +1,4 @@
+import { isPrimarySignedCohort } from './primarySignedCohort';
 import { parseCompletionDisplayName } from '@initial-baseball/shared';
 import { isSecondaryOfficialDailyEditionId } from './dailyGameplayPersistenceAuthority';
 import { automaticDailyLeaderboardCutover, dailyLeaderboardNamingPaused } from './dailyAnonymousLeaderboardPolicy';
@@ -40,7 +41,7 @@ export function createDailyNineLeaderboardService(repository: DailyNineLeaderboa
   return {
     async read(input: unknown): Promise<Result<DailyNineLeaderboardView>> {
       const identity = readIdentity(input);
-      if (identity === null) return { ok: false, error: 'invalid_request' };
+      if (identity === null || isPrimarySignedCohort(identity)) return { ok: false, error: 'invalid_request' };
       return { ok: true, value: formatLeaderboard(await repository.read(identity, null), automaticDailyLeaderboardCutover(identity.puzzleDate) !== null, dailyLeaderboardNamingPaused(identity.puzzleDate)) };
     },
     async submit(input: unknown): Promise<Result<DailyNineLeaderboardView>> {
@@ -74,7 +75,7 @@ function identityFromCompletion(completion: StoredLeaderboardCompletion): Leader
   return { puzzleId, puzzleDate, puzzleNumber, rulesetVersion };
 }
 
-function readIdentity(input: unknown): LeaderboardIdentity | null {
+export function readIdentity(input: unknown): LeaderboardIdentity | null {
   if (!record(input)) return null;
   const { puzzleId, puzzleDate, puzzleNumber, rulesetVersion } = input;
   if (typeof puzzleId !== 'string' || puzzleId.length === 0 || puzzleId.length > 200
@@ -88,7 +89,8 @@ function readIdentity(input: unknown): LeaderboardIdentity | null {
 }
 
 function eligibleCompletion(completion: StoredLeaderboardCompletion): boolean {
-  return completion.rulesetVersion === 'points-v4'
+  return !completion.submissionId.startsWith('primary-signed-') && !isPrimarySignedCohort(completion)
+    && completion.rulesetVersion === 'points-v4'
     && !completion.puzzleId.startsWith('archive-beta-v1-daily-')
     && !isSecondaryOfficialDailyEditionId(completion.puzzleId);
 }

@@ -83,6 +83,17 @@ describe('daily gameplay resolution client', () => {
     ]);
   });
 
+  it('explains the browser requirement without advancing gameplay or leaving pending UI', async () => {
+    const pending = vi.fn(), error = vi.fn(), success = vi.fn();
+    const client = createDailyGameplayResolutionClient({
+      onPendingActionChange: pending, onErrorChange: error,
+    }, async () => { throw new Error('browser_update_required'); });
+    await client.resolveAtBat({ progressionToken: 'initial', action: { giveUp: true }, onSuccess: success });
+    expect(error).toHaveBeenLastCalledWith('Update your browser or open this game in an up-to-date Safari, Chrome or Firefox to play.');
+    expect(pending).toHaveBeenLastCalledWith(null);
+    expect(success).not.toHaveBeenCalled();
+  });
+
   it('clears pending UI on invalidation and keeps the stale request inert beside a replacement', async () => {
     const first = deferred<DailyResolutionResponse>();
     const second = deferred<DailyResolutionResponse>();

@@ -18,6 +18,28 @@ export async function readDailyNineLeaderboard(
   });
   return readResponse(await fetch(PATH + '?' + search, { signal, headers: { 'cache-control': 'no-store' } }));
 }
+/** Expected identity is a stale-view fence, never a result or account selector. */
+export async function readSignedDailyNineLeaderboard(
+  puzzle: Pick<DailyPublicPuzzle, 'id' | 'puzzleDate' | 'puzzleNumber'>,
+  own: boolean, signal?: AbortSignal, expectedAccountId: string | null = null,
+): Promise<DailyNineLeaderboardView> {
+  const search = new URLSearchParams({ puzzleId: puzzle.id, date: puzzle.puzzleDate,
+    number: String(puzzle.puzzleNumber), ruleset: 'points-v4', scope: own ? 'own' : 'public' });
+  const view = await readResponse(await fetch(PATH + '?' + search, {
+    cache: 'no-store', credentials: 'same-origin', ...(signal === undefined ? {} : { signal }),
+    ...(own ? { headers: { 'x-expected-account-id': expectedAccountId ?? 'guest' } } : {}),
+  }));
+  if (!view.automaticEntries || (!own && view.ownEntry !== null)) throw new Error('Invalid signed leaderboard response.');
+  return view;
+}
+export async function submitSignedDailyNineLeaderboardName(
+  puzzle: Pick<DailyPublicPuzzle, 'id' | 'puzzleDate' | 'puzzleNumber'>, displayName: string, expectedAccountId: string | null = null,
+): Promise<DailyNineLeaderboardView> {
+  const view = await post({ action: 'signed_name', puzzleId: puzzle.id, puzzleDate: puzzle.puzzleDate,
+    puzzleNumber: puzzle.puzzleNumber, rulesetVersion: 'points-v4', displayName }, undefined, { 'x-expected-account-id': expectedAccountId ?? 'guest' });
+  if (!view.automaticEntries || !view.ownEntry?.hasStoredName) throw new Error('Invalid signed name response.');
+  return view;
+}
 export async function readOwnDailyNineLeaderboardRank(
   submissionId: string, signal: AbortSignal,
 ): Promise<DailyNineLeaderboardView> {
@@ -48,10 +70,10 @@ export async function submitOfficialDailyNineLeaderboardName(
     body: JSON.stringify({ date: puzzle.puzzleDate, ruleset: 'points-v4', displayName }),
   }));
 }
-async function post(payload: unknown, signal?: AbortSignal): Promise<DailyNineLeaderboardView> {
+async function post(payload: unknown, signal?: AbortSignal, headers?: Record<string, string>): Promise<DailyNineLeaderboardView> {
   return readResponse(await fetch(PATH, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', ...headers },
     body: JSON.stringify(payload),
     ...(signal === undefined ? {} : { signal }),
   }));

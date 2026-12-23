@@ -1,5 +1,6 @@
 import 'server-only';
 import { requiredPrimaryStart, requiredPreparedPrimaryStart } from './forwardPrimaryPolicy';
+import { createPrimaryDailySignedRuntime } from './primaryDailySignedRuntime';
 import type { DailyRuntimePuzzle } from './dailyRuntimeContracts';
 import { DAILY_PUZZLE_OVERRIDES } from './dailyPuzzleOverrides';
 import { createDailyProgressionTokenCodec } from './dailyProgressionToken';
@@ -97,4 +98,19 @@ async function createOptionalPublicDailyRepository() {
     import('./supabaseDailyPuzzleRepository'),
   ]);
   return createSupabaseDailyPuzzleRepository(createServerSupabaseClient());
+}
+
+/** One authoritative frozen publication load, reused for all work in this request. */
+export async function createServerPrimarySignedRuntime(
+  puzzleId: string, puzzleDate: string, browserDigest: string, currentVerifiedAccount: string | null,
+) {
+  if (!authoritativePrimaryRead) throw new Error('Signed Primary publication unavailable.');
+  const frozenPuzzle = await createPuzzle(puzzleDate);
+  if (frozenPuzzle.id !== puzzleId) throw new Error('Signed Primary publication unavailable.');
+  return createPrimaryDailySignedRuntime({
+    frozenPuzzle, browserDigest, currentVerifiedAccount, progressionTokens,
+    secret: getDailyProgressionSecret(), now: () => new Date(),
+    resolveLegacyPlayerId: playerId => getCanonicalRuntime().requireCanonicalPlayerId(playerId),
+    getCanonicalReveal: playerId => getCanonicalRevealReader().getReveal(playerId),
+  });
 }

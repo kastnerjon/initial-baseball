@@ -61,7 +61,7 @@ export function decodeCustomV2CompletionDisplayWrite(value: unknown): 'created' 
 /** Typed, privacy-strict client of the independently gated signed-cookie API.
  * No browser identity, roster, attempt, score or submission ID is serialized.
  */
-export function createCustomV2CompletionDisplayBrowserTransport(fetcher: typeof fetch = fetch) {
+export function createCustomV2CompletionDisplayBrowserTransport(fetcher: typeof fetch = fetch, expectedAccount?: string | null) {
   return {
     async read(puzzleId: string, signal?: AbortSignal): Promise<CustomV2CompletionDisplay | null> {
       // Some TypeScript DOM versions omit these standard fetch metadata fields.
@@ -69,6 +69,7 @@ export function createCustomV2CompletionDisplayBrowserTransport(fetcher: typeof 
         method: 'GET', credentials: 'same-origin', cache: 'no-store',
         referrerPolicy: 'no-referrer',
         ...(signal === undefined ? {} : { signal }),
+        ...(expectedAccount === undefined ? {} : { headers: { 'x-expected-account-id': expectedAccount ?? 'guest' } }),
       };
       const response = await fetcher(pathFor(puzzleId), init);
       return decodeCustomV2CompletionDisplayRead(await readBody(response));
@@ -87,7 +88,8 @@ export function createCustomV2CompletionDisplayBrowserTransport(fetcher: typeof 
         method: 'POST', credentials: 'same-origin', cache: 'no-store',
         referrerPolicy: 'no-referrer',
         ...(signal === undefined ? {} : { signal }),
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json',
+          ...(expectedAccount === undefined ? {} : { 'x-expected-account-id': expectedAccount ?? 'guest' }) },
         body: JSON.stringify(normalized),
       };
       const response = await fetcher(pathFor(puzzleId), init);

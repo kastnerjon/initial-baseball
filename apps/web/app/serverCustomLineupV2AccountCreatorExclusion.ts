@@ -6,9 +6,10 @@ import { createServerSupabaseClient } from './serverSupabaseClient';
 import { createSupabaseCustomLineupV2IssuedReader } from './supabaseCustomLineupV2IssuedReader';
 import { markCustomLineupV2CreatorSeen } from './supabaseCustomLineupV2ReservationRepository';
 import { createCustomLineupV2AttemptBrowserCredential } from './customNineAttemptBrowserCredential';
+import { createScopedCustomAttemptCredential } from './customScopedAttemptCredential';
 import { getDailyProgressionSecret } from './dailyProgressionSecret';
 
-type Context = Readonly<{ owner: boolean; finish: (response: Response) => Response }>;
+type Context = Readonly<{ owner: boolean; accountId?: string; finish: (response: Response) => Response }>;
 const NONE: Context = { owner: false, finish: response => response };
 
 function completeWithRefreshedAuthCookies(
@@ -65,23 +66,32 @@ export async function inspectCustomLineupV2AccountCreator(
   } catch {
     throw new Error('Custom creator ownership lookup unavailable.');
   }
-  if (ownerId !== account.id) return { owner: false, finish };
+  if (ownerId !== account.id) return { owner: false, accountId: account.id, finish };
 
   // An owner could have played as a guest before logging in. The attempt row
   // becomes irrevocably noncompetitive; the RPC checks under its FOR UPDATE
-  // lock, so signout cannot erase the observation.
-  const browser = createCustomLineupV2AttemptBrowserCredential(getDailyProgressionSecret())
-    .inspect(cookieHeader, puzzleId);
-  if (browser.kind === 'valid') {
-    try {
-      await markCustomLineupV2CreatorSeen(service, {
-        challengeId: puzzleId, browserKeyDigest: browser.browserKeyDigest,
-      });
-    } catch {
-      throw new Error('Custom creator eligibility marker unavailable.');
+  // lock, so signout cannot erase the observation. The additive provenance
+  // trigger suppresses marks against another verified player's bound attempt.
+  const secret = getDailyProgressionSecret();
+  const credentials = createCustomLineupV2AttemptBrowserCredential(secret);
+  const browser = credentials.inspect(cookieHeader, puzzleId);
+  const digests = new Set<string>();
+  if (browser.kind === 'valid') digests.add(browser.browserKeyDigest);
+  if (process.env.ACCOUNT_GAME_RESULTS_ENABLED === 'true') {
+    const guest = createScopedCustomAttemptCredential(secret, puzzleId, null).inspect(cookieHeader);
+    if (guest.kind === 'valid') {
+      const selected = credentials.inspect(guest.header, puzzleId);
+      if (selected.kind === 'valid') digests.add(selected.browserKeyDigest);
     }
+  }
+  try {
+    for (const digest of digests) await markCustomLineupV2CreatorSeen(service, {
+      challengeId: puzzleId, browserKeyDigest: digest,
+    });
+  } catch {
+    throw new Error('Custom creator eligibility marker unavailable.');
   }
   // Missing/invalid credentials do not create an attempt for an owner. The
   // bootstrap service independently rejects tampered legacy browser cookies.
-  return { owner: true, finish };
+  return { owner: true, accountId: account.id, finish };
 }

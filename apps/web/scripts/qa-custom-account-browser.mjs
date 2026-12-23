@@ -29,6 +29,7 @@ let browser;
 const fixtureEmails = {
   owner:'qa-robot-owner-initial-baseball@example.com',
   friend:'qa-robot-friend-initial-baseball@example.com',
+  other:'qa-robot-other-initial-baseball@example.com',
 };
 const testName = 'QA account browser regression ' + Date.now();
 const recipe = ['debut_year','teams','position','stats'];
@@ -73,6 +74,8 @@ async function start() {
       VERCEL:'1', VERCEL_ENV:'preview',
       CREATOR_AUTH_ENABLED:'true', CREATOR_AUTH_SITE_URL:base.origin,
       CREATOR_AUTH_EMAIL_OTP_ENABLED:'true',
+      ACCOUNT_PROFILE_ENABLED:'true',
+      CUSTOM_RESULT_ACCOUNT_LINKS_ENABLED:'true',
       CUSTOM_LINEUP_V2_GAMEPLAY_TRANSPORT_ENABLED:'true',
       CUSTOM_LINEUP_PUBLIC_CREATION_ENABLED:'true',
       CUSTOM_LINEUP_VARIABLE_STRIKES_ENABLED:'false',
@@ -120,6 +123,92 @@ async function login(context,base,email){
   assert.equal(session.accountId,data.user.id,'Different account was verified');
   return session.accountId;
 }
+async function assertProfile(browser, context, page, base, accountId) {
+  const url=new URL('/api/account/profile',base).href;
+  const headers={origin:base.origin,'x-expected-account-id':accountId};
+  const read=async c=>jsonResponse(await c.request.get(url,{headers}),200);
+  const original=await read(context);
+  const second=await browser.newContext({serviceWorkers:'block'});
+  const alias='QA Profile '+randomBytes(4).toString('hex');
+  const edited={alias,showAnonymous:true};
+  try {
+    const nickname=page.getByLabel('Nickname',{exact:true});
+    const anonymous=page.getByLabel('Show as Anonymous',{exact:true});
+    await nickname.waitFor();
+    await nickname.fill(' '+alias+' ');
+    await anonymous.check();
+    // Delay real session verification; the draft stays mounted but hidden/inert.
+    const sessionUrl=new URL('/api/account/session',base).href;
+    let releaseSession;
+    const hold=new Promise(resolve=>{releaseSession=resolve;});
+    await page.route(sessionUrl,async route=>{await hold;await route.continue();},{times:1});
+    const checking=page.waitForRequest(sessionUrl);
+    await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
+    await checking;
+    try {
+      await page.getByText('Checking account…',{exact:true}).waitFor();
+      await nickname.waitFor({state:'hidden'});
+      assert.equal(await nickname.count(),1,'Draft editor must remain mounted');
+    } finally {releaseSession();}
+    await nickname.waitFor();
+    assert.equal(await nickname.inputValue(),' '+alias+' ');
+    assert.equal(await anonymous.isChecked(),true);
+    await page.getByRole('button',{name:'Save profile'}).click();
+    await page.getByText('Profile saved.',{exact:true}).waitFor();
+    assert.deepEqual(await read(context),edited);
+    await page.reload();
+    await nickname.waitFor();
+    assert.equal(await nickname.inputValue(),alias);
+    assert.equal(await anonymous.isChecked(),true);
+    assert.equal(await login(second,base,fixtureEmails.owner),accountId);
+    assert.deepEqual(await read(second),edited,'Profile must follow the verified account');
+
+    const pair=[{alias:'QA Race A',showAnonymous:false},{alias:'QA Race B',showAnonymous:true}];
+    const saves=await Promise.all([context,second].map((c,i)=>
+      c.request.post(url,{headers,data:pair[i]})));
+    for(const response of saves)assert.equal(response.status(),200);
+    const actual=await read(context);
+    assert.ok(pair.some(value=>value.alias===actual.alias&&value.showAnonymous===actual.showAnonymous),
+      'Concurrent saves must preserve one complete preference pair');
+
+    await page.reload();
+    await nickname.waitFor();
+    const recovered={alias:'QA Recovered',showAnonymous:false};
+    await nickname.fill(recovered.alias);
+    await anonymous.uncheck();
+    let lost=false;
+    await page.route(url,async route=>{
+      if(route.request().method()==='POST'&&!lost){
+        const response=await route.fetch();
+        assert.equal(response.status(),200);
+        lost=true;await route.abort();return;
+      }
+      await route.continue();
+    });
+    await page.getByRole('button',{name:'Save profile'}).click();
+    await page.getByText('Could not confirm the save. Reload your profile to check.',{exact:true}).waitFor();
+    assert.ok(lost);
+    await page.getByRole('button',{name:'Reload profile'}).click();
+    await nickname.waitFor();
+    assert.equal(await nickname.inputValue(),recovered.alias);
+    assert.equal(await anonymous.isChecked(),false);
+    assert.deepEqual(await read(second),recovered);
+    await page.getByText('An earlier unconfirmed save may still finish. Reload to check the latest stored settings.',{exact:true}).waitFor();
+    await page.unroute(url);
+
+    await nickname.fill('');
+    await page.getByRole('button',{name:'Save profile'}).click();
+    await page.getByText('Profile saved.',{exact:true}).waitFor();
+    assert.deepEqual(await read(second),{alias:null,showAnonymous:false});
+    console.log('PASS isolated account profile browser: normalize/edit/clear alias, independent Anonymous, second device, atomic saves, lost response readback');
+  } finally {
+    await page.unroute(url);
+    const restored=await context.request.post(url,{headers,data:original});
+    assert.equal(restored.status(),200,'Restore dedicated QA profile preferences');
+    await second.close();
+  }
+}
+
 async function loginThroughBrowser(context,page,email) {
   const {data,error}=await admin.auth.admin.generateLink({type:'magiclink',email});
   assert.ifError(error);
@@ -219,6 +308,9 @@ try {
   await ownerPage.getByRole('link',{name:'Sign in to save this lineup'}).click();
   await ownerPage.getByRole('button',{name:'Verify code'}).waitFor();
   const ownerId=await loginThroughBrowser(owner,ownerPage,fixtureEmails.owner);
+  const profileUrl=new URL('/api/account/profile',base).href;
+  assert.equal((await guest.request.get(profileUrl,{headers:{'x-expected-account-id':ownerId}})).status(),401);
+  await assertProfile(browser,owner,ownerPage,base,ownerId);
   await ownerPage.getByRole('link',{name:'Return to Custom Lineup draft'}).click();
   await assertRestoredDraft(ownerPage);
 
@@ -351,7 +443,9 @@ try {
     headers:{origin:base.origin}}),200),{status:'existing'});
   await guestPage.getByText('Result saved.',{exact:true}).waitFor();
   assert.equal(guestHintRequests,0,'Anonymous local hint must not call the server');
-  await guestPage.getByText('Private lineup · Created by QA Creator',{exact:true}).waitFor();
+  await guestPage.getByRole('heading',{name:testName,exact:true}).waitFor();
+  await guestPage.locator('.compact-puzzle-meta').waitFor();
+  assert.equal(await guestPage.locator('.compact-puzzle-meta').innerText(),'Created by QA Creator');
   assert.deepEqual(await jsonResponse(await guest.request.get(displayUrl),200),{status:'not_set'});
   await guestPage.getByLabel('Display name (optional)').fill('QA Guest');
   await guestPage.getByRole('button',{name:'Save name',exact:true}).click();
@@ -366,6 +460,12 @@ try {
   const friend=await browser.newContext({serviceWorkers:'block'});
   const friendId=await login(friend,base,fixtureEmails.friend);
   assert.notEqual(friendId,ownerId,'QA friend and owner identities must differ');
+  const friendProfileHeaders={origin:base.origin,'x-expected-account-id':friendId};
+  const friendProfile=await jsonResponse(await friend.request.get(profileUrl,{headers:friendProfileHeaders}),200);
+  assert.equal((await friend.request.get(profileUrl,{headers:{'x-expected-account-id':ownerId}})).status(),409);
+  assert.equal((await friend.request.post(profileUrl,{headers:{origin:base.origin,'x-expected-account-id':ownerId},
+    data:{alias:'Wrong account',showAnonymous:true}})).status(),409);
+  assert.deepEqual(await jsonResponse(await friend.request.get(profileUrl,{headers:friendProfileHeaders}),200),friendProfile);
   const friendCreations=await jsonResponse(
     await friend.request.get(new URL('/api/account/creations',base).href),200);
   assert.ok(!friendCreations.creations.some(x=>x.puzzleId===id),
@@ -376,6 +476,36 @@ try {
   const friendOpening=await bootstrap(friend,base,id,'reserved',true);
   assert.equal(friendOpening.atBats.length,3);
   assert.equal(friendOpening.hintBundle.hints[0].hintType,'debut_year');
+  // The exact browser attempt alone is no longer authority to advance a
+  // bound active game. A signed-out or different noncreator account must fail.
+  const attemptCookies=(await friend.cookies()).filter(c=>
+    c.name.startsWith('ib-custom-lineup-v2-attempt-'));
+  assert.equal(attemptCookies.length,1,'Missing scoped Custom browser credential');
+  const shared=await browser.newContext({serviceWorkers:'block',
+    storageState:{cookies:attemptCookies,origins:[]}});
+  let otherId;
+  try {
+    assert.equal((await shared.request.post(attempt(base,id,'bootstrap'),{
+      headers:originHeader})).status(),403,'Signed-out browser advanced owned game');
+    otherId=await login(shared,base,fixtureEmails.other);
+    assert.ok(otherId!==friendId&&otherId!==ownerId,'Distinct QA identity required');
+    assert.equal((await shared.request.post(attempt(base,id,'resolve'),{
+      headers:originHeader,data:{progressionToken:friendOpening.progressionToken,giveUp:true},
+    })).status(),403,'Different account advanced owned game');
+    // A creator on the same browser still gets a preview, but cannot
+    // permanently disqualify another verified player's bound attempt.
+    assert.equal(await login(shared,base,fixtureEmails.owner),ownerId);
+    await bootstrap(shared,base,id,'creator_preview');
+    assert.equal((await shared.request.post(attempt(base,id,'resolve'),{
+      headers:originHeader,data:{progressionToken:friendOpening.progressionToken,giveUp:true},
+    })).status(),403,'Creator advanced foreign bound game');
+    const {data:bound,error:be}=await admin.from('custom_nine_attempt_states')
+      .select('revision,creator_seen,result_account_bound,result_account_id,result_account_verified_revision')
+      .eq('challenge_id',id).eq('result_account_id',friendId).single();
+    assert.ifError(be);
+    assert.deepEqual(bound,{revision:0,creator_seen:false,result_account_bound:true,
+      result_account_id:friendId,result_account_verified_revision:0});
+  } finally { await shared.close(); }
   const peerSnapshot=await jsonResponse(await compare(friend,true),200);
   assert.equal(peerSnapshot.peerCount,1);
   assert.deepEqual(peerSnapshot.leaderboard,[{rank:1,points:11,displayName:'QA Guest',isSelf:false}]);
@@ -446,7 +576,8 @@ try {
   await savedLineup.getByText('Creator credit removed.',{exact:true}).waitFor();
   assert.deepEqual(await jsonResponse(await owner.request.get(attributionUrl),200),{alias:null});
   await guestPage.reload();
-  await guestPage.getByText('Private lineup',{exact:true}).waitFor();
+  await guestPage.getByRole('heading',{name:testName,exact:true}).waitFor();
+  await guestPage.locator('.compact-puzzle-meta').waitFor({state:'detached'});
   await guestPage.getByText('Name saved:',{exact:false}).waitFor();
 
   // Restore only durable browser cookies to model closing and reopening the browser.
@@ -484,6 +615,23 @@ try {
   assert.ifError(re);
   assert.equal(results.length,2,'Only friend and guest can have results');
   assert.deepEqual(results.map(r=>r.summary.points).sort((a,b)=>a-b),[0,11]);
+  const {data:links,error:le}=await admin.from('custom_result_account_links')
+    .select('submission_id,account_id').in('submission_id',results.map(row=>row.submission_id));
+  assert.ifError(le);
+  assert.deepEqual(links,[{submission_id:results.find(row=>row.summary.points===0).submission_id,account_id:friendId}],
+    'Only the verified friend result may be linked');
+  // Sign in after the guest completion and retry the existing admission.
+  // Neither the guest result nor the friend's link may be reassigned.
+  assert.equal(await login(guest,base,fixtureEmails.other),otherId);
+  assert.deepEqual(await jsonResponse(await guest.request.post(attempt(base,id,'submit'),{
+    headers:originHeader}),200),{status:'existing'});
+  const {data:retriedLinks,error:rle}=await admin.from('custom_result_account_links')
+    .select('submission_id,account_id').in('submission_id',results.map(row=>row.submission_id));
+  assert.ifError(rle);
+  assert.deepEqual(retriedLinks,links,'Later sign-in claimed a completed guest result');
+  assert.equal((await guest.request.post(new URL('/api/account/auth/signout',base).href,{
+    headers:originHeader,maxRedirects:0})).status(),303);
+  console.log('PASS isolated Custom account ownership: bound reservation, signed-out and cross-account denial, foreign creator preview isolation, verified terminal link, guest retry remains unowned');
   const {data:attempts,error:ae}=await admin.from('custom_nine_attempt_states')
     .select('creator_seen,status').eq('challenge_id',id);
   assert.ifError(ae);

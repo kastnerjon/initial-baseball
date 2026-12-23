@@ -1,0 +1,103 @@
+'use client';
+import React, { createContext, useContext, useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
+import { decodeAccountLineupContext, GUEST_LINEUP_CONTEXT, type AccountLineupContext } from '../accountGameResultsContract';
+import { DailyNineLeaderboard } from './DailyNineLeaderboard';
+import { AccountResultCard } from '../results/AccountGameResultsView';
+
+const LineupContext = createContext<AccountLineupContext | null>(null);
+export function useAccountLineupContext() { return useContext(LineupContext); }
+
+/** Account-bound data is never rendered for an unverified new session. The
+ * completed view contains verified score facts, not a fabricated game token.
+ */
+export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreCompleted = false }: {
+  lineupId: string; initiallyGuest: boolean; children: ReactNode; restoreCompleted?: boolean;
+}): JSX.Element {
+  const [context, setContext] = useState<AccountLineupContext | null>(initiallyGuest ? GUEST_LINEUP_CONTEXT : null);
+  const verifiedContext = useRef(context);
+  const [checking, setChecking] = useState(!initiallyGuest);
+  const [unavailable, setUnavailable] = useState(false);
+  const [retry, setRetry] = useState(0);
+  useEffect(() => {
+    let active: AbortController | null = null;
+    function hide() {
+      active?.abort();
+      active = null;
+      // Only previously verified guest UI is safe to keep visible without Auth.
+      // Account data remains hidden while identity is being revalidated.
+      setChecking(verifiedContext.current?.saveScope !== 'guest');
+      setUnavailable(false);
+    }
+    function refresh() {
+      hide();
+      if (document.visibilityState === 'hidden') return;
+      const controller = new AbortController();
+      active = controller;
+      void (async () => {
+        try {
+          const response = await fetch('/api/account/game-context?lineupId=' + encodeURIComponent(lineupId), {
+            cache: 'no-store', credentials: 'same-origin', signal: controller.signal,
+          });
+          if (!response.ok) throw new Error('Unavailable');
+          const result = decodeAccountLineupContext(await response.json(), lineupId);
+          if (!result) throw new Error('Invalid context');
+          if (!controller.signal.aborted) {
+            verifiedContext.current = result;
+            setContext(result); setChecking(false);
+          }
+        } catch {
+          if (!controller.signal.aborted) {
+            // Never downgrade an unknown or account-owned session to guest.
+            // A known guest may retain only its existing device-local display;
+            // every gameplay mutation still has the server stale-account fence.
+            if (verifiedContext.current?.saveScope !== 'guest') {
+              verifiedContext.current = null;
+              setContext(null);
+            }
+            setUnavailable(true); setChecking(false);
+          }
+        }
+      })();
+    }
+    function visibility() { if (document.visibilityState === 'visible') refresh(); else hide(); }
+    function restored(event: PageTransitionEvent) { if (event.persisted) refresh(); }
+    if (!initiallyGuest || retry > 0) refresh();
+    document.addEventListener('visibilitychange', visibility);
+    window.addEventListener('focus', refresh);
+    window.addEventListener('online', refresh);
+    window.addEventListener('pagehide', hide);
+    window.addEventListener('pageshow', restored);
+    return () => {
+      active?.abort();
+      document.removeEventListener('visibilitychange', visibility);
+      window.removeEventListener('focus', refresh);
+      window.removeEventListener('online', refresh);
+      window.removeEventListener('pagehide', hide);
+      window.removeEventListener('pageshow', restored);
+    };
+  }, [lineupId, initiallyGuest, retry]);
+
+  const waiting = checking || context === null;
+  return <>
+    {waiting && <div className="game-shell">
+      <section className="at-bat-card">
+        <p role="status">{unavailable ? 'Could not verify your saved game.' : 'Opening your game…'}</p>
+        {unavailable && <button type="button" className="button-secondary" onClick={() => setRetry(value => value + 1)}>Try again</button>}
+      </section>
+    </div>}
+    {!waiting && unavailable && context?.saveScope === 'guest' && <p role="status">Account check unavailable. Your guest game is still available. <button type="button" className="button-secondary" onClick={() => setRetry(value => value + 1)}>Try again</button></p>}
+    {context !== null && <div hidden={waiting} inert={waiting}>
+      {context.result !== null && !restoreCompleted ? <div className="game-shell">
+        <section className="at-bat-card">
+          <h2>Already completed</h2>
+          <p>This score is saved to your account.</p>
+          <ul className="my-results-list scorebook-list"><AccountResultCard result={context.result} expanded /></ul>
+          {context.result.lineupDate !== null && context.result.lineupNumber !== null &&
+            <DailyNineLeaderboard puzzle={{ id: context.result.lineupId, puzzleDate: context.result.lineupDate,
+              puzzleNumber: context.result.lineupNumber }} signedPrimary expectedAccountId={context.accountId} deliveryStatus={context.result.populationAdmitted ? "saved" : "private"} />}
+          <a className="button-secondary" href="/results">My Results &amp; Stats</a>
+        </section>
+      </div> : <LineupContext.Provider key={context.saveScope} value={context}>{children}</LineupContext.Provider>}
+    </div>}
+  </>;
+}

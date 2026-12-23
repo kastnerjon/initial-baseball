@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocked = vi.hoisted(() => ({
   bootstrap: vi.fn(), authoritative: vi.fn(), replay: vi.fn(), connection: vi.fn(), chooser: vi.fn(), selector: vi.fn(), archive: vi.fn(), today: '2026-12-06',
 }));
+vi.mock('../serverLineupOpenHint', () => ({ lineupOpenNeedsAccountVerification: async () => false }));
 vi.mock('next/server', () => ({ connection: mocked.connection }));
 vi.mock('next/navigation', () => ({ notFound: () => { throw new Error('not-found'); }, redirect: (path: string) => { throw new Error('redirect:' + path); } }));
 vi.mock('../getPacificDailyDateString', () => ({ getPacificDailyDateString: () => mocked.today }));

@@ -5,6 +5,8 @@ import {
   createCustomLineupV2BrowserTransport, CustomLineupV2TransportError,
   type CustomLineupV2BrowserState, type CustomLineupV2BrowserResolution,
 } from '../customLineupV2BrowserTransport';
+import { rememberCompletedGuestCustom } from '../browserCompletedGameHistory';
+import { useAccountLineupContext } from '../components/AccountLineupGate';
 import { createDailyGameplayRequestController } from '../dailyGameplayRequestController';
 import { CustomLineupScorecard } from './CustomLineupScorecard';
 import { CustomLineupCompletedResults } from './CustomLineupCompletedResults';
@@ -39,6 +41,24 @@ export function CustomLineupGame({
 }: {
   puzzleId: string; displayTitle?: string | null; creatorAlias?: string | null; completionDisplayEnabled?: boolean; comparisonEnabled?: boolean;
 }): JSX.Element {
+  const context = useAccountLineupContext();
+  if (context?.result) {
+    const result = context.result;
+    if (result.lineupId !== puzzleId || result.lineupDate !== null) return <p role="status">Your result is saved. Scorecard unavailable.</p>;
+    const answers = Object.fromEntries((context.completedDetails?.resolvedNames ?? []).map((name, index) => [index + 1, name]));
+    return <main className="page-shell"><div className="daily-card">
+      <DailyGameplayHeader hideHelp howTo={<></>} identity={<div className="compact-puzzle-identity">
+        <h1>{displayTitle ?? result.lineupTitle}</h1>{creatorAlias !== null && <p className="compact-puzzle-meta">Created by {creatorAlias}</p>}
+      </div>} />
+      <div className="game-shell game-shell-completed-refined">
+        {context.completedDetails?.resolvedNames == null && <p role="status">Player reveals are temporarily unavailable.</p>}
+        <CustomLineupCompletedResults puzzleId={puzzleId} displayTitle={displayTitle ?? result.lineupTitle} atBats={result.atBats} completedAtBats={result.atBats}
+          answers={answers} strikeLimit={result.strikeLimit} admission={result.populationAdmitted ? 'saved' : 'private'}
+          retryAdmission={() => {}} comparisonEnabled={comparisonEnabled} completionDisplayEnabled={false}
+          verifiedSnapshot={context.completedDetails?.customSnapshot ?? null} />
+      </div><footer className="custom-lineup-footer"><a href="/" aria-label="Initial Baseball home">Daily Nine</a></footer>
+    </div></main>;
+  }
   // A different puzzle is a different browser request/state lifetime.
   return <CustomLineupGameSession key={puzzleId} puzzleId={puzzleId}
     displayTitle={displayTitle} creatorAlias={creatorAlias} completionDisplayEnabled={completionDisplayEnabled} comparisonEnabled={comparisonEnabled} />;
@@ -47,7 +67,10 @@ export function CustomLineupGame({
 function CustomLineupGameSession({ puzzleId, displayTitle, creatorAlias, completionDisplayEnabled, comparisonEnabled }: {
   puzzleId: string; displayTitle: string | null; creatorAlias: string | null; completionDisplayEnabled: boolean; comparisonEnabled: boolean;
 }): JSX.Element {
-  const client = useMemo(() => createCustomLineupV2BrowserTransport(undefined, undefined, true), []);
+  const context = useAccountLineupContext();
+  const expectedAccount = context?.accountId;
+  const saveScope = context?.saveScope;
+  const client = useMemo(() => createCustomLineupV2BrowserTransport(undefined, undefined, true, expectedAccount), [expectedAccount]);
   // Reuse Daily's synchronous single-flight/generation fence, not React's async busy flag.
   const requests = useMemo(() => createDailyGameplayRequestController(), []);
   const [game, setGame] = useState<CustomLineupV2BrowserState | null>(null);
@@ -63,10 +86,10 @@ function CustomLineupGameSession({ puzzleId, displayTitle, creatorAlias, complet
   const open = useCallback((snapshot: CustomLineupV2BrowserState) => {
     const active = snapshot.attemptMode === 'reserved' ? snapshot : null;
     setAnchor(active);
-    setGame(active ? restoreDepth(active) : snapshot);
-  }, []);
+    setGame(active ? restoreDepth(active, saveScope) : snapshot);
+  }, [saveScope]);
   const [terminal, setTerminal] = useState<Terminal | null>(null);
-  const [admission, setAdmission] = useState<'idle'|'saving'|'saved'|'error'>('idle');
+  const [admission, setAdmission] = useState<'idle'|'saving'|'saved'|'private'|'error'>('idle');
 
   const restore = useCallback(() => {
     // Refresh and terminal continuation supersede all older callbacks, including
@@ -100,13 +123,22 @@ function CustomLineupGameSession({ puzzleId, displayTitle, creatorAlias, complet
 
   const submitCompletion = useCallback(() => {
     void requests.request({
-      execute: () => client.submit(puzzleId),
+      execute: async () => {
+        const status = await client.submit(puzzleId);
+        // A successful guest save survives even a stale UI callback/remount.
+        if (expectedAccount === null && game?.attemptMode === 'completed' && status !== 'private') {
+          try { rememberCompletedGuestCustom(localStorage, { puzzleId, title: displayTitle ?? 'Custom Lineup',
+            completedAt: game.completedAt, strikeLimit: game.strikeLimit, facts: game.completedAtBats }); }
+          catch { /* Device history is optional; server admission remains authoritative. */ }
+        }
+        return status;
+      },
       onStart: () => { setAdmission('saving'); },
-      onSuccess: () => { setAdmission('saved'); },
+      onSuccess: status => { setAdmission(status === 'private' ? 'private' : 'saved'); },
       onError: () => { setAdmission('error'); },
       onSettled: () => {},
     });
-  }, [client, puzzleId, requests]);
+  }, [client, puzzleId, requests, expectedAccount, game, displayTitle]);
   useEffect(() => {
     if (game?.attemptMode === 'completed') submitCompletion();
   }, [game?.attemptMode, submitCompletion]);
@@ -114,7 +146,7 @@ function CustomLineupGameSession({ puzzleId, displayTitle, creatorAlias, complet
   useEffect(() => {
     if (!anchor || terminal) return;
     const sync = () => {
-      const restored = restoreDepth(anchor);
+      const restored = restoreDepth(anchor, saveScope);
       setGame(current => current?.attemptMode === 'reserved'
         && current.hintBundle.pitchNumber === anchor.hintBundle.pitchNumber
         && current.attemptProgress.strikeCount === anchor.attemptProgress.strikeCount
@@ -122,7 +154,7 @@ function CustomLineupGameSession({ puzzleId, displayTitle, creatorAlias, complet
     };
     window.addEventListener('storage', sync);
     return () => window.removeEventListener('storage', sync);
-  }, [anchor, terminal]);
+  }, [anchor, terminal, saveScope]);
 
   function onFailure(err: unknown): void {
     if (err instanceof CustomLineupV2TransportError
@@ -134,12 +166,12 @@ function CustomLineupGameSession({ puzzleId, displayTitle, creatorAlias, complet
   }
   function revealHint(): void {
     if (!anchor || game?.attemptMode !== 'reserved' || game.hintBundle.revealedCount >= 4 || busy) return;
-    setGame(revealLocal(anchor, game));
+    setGame(revealLocal(anchor, game, saveScope));
     setError(null);
   }
   function resolve(action: { submittedPlayerId: string } | { giveUp: true }): void {
     if (game?.attemptMode !== 'reserved' || busy || terminal !== null) return;
-    const synced = anchor && restoreDepth(anchor);
+    const synced = anchor && restoreDepth(anchor, saveScope);
     if (synced && synced.hintBundle.revealedCount > game.hintBundle.revealedCount) {
       setGame(synced);
       setError('Hints changed in another tab. Check the clues and try again.');
@@ -225,7 +257,7 @@ function CustomLineupGameSession({ puzzleId, displayTitle, creatorAlias, complet
                 <p>You created this lineup. Creator plays are excluded from competitive results.</p>
               </section>
             ) : finished ? (
-              <CustomLineupCompletedResults puzzleId={puzzleId} atBats={pitches} completedAtBats={facts}
+              <CustomLineupCompletedResults puzzleId={puzzleId} displayTitle={displayTitle} atBats={pitches} completedAtBats={facts}
                 answers={answers} strikeLimit={game.strikeLimit} admission={admission}
                 retryAdmission={submitCompletion} comparisonEnabled={comparisonEnabled}
                 completionDisplayEnabled={completionDisplayEnabled} />

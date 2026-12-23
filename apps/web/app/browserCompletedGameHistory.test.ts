@@ -6,7 +6,8 @@ import {
 import {
   createDailyCompletedResultClient, getDailyCompletedResultStorageKey,
 } from './dailyCompletedResultClient';
-import { rememberCompletedEdition, rememberOriginalPrimaryReplay, readBrowserCompletedGameHistory } from './browserCompletedGameHistory';
+import { rememberCompletedEdition, rememberOriginalPrimaryReplay, rememberCompletedGuestCustom, readBrowserCompletedGameHistory } from './browserCompletedGameHistory';
+import { deliverSignedGameCompletion, retryPendingSignedGameCompletions, signedGameResultId } from './signedGameCompletionOutbox';
 import { clearSavedDailyGame, getDailyStorageKey } from './dailyLocalStorage';
 import { DEMO_DAILY_PUZZLE } from './mockDailyPuzzle';
 
@@ -224,4 +225,45 @@ it('retains only the submitted anonymous comparison exclusion; never invents one
     rulesetVersion: POINTS_V4_DAILY_RULESET_VERSION, completedAtBats: facts,
   });
   expect(games(storage).games.find(g => g.editionTitle)?.comparisonResultId).toBeUndefined();
+});
+
+it('projects signed guest proofs and acknowledgements into device history without exposing account proofs or re-submitting legacy scores', async () => {
+  const storage = memoryStorage();
+  const identity = { puzzleId: 'daily-2026-12-23-editorial-abcdef12', puzzleDate: '2026-12-23', puzzleNumber: 240 };
+  const attempt = '123e4567-e89b-42d3-a456-426614174099';
+  function proof(owner: unknown, attemptId: string) {
+    return 'primary-daily-signed-attempt-v1.' + Buffer.from(JSON.stringify({ ...identity,
+      version: 1, rulesetVersion: 'points-v4', owner, attemptId, atBats: facts })).toString('base64url') + '.signature';
+  }
+  const guest = proof({ kind: 'guest' }, attempt);
+  const account = proof({ kind: 'account', tag: 'a'.repeat(64) }, attempt.slice(0,-1)+'8');
+  const offline = vi.fn<typeof fetch>(async () => { throw Error('offline'); });
+  expect(await deliverSignedGameCompletion(guest, storage, offline, identity)).toBe('pending');
+  expect(await deliverSignedGameCompletion(account, storage, offline, identity)).toBe('pending');
+  expect(games(storage)).toMatchObject({ games: [{ ...identity, signedPrimary: true, submissionStatus: 'pending', score: 36 }], unreadableRecords: 0 });
+  const acknowledge = vi.fn<typeof fetch>(async (_url, init) => {
+    const token = JSON.parse(String(init?.body)).progressionToken;
+    return Response.json({ status: 'existing', submissionId: signedGameResultId(token), eligible: true });
+  });
+  await retryPendingSignedGameCompletions(storage, acknowledge);
+  expect(games(storage)).toMatchObject({ games: [{ ...identity, signedPrimary: true, submissionStatus: 'submitted',
+    comparisonResultId: signedGameResultId(guest), populationAdmitted: true, originalPrimaryReplay: true }], unreadableRecords: 0 });
+  expect(JSON.stringify(games(storage))).not.toContain(account);
+  expect(JSON.stringify(games(storage))).not.toContain(guest);
+  const privateGuest = proof({kind:'guest'},attempt.slice(0,-1)+'7');
+  await deliverSignedGameCompletion(privateGuest,storage,vi.fn<typeof fetch>(async()=>Response.json({
+    status:'created',submissionId:signedGameResultId(privateGuest),eligible:false})),identity);
+  const privateRow = games(storage).games.find(row=>row.populationAdmitted===false);
+  expect(privateRow?.submissionStatus).toBe('submitted');
+  expect(privateRow?.comparisonResultId).toBeUndefined();
+});
+it('preserves exact variable-length Custom guest scorecard only as local display history',()=>{
+  const storage=memoryStorage();
+  const input={puzzleId:'custom-lineup-v2-123e4567-e89b-42d3-a456-426614174099',
+    title:'Favorite Mets',completedAt:'2026-12-23T12:00:00Z',strikeLimit:1 as const,facts:facts.slice(0,1)};
+  rememberCompletedGuestCustom(storage,input);
+  rememberCompletedGuestCustom(storage,{...input,title:'Replacement title'});
+  expect(games(storage)).toMatchObject({games:[{mode:'Custom',puzzleId:input.puzzleId,customTitle:input.title,
+    puzzleNumber:null,maximum:4,score:4,totalAtBats:1,submissionStatus:'submitted'}],unreadableRecords:0});
+  expect(games(storage).games[0]?.comparisonResultId).toBeUndefined();
 });

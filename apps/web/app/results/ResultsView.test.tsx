@@ -103,7 +103,7 @@ it('bounds the first rendered page and exposes pagination', () => {
 
 it('deep links the exact retained Daily scorecard even when gameplay is reset', () => {
   const puzzleId = 'daily-ed-v1-907f33db-c38f-43c3-8e6b-a3aaf19bbd08';
-  const selected = { puzzleId, puzzleDate: game.puzzleDate, puzzleNumber: game.puzzleNumber };
+  const selected = { puzzleId, puzzleDate: game.puzzleDate, puzzleNumber: game.puzzleNumber! };
   const target = { ...game, ...selected, key: 'target', score: 22 };
   const history = { status: 'ready' as const, unreadableRecords: 0, games: [target,
     { ...target, key: 'sibling', puzzleId: 'sibling', score: 19 },
@@ -117,4 +117,14 @@ it('deep links the exact retained Daily scorecard even when gameplay is reset', 
   for (const score of [19, 15, 10, 8]) expect(html).not.toContain(score + ' / 36');
   expect(renderToStaticMarkup(<ResultsList history={history} dailySelection={{ ...selected, puzzleId: 'missing' }} />))
     .toContain('No completed result is saved here for this Daily lineup.');
+});
+
+it('renders a Custom guest result with its actual maximum and exact lineup link',()=>{
+  const puzzleId='custom-lineup-v2-123e4567-e89b-42d3-a456-426614174099';
+  const html=renderToStaticMarkup(<ResultCard game={{...game,mode:'Custom',puzzleId,customTitle:'Mets',
+    puzzleNumber:null,maximum:4,score:4,totalAtBats:1}} />);
+  expect(html).toContain('Mets');
+  expect(html).toContain('4 / 4');
+  expect(html).toContain('/custom/'+puzzleId);
+  expect(html).not.toContain('Custom #null');
 });
