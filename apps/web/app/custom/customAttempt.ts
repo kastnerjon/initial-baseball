@@ -8,13 +8,13 @@ type Terminal = Extract<CustomLineupV2BrowserResolution, { kind: 'terminal' }>;
 // Independent depth markers are monotone: neither a stale tab's older
 // anchor nor two racing read/modify/write operations can overwrite a higher
 // depth. Only server-provided checkpoints can become gameplay tokens.
-function key(game: Active, depth: number) {
-  return 'ib:custom:depth:v2:' + game.puzzleId + ':' + game.progressionToken + ':' + depth;
+function key(game: Active, depth: number, saveScope?: string) {
+  return 'ib:custom:depth:v2:' + (saveScope === undefined ? '' : saveScope + ':') + game.puzzleId + ':' + game.progressionToken + ':' + depth;
 }
-export function restoreDepth(game: Active): Active {
+export function restoreDepth(game: Active, saveScope?: string): Active {
   try {
     for (let depth = 4; depth > game.hintBundle.revealedCount; depth--) {
-      if (localStorage.getItem(key(game, depth)) === '1') return applyDepth(game, depth);
+      if (localStorage.getItem(key(game, depth, saveScope)) === '1') return applyDepth(game, depth);
     }
   } catch { /* Storage unavailable; only committed server depth is durable. */ }
   return game;
@@ -28,10 +28,10 @@ function applyDepth(game: Active, depth: number): Active {
   };
 }
 
-export function revealLocal(anchor: Active, game: Active): Active {
+export function revealLocal(anchor: Active, game: Active, saveScope?: string): Active {
   const next = revealNextHintFromBundle(game.hintBundle, game.hintBundle.revealedCount);
-  const depth = Math.max(next.revealedCount, restoreDepth(anchor).hintBundle.revealedCount);
-  try { localStorage.setItem(key(anchor, depth), '1'); }
+  const depth = Math.max(next.revealedCount, restoreDepth(anchor, saveScope).hintBundle.revealedCount);
+  try { localStorage.setItem(key(anchor, depth, saveScope), '1'); }
   catch { /* Storage unavailable. Server progress resumes at the last accepted action. */ }
   return applyDepth(anchor, depth);
 }

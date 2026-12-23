@@ -10,6 +10,7 @@ import { createServerCustomLineupV2IncorrectGuessService } from './serverCustomL
 import { createServerCustomLineupV2CompletedAdmissionService } from './serverCustomLineupV2CompletedAdmission';
 import { createServerCustomLineupV2CompetitiveRead, isCustomLineupV2CompetitiveReadEnabled } from './serverCustomLineupV2CompetitiveRead';
 import { inspectCustomLineupV2AccountCreator } from './serverCustomLineupV2AccountCreatorExclusion';
+import { expectedCustomAccountMatches, scopedCustomAttemptsEnabled, selectCustomAttemptCookie } from './serverCustomScopedAttempt';
 import { permitsCustomAttemptRead } from './serverCustomAttemptOwnerRead';
 import type { CustomResultAccountScope } from './supabaseCustomLineupV2ReservationRepository';
 
@@ -170,10 +171,19 @@ export async function handleCustomLineupV2GameplayPost(
     if (access.owner && action !== 'bootstrap') {
       return finish(response('invalid_credential', 403));
     }
-    return finish(await dispatchCustomLineupV2Action(
-      request, puzzleId, cookie, action, access.owner,
-      process.env.CUSTOM_RESULT_ACCOUNT_LINKS_ENABLED === 'true' ? access.accountId ?? null : undefined,
-    ));
+    const scope = process.env.CUSTOM_RESULT_ACCOUNT_LINKS_ENABLED === 'true' ? access.accountId ?? null : undefined;
+    if (scopedCustomAttemptsEnabled()) {
+      if (scope === undefined) return finish(response('session_unavailable', 503));
+      if (!expectedCustomAccountMatches(request, scope)) return finish(response('account_changed', 409));
+      if (!access.owner) {
+        const selected = await selectCustomAttemptCookie(request, puzzleId, scope, action === 'bootstrap');
+        if (selected.kind === 'invalid') return finish(response('invalid_credential', 403));
+        return finish(selected.finish(await dispatchCustomLineupV2Action(
+          request, puzzleId, selected.cookie, action, false, scope,
+        )));
+      }
+    }
+    return finish(await dispatchCustomLineupV2Action(request, puzzleId, cookie, action, access.owner, scope));
   } catch (error) {
     if (error instanceof CustomNineHintRequestError) {
       return finish(response('invalid_request', 400));

@@ -1,5 +1,12 @@
 # Initial Baseball — Start Here
 
+## December 22 ET — Custom shared-browser account isolation (#836, draft)
+
+- Prior exact head `2d250ae321e8b9dda77ed0154593681a65db762a` full CI 51240149248 SUCCESS and matching Vercel success; shared history, signed Daily delivery, exact opening, Custom alias/duplicate admission and privacy fences are staged on this sole active draft. Main unchanged `21a4e03a0d9c6ca7f368e486c4bac6dd81001f1f`.
+- New candidate completes account-partitioned Custom browser selection behind existing shared account-context flag. Each verified account and guest has its own opaque per-lineup cookie name and scope MAC. Existing signed nonce/digest remains canonical; bootstrap may adopt legacy only after a narrow provenance read verifies same original owner or unbound guest, never another account/tombstone. Other scope gets a fresh attempt without erasing the old cookie or score. Scoped subsequent requests require the selected credential and existing verified Auth/repository checks; no extra guess-time DB read. Expected-account stale-tab fence on bootstrap/hint/resolve/submit/comparison/display; it is not authority. Creator marks both legacy and scoped guest attempt under existing locked guard. Client local hint markers partition by existing account save scope. Uncommitted old local hint markers are deliberately not imported across identities; committed server progress remains intact. Stale old tabs must reload after activation.
+- Compatible rollback must keep the scoped credential reader and account-link protection; turning shared context off after activation can strand new scoped attempts and is not a safe gameplay rollback. Keep activation off until hosted A→B→guest→A, legacy same-owner and foreign-owner, stale-tab in-flight, creator-mark, completed reopen, same-origin browser cookie and local-hint checks, independent review and actual latency/race acceptance. New exact CI/Preview pending. No new DB change; previous combined rollback SQL still applicable. No production writes. Next finish signed guest history/deep links and full restore parity, then freeze implementation and complete review/migration/QA. #656/#657 unchanged.
+ 
+
 ## December 22 ET — Custom competitive deduplication and account read fence (#836, draft)
 
 - Prior exact head `cc2be2e5a7adb4b45ef6ffbd9e24438c4894fe3d` full CI 51233968946 SUCCESS and matching Vercel success; prior CSS/test fixes, nickname parity and retry fairness passed. Main unchanged `21a4e03a0d9c6ca7f368e486c4bac6dd81001f1f`.

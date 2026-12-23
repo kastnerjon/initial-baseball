@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback,useEffect,useState,type JSX } from 'react';
+import { useAccountLineupContext } from '../components/AccountLineupGate';
 import type { DailyCompletedAtBat } from '@initial-baseball/shared';
 import type { CustomLineupV2PublicAtBat } from '../customLineupV2BrowserTransport';
 import type { DailyScorecardAnswers } from '../dailyScorecard';
@@ -27,6 +28,7 @@ type ReadState={kind:'loading'|'unavailable'}|{kind:'ready';snapshot:CustomCompe
 export function CustomLineupCompletedResults(props:Props): JSX.Element {
   const {puzzleId,atBats,completedAtBats,answers,strikeLimit,admission,retryAdmission,
     comparisonEnabled,completionDisplayEnabled}=props;
+  const expectedAccount=useAccountLineupContext()?.accountId;
   const score=Object.values(createDailyScorecardPoints([...completedAtBats],'points-v4')).reduce((a,b)=>a+b,0);
   const canRead=comparisonEnabled && admission==='saved';
   const [revision,setRevision]=useState(0);
@@ -40,7 +42,7 @@ export function CustomLineupCompletedResults(props:Props): JSX.Element {
     if(!canRead) { setRead(null); return; }
     const controller=new AbortController();
     setRead({identity,revision,state:{kind:'loading'}});
-    void readCustomCompetitiveSnapshot(puzzleId,controller.signal).then(snapshot=>{
+    void readCustomCompetitiveSnapshot(puzzleId,controller.signal,undefined,expectedAccount).then(snapshot=>{
       // Verify immutable N and own score and all histogram totals before display.
       const presentation=createCustomCompetitivePresentation(snapshot,atBats.length,score);
       if(!controller.signal.aborted) setRead({identity,revision,state:{kind:'ready',snapshot,presentation}});
@@ -48,7 +50,7 @@ export function CustomLineupCompletedResults(props:Props): JSX.Element {
       if(!controller.signal.aborted) setRead({identity,revision,state:{kind:'unavailable'}});
     });
     return ()=>controller.abort();
-  },[canRead,puzzleId,atBats.length,score,revision,identity]);
+  },[canRead,puzzleId,atBats.length,score,revision,identity,expectedAccount]);
   const state=canRead && read?.identity===identity && read.revision===revision ? read.state : null;
   const presentation=state?.kind==='ready'?state.presentation:null;
   const comparison:DailyNineCompletedComparisonState|undefined=!comparisonEnabled||admission==='private'?undefined:

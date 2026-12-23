@@ -1,5 +1,11 @@
 # Initial Baseball — Current Work
 
+## December 22 ET — Custom scoped browser continuity (#836)
+
+- [x] Verify prior exact head full CI/Preview. Stage account/guest scoped credential wrapper and legacy bootstrap adoption, expected-account fence on every Custom endpoint, separated local hint markers, existing creator guard preservation. New focused tests authored.
+- [ ] Verify latest exact CI and independent review; hosted same-browser multiple identities, stale tabs, old legacy saved progress and scoped cookie restore, creator exclusion, signed guest results/deep links, complete scorecard and rank parity, measured opening/guess latency, real races, compatible rollback, CLI migration and explicit production approval. No discretionary expansion; no production activation.
+
+
 ## December 22 ET — Custom duplicate completion and privacy (#836)
 
 - [x] Prior alias/fairness head full CI/Preview success. Stage atomic prospective account+lineup winner, retain later verified completion privately; combined rollback SQL PASS, private status UI and regression tests authored.

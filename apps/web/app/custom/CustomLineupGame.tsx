@@ -5,6 +5,7 @@ import {
   createCustomLineupV2BrowserTransport, CustomLineupV2TransportError,
   type CustomLineupV2BrowserState, type CustomLineupV2BrowserResolution,
 } from '../customLineupV2BrowserTransport';
+import { useAccountLineupContext } from '../components/AccountLineupGate';
 import { createDailyGameplayRequestController } from '../dailyGameplayRequestController';
 import { CustomLineupScorecard } from './CustomLineupScorecard';
 import { CustomLineupCompletedResults } from './CustomLineupCompletedResults';
@@ -47,7 +48,10 @@ export function CustomLineupGame({
 function CustomLineupGameSession({ puzzleId, displayTitle, creatorAlias, completionDisplayEnabled, comparisonEnabled }: {
   puzzleId: string; displayTitle: string | null; creatorAlias: string | null; completionDisplayEnabled: boolean; comparisonEnabled: boolean;
 }): JSX.Element {
-  const client = useMemo(() => createCustomLineupV2BrowserTransport(undefined, undefined, true), []);
+  const context = useAccountLineupContext();
+  const expectedAccount = context?.accountId;
+  const saveScope = context?.saveScope;
+  const client = useMemo(() => createCustomLineupV2BrowserTransport(undefined, undefined, true, expectedAccount), [expectedAccount]);
   // Reuse Daily's synchronous single-flight/generation fence, not React's async busy flag.
   const requests = useMemo(() => createDailyGameplayRequestController(), []);
   const [game, setGame] = useState<CustomLineupV2BrowserState | null>(null);
@@ -63,8 +67,8 @@ function CustomLineupGameSession({ puzzleId, displayTitle, creatorAlias, complet
   const open = useCallback((snapshot: CustomLineupV2BrowserState) => {
     const active = snapshot.attemptMode === 'reserved' ? snapshot : null;
     setAnchor(active);
-    setGame(active ? restoreDepth(active) : snapshot);
-  }, []);
+    setGame(active ? restoreDepth(active, saveScope) : snapshot);
+  }, [saveScope]);
   const [terminal, setTerminal] = useState<Terminal | null>(null);
   const [admission, setAdmission] = useState<'idle'|'saving'|'saved'|'private'|'error'>('idle');
 
@@ -114,7 +118,7 @@ function CustomLineupGameSession({ puzzleId, displayTitle, creatorAlias, complet
   useEffect(() => {
     if (!anchor || terminal) return;
     const sync = () => {
-      const restored = restoreDepth(anchor);
+      const restored = restoreDepth(anchor, saveScope);
       setGame(current => current?.attemptMode === 'reserved'
         && current.hintBundle.pitchNumber === anchor.hintBundle.pitchNumber
         && current.attemptProgress.strikeCount === anchor.attemptProgress.strikeCount
@@ -122,7 +126,7 @@ function CustomLineupGameSession({ puzzleId, displayTitle, creatorAlias, complet
     };
     window.addEventListener('storage', sync);
     return () => window.removeEventListener('storage', sync);
-  }, [anchor, terminal]);
+  }, [anchor, terminal, saveScope]);
 
   function onFailure(err: unknown): void {
     if (err instanceof CustomLineupV2TransportError
@@ -134,12 +138,12 @@ function CustomLineupGameSession({ puzzleId, displayTitle, creatorAlias, complet
   }
   function revealHint(): void {
     if (!anchor || game?.attemptMode !== 'reserved' || game.hintBundle.revealedCount >= 4 || busy) return;
-    setGame(revealLocal(anchor, game));
+    setGame(revealLocal(anchor, game, saveScope));
     setError(null);
   }
   function resolve(action: { submittedPlayerId: string } | { giveUp: true }): void {
     if (game?.attemptMode !== 'reserved' || busy || terminal !== null) return;
-    const synced = anchor && restoreDepth(anchor);
+    const synced = anchor && restoreDepth(anchor, saveScope);
     if (synced && synced.hintBundle.revealedCount > game.hintBundle.revealedCount) {
       setGame(synced);
       setError('Hints changed in another tab. Check the clues and try again.');

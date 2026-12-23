@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
+import { useAccountLineupContext } from '../components/AccountLineupGate';
 import { parseCompletionDisplayName } from '@initial-baseball/shared';
 import {
   createCustomV2CompletionDisplayBrowserTransport,
@@ -35,7 +36,8 @@ export function CustomLineupCompletionDisplay({ puzzleId, onSaved }: {
   puzzleId: string;
   onSaved?: () => void;
 }): JSX.Element {
-  const client = useMemo(() => createCustomV2CompletionDisplayBrowserTransport(), []);
+  const expectedAccount = useAccountLineupContext()?.accountId;
+  const client = useMemo(() => createCustomV2CompletionDisplayBrowserTransport(undefined, expectedAccount), [expectedAccount]);
   const [view, setView] = useState<View>({ kind: 'loading' });
   const [draft, setDraft] = useState('');
   const active = useRef<AbortController | null>(null);

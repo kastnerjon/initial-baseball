@@ -23,6 +23,8 @@ vi.mock('./serverCustomLineupV2AccountCreatorExclusion', () => ({
 }));
 
 import { permitsCustomAttemptRead } from './serverCustomAttemptOwnerRead';
+import { createScopedCustomAttemptCredential } from './customScopedAttemptCredential';
+import { createCustomLineupV2AttemptBrowserCredential } from './customNineAttemptBrowserCredential';
 import { createServerCustomLineupV2AttemptBootstrap } from './serverCustomLineupV2AttemptBootstrap';
 import { createServerCustomLineupV2AttemptHintService } from './serverCustomLineupV2AttemptHints';
 import { createServerCustomLineupV2IncorrectGuessService } from './serverCustomLineupV2IncorrectGuesses';
@@ -455,3 +457,40 @@ describe('independently gated Custom comparison endpoint',()=>{
     expect(createServerCustomLineupV2AttemptBootstrap).toHaveBeenLastCalledWith(undefined);
   });
  });
+
+describe('shared account context stale-tab fence', () => {
+  const accountId='123e4567-e89b-42d3-a456-426614174099';
+  const secret='custom-gameplay-test-secret-for-scoped-cookie-123456';
+  beforeEach(() => {
+    vi.stubEnv('ACCOUNT_GAME_RESULTS_ENABLED','true');
+    vi.stubEnv('CUSTOM_RESULT_ACCOUNT_LINKS_ENABLED','true');
+    vi.stubEnv('CUSTOM_LINEUP_V2_COMPARISON_READ_ENABLED','true');
+    vi.stubEnv('DAILY_PROGRESSION_SECRET',secret);
+    vi.mocked(inspectCustomLineupV2AccountCreator).mockResolvedValue({owner:false,accountId,finish:r=>r});
+  });
+  it('rejects missing or different expected account on all actions before dispatch', async () => {
+    for (const action of [...actions,'comparison'] as const) {
+      expect((await send(action)).status).toBe(409);
+      expect((await send(action,{headers:{'x-expected-account-id':'guest'}})).status).toBe(409);
+    }
+    expect(bootstrap).not.toHaveBeenCalled();
+    expect(hint).not.toHaveBeenCalled();
+    expect(attempt).not.toHaveBeenCalled();
+    expect(submit).not.toHaveBeenCalled();
+    expect(permitsCustomAttemptRead).not.toHaveBeenCalled();
+  });
+  it('routes valid scoped cookies through the existing ledger without changing the original digest',async()=>{
+    const base=createCustomLineupV2AttemptBrowserCredential(secret);
+    const issued=base.issue(ID,URL+'bootstrap');
+    const wrapped=createScopedCustomAttemptCredential(secret,ID,accountId).wrapIssued(issued.setCookie,URL+'bootstrap');
+    const header=wrapped.split(';')[0]!;
+    const result=await send('resolve',{headers:{cookie:header,'x-expected-account-id':accountId},
+      body:JSON.stringify({progressionToken:'signed-open',submittedPlayerId:player})});
+    expect(result.status).toBe(200);
+    const effective=attempt.mock.calls[0]![1];
+    expect(base.inspect(effective,ID)).toEqual({kind:'valid',browserKeyDigest:issued.browserKeyDigest});
+    expect(createServerCustomLineupV2IncorrectGuessService).toHaveBeenCalledWith({accountScope:accountId});
+    expect((await send('submit',{headers:{cookie:issued.setCookie.split(';')[0]!,'x-expected-account-id':accountId}})).status).toBe(403);
+    expect(submit).not.toHaveBeenCalled();
+  });
+});

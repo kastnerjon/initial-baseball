@@ -56,6 +56,7 @@ export function createCustomLineupV2BrowserTransport(
     typeof navigator === 'undefined' ? null
       : (navigator as Navigator & { locks?: BootstrapLockPort }).locks ?? null,
   localHints = false,
+  expectedAccount?: string | null,
 ) {
   // Only a successfully decoded server bootstrap establishes the challenge rule.
   // No caller may supply an arbitrary cap when validating later terminal receipts.
@@ -66,7 +67,8 @@ export function createCustomLineupV2BrowserTransport(
     try {
       reply = await fetchPort('/api/custom-lineup/challenges/' + id + '/attempt/' + action, {
         method: 'POST', credentials: 'same-origin',
-        ...(localHints || body !== undefined ? { headers: {
+        ...(localHints || body !== undefined || expectedAccount !== undefined ? { headers: {
+          ...(expectedAccount === undefined ? {} : { 'x-expected-account-id': expectedAccount ?? 'guest' }),
           ...(localHints ? { 'x-ib-hints': 'current-v1' } : {}),
           ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
         } } : {}),
