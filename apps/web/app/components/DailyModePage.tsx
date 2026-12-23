@@ -1,3 +1,4 @@
+import { isPrimarySignedCohort } from '../primarySignedCohort';
 import React, { type JSX } from 'react';
 import { connection } from 'next/server';
 import { notFound, redirect } from 'next/navigation';
@@ -53,6 +54,8 @@ export async function DailyModePage({ rulesetVersion, requestedDate }: DailyMode
     && isOriginalPrimaryArchiveReplayVisible() && isOriginalPrimaryPuzzleId(puzzleDate, id)
     ? originalPrimaryReplayPath(puzzleDate, id) : undefined;
 
+  const signedCompletion = isPrimarySignedCohort({ puzzleId: bootstrap.puzzle.id,
+    puzzleDate: bootstrap.puzzle.puzzleDate, rulesetVersion: bootstrap.rulesetVersion });
   const header = {
     identity: mode.path === '/' ? <OfficialDateHeading puzzleDate={puzzleDate}
       title={MAIN_LINEUP_TITLE} primary />
@@ -73,7 +76,7 @@ export async function DailyModePage({ rulesetVersion, requestedDate }: DailyMode
           classicInningEnabled={isClassicInningEnabled()}
         />
         {exactPath && <OriginalPrimaryReplayHistoryMarker puzzleDate={puzzleDate} puzzleId={id} />}
-        <DailyInningGame header={header}
+        <DailyInningGame header={header} signedCompletion={signedCompletion}
           {...(exactPath === undefined ? {} : { archivePath: exactPath })}
           puzzle={bootstrap.puzzle}
           rulesetVersion={bootstrap.rulesetVersion}

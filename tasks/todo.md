@@ -1,5 +1,11 @@
 # Initial Baseball — Current Work
 
+## December 22 ET — Browser signed result delivery (#836)
+
+- [x] Stage explicit cohort protocol marker, protected legacy delivery suppression with existing local save/lock, terminal-proof-only durable outbox and recovery.
+- [ ] Exact CI/Preview and independent final review. Mount signed rank/name reader and verified cross-device completion/result UI. Verify account switch local display, old tab, offline/reload/reset/cross-tab, storage retention, provider refresh and latency. Full isolated QA, reviewed CLI migration, production authorization remain required.
+
+
 ## December 22 ET — #836 signed transport
 
 - [x] Stage existing resolve/hints dispatch and terminal-proof endpoint with default-off prospective cohort; one frozen load, scoped browser and bounded session evidence.

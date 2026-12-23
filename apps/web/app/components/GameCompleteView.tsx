@@ -1,3 +1,4 @@
+import type { SignedCompletionDelivery } from '../signedGameCompletionOutbox';
 import type { JSX } from 'react';
 import { isDailyPointsRulesetVersion, type DailyShareResult } from '@initial-baseball/shared';
 import { PitchResultList } from './PitchResultList';
@@ -22,6 +23,7 @@ type GameCompleteViewProps = {
   atBatComparisons?: DailyNineScorecardComparisons;
   inningScoreboard?: InningScoreboardProps;
   practiceOnly?: boolean;
+  deliveryStatus?: SignedCompletionDelivery;
   leaderboard?: DailyNineLeaderboardProps | undefined;
 };
 
@@ -35,6 +37,7 @@ export function GameCompleteView({
   inningScoreboard,
   leaderboard,
   practiceOnly = false,
+  deliveryStatus,
 }: GameCompleteViewProps): JSX.Element {
   const isPointsGame = isDailyPointsRulesetVersion(shareResult.rulesetVersion);
   const performanceLayout = isYourNineEnabled(shareResult.rulesetVersion);
@@ -74,6 +77,11 @@ export function GameCompleteView({
             <ScoreLine summary={shareResult.summary} />
           )}
         </section>
+      )}
+      {deliveryStatus && deliveryStatus !== 'saved' && (
+        <p role="status">{deliveryStatus === 'pending' ? 'Score sync pending. Reconnect or sign back into the original account to retry.'
+          : deliveryStatus === 'conflict' ? 'A different completion for this attempt is already queued.'
+          : 'Score could not be saved yet. Keep this game open and try reconnecting.'}</p>
       )}
       {!performanceLayout && inningScoreboard !== undefined ? <InningScoreboard {...inningScoreboard} /> : null}
       <PitchResultList

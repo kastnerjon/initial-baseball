@@ -66,10 +66,11 @@ export function createDailyGameplayRequestController(): DailyGameplayRequestCont
 export async function postDailyGameplayJson<T>(
   path: string,
   body: Record<string, unknown>,
+  extraHeaders: Record<string, string> = {},
 ): Promise<T> {
   const response = await fetch(path, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', ...extraHeaders },
     body: JSON.stringify(body),
   });
   const payload = await response.json() as T & { error?: string };

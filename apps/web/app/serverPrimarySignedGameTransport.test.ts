@@ -33,8 +33,8 @@ const claims = { version: 1 as const, rulesetVersion: 'points-v4' as const, puzz
 const initial = legacy.sign(claims);
 const auth = 'sb-qa-auth-token=account-a';
 const url = 'https://game.example/api/daily/resolve';
-function req(cookies = '', origin = 'https://game.example') {
-  return new Request(url, { method: 'POST', headers: { origin, 'content-type': 'application/json', cookie: cookies } });
+function req(cookies = '', origin = 'https://game.example', marked = true) {
+  return new Request(url, { method: 'POST', headers: { origin, 'content-type': 'application/json', cookie: cookies, ...(marked ? { 'x-ib-game-protocol': 'signed-v1' } : {}) } });
 }
 function browserFrom(response: NextResponse) {
   return response.headers.get('set-cookie')!.match(/ib-primary-game-browser-v1=[^;,]+/)![0];
@@ -62,14 +62,16 @@ afterEach(() => vi.unstubAllEnvs());
 describe('signed game HTTP boundary', () => {
   it('leaves legacy disabled and old cohorts untouched; never downgrades signed tokens', async () => {
     vi.stubEnv('PRIMARY_DAILY_SIGNED_FROM', '');
-    expect(await handlePrimarySignedGameRequest(req(), 'resolve', { progressionToken: 'legacy' })).toBeNull();
+    expect(await handlePrimarySignedGameRequest(req('', 'https://game.example', false), 'resolve', { progressionToken: 'legacy' })).toBeNull();
     const browser = credentials.browser(null, url, true).setCookie!.split(';')[0]!;
     expect((await handlePrimarySignedGameRequest(req(browser), 'resolve', { progressionToken: tokenFor(browser, null) }))?.status).toBe(409);
     vi.stubEnv('PRIMARY_DAILY_SIGNED_FROM', '2026-12-24');
-    expect(await handlePrimarySignedGameRequest(req(), 'resolve', { progressionToken: initial })).toBeNull();
+    expect(await handlePrimarySignedGameRequest(req('', 'https://game.example', false), 'resolve', { progressionToken: initial })).toBeNull();
     expect(mocks.runtime).not.toHaveBeenCalled();
   });
   it('binds on the existing first guess, keeps ordinary same-session guesses local, and freshly verifies final sync', async () => {
+    expect((await handlePrimarySignedGameRequest(req(auth, 'https://game.example', false), 'resolve', { progressionToken: initial, giveUp: true }))?.status).toBe(409);
+    expect(mocks.auth).not.toHaveBeenCalled();
     const first = (await handlePrimarySignedGameRequest(req(auth), 'resolve', { progressionToken: initial, giveUp: true }))!;
     expect(first.status).toBe(200);
     expect(mocks.admit).toHaveBeenCalledWith({ progressionToken: initial, giveUp: true }, { purpose: 'ranked', verifiedAccountId: owner });

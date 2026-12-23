@@ -1,5 +1,13 @@
 # Initial Baseball — Start Here
 
+## December 22 ET — #836 signed client delivery (draft)
+
+- Prior transport head `a2296cb74dbf8b813da1d90de2fa8fe82ae1a9ee` full CI 51223030699 SUCCESS and Vercel status success. New client candidate pending its own CI, independent review and Preview.
+- One server-side prospective exact original cohort predicate now serves transport and both Today/original-replay pages. Marked clients send signed-v1 protocol header on existing guess request; unmarked stale clients receive reload-required instead of signed state they cannot persist. Marked clients never downgrade into legacy runtime if cutover changes. Browser still uses existing per-puzzle save and exclusive gameplay coordinator, but protected cohorts skip legacy journal mutation, observations, completion creation and retries. Comparisons use signed attempt ID for self-exclusion. Local hint taps unchanged. 
+- Terminal response is frozen synchronously in a separate browser outbox before delivery or UI state update; proof-only asynchronous submit, exact acknowledgment validation and server idempotency; failed/offline/other-account entries remain queued, recovered on navigation mount/reconnect/focus. Resetting gameplay does not delete terminal outbox. Storage failure still tries delivery and displays pending/not saved/conflict appropriately. No automatic claim from a local proof. New outbox, cohort and transport tests authored; actual browser/device acceptance outstanding. To keep components under 500 lines, extract comparison-reader hook and signed-delivery hook.
+- Release blockers: signed leaderboard/rank/name reader and cross-device authoritative account-result restore not mounted; account-switch local save/display behavior requires explicit verification and potentially scoped local save handling; compare complete-only population/legacy fence, old-client reload, outbox capacity/retention and cross-tab/reconnect, actual provider refresh/expiry, isolated two-connection races and measured latency. Existing signed leaderboards deliberately hidden in this partial draft so no legacy naming UI can operate on new scores. Do NOT set PRIMARY_DAILY_SIGNED_FROM or apply production migrations. Same #836 branch, no new PR. Preserve universal ownership contract and #656/#657.
+
+
 ## December 22 ET — #836 signed game HTTP transport (draft, not activated)
 
 - Universal account-history contract at prior head `2c3feb48f9b8c752b30815b44c13c1587f35eb05`: full CI 51221119327 SUCCESS and matching Vercel status success. New transport candidate requires its own CI and review.
