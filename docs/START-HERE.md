@@ -1,5 +1,12 @@
 # Initial Baseball — Start Here
 
+## December 22 ET — #836 signed leaderboard transport and presentation (draft)
+
+- Browser-delivery head `d5245d56584fdbc53776006205bdb4f4ba00d5dc`: matching Preview succeeded; full CI 51225645146 failed TypeScript in the new policy fixture because the default environment parameter inferred Node ProcessEnv (requires NODE_ENV). Corrected to explicit string/undefined record in this candidate. Runtime/browser checks, documentation and verification plan succeeded on that prior head. New head requires full exact verification.
+- Existing leaderboard GET now dispatches protected exact original points-v4 cohorts to signed SQL projection; public reads never inspect Auth or return own rank. Explicit scoped own reads freshly verify Auth (account priority) or existing browser credential. Signed guest naming accepts exact lineup identity and optional name, not submission ID or account; account names derive from current profile, guest naming only by scoped eligible browser. Legacy service rejects protected cohorts and signed submission IDs even when cutoff absent. Read rollback pauses signed leaderboard rather than reopening legacy naming. Same active/completed leaderboard UI; account name input hidden, signed guest form only for server-confirmed unset guest entry. Completion acknowledgement refreshes rank; no legacy score resubmission. Tests authored for scoped reader, name rejection, rollback, legacy fences and mounted delivery refresh. Existing isolated SQL regression still applies (SQL unchanged). No new gameplay requests or production changes.
+- Continue #836: fix any new CI failures; review pending account-switch local save/display isolation and cross-device completed-result restore, shared Results/Stats page, Custom nickname projection using common verified account semantics; verify signed comparison self-exclusion and population change, outbox retention and fair retry, old-client and rollback compatibility, migration/QA, real provider refresh, concurrent winners, hosted mobile latency and final independent review. Do not enable flags/migrate production. Preserve #656/#657 and approved first committed eligible score policy. Same PR, no parallel implementation.
+
+
 ## December 22 ET — #836 signed client delivery (draft)
 
 - Prior transport head `a2296cb74dbf8b813da1d90de2fa8fe82ae1a9ee` full CI 51223030699 SUCCESS and Vercel status success. New client candidate pending its own CI, independent review and Preview.

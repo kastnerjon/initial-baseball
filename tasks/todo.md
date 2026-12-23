@@ -1,5 +1,11 @@
 # Initial Baseball — Current Work
 
+## December 22 ET — Signed leaderboard integration (#836)
+
+- [x] Wire existing leaderboard to exact signed cohort, fresh owner/browser scope and account profile/guest name projection; suppress legacy rank/name, preserve same UI and refresh after delivery. Correct prior TypeScript fixture failure; new CI/review outstanding.
+- [ ] Cross-device completed-result restore, account-switch local-save privacy, shared Results/Stats and Custom nickname parity; comparison/exclusion, outbox recovery/fairness, reviewed migration, isolated races/hosted/mobile acceptance, final exact checks and production approval. Do not activate partial delivery.
+
+
 ## December 22 ET — Browser signed result delivery (#836)
 
 - [x] Stage explicit cohort protocol marker, protected legacy delivery suppression with existing local save/lock, terminal-proof-only durable outbox and recovery.

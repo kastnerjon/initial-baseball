@@ -1,7 +1,7 @@
 import { isOriginalPrimaryPuzzleId } from './originalPrimaryReplayIdentity';
 
 type Scope = { puzzleId: string; puzzleDate: string; rulesetVersion: string };
-export function primarySignedCutover(env = process.env): string | null {
+export function primarySignedCutover(env: Record<string, string | undefined> = process.env): string | null {
   const date = env.PRIMARY_DAILY_SIGNED_FROM;
   if (!date) return null;
   const stamp = Date.parse(date + 'T00:00:00Z');

@@ -18,6 +18,27 @@ export async function readDailyNineLeaderboard(
   });
   return readResponse(await fetch(PATH + '?' + search, { signal, headers: { 'cache-control': 'no-store' } }));
 }
+/** Signed reads never carry a result or account selector. */
+export async function readSignedDailyNineLeaderboard(
+  puzzle: Pick<DailyPublicPuzzle, 'id' | 'puzzleDate' | 'puzzleNumber'>,
+  own: boolean, signal?: AbortSignal,
+): Promise<DailyNineLeaderboardView> {
+  const search = new URLSearchParams({ puzzleId: puzzle.id, date: puzzle.puzzleDate,
+    number: String(puzzle.puzzleNumber), ruleset: 'points-v4', scope: own ? 'own' : 'public' });
+  const view = await readResponse(await fetch(PATH + '?' + search, {
+    cache: 'no-store', credentials: 'same-origin', ...(signal === undefined ? {} : { signal }),
+  }));
+  if (!view.automaticEntries || (!own && view.ownEntry !== null)) throw new Error('Invalid signed leaderboard response.');
+  return view;
+}
+export async function submitSignedDailyNineLeaderboardName(
+  puzzle: Pick<DailyPublicPuzzle, 'id' | 'puzzleDate' | 'puzzleNumber'>, displayName: string,
+): Promise<DailyNineLeaderboardView> {
+  const view = await post({ action: 'signed_name', puzzleId: puzzle.id, puzzleDate: puzzle.puzzleDate,
+    puzzleNumber: puzzle.puzzleNumber, rulesetVersion: 'points-v4', displayName });
+  if (!view.automaticEntries || !view.ownEntry?.hasStoredName) throw new Error('Invalid signed name response.');
+  return view;
+}
 export async function readOwnDailyNineLeaderboardRank(
   submissionId: string, signal: AbortSignal,
 ): Promise<DailyNineLeaderboardView> {

@@ -53,23 +53,7 @@ export function createSupabaseDailyNineLeaderboardRepository(client: SupabaseCli
       });
       if (error) fail('read leaderboard', error);
       if (!Array.isArray(data)) invalid('Leaderboard rows must be an array.');
-      return data.map((candidate: unknown): DailyNineLeaderboardRow => {
-        if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) invalid('Invalid leaderboard row.');
-        const row = candidate as Record<string, unknown>;
-        const points = readNumber(row.points);
-        const rank = readInteger(row.rank_number);
-        const total = readInteger(row.total_entries);
-        if (typeof row.display_name !== 'string' || row.display_name.length < 1
-          || row.display_name.length > 32 || !Number.isFinite(points)
-          || points < 0 || points > 36 || !Number.isSafeInteger(points * 2)
-          || rank < 1 || total < rank || typeof row.is_own_entry !== 'boolean') invalid('Invalid leaderboard row.');
-        if (cutoff !== null && typeof row.has_stored_name !== 'boolean') invalid('Missing stored-name state.');
-        return {
-          ...(cutoff === null ? {} : { hasStoredName: row.has_stored_name as boolean }),
-          displayName: row.display_name, points, rank,
-          isOwnEntry: row.is_own_entry, totalEntries: total,
-        };
-      });
+      return decodeLeaderboardRows(data, cutoff !== null);
     },
   };
 }
@@ -89,3 +73,25 @@ function fail(operation: string, error: { message: string }): never {
   throw new DailyNineLeaderboardRepositoryError('Unable to ' + operation + ': ' + error.message);
 }
 function invalid(message: string): never { throw new DailyNineLeaderboardRepositoryError(message); }
+
+/** Common bounded score row decoder for legacy and signed authority. */
+export function decodeLeaderboardRows(data: unknown, automatic: boolean): DailyNineLeaderboardRow[] {
+  if (!Array.isArray(data) || data.length > 11) invalid('Invalid leaderboard row count.');
+  return data.map((candidate: unknown): DailyNineLeaderboardRow => {
+        if (!candidate || typeof candidate !== 'object' || Array.isArray(candidate)) invalid('Invalid leaderboard row.');
+        const row = candidate as Record<string, unknown>;
+        const points = readNumber(row.points);
+        const rank = readInteger(row.rank_number);
+        const total = readInteger(row.total_entries);
+        if (typeof row.display_name !== 'string' || row.display_name.length < 1
+          || row.display_name.length > 32 || !Number.isFinite(points)
+          || points < 0 || points > 36 || !Number.isSafeInteger(points * 2)
+          || rank < 1 || total < rank || typeof row.is_own_entry !== 'boolean') invalid('Invalid leaderboard row.');
+        if (automatic && typeof row.has_stored_name !== 'boolean') invalid('Missing stored-name state.');
+        return {
+          ...(!automatic ? {} : { hasStoredName: row.has_stored_name as boolean }),
+          displayName: row.display_name, points, rank,
+          isOwnEntry: row.is_own_entry, totalEntries: total,
+        };
+  });
+}

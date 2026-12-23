@@ -130,7 +130,7 @@ export function DailyInningGame({
     onPersistenceSessionInvalidated: resolutionRequests.invalidate,
     submitCompletedResultCreationIfEligible: completedResultSubmission.submitCreationIfEligible,
   });
-  const primaryLeaderboard = !signedCompletion && !archive && !isolatedEdition && gameState.rulesetVersion === POINTS_V4_DAILY_RULESET_VERSION;
+  const primaryLeaderboard = !archive && !isolatedEdition && gameState.rulesetVersion === POINTS_V4_DAILY_RULESET_VERSION;
   const comparisonExcludedResultId = competitive ? null : signedCompletion
     ? signedGameResultId(progressionToken) : gameplayPersistence.comparisonExcludedResultId;
   const { completedComparison, scorecardComparisons, atBatComparisonState } = useDailyGameComparisons({
@@ -180,7 +180,9 @@ export function DailyInningGame({
         atBatPoints={scorecardPoints}
         atBatComparisons={scorecardComparisons.comparisons}
         {...(completedInningScoreboard !== undefined ? { inningScoreboard: completedInningScoreboard } : {})}
-        leaderboard={competitive ? { puzzle, officialEdition: true } : primaryLeaderboard ? {
+        leaderboard={competitive ? { puzzle, officialEdition: true } : signedCompletion ? {
+          puzzle, signedPrimary: true, deliveryStatus: signedDelivery.status,
+        } : primaryLeaderboard ? {
           puzzle, completedAtBats: gameState.completedAtBats,
           attemptId: gameplayPersistence.contribution?.status === 'active' ? gameplayPersistence.contribution.attemptId : null,
         } : undefined}
@@ -290,7 +292,7 @@ export function DailyInningGame({
         <InningScoreboard {...inningScoreboard} />
       )}
       {performanceLayout ? [scorecard, atBatCard] : [atBatCard, scorecard]}
-      <DailyGameplayFooter refined={performanceLayout} totalPoints={displayedPoints.points} puzzle={puzzle} officialEdition={competitive} showLeaderboard={competitive || primaryLeaderboard} />
+      <DailyGameplayFooter refined={performanceLayout} totalPoints={displayedPoints.points} puzzle={puzzle} officialEdition={competitive} signedPrimary={signedCompletion} showLeaderboard={competitive || primaryLeaderboard} />
     </div>,
     performanceLayout ? null : progress,
   );
