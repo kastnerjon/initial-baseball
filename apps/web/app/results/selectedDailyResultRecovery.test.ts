@@ -29,7 +29,7 @@ describe('exact selected Daily scorecard recovery', () => {
     const deps = dependencies();
     const mismatches: Partial<BrowserCompletedGame>[] = [
       { puzzleId: 'sibling' }, { puzzleDate: '2026-12-10' }, { puzzleNumber: 228 }, { mode: 'Archive' },
-      { rulesetVersion: 'points-v3' }, { submissionStatus: 'submitted' }, { submissionStatus: 'conflict' },
+      { rulesetVersion: 'points-v3' }, { submissionStatus: 'submitted' }, { submissionStatus: 'conflict' }, { signedPrimary: true },
       { submissionStatus: 'rejected' },
     ];
     for (const mismatch of mismatches) {
@@ -42,7 +42,7 @@ describe('exact selected Daily scorecard recovery', () => {
   it('does not route secondary editions into the legacy primary submission client', async () => {
     const deps = dependencies();
     const named = { ...game, puzzleId: 'daily-ed-v1-907f33db-c38f-43c3-8e6b-a3aaf19bbd08' };
-    expect(await retrySelectedDailyResult(history(named), named, deps)).toBe(false);
+    expect(await retrySelectedDailyResult(history(named), { ...selection, puzzleId: named.puzzleId }, deps)).toBe(false);
     expect(deps.submit).not.toHaveBeenCalled();
   });
 });

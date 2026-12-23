@@ -8,6 +8,8 @@ vi.mock('../../../serverCanonicalRuntime', () => ({
   dailyRuntime: runtime,
 }));
 
+vi.mock('../../../serverPrimarySignedGameTransport', () => ({ handlePrimarySignedGameRequest: vi.fn(async () => null) }));
+
 import { POST } from './route';
 
 describe('POST /api/daily/resolve', () => {

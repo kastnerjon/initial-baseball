@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { DailyRuntimeRequestError } from '../../../dailyRuntimeService';
 import { dailyRuntime } from '../../../serverCanonicalRuntime';
+import { handlePrimarySignedGameRequest } from '../../../serverPrimarySignedGameTransport';
 
 export async function POST(request: Request): Promise<NextResponse> {
   const startedAt = Date.now();
@@ -8,11 +9,13 @@ export async function POST(request: Request): Promise<NextResponse> {
     const body = await request.json() as Record<string, unknown>;
     const giveUp = body.giveUp === true;
     const submittedPlayerId = typeof body.submittedPlayerId === 'string' ? body.submittedPlayerId : undefined;
-    return withResolveTiming(privateJson(await dailyRuntime.resolveAtBat({
+    const input = {
       progressionToken: requireProgressionToken(body.progressionToken),
       ...(submittedPlayerId === undefined ? {} : { submittedPlayerId }),
-      ...(giveUp ? { giveUp: true } : {}),
-    })), startedAt);
+      ...(giveUp ? { giveUp: true as const } : {}),
+    };
+    const signed = await handlePrimarySignedGameRequest(request, 'resolve', input);
+    return withResolveTiming(signed ?? privateJson(await dailyRuntime.resolveAtBat(input)), startedAt);
   } catch (error) {
     const message = error instanceof Error ? error.message : 'Invalid Daily resolution request.';
     return withResolveTiming(

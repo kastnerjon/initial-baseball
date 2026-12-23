@@ -1,5 +1,6 @@
 import type { JSX } from 'react';
 import type { Metadata } from 'next';
+import { SignedGameCompletionRecovery } from './components/SignedGameCompletionRecovery';
 import { PlayerNavigation } from './components/PlayerNavigation';
 import { FeaturedLineupIdentityProvider } from './components/FeaturedLineupNavigation';
 import { isFeaturedLineupTickerEnabled } from './featuredLineup';
@@ -21,6 +22,7 @@ import './daily-responsive.css';
 import './daily-refined-gameplay.css';
 import './archive/discover.css';
 import './account/creator-account.css';
+import './results/results.css';
 
 export const metadata: Metadata = {
   title: 'Initial Baseball',
@@ -35,6 +37,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }):
   const featuredAvailable = isFeaturedLineupTickerEnabled();
   const accountOrigin = creatorAuthEnvironment()?.origin ?? null;
   const content = <>
+    {process.env.PRIMARY_DAILY_SIGNED_FROM ? <SignedGameCompletionRecovery /> : null}
     <PlayerNavigation
       chooserAvailable={isOfficialDailyEditionChooserVisible()}
       archiveAvailable={isOfficialDailyArchiveVisible()}

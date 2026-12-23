@@ -12,5 +12,5 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const config = creatorAuthEnvironment();
   if (!config || !creatorAuthPageHostAllowed(config, (await headers()).get('host'))) notFound();
   const { status } = await searchParams;
-  return <AccountClient status={status} emailOtpEnabled={creatorEmailOtpEnabled()} oauthProviders={creatorOAuthProviders()} profileEnabled={accountProfileEnabled()} />;
+  return <AccountClient status={status} emailOtpEnabled={creatorEmailOtpEnabled()} oauthProviders={creatorOAuthProviders()} profileEnabled={accountProfileEnabled()} accountResultsEnabled={process.env.ACCOUNT_GAME_RESULTS_ENABLED === 'true'} />;
 }

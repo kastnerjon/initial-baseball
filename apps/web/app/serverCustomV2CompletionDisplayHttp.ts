@@ -3,6 +3,8 @@ import { validateCustomLineupPuzzleId } from '@initial-baseball/daily';
 import { readCustomNineJsonBody } from './customNineHintHttp';
 import { CustomNineHintRequestError } from './serverCustomNineHints';
 import { inspectCustomLineupV2AccountCreator } from './serverCustomLineupV2AccountCreatorExclusion';
+import { expectedCustomAccountMatches, scopedCustomAttemptsEnabled, selectCustomAttemptCookie } from './serverCustomScopedAttempt';
+import { permitsCustomAttemptRead } from './serverCustomAttemptOwnerRead';
 import { createServerCustomV2CompletionDisplayService } from './serverCustomV2CompletionDisplay';
 import { createServerCustomV2CompletionDisplayReadService } from './serverCustomV2CompletionDisplayRead';
 
@@ -78,12 +80,24 @@ export async function handleCustomV2CompletionDisplay(
     catch { return response('not_found', 404); }
 
     const payload: unknown = action === 'record' ? await readCustomNineJsonBody(request) : null;
-    const cookie = request.headers.get('cookie');
+    let cookie = request.headers.get('cookie');
     const access = await inspectCustomLineupV2AccountCreator(
       request, puzzleId, cookie, nextFinish => { finish = nextFinish; },
     );
     finish = access.finish;
     if (access.owner) return finish(response('invalid_credential', 403));
+    if (scopedCustomAttemptsEnabled()) {
+      if (process.env.CUSTOM_RESULT_ACCOUNT_LINKS_ENABLED !== 'true') return finish(response('session_unavailable', 503));
+      const scope = access.accountId ?? null;
+      if (!expectedCustomAccountMatches(request, scope)) return finish(response('account_changed', 409));
+      const selected = await selectCustomAttemptCookie(request, puzzleId, scope, false);
+      if (selected.kind === 'invalid') return finish(response('invalid_credential', 403));
+      cookie = selected.cookie;
+    }
+    if (process.env.CUSTOM_RESULT_ACCOUNT_LINKS_ENABLED === 'true'
+      && !await permitsCustomAttemptRead(puzzleId,cookie,access.accountId ?? null)) {
+      return finish(response('invalid_credential',403));
+    }
     if (action === 'read') {
       const result = await createServerCustomV2CompletionDisplayReadService()
         .read(puzzleId, cookie);

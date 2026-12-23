@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useMemo, useRef, useState, type JSX } from 'react';
+import { useAccountLineupContext } from '../components/AccountLineupGate';
 import { parseCompletionDisplayName } from '@initial-baseball/shared';
 import {
   createCustomV2CompletionDisplayBrowserTransport,
@@ -35,7 +36,8 @@ export function CustomLineupCompletionDisplay({ puzzleId, onSaved }: {
   puzzleId: string;
   onSaved?: () => void;
 }): JSX.Element {
-  const client = useMemo(() => createCustomV2CompletionDisplayBrowserTransport(), []);
+  const expectedAccount = useAccountLineupContext()?.accountId;
+  const client = useMemo(() => createCustomV2CompletionDisplayBrowserTransport(undefined, expectedAccount), [expectedAccount]);
   const [view, setView] = useState<View>({ kind: 'loading' });
   const [draft, setDraft] = useState('');
   const active = useRef<AbortController | null>(null);
@@ -112,7 +114,7 @@ export function CustomLineupCompletionDisplay({ puzzleId, onSaved }: {
 
   return (
     <div className="custom-lineup-completion-display" aria-label="Completion display choice">
-      <h3>How should your result appear?</h3>
+      <h3>{view.kind === 'saved' ? 'Leaderboard name' : 'How should your result appear?'}</h3>
       {view.kind === 'loading' ? (
         <p className="custom-lineup-muted" role="status">Checking your saved result choice…</p>
       ) : view.kind === 'saving' ? (
@@ -134,7 +136,7 @@ export function CustomLineupCompletionDisplay({ puzzleId, onSaved }: {
               : <>Name saved: <strong>{view.display.displayName}</strong>.</>}
           </p>
           <p className="custom-lineup-muted">
-            Your first-result choice is preserved for this browser and cannot be changed.
+            This is how your result appears on this lineup’s leaderboard.
           </p>
         </>
       ) : (

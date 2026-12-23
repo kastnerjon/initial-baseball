@@ -1,5 +1,128 @@
 # Initial Baseball — Current Work
 
+- [ ] #836: finish deletion-race correction (20261223190349), independent exact-head review and full CI/Preview, protected QA additive migration/transfer, remaining hosted account/Custom acceptance and terminal reveal latency release gate. Actual deletion ordering and integrated rollback regression passed locally/isolated; guard not installed persistently. See current START-HERE and #477. Production unchanged.
+
+- [ ] #836/#837: resolve independent review 6482133046 Custom recovery deadline; verify final exact CI/Preview and independent source/transfer review, fresh #788 OIDC readiness, isolated migration/hosted races and mobile latency, compatible rollback, production approval. No new implementation stream.
+
+## December 23 ET — Actual concurrency and first-admission recovery
+
+- [x] Exact prior head `5bbe4c7`: all five CI jobs and Preview passed; disposable actual PostgreSQL Primary same-ID/distinct account/guest/rollback races and exact public population sums passed; fresh full QA rollback fixture passed, unchanged postflight.
+- [x] Reproduce browser first-admission lock stall using actual Chromium tabs; synthetic endpoint proposed abort passes headers/body/cookie tests. Stage 15-second first-admission-only abort and regression, CLI-generated migration candidate with exact five draft sections.
+- [ ] Final independent integrated review, exact new CI/Preview, protected QA binding/transfer, review migration/Custom compatibility and rollback, actual hosted browser and Custom race, interrupted score recovery/population parity, physical mobile latency and production authorization. No historical backfill or expansion.
+
+## December 23 ET — Completion reliability / statistical population consistency
+
+- [x] Independent review 6481181337: require bounded completion delivery; confirm prior lock/title corrections at source level.
+- [x] Stage deadline/abort and stalled request/body fixtures; add late-insert rollback and exact aggregate population regression to isolated SQL draft fixture. Tests not executed.
+- [ ] Verify exact full CI/Preview, independent final-head review and isolated regression execution. Protected hosted QA must test interrupted/ambiguous completion delivery and concurrent exact retry: one eligible completion / nine observations, no orphans or duplicates, same exact Discover/leaderboard/slot statistics and account history. Verify private/practice exclusion, true transaction/browser races, mobile latency/share/restore and safe rollback; obtain explicit production authorization. Preserve historical results, no legacy backfill.
+
+## December 23 ET — Completion reliability and sharing
+
+- [x] Verify prior browser-support head `1741763` full CI/Preview; production #241 incident diagnosed to pre-insert completion failure (exact trigger unknown).
+- [x] Stage exact eight-point signed-runtime/terminal-outbox recovery fixture and issued Custom title share/copy parity correction on existing #836. Tests authored, not executed.
+- [ ] Verify final head and independent review; protected CLI migration/isolated QA, true transaction and browser races, interruption/reload, Discover/leaderboard/history parity and physical-device latency, safe rollback and production authorization. Do not backfill legacy results without separate reviewed provenance and approval.
+
+## December 23 ET — Owner-approved minimum browser support
+
+- [x] Verify scoped-lock correction head `e64a984`: full CI 51259057358 SUCCESS, matching READY Preview.
+- [x] Owner approved Web Locks minimum for new signed Primary admission. Stage client fail-closed first-action capability check and user-facing error; preserve historical and already-admitted recovery. New regression fixtures authored, not yet executed.
+- [ ] Full latest CI/Preview, final independent review, authenticated CLI migration/protected QA, actual DB/browser races and physical-device latency/restore acceptance, compatible rollback and production authorization.
+
+## December 23 ET — #836 independent review correction
+
+- [x] Verify prior exact head `7f5a011`, base/main, all five full CI lanes and matching READY Preview; independent review CHANGES REQUIRED, 6473852254.
+- [x] Stage signed save-scope lock isolation and regression fixture without changing legacy locks or adding network requests. New CI/Preview and review pending.
+- [ ] Resolve unsupported Web Locks first-credential collision without weakening browser binding or silently breaking legacy-browser play. Complete actual isolated races, authenticated CLI migration/protected QA, hosted/mobile parity and latency, final independent review and production authorization. No creator analytics or #656/#657 expansion.
+
+## December 22 ET — #836 completed readback candidate
+
+- [x] Stage and verify prior stale-account Primary leaderboard fence (package/runtime/doc/plan lanes and exact Preview passed; aggregate pending at observation).
+- [x] Stage verified owner-only reveal details, normal read-only Daily/Custom completed UI and exact Custom snapshot RPC with regression fixtures. Source only, SQL draft only.
+- [ ] Final exact CI/Preview, combined isolated rollback SQL, independent review and CLI-generated migration; real browser/concurrency/offline/identity/mobile performance and readback acceptance, rollback and explicit production authorization. No new feature stream.
+
+## December 22 ET — #836 independent correction checkpoint
+
+- [x] Verify exact original head/base, full CI and corrected documentation gate, matching original Preview and unchanged main production. Review identified concrete blocking defects; no approval.
+- [ ] Verify candidate initial-credential origin-wide lock, guest offline revalidation and private completion/leaderboard fixes with full exact-head CI and matching Preview; test real concurrent browsers (including unsupported Web Locks path), same-browser account/guest switching and recovery.
+- [ ] Finish verified cross-device completed reveal/share/Custom rank parity, stale Primary own-rank/naming scope, complete independent final-head review, CLI migration, actual isolated concurrency and hosted mobile latency/rollback acceptance. No production activation until explicit authorization. Keep sole #836 stream.
+
+## December 22 ET — Guest history build recovery (#836)
+
+- [x] Diagnose failed CI 51247608805 and Preview at 952bdc4; stage nullable puzzle-number compatibility fixes.
+- [ ] Verify new exact-head full CI/Preview and proceed through independent review and release acceptance. No production activation.
+
+
+## December 22 ET — Guest history and exact links (#836)
+
+- [x] Prior shared-device isolation exact CI/Preview success. Stage signed guest device history from durable outbox with exact metadata, pending/private distinction and account proof exclusion; successful guest Custom local display history and exact links. Stage exact signed account selection instead of unrelated paged history.
+- [ ] Latest CI/review/Preview; freeze and verify integrated release. CLI migration, real isolated concurrent/hosted/identity/mobile/latency/rollback acceptance, complete restore/scorecard/reveal/share and Custom leaderboard parity, explicit production approval. Compaction deferred pending retention review. No production activation or creator analytics expansion.
+
+
+## December 22 ET — Custom scoped browser continuity (#836)
+
+- [x] Verify prior exact head full CI/Preview. Stage account/guest scoped credential wrapper and legacy bootstrap adoption, expected-account fence on every Custom endpoint, separated local hint markers, existing creator guard preservation. New focused tests authored.
+- [ ] Verify latest exact CI and independent review; hosted same-browser multiple identities, stale tabs, old legacy saved progress and scoped cookie restore, creator exclusion, signed guest results/deep links, complete scorecard and rank parity, measured opening/guess latency, real races, compatible rollback, CLI migration and explicit production approval. No discretionary expansion; no production activation.
+
+
+## December 22 ET — Custom duplicate completion and privacy (#836)
+
+- [x] Prior alias/fairness head full CI/Preview success. Stage atomic prospective account+lineup winner, retain later verified completion privately; combined rollback SQL PASS, private status UI and regression tests authored.
+- [x] Stage fail-closed bound-owner read/submit/compare/display fences, including completed/deleted rows; current exact source checks pending.
+- [ ] Complete safe same-browser account credential selection without losing legacy owner progress; signed guest history/deep links, exact source verification, actual concurrent/hosted/mobile acceptance, latency, compatible rollback, CLI migration and independent review. No activation. Creator-preview facts are not verified game results.
+
+
+## December 22 ET — Finish account name parity and release recovery (#836)
+
+- [x] Stage shared profile naming for admitted Custom results, bound/tombstoned name-write fence, unchanged guest naming. Combined isolated rollback SQL PASS.
+- [x] Correct prior mounted-browser CSS import and page-test dependency errors; least-recently-attempted bounded outbox recovery. New exact CI/Preview/review pending.
+- [ ] Resolve remaining integration blockers: Custom account duplicate/race and private practice/history, same-browser owner isolation, signed guest history/deep links, opening latency, rollback and final CLI migration/hosted QA. No production activation or discretionary expansion.
+
+
+## December 22 ET — Exact verified lineup open (#836)
+
+- [x] Shared exact lineup account lookup, isolated rollback regression, read-only completed gate, separate signed local save partitions and stale-account request fence. Prior unified Results/Stats head full CI/Preview success. New source CI/review pending.
+- [ ] Verify signed-in opening latency (new GET candidate; no guest startup round trip), same-device/remote scorecard fidelity, account switching and in-flight result capture. Finish signed guest history/deep links, Custom nickname and private practice parity, outbox fairness, rollback, migration, hosted acceptance and independent review. No activation.
+
+
+## December 22 ET — Shared account Results & Stats (#836)
+
+- [x] Extend verified history with title, number, terminal facts and whole-account normalized stats. Isolated combined rollback regression PASS. Mount common account history/stats in existing /results with stale-account/visibility fence, separate device history, bounded pages. New exact CI/review/Preview pending.
+- [ ] Exact lineup completed-state restore across devices, scoped local gameplay state and signed guest history, exact signed deep links, Custom nickname/private practice parity, outbox fairness/compaction. Finish migration, isolated concurrency, hosted/device performance, independent review and production authorization. Do not activate partial delivery.
+
+
+## December 22 ET — Signed leaderboard integration (#836)
+
+- [x] Wire existing leaderboard to exact signed cohort, fresh owner/browser scope and account profile/guest name projection; suppress legacy rank/name, preserve same UI and refresh after delivery. Correct prior TypeScript fixture failure; new CI/review outstanding.
+- [ ] Cross-device completed-result restore, account-switch local-save privacy, shared Results/Stats and Custom nickname parity; comparison/exclusion, outbox recovery/fairness, reviewed migration, isolated races/hosted/mobile acceptance, final exact checks and production approval. Do not activate partial delivery.
+
+
+## December 22 ET — Browser signed result delivery (#836)
+
+- [x] Stage explicit cohort protocol marker, protected legacy delivery suppression with existing local save/lock, terminal-proof-only durable outbox and recovery.
+- [ ] Exact CI/Preview and independent final review. Mount signed rank/name reader and verified cross-device completion/result UI. Verify account switch local display, old tab, offline/reload/reset/cross-tab, storage retention, provider refresh and latency. Full isolated QA, reviewed CLI migration, production authorization remain required.
+
+
+## December 22 ET — #836 signed transport
+
+- [x] Stage existing resolve/hints dispatch and terminal-proof endpoint with default-off prospective cohort; one frozen load, scoped browser and bounded session evidence.
+- [ ] Full CI and independent security review of new head; signed client persistence/outbox, protected legacy writer fence, rank/name reader dispatch, cross-device shared results, isolated races/hosted/mobile verification. Do not activate partial transport. Verify session expiry/refresh, account switches and loss of first response.
+
+
+## December 22 ET — Universal account ownership, one results experience (#836)
+
+- [x] Owner clarification: account-linked **all verified games**, not mode-specific account systems. Preserve canonical facts and existing trusted completion adapters, separate competition policy.
+- [x] Stage common private cross-lineup history RPC/decoder/default-off authenticated API with scoped keyset paging. Combined isolated SQL fixture passed for same-account Custom+Primary history, private receipts, other-account/guest exclusion, deletion and cursor ties. Full source CI/review pending on updated head.
+- [ ] Mount signed Primary first action/resolve/hint/terminal sync and exact cohort dispatch; use shared result API for account history; preserve latency, legacy writers, guest flow and #656/#657. Align eligible Custom nickname behavior and cross-device personal results. Named official/public Custom integrate via same contract only with verified provenance; no secondary competition activation.
+- [ ] Establish unified Results/Stats UI and creator analytics from canonical verified result facts; no retroclaim. Complete reviewed CLI migration, isolated concurrent/hosted/device acceptance, exact review/CI/Preview and explicit production authorization.
+
+
+## December 22 ET — Signed Daily integration after #835
+
+- [x] Merge inactive proof/atomic completion foundation after exact-head full CI, Preview and independent review.
+- [x] Stage first-action admission and exact signed leaderboard/profile/guest projection draft; combined isolated SQL regression passed with clean rollback.
+- [ ] Full source verification and final independent review; mount default-off transport, verified scope, terminal outbox and reader dispatch; prove legacy/new cutover and rollback, cross-device results and actual mobile latency. CLI migration and production authorization remain required. #656/#657 gates unchanged.
+
+
 ## December 22 ET — #477 approved lightweight Daily ownership (active)
 
 - [x] Record owner-approved first eligible committed result and stateless signed Daily architecture; preserve full-ledger WIP as reference only.

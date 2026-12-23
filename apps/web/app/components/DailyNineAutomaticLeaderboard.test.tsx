@@ -100,3 +100,52 @@ describe('automatic Daily leaderboard mounted behavior', () => {
     expect(host.textContent).toContain('Eligible first attempts appear automatically');
   });
 });
+
+describe('signed completion leaderboard', () => {
+  const signed = { ...puzzle, id: 'daily-2026-12-21-editorial-abcdef01' };
+  it('refreshes after delivery, shows account rank and does not ask for a per-game name', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(JSON.stringify({
+      automaticEntries: true, totalEntries: 0, leaders: [], ownEntry: null,
+    }))).mockResolvedValueOnce(response(true));
+    await act(async () => { root.render(<DailyNineLeaderboard puzzle={signed} signedPrimary deliveryStatus="pending" />); });
+    expect(host.querySelector('form')).toBeNull();
+    await act(async () => { root.render(<DailyNineLeaderboard puzzle={signed} signedPrimary deliveryStatus="saved" expectedAccountId="123e4567-e89b-42d3-a456-426614174099" />); });
+    expect(host.textContent).toContain('Your rank: #11 of 11');
+    expect(host.querySelector('form')).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(String(fetchMock.mock.calls[0]![0])).toContain('scope=public');
+    expect(String(fetchMock.mock.calls[1]![0])).toContain('scope=own');
+    expect(new Headers(fetchMock.mock.calls[1]![1]?.headers).get('x-expected-account-id')).toBe('123e4567-e89b-42d3-a456-426614174099');
+    for (const [, options] of fetchMock.mock.calls) expect(options?.method).toBeUndefined();
+  });
+  it('does not attribute an earlier winning rank or guest name form to a private duplicate', async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ automaticEntries: true, totalEntries: 1,
+      leaders: [{ displayName: 'Leader', points: 36, rank: 1 }], ownEntry: null }));
+    await act(async () => { root.render(<DailyNineLeaderboard puzzle={signed} signedPrimary deliveryStatus="private" />); });
+    expect(host.textContent).toContain('Leader');
+    expect(String(fetchMock.mock.calls[0]![0])).toContain('scope=public');
+    expect(host.textContent).not.toContain('Your rank:');
+    expect(host.querySelector('form')).toBeNull();
+    expect(host.textContent).toContain('This saved result is noncompetitive.');
+  });
+  it('guest naming sends only exact lineup identity and the optional name', async () => {
+    fetchMock.mockResolvedValueOnce(response(false)).mockResolvedValueOnce(new Response(JSON.stringify({
+      automaticEntries: true, totalEntries: 11, leaders: [],
+      ownEntry: { ...own, displayName: 'Guest', hasStoredName: true },
+    })));
+    await act(async () => { root.render(<DailyNineLeaderboard puzzle={signed} signedPrimary deliveryStatus="saved" />); });
+    const input = host.querySelector('input')!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, 'Guest');
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    await act(async () => { host.querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(new Headers(fetchMock.mock.calls[1]![1]?.headers).get('x-expected-account-id')).toBe('guest');
+    expect(JSON.parse(String(fetchMock.mock.calls[1]![1]?.body))).toEqual({
+      action: 'signed_name', puzzleId: signed.id, puzzleDate: signed.puzzleDate,
+      puzzleNumber: signed.puzzleNumber, rulesetVersion: 'points-v4', displayName: 'Guest',
+    });
+    expect(host.querySelector('form')).toBeNull();
+  });
+});

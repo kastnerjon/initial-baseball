@@ -48,12 +48,16 @@ export type DailyAtBatOwnershipBlockedReason =
 type ReloadDurableState = (context: DailyAtBatOwnerPreparation) => Promise<void> | void;
 type OwnershipListener = (state: DailyAtBatOwnershipState) => void;
 
-export function getDailyAtBatOwnershipLockName(identity: DailyAtBatAttemptIdentity): string {
-  return [LOCK_PREFIX, identity.rulesetVersion, identity.puzzleDate, encodeURIComponent(identity.id)].join(':');
+export function getDailyAtBatOwnershipLockName(identity: DailyAtBatAttemptIdentity, saveScope?: string): string {
+  const legacy = [LOCK_PREFIX, identity.rulesetVersion, identity.puzzleDate, encodeURIComponent(identity.id)].join(':');
+  // Signed saves have independent account/guest namespaces. Keep legacy lock
+  // names unchanged and serialize only writers to the same signed partition.
+  return saveScope === undefined ? legacy : legacy + ':scope:' + encodeURIComponent(saveScope);
 }
 
 export function createDailyAtBatOwnershipCoordinator({
   identity,
+  saveScope,
   journal,
   lockPort,
   storageSignals = null,
@@ -62,6 +66,7 @@ export function createDailyAtBatOwnershipCoordinator({
   onStorageSignal,
 }: {
   identity: DailyAtBatAttemptIdentity;
+  saveScope?: string;
   journal: DailyAtBatGenerationJournalPort;
   lockPort: DailyAtBatExclusiveLockPort | null;
   storageSignals?: DailyAtBatStorageSignalPort | null;
@@ -104,7 +109,7 @@ export function createDailyAtBatOwnershipCoordinator({
     }) ?? null;
 
     void lockPort.requestExclusive(
-      getDailyAtBatOwnershipLockName(identity),
+      getDailyAtBatOwnershipLockName(identity, saveScope),
       abortController.signal,
       async () => runAsOwner(run),
     ).catch(() => {
@@ -171,6 +176,7 @@ export function createDailyAtBatOwnershipCoordinator({
 
 export function createBrowserDailyAtBatOwnershipCoordinator(input: {
   identity: DailyAtBatAttemptIdentity;
+  saveScope?: string;
   journal: DailyAtBatGenerationJournalPort;
   reloadDurableState: ReloadDurableState;
   onStorageSignal?: (key: string | null) => void;

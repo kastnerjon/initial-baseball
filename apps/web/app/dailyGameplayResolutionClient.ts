@@ -57,8 +57,12 @@ export function createDailyGameplayResolutionClient(
       },
       execute: () => postJson(endpointPath, { progressionToken, ...action }),
       onSuccess,
-      onError: () => {
-        callbacks.onErrorChange('The Daily game could not complete that action. Please try again.');
+      onError: error => {
+        const code = error instanceof Error ? error.message : '';
+        callbacks.onErrorChange(code === 'reload_required' ? 'Refresh the page to continue with the updated game.'
+          : code === 'account_changed' ? 'Sign back into the original account to continue this game.'
+          : code === 'browser_update_required' ? 'Update your browser or open this game in an up-to-date Safari, Chrome or Firefox to play.'
+          : 'The Daily game could not complete that action. Please try again.');
       },
       onSettled: () => {
         callbacks.onPendingActionChange(null);

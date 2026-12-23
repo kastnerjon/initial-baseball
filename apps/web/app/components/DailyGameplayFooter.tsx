@@ -2,15 +2,16 @@ import React, { type JSX } from 'react';
 import type { DailyPublicPuzzle } from '@initial-baseball/shared';
 import { ActiveDailyNineLeaderboard } from './DailyNineLeaderboard';
 
-export function DailyGameplayFooter({ refined, totalPoints, puzzle, officialEdition, showLeaderboard }: {
+export function DailyGameplayFooter({ refined, totalPoints, puzzle, officialEdition, signedPrimary = false, showLeaderboard }: {
   refined: boolean;
   totalPoints: number;
   puzzle: DailyPublicPuzzle;
   officialEdition: boolean;
+  signedPrimary?: boolean;
   showLeaderboard: boolean;
 }): JSX.Element | null {
   const leaderboard = showLeaderboard
-    ? <ActiveDailyNineLeaderboard key={puzzle.id} puzzle={puzzle} officialEdition={officialEdition} />
+    ? <ActiveDailyNineLeaderboard key={puzzle.id} puzzle={puzzle} officialEdition={officialEdition} signedPrimary={signedPrimary} />
     : null;
   if (!refined) return leaderboard;
   return <RefinedGameFooter totalPoints={totalPoints}>{leaderboard}</RefinedGameFooter>;

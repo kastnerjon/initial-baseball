@@ -45,6 +45,7 @@ type BootstrapLockPort = {
     task: () => Promise<T>): Promise<T>;
 };
 type Action = 'bootstrap' | 'hint' | 'resolve' | 'submit';
+const CUSTOM_RECOVERY_TIMEOUT_MS = 15_000;
 type Guess = { submittedPlayerId: string } | { giveUp: true };
 
 // The lock covers the whole HTTP bootstrap, including response consumption:
@@ -56,17 +57,20 @@ export function createCustomLineupV2BrowserTransport(
     typeof navigator === 'undefined' ? null
       : (navigator as Navigator & { locks?: BootstrapLockPort }).locks ?? null,
   localHints = false,
+  expectedAccount?: string | null,
 ) {
   // Only a successfully decoded server bootstrap establishes the challenge rule.
   // No caller may supply an arbitrary cap when validating later terminal receipts.
   const issuedCaps = new Map<string, CustomLineupStrikeLimit>();
-  async function post(id: string, action: Action, body?: Record<string, unknown>): Promise<unknown> {
+  async function post(id: string, action: Action, body?: Record<string, unknown>, signal?: AbortSignal): Promise<unknown> {
     if (!V2_ID.test(id)) invalid('invalid_request');
     let reply: Response;
     try {
       reply = await fetchPort('/api/custom-lineup/challenges/' + id + '/attempt/' + action, {
         method: 'POST', credentials: 'same-origin',
-        ...(localHints || body !== undefined ? { headers: {
+        ...(signal === undefined ? {} : { signal }),
+        ...(localHints || body !== undefined || expectedAccount !== undefined ? { headers: {
+          ...(expectedAccount === undefined ? {} : { 'x-expected-account-id': expectedAccount ?? 'guest' }),
           ...(localHints ? { 'x-ib-hints': 'current-v1' } : {}),
           ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
         } } : {}),
@@ -75,7 +79,7 @@ export function createCustomLineupV2BrowserTransport(
     } catch { invalid('unavailable'); }
     let data: unknown;
     try { data = await reply.json(); }
-    catch { invalid(reply.ok ? 'invalid_response' : 'unavailable'); }
+    catch { invalid(signal?.aborted || !reply.ok ? 'unavailable' : 'invalid_response'); }
     if (!reply.ok) {
       const label = record(data) ? data.error : null;
       invalid(reply.status === 404 ? 'not_found'
@@ -85,6 +89,16 @@ export function createCustomLineupV2BrowserTransport(
             : reply.status === 400 ? 'invalid_request' : 'unavailable');
     }
     return data;
+  }
+  // Bound recovery operations only. For bootstrap this runs INSIDE the
+  // Web Lock; wait for native fetch/body abort before releasing the lock so
+  // a late response cannot replace a subsequent browser credential.
+  // Submit is idempotent: a lost response may already have committed.
+  async function postRecovery(id: string, action: 'bootstrap' | 'submit'): Promise<unknown> {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), CUSTOM_RECOVERY_TIMEOUT_MS);
+    try { return await post(id, action, undefined, controller.signal); }
+    finally { clearTimeout(timer); }
   }
   return {
     bootstrap: async (id: string): Promise<CustomLineupV2BrowserState> => {
@@ -96,7 +110,7 @@ export function createCustomLineupV2BrowserTransport(
         const state = await bootstrapLocks.request(
           'initial-baseball:custom-lineup-v2:bootstrap:' + id,
           { mode: 'exclusive' },
-          async () => decodeBootstrap(await post(id, 'bootstrap'), id, localHints),
+          async () => decodeBootstrap(await postRecovery(id, 'bootstrap'), id, localHints),
         );
         const previouslyIssued = issuedCaps.get(id);
         if (previouslyIssued !== undefined && previouslyIssued !== state.strikeLimit) {
@@ -122,10 +136,11 @@ export function createCustomLineupV2BrowserTransport(
       return decodeResolution(await post(id, 'resolve', { progressionToken: token, ...action }),
         currentPitch, totalAtBats, cap, localHints);
     },
-    submit: async (id: string): Promise<'created' | 'existing'> => {
-      const data = await post(id, 'submit');
-      if (!record(data) || (data.status !== 'created' && data.status !== 'existing')) invalid();
-      return data.status;
+    submit: async (id: string): Promise<'created' | 'existing' | 'private'> => {
+      const data = await postRecovery(id, 'submit');
+      if (!record(data) || (data.status !== 'created' && data.status !== 'existing')
+        || (data.populationAdmitted !== undefined && typeof data.populationAdmitted !== 'boolean')) invalid();
+      return data.populationAdmitted === false ? 'private' : data.status;
     },
   };
 }

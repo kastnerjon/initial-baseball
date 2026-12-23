@@ -225,3 +225,29 @@ describe('private authoritative Custom v2 N-batter completed admission', () => {
       'Invalid authoritative Custom Lineup v2 completed attempt.');
   });
 });
+
+it('does not submit another account’s completed attempt or a deleted-owner tombstone',async()=>{
+  const s=setup(1);
+  const A='123e4567-e89b-42d3-a456-426614174099', B='123e4567-e89b-42d3-a456-426614174098';
+  for(const scope of [B,null]){
+    s.dependencies.attempt.mockResolvedValueOnce({...s.saved,
+      resultAccount:{bound:true,id:A,verifiedRevision:s.saved.revision}});
+    const service=createServerCustomLineupV2CompletedAdmissionService({environment:{},dependencies:s.dependencies,accountScope:scope});
+    expect(await service.admit(ID,COOKIE)).toEqual({kind:'invalid_credential'});
+  }
+  s.dependencies.attempt.mockResolvedValueOnce({...s.saved,resultAccount:{bound:true,id:null,verifiedRevision:null}});
+  const service=createServerCustomLineupV2CompletedAdmissionService({environment:{},dependencies:s.dependencies,accountScope:A});
+  expect(await service.admit(ID,COOKIE)).toEqual({kind:'invalid_credential'});
+  expect(s.dependencies.admit).not.toHaveBeenCalled();
+});
+
+it('reads the durable competitive decision only after successful admission when shared history is enabled',async()=>{
+  const s=setup(1);
+  const readPopulationAdmission=vi.fn(async()=>false);
+  const service=createServerCustomLineupV2CompletedAdmissionService({
+    environment:{ACCOUNT_GAME_RESULTS_ENABLED:'true'},
+    dependencies:{...s.dependencies,readPopulationAdmission},
+  });
+  expect(await service.admit(ID,COOKIE)).toMatchObject({kind:'admitted',status:'created',populationAdmitted:false});
+  expect(readPopulationAdmission).toHaveBeenCalledWith(ATTEMPT,{ACCOUNT_GAME_RESULTS_ENABLED:'true'});
+});

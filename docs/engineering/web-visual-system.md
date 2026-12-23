@@ -1,5 +1,10 @@
 # Web visual system
 
+## Account-linked results (draft #836)
+
+Keep My Results on the existing light-header scorebook surface. Add My Stats above account-owned scorecards with compact sage tiles and forest text, no separate mode-specific history. Show score as earned / maximum and score percentage for variable lineup lengths; aggregate score percentage is total earned / total possible, not mean raw points. Preserve expandable at-bat tables, 44px native controls and separate device-only legacy history; never display private account IDs or result keys. Account data available only under verified configured origin/session. Test narrow/desktop and signed-in/out/account-switch states before release.
+
+
 The scorebook presentation uses the page canvas, forest text and actions, and sage gameplay surfaces already defined in the web stylesheet. Keep the approved Daily layout and behavior when sharing these patterns with Custom.
 
 | Surface | Source and variants | Verification |

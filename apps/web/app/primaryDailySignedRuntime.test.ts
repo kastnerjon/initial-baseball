@@ -7,6 +7,8 @@ import { createPrimaryDailyProofCodec } from './primaryDailyAttemptProof';
 import { createPrimaryDailySignedRuntime } from './primaryDailySignedRuntime';
 import { createOfficialDailyCompetitiveProofCodec } from './officialDailyCompetitiveProof';
 import { gzipSync } from 'node:zlib';
+import { signedGameResolutionTransport } from './useSignedGameCompletion';
+import { deliverSignedGameCompletion, retryPendingSignedGameCompletions, signedGameResultId } from './signedGameCompletionOutbox';
 import { createPrimaryDailyCompletionService, type PrimaryDailyCompletionStore } from './primaryDailyCompletionService';
 vi.mock('server-only', () => ({}));
 
@@ -65,6 +67,32 @@ describe('source-only stateless Primary Daily signed attempts', () => {
     expect(wrong.hintBundle?.revealedCount).toBe(2);
     const correct = await rig().resolveAtBat({ progressionToken: wrong.progressionToken, submittedPlayerId: ANSWER });
     expect(proofs.verify(correct.progressionToken).atBats).toMatchObject([{ pitchNumber: 1, hintsRevealed: 2, wrongGuesses: 1, resolution: 'correct' }]);
+  });
+  it('admits the first actual action without resetting pre-guess hint depth or a start request', async () => {
+    const inner = createDailyProgressionTokenCodec(SECRET);
+    const initial = inner.verify(proofs.verify((await start()).progressionToken).progressionToken);
+    const game = rig({ currentVerifiedAccount: ACCOUNT });
+    for (const revealCount of [0, 1, 2, 3, 4] as const) {
+      const token = inner.sign({ ...initial, revealCount });
+      const response = await game.admitAndResolve({ progressionToken: token, submittedPlayerId: ANSWER },
+        { purpose: 'ranked', verifiedAccountId: ACCOUNT });
+      expect(proofs.verify(response.progressionToken).atBats).toMatchObject([
+        { pitchNumber: 1, hintsRevealed: revealCount, resolution: 'correct', wrongGuesses: 0 },
+      ]);
+    }
+    const token = inner.sign(initial);
+    const guest = await rig({ currentVerifiedAccount: null }).admitAndResolve({ progressionToken: token, giveUp: true },
+      { purpose: 'ranked', verifiedAccountId: null });
+    expect(proofs.verify(guest.progressionToken).owner).toEqual({ kind: 'guest' });
+    for (const changed of [{ ...initial, pitchNumber: 2 }, { ...initial, strikeCount: 1 as const },
+      { ...initial, completed: true }, { ...initial, puzzleId: ID + 'wrong' }]) {
+      await expect(game.admitAndResolve({ progressionToken: inner.sign(changed), giveUp: true },
+        { purpose: 'ranked', verifiedAccountId: ACCOUNT })).rejects.toThrow();
+    }
+    await expect(game.admitAndResolve({ progressionToken: token, giveUp: true },
+      { purpose: 'ranked', verifiedAccountId: OTHER })).rejects.toThrow();
+    await expect(rig().admitAndResolve({ progressionToken: token, giveUp: true },
+      { purpose: 'ranked', verifiedAccountId: ACCOUNT })).rejects.toThrow();
   });
   it('rejects tampering, a different browser, known account switch or sign-out, and other exact IDs', async () => {
     const token = (await start()).progressionToken;
@@ -132,4 +160,77 @@ describe('source-only stateless Primary Daily signed attempts', () => {
     expect(() => rig({ puzzle: unsealed })).toThrow();
     expect(() => rig({ puzzle: { ...frozen(), status: 'draft' } })).toThrow();
   });
+});
+
+/** Reproduce the Dec 23 missing-completion incident using synthetic puzzle
+ * identity and the observed hint/strike/outcome sequence, not player answers.
+ * Real runtime, transport, outbox and service; network/store are test doubles.
+ */
+it('freezes the eight-point terminal give-up before Results and recovers interrupted delivery exactly once', async () => {
+  const game = rig({ currentVerifiedAccount: null });
+  let token = (await game.start({ purpose: 'ranked', verifiedAccountId: null })).progressionToken;
+  const sequence = [
+    { hints: 3, wrong: 3, action: 'strikeout' },
+    { hints: 4, wrong: 2, action: 'give_up' },
+    { hints: 1, wrong: 0, action: 'correct' },
+    { hints: 4, wrong: 2, action: 'give_up' },
+    { hints: 2, wrong: 2, action: 'correct' },
+    { hints: 2, wrong: 2, action: 'correct' },
+    { hints: 3, wrong: 2, action: 'correct' },
+    { hints: 4, wrong: 2, action: 'give_up' },
+    { hints: 4, wrong: 1, action: 'give_up' },
+  ] as const;
+  const rows = new Map<string, string>();
+  const storage = { get length() { return rows.size; }, key: (i: number) => [...rows.keys()][i] ?? null,
+    getItem: (key: string) => rows.get(key) ?? null, setItem: (key: string, value: string) => { rows.set(key, value); } };
+  const commit = vi.fn<PrimaryDailyCompletionStore['commit']>(async () => ({ status: 'created', eligible: true }));
+  const service = createPrimaryDailyCompletionService(game, { commit });
+  let releaseOffline!: (r: Response) => void;
+  const offline = new Promise<Response>(resolve => { releaseOffline = resolve; });
+  let sends = 0;
+  const post = vi.fn<typeof fetch>(async (url, init) => {
+    const body = JSON.parse(String(init?.body));
+    if (String(url) === '/api/daily/resolve') return Response.json(await game.resolveAtBat(body));
+    expect(String(url)).toBe('/api/daily/signed-completion');
+    expect(rows.size).toBe(1); // freeze before first network request
+    if (++sends === 1) return offline;
+    return Response.json(await service.submit(body.progressionToken, null));
+  });
+  try {
+    vi.stubGlobal('localStorage', storage);
+    vi.stubGlobal('fetch', post);
+    const transport = signedGameResolutionTransport(null, { puzzleId: ID, puzzleDate: DATE, puzzleNumber: 240 }, null);
+    for (const [i, item] of sequence.entries()) {
+      const { hintBundle } = await game.getHintBundle(token);
+      token = hintBundle.checkpoints.find(point => point.revealedCount === item.hints)!.progressionToken;
+      for (let j = 0; j < item.wrong; j++) {
+        token = (await game.resolveAtBat({ progressionToken: token, submittedPlayerId: WRONG })).progressionToken;
+      }
+      if (item.action === 'strikeout') continue;
+      const action = item.action === 'correct' ? { submittedPlayerId: ANSWER } : { giveUp: true };
+      const response = i === 8
+        ? await transport.postJson(transport.path, { progressionToken: token, ...action })
+        : await game.resolveAtBat({ progressionToken: token, ...action });
+      token = response.progressionToken;
+      if (i === 8) expect(response.hintBundle).toBeNull();
+    }
+    expect(sends).toBe(1);
+    expect(commit).not.toHaveBeenCalled();
+    expect(JSON.parse(rows.values().next().value!).token).toBe(token);
+    // No mounted Results component, no View Results click. First attempt fails.
+    const pending = deliverSignedGameCompletion(token, storage, post);
+    releaseOffline(Response.json({}, { status: 503 }));
+    expect(await pending).toBe('pending');
+    // Recover from the durable outbox, independent of mutable game state.
+    await retryPendingSignedGameCompletions(storage, post);
+    expect(commit).toHaveBeenCalledTimes(1);
+    const saved = commit.mock.calls[0]![0];
+    expect(saved.atBats.map(row => row.awardedPoints)).toEqual([0, 0, 3, 0, 2, 2, 1, 0, 0]);
+    expect(saved.completion.summary).toMatchObject({ points: 8, completed: true, atBatsCompleted: 9 });
+    expect(saved.completion.submissionId).toBe(signedGameResultId(token));
+    expect(saved.atBats[8]!.atBat).toMatchObject({ resolution: 'give_up', hintsRevealed: 4, wrongGuesses: 1 });
+    await retryPendingSignedGameCompletions(storage, post);
+    expect(sends).toBe(2);
+    expect(commit).toHaveBeenCalledTimes(1);
+  } finally { vi.unstubAllGlobals(); }
 });

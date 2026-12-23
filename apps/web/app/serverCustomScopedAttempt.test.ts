@@ -1,0 +1,78 @@
+import { describe, it, expect, vi, beforeEach } from 'vitest';
+vi.mock('server-only', () => ({}));
+const query = vi.hoisted(() => ({ from: vi.fn(), maybeSingle: vi.fn() }));
+vi.mock('./serverSupabaseClient', () => ({ createServerSupabaseClient: () => ({ from: query.from }) }));
+vi.mock('./dailyProgressionSecret', () => ({ getDailyProgressionSecret: () => 'scope-secret-test-1234567890123456789' }));
+import { createScopedCustomAttemptCredential } from './customScopedAttemptCredential';
+import { createCustomLineupV2AttemptBrowserCredential } from './customNineAttemptBrowserCredential';
+import { selectCustomAttemptCookie, expectedCustomAccountMatches } from './serverCustomScopedAttempt';
+const secret = 'scope-secret-test-1234567890123456789';
+const id = 'custom-lineup-v2-123e4567-e89b-42d3-a456-426614174000';
+const a = '123e4567-e89b-42d3-a456-426614174099';
+const b = '123e4567-e89b-42d3-a456-426614174098';
+const url = 'https://example.test/api/custom-lineup/challenges/' + id + '/attempt/bootstrap';
+const base = createCustomLineupV2AttemptBrowserCredential(secret);
+const scopedA = createScopedCustomAttemptCredential(secret, id, a);
+const scopedB = createScopedCustomAttemptCredential(secret, id, b);
+const scopedGuest = createScopedCustomAttemptCredential(secret, id, null);
+const pair = (cookie: string) => cookie.split(';')[0]!;
+const request = (cookie: string, expected = a) => new Request(url, { headers: { cookie, 'x-expected-account-id': expected } });
+const old = base.issue(id, url), legacy = pair(old.setCookie);
+const ownerRow = { result_account_bound: true, result_account_id: a, result_account_verified_revision: 3, revision: 3 };
+beforeEach(() => {
+  vi.clearAllMocks();
+  const chain = { select: () => chain, eq: () => chain, maybeSingle: query.maybeSingle };
+  query.from.mockReturnValue(chain);
+  query.maybeSingle.mockResolvedValue({ data: ownerRow, error: null });
+});
+describe('account-partitioned Custom browser attempts', () => {
+  it('wraps original verified nonce, does not reassign it or accept renamed cookies', () => {
+    const ca = pair(scopedA.adoptLegacy(legacy, url));
+    const cb = pair(scopedB.adoptLegacy(legacy, url));
+    expect(ca.split('=')[0]).not.toBe(cb.split('=')[0]);
+    expect(ca).not.toContain(a);
+    const read = scopedA.inspect(ca);
+    expect(read.kind).toBe('valid');
+    if (read.kind === 'valid') expect(base.inspect(read.header, id)).toEqual({ kind: 'valid', browserKeyDigest: old.browserKeyDigest });
+    expect(scopedB.inspect(cb.split('=')[0] + '=' + ca.split('=')[1])).toEqual({ kind: 'invalid' });
+    expect(scopedA.inspect(ca + '; ' + ca)).toEqual({ kind: 'invalid' });
+    expect(scopedA.inspect(ca + 'x')).toEqual({ kind: 'invalid' });
+  });
+  it('adopts legacy only for the matching owner and retains other players cookies', async () => {
+    const selected = await selectCustomAttemptCookie(request(legacy), id, a, true);
+    expect(selected.kind).toBe('ready');
+    if (selected.kind !== 'ready') return;
+    expect(selected.cookie).toBe(legacy);
+    const migrated = selected.finish(new Response()).headers.get('set-cookie')!;
+    expect(scopedA.inspect(pair(migrated)).kind).toBe('valid');
+    expect(migrated).toContain('HttpOnly; SameSite=Strict; Secure');
+    const newPlayer = await selectCustomAttemptCookie(request(legacy + '; ' + pair(migrated), b), id, b, true);
+    expect(newPlayer.kind).toBe('ready');
+    if (newPlayer.kind !== 'ready') return;
+    expect(base.inspect(newPlayer.cookie, id)).toEqual({ kind: 'absent' });
+    const issued = base.issue(id, url);
+    const result = newPlayer.finish(new Response(null, { headers: { 'set-cookie': issued.setCookie } }));
+    const other = pair(result.headers.get('set-cookie')!);
+    const both = [legacy, pair(migrated), other].join('; ');
+    const resumed = await selectCustomAttemptCookie(request(both), id, a, false);
+    expect(resumed.kind).toBe('ready');
+    if (resumed.kind === 'ready') expect(base.inspect(resumed.cookie, id)).toEqual({ kind: 'valid', browserKeyDigest: old.browserKeyDigest });
+    const resumedB = await selectCustomAttemptCookie(request(both, b), id, b, false);
+    if (resumedB.kind === 'ready') expect(base.inspect(resumedB.cookie, id)).toEqual({ kind: 'valid', browserKeyDigest: issued.browserKeyDigest });
+    else throw new Error('Second account not restored');
+    expect(query.from).toHaveBeenCalledTimes(2); // bootstrap only
+  });
+  it('preserves unbound guest history, refuses guest retroclaim and denies missing scoped cookie after bootstrap', async () => {
+    query.maybeSingle.mockResolvedValue({ data: { result_account_bound: false, result_account_id: null, result_account_verified_revision: null, revision: 2 }, error: null });
+    const guest = await selectCustomAttemptCookie(request(legacy, 'guest'), id, null, true);
+    if (guest.kind !== 'ready') throw new Error('Guest not restored');
+    expect(scopedGuest.inspect(pair(guest.finish(new Response()).headers.get('set-cookie')!)).kind).toBe('valid');
+    const account = await selectCustomAttemptCookie(request(legacy), id, a, true);
+    if (account.kind !== 'ready') throw new Error('Account not ready');
+    expect(base.inspect(account.cookie, id).kind).toBe('absent');
+    expect(await selectCustomAttemptCookie(request(legacy), id, a, false)).toEqual({ kind: 'invalid' });
+    expect(expectedCustomAccountMatches(request(legacy, b), a)).toBe(false);
+    expect(expectedCustomAccountMatches(request(legacy, 'guest'), null)).toBe(true);
+    expect(expectedCustomAccountMatches(new Request(url), null)).toBe(false);
+  });
+});

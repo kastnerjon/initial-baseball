@@ -65,6 +65,26 @@ export function createPrimaryDailySignedRuntime(input: {
       ...point, progressionToken: proofs.sign({ ...proof, progressionToken: point.progressionToken }),
     })) };
   }
+  async function resolveAtBat(request: DailyResolutionRequest) {
+      const { proof, claims } = verify(request.progressionToken);
+      if (claims.completed) return fail();
+      const response = await base.resolveAtBat({ ...request, progressionToken: proof.progressionToken });
+      const atBats = [...proof.atBats];
+      if (response.result.kind !== 'incorrect') {
+        const pitch = puzzle.pitches[claims.pitchNumber - 1];
+        const fact: DailyCompletedAtBat = { pitchNumber: claims.pitchNumber, initials: pitch?.initials ?? '',
+          outcome: response.result.outcome, hintsRevealed: response.result.revealedCount,
+          wrongGuesses: claims.strikeCount + (response.result.kind === 'strikeout' && !request.giveUp ? 1 : 0),
+          resolution: response.result.kind === 'correct' ? 'correct' : request.giveUp ? 'give_up' : 'strikeout' };
+        if (!normalizeDailyTerminalAtBat(fact, pitch).ok) return fail();
+        atBats.push(fact);
+      }
+      const next = { ...proof, progressionToken: response.progressionToken, atBats };
+      verifyTranscript(next);
+      return { ...response, progressionToken: proofs.sign(next),
+        hintBundle: response.hintBundle ? bundle(response.hintBundle, next) : null };
+  }
+
   return {
     /** Invoke only at an explicitly admitted start, never from a prefetch.
      * The outer admission service owns ranked archive/live policy and Auth.
@@ -86,25 +106,27 @@ export function createPrimaryDailySignedRuntime(input: {
       const response = await base.getHintBundle(proof.progressionToken);
       return { hintBundle: bundle(response.hintBundle, proof) };
     },
-    async resolveAtBat(request: DailyResolutionRequest) {
-      const { proof, claims } = verify(request.progressionToken);
-      if (claims.completed) return fail();
-      const response = await base.resolveAtBat({ ...request, progressionToken: proof.progressionToken });
-      const atBats = [...proof.atBats];
-      if (response.result.kind !== 'incorrect') {
-        const pitch = puzzle.pitches[claims.pitchNumber - 1];
-        const fact: DailyCompletedAtBat = { pitchNumber: claims.pitchNumber, initials: pitch?.initials ?? '',
-          outcome: response.result.outcome, hintsRevealed: response.result.revealedCount,
-          wrongGuesses: claims.strikeCount + (response.result.kind === 'strikeout' && !request.giveUp ? 1 : 0),
-          resolution: response.result.kind === 'correct' ? 'correct' : request.giveUp ? 'give_up' : 'strikeout' };
-        if (!normalizeDailyTerminalAtBat(fact, pitch).ok) return fail();
-        atBats.push(fact);
-      }
-      const next = { ...proof, progressionToken: response.progressionToken, atBats };
-      verifyTranscript(next);
-      return { ...response, progressionToken: proofs.sign(next),
-        hintBundle: response.hintBundle ? bundle(response.hintBundle, next) : null };
+    /** First actual guess/give-up, using the original server-issued bootstrap
+     * checkpoint. Caller must already have verified the browser, current Auth,
+     * immutable publication and protected cohort. No prefetch ownership claim.
+     */
+    async admitAndResolve(request: DailyResolutionRequest,
+      admission: { purpose: PrimaryDailyAdmission; verifiedAccountId: string | null }) {
+      const now = input.now();
+      const claims = input.progressionTokens.verify(request.progressionToken);
+      if (!Number.isFinite(now.getTime()) || date > getPacificDailyDateString(now)
+        || input.currentVerifiedAccount === undefined
+        || input.currentVerifiedAccount !== admission.verifiedAccountId
+        || claims.puzzleId !== puzzle.id || claims.puzzleDate !== date
+        || claims.rulesetVersion !== 'points-v4' || claims.pitchNumber !== 1
+        || claims.strikeCount !== 0 || claims.outCount !== 0 || claims.completed) return fail();
+      const proof = proofs.mint({ puzzleId: puzzle.id, puzzleDate: date, purpose: admission.purpose,
+        startedAt: now.getTime(), progressionToken: request.progressionToken, browserDigest: input.browserDigest,
+        verifiedAccountId: admission.verifiedAccountId });
+      verifyTranscript(proof);
+      return resolveAtBat({ ...request, progressionToken: proofs.sign(proof) });
     },
+    resolveAtBat,
     /** Only authenticated evidence, not result admission. A later transaction
      * must enforce age/purpose, idempotency, unique eligibility and cutover.
      */

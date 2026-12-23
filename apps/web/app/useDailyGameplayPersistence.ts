@@ -25,6 +25,7 @@ import {
   type LoadedSavedDailyGame,
   type SaveDailyGameInput,
 } from './dailyLocalStorage';
+import { scopedSignedGameStorage } from './signedGameLocalStorage';
 import { getDailyModeStorage, isDailyModeSaveCompatible } from './dailyModeStorage';
 import {
   createDailyGameplayPersistenceSession,
@@ -40,6 +41,8 @@ export function useDailyGameplayPersistence({
   rulesetVersion,
   initialProgressionToken,
   serverOwned = false,
+  signedCompletion = false,
+  signedSaveScope = '',
   hasLoadedSavedState,
   saveInput,
   onRestore,
@@ -50,6 +53,8 @@ export function useDailyGameplayPersistence({
   rulesetVersion: DailyRulesetVersion;
   initialProgressionToken: string;
   serverOwned?: boolean;
+  signedCompletion?: boolean;
+  signedSaveScope?: string;
   hasLoadedSavedState: boolean;
   saveInput: SaveDailyGameInput;
   onRestore: (loaded: LoadedSavedDailyGame | null) => void;
@@ -59,7 +64,8 @@ export function useDailyGameplayPersistence({
     creationSubmissionId?: string | null;
   }) => void;
 }) {
-  const sessionKey = getDailyGameplayPersistenceSessionKey(puzzle, rulesetVersion);
+  const sessionKey = getDailyGameplayPersistenceSessionKey(puzzle, rulesetVersion)
+    + (signedCompletion ? ':' + signedSaveScope : '');
   const [access, setAccess] = useState<DailyGameplayAccess>('checking');
   const [readySessionKey, setReadySessionKey] = useState<string | null>(null);
   const [contribution, setContribution] = useState<DailyAtBatContributionSession | null>(null);
@@ -85,7 +91,7 @@ export function useDailyGameplayPersistence({
     let cancelled = false;
     const ownedSessionKey = sessionKey;
     persistenceSession.beginSession(ownedSessionKey);
-    const storage = getDailyModeStorage(rulesetVersion, undefined, puzzle.id);
+    const storage = gameStorage();
     const initialLoaded = loadCompatible(puzzle, rulesetVersion, initialProgressionToken, storage);
     const contributionRulesetVersion = getDailyAtBatContributionRulesetVersion(
       rulesetVersion,
@@ -111,14 +117,17 @@ export function useDailyGameplayPersistence({
     } as const;
     const lifecycle = createBrowserDailyAtBatGameplayLifecycle(identity, storage);
     const resultClient = createBrowserDailyAtBatResultClient(storage);
-    persistenceSession.configureOwnerRuntime({ identity, lifecycle, resultClient });
+    if (!signedCompletion) persistenceSession.configureOwnerRuntime({ identity, lifecycle, resultClient });
 
     const coordinator = createBrowserDailyAtBatOwnershipCoordinator({
       identity,
-      journal: lifecycle.journal,
+      ...(signedCompletion ? { saveScope: signedSaveScope } : {}),
+      // Preserve the existing exclusive gameplay lock, without creating or
+      // changing a legacy competitive journal for the signed cohort.
+      journal: signedCompletion ? { read: () => ({ kind: 'missing' }), advanceGeneration: () => 'unavailable' } : lifecycle.journal,
       reloadDurableState: ({ generation, contribution: ownerContribution }) => {
         const loaded = loadCompatible(puzzle, rulesetVersion, initialProgressionToken, storage);
-        const next = ownerContribution === 'enabled'
+        const next = !signedCompletion && ownerContribution === 'enabled'
           && isDailyResultCollectionEnabled(puzzle.id)
           ? lifecycle.prepareOwner({
               loaded,
@@ -126,15 +135,17 @@ export function useDailyGameplayPersistence({
               claimedGeneration: generation,
               totalAtBats: puzzle.pitches.length,
             })
-          : lifecycle.prepareOwnerWithoutContribution({
+          : signedCompletion ? null : lifecycle.prepareOwnerWithoutContribution({
               loaded,
               totalAtBats: puzzle.pitches.length,
             });
         if (cancelled || !persistenceSession.isActiveSession(ownedSessionKey)) return;
-        persistenceSession.setContribution(next);
+        if (next === null) persistenceSession.clearContribution();
+        else persistenceSession.setContribution(next);
+        if (signedCompletion) persistenceSession.setCompletionPolicy(false);
         setComparisonExclusion({
           sessionKey: ownedSessionKey,
-          resultId: lifecycle.readDurableAttemptId(),
+          resultId: signedCompletion ? null : lifecycle.readDurableAttemptId(),
         });
         restoreRef.current(loaded);
         persistenceSession.markReady(ownedSessionKey);
@@ -143,7 +154,7 @@ export function useDailyGameplayPersistence({
     const unsubscribe = coordinator.subscribe((state) => {
       if (cancelled) return;
       if (state.status === 'owner') {
-        const ownerDelivery = state.contribution === 'enabled'
+        const ownerDelivery = !signedCompletion && state.contribution === 'enabled'
           && isDailyResultCollectionEnabled(puzzle.id)
           ? resultClient.createOwnerDeliverySession(identity)
           : null;
@@ -177,7 +188,7 @@ export function useDailyGameplayPersistence({
         persistenceSession.clearContribution();
         setComparisonExclusion({
           sessionKey: ownedSessionKey,
-          resultId: lifecycle.readDurableAttemptId(),
+          resultId: signedCompletion ? null : lifecycle.readDurableAttemptId(),
         });
         restoreCompatibility(loadCompatible(
           puzzle,
@@ -200,11 +211,11 @@ export function useDailyGameplayPersistence({
     };
 
     function restoreCompatibility(loaded: LoadedSavedDailyGame | null) {
-      const allow = compatibilityCompletedResultEligibility(loaded, puzzle.pitches.length);
+      const allow = !signedCompletion && compatibilityCompletedResultEligibility(loaded, puzzle.pitches.length);
       persistenceSession.setCompletionPolicy(allow);
       restoreRef.current(loaded);
     }
-  }, [sessionKey, serverOwned]);
+  }, [sessionKey, serverOwned, signedCompletion]);
 
   useEffect(() => {
     if (serverOwned || !hasLoadedSavedState || !persistenceSession.canPersist({
@@ -213,7 +224,13 @@ export function useDailyGameplayPersistence({
       renderReadySessionKey: readySessionKey,
     })) return;
 
-    const storage = getDailyModeStorage(rulesetVersion, undefined, puzzle.id);
+    const storage = gameStorage();
+    if (signedCompletion) {
+      // Signed result delivery is independent of the mutable gameplay save.
+      // Never call legacy completed or per-batter delivery in this cohort.
+      saveDailyGame(puzzle, saveInput, storage);
+      return;
+    }
     if (access === 'compatibility') {
       if (saveDailyGame(puzzle, saveInput, storage)) {
         completedResultRef.current(persistenceSession.getCompletionPolicy());
@@ -271,6 +288,7 @@ export function useDailyGameplayPersistence({
   }, [
     access,
     serverOwned,
+    signedCompletion,
     hasLoadedSavedState,
     persistenceSession,
     readySessionKey,
@@ -284,6 +302,14 @@ export function useDailyGameplayPersistence({
     saveInput.scorecardAnswers,
   ]);
 
+  function gameStorage() {
+    // Scope the underlying storage before the existing mode adapter; never
+    // read historical unscoped data for a signed cohort.
+    if (!signedCompletion) return getDailyModeStorage(rulesetVersion, undefined, puzzle.id);
+    try { return getDailyModeStorage(rulesetVersion, scopedSignedGameStorage(globalThis.localStorage, signedSaveScope), puzzle.id); }
+    catch { return null; }
+  }
+
   function resetPersistedState(): boolean {
     if (!persistenceSession.canPersist({
       renderAccess: access,
@@ -291,8 +317,8 @@ export function useDailyGameplayPersistence({
       renderReadySessionKey: readySessionKey,
     })) return false;
 
-    persistenceSession.resetContributionForCurrentAccess();
-    clearSavedDailyGame(puzzle, getDailyModeStorage(rulesetVersion, undefined, puzzle.id));
+    if (!signedCompletion) persistenceSession.resetContributionForCurrentAccess();
+    clearSavedDailyGame(puzzle, gameStorage());
     return true;
   }
 

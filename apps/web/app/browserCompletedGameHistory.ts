@@ -1,5 +1,5 @@
 import {
-  applyDailyOutcomeForRuleset, createDailyPointsSummary, normalizeDailyTerminalAtBat,
+  applyDailyOutcomeForRuleset, createDailyPointsSummary, normalizeDailyTerminalAtBat, getDailyAtBatPoints,
   type DailyRulesetEngineState,
 } from '@initial-baseball/engine';
 import {
@@ -13,19 +13,23 @@ import {
 import { isOfficialDailyOccurrenceId } from '@initial-baseball/daily/official-edition-identity';
 import type { DailyGameState } from '@initial-baseball/shared';
 import { isArchiveDailyPuzzleId } from './dailyModeStorage';
+import { readSignedGuestCompletion, SIGNED_COMPLETION_STORAGE_PREFIX } from './signedGameCompletionOutbox';
 import { isOriginalPrimaryPuzzleId } from './originalPrimaryReplayIdentity';
 
 type ReadOnlyStorage = Pick<Storage, 'length' | 'key' | 'getItem'>;
 export type BrowserCompletedGame = {
   editionTitle?: string;
+  customTitle?: string;
+  signedPrimary?: true;
+  populationAdmitted?: boolean;
   /** Anonymous completed-result exclusion for comparison reads only; never render it. */
   comparisonResultId?: string;
   originalPrimaryReplay?: true;
   key: string;
   puzzleId: string;
   puzzleDate: string;
-  puzzleNumber: number;
-  mode: 'Daily' | 'Archive' | 'Classic';
+  puzzleNumber: number | null;
+  mode: 'Daily' | 'Archive' | 'Classic' | 'Custom';
   rulesetVersion: string;
   submissionStatus: 'pending' | 'submitted' | 'conflict' | 'rejected';
   score: number;
@@ -48,6 +52,33 @@ export function readBrowserCompletedGameHistory(storage: ReadOnlyStorage | null)
   try {
     const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i));
     for (const key of keys) {
+      if (key?.startsWith(CUSTOM_GUEST_HISTORY)) {
+        try {
+          const raw = storage.getItem(key);
+          if (raw === null) continue;
+          const game = readGuestCustom(key, JSON.parse(raw));
+          if (game) games.push(game);
+          else unreadableRecords++;
+        } catch { unreadableRecords++; }
+        continue;
+      }
+      if (key?.startsWith(SIGNED_COMPLETION_STORAGE_PREFIX)) {
+        try {
+          const row = readSignedGuestCompletion(key, storage.getItem(key));
+          if (!row) continue;
+          if (!isCalendarDate(row.identity.puzzleDate)) { unreadableRecords++; continue; }
+          const replay = replayCompletedAtBats(row.facts as DailyCompletedAtBat[], 'points-v4');
+          if (!replay) { unreadableRecords++; continue; }
+          games.push({ ...row.identity, key, mode: 'Daily', rulesetVersion: 'points-v4',
+            signedPrimary: true, originalPrimaryReplay: true,
+            submissionStatus: row.receipt ? 'submitted' : 'pending',
+            ...(row.receipt ? { populationAdmitted: row.receipt.eligible } : {}),
+            ...(row.receipt?.eligible ? { comparisonResultId: row.receipt.submissionId } : {}),
+            score: replay.state.points.points, maximum: replay.state.points.maximumPoints,
+            totalAtBats: 9, atBats: replay.atBats });
+        } catch { unreadableRecords++; }
+        continue;
+      }
       if (key?.startsWith(EDITION_HISTORY)) {
         const raw = storage.getItem(key);
         if (raw === null) continue;
@@ -165,4 +196,43 @@ export function rememberCompletedEdition(storage: Pick<Storage, 'setItem'>, titl
     facts: game.completedAtBats.map(({ pitchNumber, initials, outcome, hintsRevealed, wrongGuesses, resolution }) =>
       ({ pitchNumber, initials, outcome, hintsRevealed, wrongGuesses, resolution })) };
   if (readEdition(key, row)) storage.setItem(key, JSON.stringify(row));
+}
+
+const CUSTOM_GUEST_HISTORY = 'initial-baseball:custom-guest-history:v1:';
+const CUSTOM_ID = /^custom-lineup-v2-[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+
+function readGuestCustom(key: string, value: unknown): BrowserCompletedGame | null {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+  const { puzzleId, title, completedAt, strikeLimit, facts } = value as Record<string, unknown>;
+  const parsed = parseCustomLineupTitle(title);
+  if (typeof puzzleId !== 'string' || !CUSTOM_ID.test(puzzleId) || key !== CUSTOM_GUEST_HISTORY + puzzleId
+    || !parsed.ok || parsed.title !== title || typeof completedAt !== 'string'
+    || !Number.isFinite(Date.parse(completedAt)) || (strikeLimit !== 1 && strikeLimit !== 2 && strikeLimit !== 3)
+    || !Array.isArray(facts) || facts.length < 1 || facts.length > 10) return null;
+  const atBats: BrowserCompletedGame['atBats'] = [];
+  for (const [i, fact] of facts.entries()) {
+    if (!fact || typeof fact.initials !== 'string' || !fact.initials.trim()) return null;
+    const result = normalizeDailyTerminalAtBat(fact, { pitchNumber: i + 1, initials: fact.initials }, strikeLimit);
+    if (!result.ok) return null;
+    const normalized = result.atBat;
+    atBats.push({ ...normalized, score: getDailyAtBatPoints({ ...normalized, rulesetVersion: 'points-v4' }) });
+  }
+  // Custom has no calendar puzzle number/date. The date shown is completion date,
+  // only for local ordering/display; no Daily comparison or admission uses it.
+  return { key, puzzleId, customTitle: parsed.title, puzzleDate: new Date(completedAt).toISOString().slice(0, 10),
+    puzzleNumber: null, mode: 'Custom', rulesetVersion: 'points-v4', submissionStatus: 'submitted',
+    score: atBats.reduce((sum, row) => sum + row.score, 0), maximum: 4 * atBats.length,
+    totalAtBats: atBats.length, atBats };
+}
+
+/** Only called after a guest's real Custom terminal admission succeeds. Local
+ * history is display-only, never an account claim or a score submission. */
+export function rememberCompletedGuestCustom(storage: Pick<Storage,'getItem'|'setItem'>, input: {
+  puzzleId: string; title: string; completedAt: string; strikeLimit: 1 | 2 | 3;
+  facts: readonly DailyCompletedAtBat[];
+}): void {
+  const key = CUSTOM_GUEST_HISTORY + input.puzzleId;
+  const row = { ...input, facts: input.facts.map(({ pitchNumber, initials, outcome, hintsRevealed, wrongGuesses, resolution }) =>
+    ({ pitchNumber, initials, outcome, hintsRevealed, wrongGuesses, resolution })) };
+  if (storage.getItem(key) === null && readGuestCustom(key, row)) storage.setItem(key, JSON.stringify(row));
 }

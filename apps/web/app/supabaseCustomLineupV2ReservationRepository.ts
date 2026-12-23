@@ -93,7 +93,7 @@ export function createSupabaseCustomLineupV2ReservationRepository(
   }
   function canAdvance(state: CustomNineAttemptState): boolean {
     const provenance = state.resultAccount;
-    return !scoped || !provenance?.bound || provenance.id === null || provenance.id === accountScope;
+    return !scoped || !provenance?.bound || (provenance.id !== null && provenance.id === accountScope);
   }
   function nextProvenance(state: CustomNineAttemptState, revision: number): CustomResultAccountProvenance | undefined {
     if (!scoped) return undefined;
@@ -114,7 +114,7 @@ export function createSupabaseCustomLineupV2ReservationRepository(
     if (result.error !== null) throw failure();
     if (result.data === null) return null;
     const saved = decode(result.data, key);
-    return saved.status === 'active' && !canAdvance(saved) ? null : saved;
+    return !canAdvance(saved) ? null : saved;
   }
   return {
     getByKey,
