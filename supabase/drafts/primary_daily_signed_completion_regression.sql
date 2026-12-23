@@ -7,6 +7,10 @@ declare
   digest text:=repeat('a',64); ts timestamptz:=clock_timestamp();
   facts jsonb; rows jsonb; result jsonb; response jsonb; saved_id text;
   owner_id uuid; purpose text; i integer; n integer; guest_id text; other_id text; duplicate_id text;
+  custom_attempt uuid:=gen_random_uuid(); custom_id text; custom_digest text; custom_row record; cursor_row record;
+  custom_facts jsonb:='[{"pitchNumber":1,"initials":"P1","outcome":"HR","hintsRevealed":0,"wrongGuesses":0,"resolution":"correct"}]';
+  custom_summary jsonb:='{"points":4,"maximumPoints":4,"atBatsCompleted":1,"totalAtBats":1,"completed":true,"strikeouts":0}';
+  custom_clues jsonb:='{"schemaVersion":1,"hintLayout":[{"slot":1,"hintType":"main_decade","displayLabel":"Decade"},{"slot":2,"hintType":"teams","displayLabel":"Teams"},{"slot":3,"hintType":"position","displayLabel":"Position"},{"slot":4,"hintType":"stats","displayLabel":"Stats"}],"pitches":[{"pitchNumber":1,"canonicalPlayerId":"fixture-player-1","initials":"P1","hintValues":["2000s","Mets","SS","HR 123"]}]}';
 begin
   if not (select relrowsecurity from pg_class where oid='public.primary_daily_signed_completions'::regclass)
     or has_table_privilege('anon','public.primary_daily_signed_completions','SELECT,INSERT,UPDATE,DELETE')
@@ -106,7 +110,43 @@ begin
   if not exists(select 1 from public.daily_nine_primary_signed_leaderboard(pid,d,1,'points-v4',a,null,d)
     where is_own_entry and display_name='Edited Alias')
   then raise exception 'Alias not projected dynamically'; end if;
+  -- Same account, two distinct verified completion authorities; no copied data.
+  custom_id:='custom-lineup-v2-'||gen_random_uuid()::text;
+  custom_digest:=md5(custom_id)||md5(custom_id||'-browser');
+  insert into public.custom_nine_issued_challenges(puzzle_id,schema_version,ruleset_version,canonical_player_ids,clue_snapshot,issued_at,creator_account_id)
+    values(custom_id,2,'points-v4','["fixture-player-1"]',custom_clues,now(),b);
+  insert into public.custom_nine_attempt_states(challenge_id,browser_key_digest,attempt_id,revision,current_progression_token,
+    terminal_at_bats,status,result_account_bound,result_account_id,result_account_verified_revision)
+    values(custom_id,custom_digest,custom_attempt,0,'fixture-start','[]','active',true,a,0);
+  update public.custom_nine_attempt_states set revision=1,current_progression_token='fixture-final',
+    terminal_at_bats=custom_facts,status='completed',completed_at=now(),result_account_verified_revision=1
+    where attempt_id=custom_attempt;
+  select * into custom_row from public.admit_custom_lineup_v2_completed_attempt(custom_id,custom_digest,custom_summary,array[4::numeric]);
+  if not custom_row.created then raise exception 'Custom admission fixture failed'; end if;
+  if has_function_privilege('anon','public.read_account_game_results_v1(uuid,timestamptz,text,text)','EXECUTE')
+    or has_function_privilege('authenticated','public.read_account_game_results_v1(uuid,timestamptz,text,text)','EXECUTE')
+    or not has_function_privilege('service_role','public.read_account_game_results_v1(uuid,timestamptz,text,text)','EXECUTE')
+    or (select count(*) from public.read_account_game_results_v1(a))<>4
+    or (select count(*) from public.read_account_game_results_v1(b))<>1
+    or exists(select 1 from public.read_account_game_results_v1(null))
+    or not exists(select 1 from public.read_account_game_results_v1(a)
+      where result_source='custom_v2' and lineup_id=custom_id and result_id=custom_attempt::text
+        and lineup_date is null and points=4 and maximum_points=4 and lineup_length=1)
+    or (select count(*) from public.read_account_game_results_v1(a) where not population_admitted)<>2
+    or exists(select 1 from public.read_account_game_results_v1(a) where result_id in (guest_id,other_id))
+    or exists(select 1 from public.read_account_game_results_v1(b) where result_id in (saved_id,custom_attempt::text))
+  then raise exception 'Universal account history or privacy mismatch'; end if;
+  select * into cursor_row from public.read_account_game_results_v1(a) limit 1;
+  if (select count(*) from public.read_account_game_results_v1(a,cursor_row.recorded_at,cursor_row.result_source,cursor_row.result_id))<>3
+    or exists(select 1 from public.read_account_game_results_v1(a,cursor_row.recorded_at,cursor_row.result_source,cursor_row.result_id)
+      where result_id=cursor_row.result_id)
+    or exists(select 1 from public.read_account_game_results_v1(a,cursor_row.recorded_at,null,null))
+  then raise exception 'Universal history cursor mismatch'; end if;
   delete from auth.users u where u.id=a;
+  if exists(select 1 from public.read_account_game_results_v1(a))
+    or (select count(*) from public.read_account_game_results_v1(b))<>1
+    or not exists(select 1 from public.custom_nine_completed_results where submission_id=custom_attempt::text)
+  then raise exception 'Universal history deletion mismatch'; end if;
   if exists(select 1 from public.daily_nine_primary_signed_leaderboard(pid,d,1,'points-v4',a,null,d)
     where is_own_entry or display_name='Edited Alias')
     or public.name_primary_daily_signed_guest(saved_id,digest,'Forbidden')<>'not_eligible'

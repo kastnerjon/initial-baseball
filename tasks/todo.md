@@ -1,5 +1,13 @@
 # Initial Baseball — Current Work
 
+## December 22 ET — Universal account ownership, one results experience (#836)
+
+- [x] Owner clarification: account-linked **all verified games**, not mode-specific account systems. Preserve canonical facts and existing trusted completion adapters, separate competition policy.
+- [x] Stage common private cross-lineup history RPC/decoder/default-off authenticated API with scoped keyset paging. Combined isolated SQL fixture passed for same-account Custom+Primary history, private receipts, other-account/guest exclusion, deletion and cursor ties. Full source CI/review pending on updated head.
+- [ ] Mount signed Primary first action/resolve/hint/terminal sync and exact cohort dispatch; use shared result API for account history; preserve latency, legacy writers, guest flow and #656/#657. Align eligible Custom nickname behavior and cross-device personal results. Named official/public Custom integrate via same contract only with verified provenance; no secondary competition activation.
+- [ ] Establish unified Results/Stats UI and creator analytics from canonical verified result facts; no retroclaim. Complete reviewed CLI migration, isolated concurrent/hosted/device acceptance, exact review/CI/Preview and explicit production authorization.
+
+
 ## December 22 ET — Signed Daily integration after #835
 
 - [x] Merge inactive proof/atomic completion foundation after exact-head full CI, Preview and independent review.
