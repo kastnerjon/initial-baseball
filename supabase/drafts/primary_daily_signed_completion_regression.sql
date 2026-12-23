@@ -123,6 +123,43 @@ begin
     where attempt_id=custom_attempt;
   select * into custom_row from public.admit_custom_lineup_v2_completed_attempt(custom_id,custom_digest,custom_summary,array[4::numeric]);
   if not custom_row.created then raise exception 'Custom admission fixture failed'; end if;
+  -- Current profile, not a duplicated permanent game name.
+  if has_table_privilege('anon','public.custom_lineup_v2_result_display_projection','SELECT')
+    or has_table_privilege('authenticated','public.custom_lineup_v2_result_display_projection','SELECT')
+    or has_table_privilege('service_role','public.custom_lineup_v2_result_display_projection','INSERT,UPDATE,DELETE')
+    or not exists(select 1 from public.read_custom_lineup_v2_completion_display(custom_id,custom_digest)
+      where display_mode='named' and display_name='Edited Alias')
+    or public.custom_lineup_v2_competitive_snapshot_v1(custom_id,custom_digest)->>'ownDisplayName' is distinct from 'Edited Alias'
+    or exists(select 1 from public.read_custom_lineup_v2_completion_display(custom_id,repeat('f',64)))
+  then raise exception 'Custom account profile projection failed'; end if;
+  begin
+    perform public.record_custom_lineup_v2_completion_display(custom_id,custom_digest,'named','Forbidden');
+    raise exception 'Bound Custom result accepted a guest name';
+  exception when invalid_parameter_value then null; end;
+  update public.account_profiles set show_anonymous=true where account_id=a;
+  if not exists(select 1 from public.read_custom_lineup_v2_completion_display(custom_id,custom_digest)
+      where display_mode='anonymous' and display_name is null)
+    or public.custom_lineup_v2_competitive_snapshot_v1(custom_id,custom_digest)->>'ownDisplayName' is not null
+  then raise exception 'Custom anonymous preference failed'; end if;
+  update public.account_profiles set show_anonymous=false where account_id=a;
+  -- A second, unbound browser can choose its own guest name; active peers
+  -- must show the current account alias, without changing the population.
+  insert into public.custom_nine_attempt_states(challenge_id,browser_key_digest,attempt_id,revision,current_progression_token,
+    terminal_at_bats,status)
+    values(custom_id,repeat('f',64),gen_random_uuid(),0,'fixture-guest','[]','active');
+  if public.custom_lineup_v2_active_comparison_v1(custom_id,repeat('f',64))->'leaderboard'->0->>'displayName' is distinct from 'Edited Alias'
+  then raise exception 'Custom active peer profile projection failed'; end if;
+  update public.custom_nine_attempt_states set revision=1,current_progression_token='fixture-guest-final',
+    terminal_at_bats=custom_facts,status='completed',completed_at=now()
+    where challenge_id=custom_id and browser_key_digest=repeat('f',64);
+  select * into custom_row from public.admit_custom_lineup_v2_completed_attempt(custom_id,repeat('f',64),custom_summary,array[4::numeric]);
+  if not custom_row.created or exists(select 1 from public.read_custom_lineup_v2_completion_display(custom_id,repeat('f',64)))
+  then raise exception 'Custom guest naming initial state failed'; end if;
+  perform public.record_custom_lineup_v2_completion_display(custom_id,repeat('f',64),'named','Guest Custom');
+  if not exists(select 1 from public.read_custom_lineup_v2_completion_display(custom_id,repeat('f',64))
+      where display_mode='named' and display_name='Guest Custom')
+    or (public.custom_lineup_v2_competitive_snapshot_v1(custom_id,custom_digest)->>'eligibleCount')::int<>2
+  then raise exception 'Custom guest parity failed'; end if;
   if has_function_privilege('anon','public.read_account_game_results_v1(uuid,timestamptz,text,text,text)','EXECUTE')
     or has_function_privilege('authenticated','public.read_account_game_results_v1(uuid,timestamptz,text,text,text)','EXECUTE')
     or not has_function_privilege('service_role','public.read_account_game_results_v1(uuid,timestamptz,text,text,text)','EXECUTE')
@@ -159,6 +196,10 @@ begin
     or exists(select 1 from public.read_account_game_results_v1(a,cursor_row.recorded_at,null,null))
   then raise exception 'Universal history cursor mismatch'; end if;
   delete from auth.users u where u.id=a;
+  if not exists(select 1 from public.read_custom_lineup_v2_completion_display(custom_id,custom_digest)
+      where display_mode='anonymous' and display_name is null)
+    or (public.custom_lineup_v2_competitive_snapshot_v1(custom_id,custom_digest)->>'eligibleCount')::int<>2
+  then raise exception 'Deleted Custom owner projection failed'; end if;
   if exists(select 1 from public.read_account_game_results_v1(a))
     or (select count(*) from public.read_account_game_results_v1(b))<>1
     or not exists(select 1 from public.custom_nine_completed_results where submission_id=custom_attempt::text)

@@ -4,7 +4,6 @@ import { AccountGameResultsView } from './AccountGameResultsView';
 import { primarySignedCutover } from '../primarySignedCohort';
 import { creatorAuthEnvironment } from '../serverCreatorAccountAuth';
 import { isOriginalPrimaryArchiveReplayVisible } from '../serverOfficialDailyArchiveSection';
-import './results.css';
 
 export const metadata: Metadata = {
   title: 'My Results · Initial Baseball',

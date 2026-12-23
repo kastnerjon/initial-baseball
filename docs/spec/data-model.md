@@ -1,5 +1,10 @@
 # Data Model Spec
 
+## Custom profile name parity (draft #836)
+
+Private security-invoker display projection joins admitted Custom result facts to the exact terminal noncreator ledger, immutable verified result link and current account profile. Account-bound (including deleted or invalidated owners) results never fall back to immutable per-game guest names; missing/anonymous profiles display Anonymous. Unbound results keep the existing optional immutable display. Existing active/completed comparison and display-readback RPCs preserve signatures, eligibility and ranking populations, but read this projection. Existing display writer rejects bound attempts under its established row lock. No score rewrite, historical owner backfill or public grants. Combined isolated rollback regression covers owner edits, anonymity, guest and wrong-browser boundaries, deletion and unchanged ranks. Custom same-account competitive deduplication and private-practice completion support remain separate release blockers. The draft is not applied.
+
+
 ## Exact lineup-owned completion lookup (#836, draft)
 
 The common verified owner history RPC accepts a fifth optional exact lineup ID. Filter ownership and lineup before totals; return at most one row (admitted winner preferred, otherwise latest verified private result). This never derives ownership from a submitted result ID, date or roster. Exact lookup cannot be combined with a cursor. `GET /api/account/game-context?lineupId=...` returns a verified own scorecard and opaque server-derived local display scope, or no result; no guest Auth/DB work. Account display partition is not a game credential. Signed gameplay local saves use disjoint guest/account namespaces, no legacy fallback; verified identity must agree with the expected-account header before resolving a signed guess. Separate terminal outbox retains immutable proof independent of local display and captures terminal responses even after stale UI callbacks are invalidated. Completed lookup does not mint or reconstruct game progression. Flag remains off; production migration must use final RPC signature.

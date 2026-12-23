@@ -112,7 +112,7 @@ export function CustomLineupCompletionDisplay({ puzzleId, onSaved }: {
 
   return (
     <div className="custom-lineup-completion-display" aria-label="Completion display choice">
-      <h3>How should your result appear?</h3>
+      <h3>{view.kind === 'saved' ? 'Leaderboard name' : 'How should your result appear?'}</h3>
       {view.kind === 'loading' ? (
         <p className="custom-lineup-muted" role="status">Checking your saved result choice…</p>
       ) : view.kind === 'saving' ? (
@@ -134,7 +134,7 @@ export function CustomLineupCompletionDisplay({ puzzleId, onSaved }: {
               : <>Name saved: <strong>{view.display.displayName}</strong>.</>}
           </p>
           <p className="custom-lineup-muted">
-            Your first-result choice is preserved for this browser and cannot be changed.
+            This is how your result appears on this lineup’s leaderboard.
           </p>
         </>
       ) : (

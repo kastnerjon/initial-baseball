@@ -7,7 +7,7 @@ const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}
 type StoragePort = Pick<Storage, 'getItem' | 'setItem' | 'key' | 'length'>;
 export type SignedCompletionDelivery = 'saved' | 'pending' | 'not_saved' | 'conflict';
 type Receipt = { submissionId: string; eligible: boolean };
-type RecordValue = { token: string; receipt?: Receipt };
+type RecordValue = { token: string; receipt?: Receipt; lastAttemptAt?: number };
 const inFlight = new Map<string, Promise<SignedCompletionDelivery>>();
 
 export function isSignedPrimaryGameToken(token: string): boolean {
@@ -31,6 +31,7 @@ function decode(raw: string | null, id: string): RecordValue | null {
   if (raw === null) return null;
   const item = JSON.parse(raw) as RecordValue;
   if (!item || typeof item.token !== 'string' || signedGameResultId(item.token) !== id
+    || (item.lastAttemptAt !== undefined && (!Number.isSafeInteger(item.lastAttemptAt) || item.lastAttemptAt < 0))
     || (item.receipt !== undefined && (!item.receipt || item.receipt.submissionId !== id
       || typeof item.receipt.eligible !== 'boolean'))) throw new Error('Invalid saved completion.');
   return item;
@@ -73,6 +74,15 @@ export function deliverSignedGameCompletion(
   } catch { /* still try the server; do not pretend persistence succeeded */ }
   const existing = inFlight.get(token);
   if (existing !== undefined) return existing;
+  // Keep retry ordering durable across reloads, without replacing the proof.
+  if (durable) {
+    try {
+      const current = decode(storage!.getItem(key), id);
+      if (current?.token === token && !current.receipt) {
+        storage!.setItem(key, JSON.stringify({ ...current, lastAttemptAt: Date.now() }));
+      }
+    } catch { /* a retry-ordering failure never discards the frozen proof */ }
+  }
   const delivery = (async (): Promise<SignedCompletionDelivery> => {
     const receipt = await submit(token, id, post);
     if (receipt === null) return durable ? 'pending' : 'not_saved';
@@ -94,16 +104,19 @@ export async function retryPendingSignedGameCompletions(
   storage: StoragePort | null = browserStorage(), post: typeof fetch = fetch,
 ): Promise<void> {
   if (!storage) return;
-  const tokens: string[] = [];
+  const pending: { token: string; lastAttemptAt: number; key: string }[] = [];
   try {
-    for (let i = 0; i < storage.length && tokens.length < 20; i++) {
+    for (let i = 0; i < storage.length; i++) {
       const key = storage.key(i);
       if (!key?.startsWith(STORAGE_PREFIX)) continue;
       try {
         const item = decode(storage.getItem(key), key.slice(STORAGE_PREFIX.length));
-        if (item && !item.receipt) tokens.push(item.token);
+        if (item && !item.receipt) pending.push({ token: item.token, lastAttemptAt: item.lastAttemptAt ?? 0, key });
       } catch { /* never discard an unreadable record automatically */ }
     }
   } catch { return; }
-  for (const token of tokens) await deliverSignedGameCompletion(token, storage, post);
+  // A permanently inaccessible old account must not starve newer completions.
+  // Each recovery remains bounded; least recently attempted entries go first.
+  pending.sort((a, b) => a.lastAttemptAt - b.lastAttemptAt || a.key.localeCompare(b.key));
+  for (const item of pending.slice(0, 20)) await deliverSignedGameCompletion(item.token, storage, post);
 }

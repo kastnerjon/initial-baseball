@@ -1,5 +1,12 @@
 # Initial Baseball — Current Work
 
+## December 22 ET — Finish account name parity and release recovery (#836)
+
+- [x] Stage shared profile naming for admitted Custom results, bound/tombstoned name-write fence, unchanged guest naming. Combined isolated rollback SQL PASS.
+- [x] Correct prior mounted-browser CSS import and page-test dependency errors; least-recently-attempted bounded outbox recovery. New exact CI/Preview/review pending.
+- [ ] Resolve remaining integration blockers: Custom account duplicate/race and private practice/history, same-browser owner isolation, signed guest history/deep links, opening latency, rollback and final CLI migration/hosted QA. No production activation or discretionary expansion.
+
+
 ## December 22 ET — Exact verified lineup open (#836)
 
 - [x] Shared exact lineup account lookup, isolated rollback regression, read-only completed gate, separate signed local save partitions and stale-account request fence. Prior unified Results/Stats head full CI/Preview success. New source CI/review pending.

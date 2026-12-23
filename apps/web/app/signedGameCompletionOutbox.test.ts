@@ -47,3 +47,20 @@ describe('signed completion outbox', () => {
     expect(await deliverSignedGameCompletion('legacy-token', db, post)).toBe('not_saved');
   });
 });
+
+it('rotates bounded retry batches even when all older completions are inaccessible', async () => {
+  const db = storage();
+  const queued = Array.from({length:25},(_,i)=>{
+    const attemptId = attempt.slice(0,-2)+String(i).padStart(2,'0');
+    return 'primary-daily-signed-attempt-v1.'+Buffer.from(JSON.stringify({attemptId})).toString('base64url')+'.proof';
+  });
+  for (const token of queued) db.setItem('initial-baseball:signed-completion:v1:'+signedGameResultId(token),JSON.stringify({token}));
+  const post=vi.fn<typeof fetch>(async()=>Response.json({}, {status:409}));
+  await retryPendingSignedGameCompletions(db,post);
+  expect(post).toHaveBeenCalledTimes(20);
+  await retryPendingSignedGameCompletions(db,post);
+  expect(post).toHaveBeenCalledTimes(40);
+  const attempted=new Set(post.mock.calls.map(([,init])=>JSON.parse(String(init?.body)).progressionToken));
+  expect(attempted.size).toBe(25);
+  expect(db.length).toBe(25);
+});

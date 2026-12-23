@@ -69,3 +69,23 @@ it('aborts a superseded read and leaves the first score visible if comparison fa
   expect(host.textContent).toContain('4 / 4 pts');
  }finally{act(()=>root.unmount());host.remove();}
 });
+
+it('shows a server-projected account name without offering a per-game name form',async()=>{
+ vi.stubGlobal('React',React);vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT',true);
+ const fetchMock=vi.fn(async (url:string,init:RequestInit)=>{
+  if(url.endsWith('/comparison'))return Response.json(snapshot('Account Alias'));
+  if(url.endsWith('/completion/display')&&init.method!=='POST')return Response.json({status:'saved',mode:'named',displayName:'Account Alias'});
+  throw new Error('Unexpected request');
+ });
+ vi.stubGlobal('fetch',fetchMock);
+ const host=document.createElement('div');document.body.append(host);const root=createRoot(host);
+ try{
+  await act(async()=>root.render(<CustomLineupCompletedResults puzzleId={ID} atBats={atBats}
+   completedAtBats={completedAtBats} answers={{}} strikeLimit={3} admission="saved"
+   retryAdmission={()=>{}} comparisonEnabled completionDisplayEnabled/>));
+  expect(host.textContent).toContain('Account Alias (you)');
+  expect(host.textContent).toContain('Name saved: Account Alias');
+  expect(host.querySelector('form')).toBeNull();
+  expect(fetchMock.mock.calls.some(([url,init])=>url.endsWith('/completion/display')&&init.method==='POST')).toBe(false);
+ }finally{act(()=>root.unmount());host.remove();}
+});

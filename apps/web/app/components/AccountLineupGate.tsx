@@ -3,7 +3,6 @@ import React, { createContext, useContext, useEffect, useState, type JSX, type R
 import { decodeAccountLineupContext, GUEST_LINEUP_CONTEXT, type AccountLineupContext } from '../accountGameResultsContract';
 import { DailyNineLeaderboard } from './DailyNineLeaderboard';
 import { AccountResultCard } from '../results/AccountGameResultsView';
-import '../results/results.css';
 
 const LineupContext = createContext<AccountLineupContext | null>(null);
 export function useAccountLineupContext() { return useContext(LineupContext); }
