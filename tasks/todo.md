@@ -1,5 +1,11 @@
 # Initial Baseball — Current Work
 
+## December 23 ET — Actual concurrency and first-admission recovery
+
+- [x] Exact prior head `5bbe4c7`: all five CI jobs and Preview passed; disposable actual PostgreSQL Primary same-ID/distinct account/guest/rollback races and exact public population sums passed; fresh full QA rollback fixture passed, unchanged postflight.
+- [x] Reproduce browser first-admission lock stall using actual Chromium tabs; synthetic endpoint proposed abort passes headers/body/cookie tests. Stage 15-second first-admission-only abort and regression, CLI-generated migration candidate with exact five draft sections.
+- [ ] Final independent integrated review, exact new CI/Preview, protected QA binding/transfer, review migration/Custom compatibility and rollback, actual hosted browser and Custom race, interrupted score recovery/population parity, physical mobile latency and production authorization. No historical backfill or expansion.
+
 ## December 23 ET — Completion reliability / statistical population consistency
 
 - [x] Independent review 6481181337: require bounded completion delivery; confirm prior lock/title corrections at source level.

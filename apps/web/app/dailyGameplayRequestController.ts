@@ -67,11 +67,13 @@ export async function postDailyGameplayJson<T>(
   path: string,
   body: Record<string, unknown>,
   extraHeaders: Record<string, string> = {},
+  signal?: AbortSignal,
 ): Promise<T> {
   const response = await fetch(path, {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...extraHeaders },
     body: JSON.stringify(body),
+    ...(signal ? { signal } : {}),
   });
   const payload = await response.json() as T & { error?: string };
   if (!response.ok) {

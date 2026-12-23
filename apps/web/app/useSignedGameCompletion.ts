@@ -9,14 +9,15 @@ type BrowserCredentialLock = {
   request<T>(name: string, options: { mode: 'exclusive' }, task: () => Promise<T>): Promise<T>;
 };
 const BROWSER_CREDENTIAL_LOCK = 'initial-baseball:primary-game-browser:v1';
+const FIRST_ADMISSION_TIMEOUT_MS = 15_000;
 
 export function signedGameResolutionTransport(accountId: string | null, lineup?: DailyResultSelection,
   locks: BrowserCredentialLock | null = typeof navigator === 'undefined' ? null
     : (navigator as Navigator & { locks?: BrowserCredentialLock }).locks ?? null) { return {
   path: '/api/daily/resolve',
   postJson: async (path: string, body: Record<string, unknown>) => {
-    const post = () => postDailyGameplayJson<DailyResolutionResponse>(path, body,
-      { 'x-ib-game-protocol': 'signed-v1', 'x-expected-account-id': accountId ?? 'guest' });
+    const post = (signal?: AbortSignal) => postDailyGameplayJson<DailyResolutionResponse>(path, body,
+      { 'x-ib-game-protocol': 'signed-v1', 'x-expected-account-id': accountId ?? 'guest' }, signal);
     // One browser cookie serves every Primary lineup. The existing per-lineup
     // ownership lock cannot prevent two different first games overwriting it.
     // Hold the origin-wide lock through response consumption (Set-Cookie).
@@ -28,7 +29,14 @@ export function signedGameResolutionTransport(accountId: string | null, lineup?:
     let response: DailyResolutionResponse;
     if (firstAction) {
       if (typeof locks?.request !== 'function') throw new Error('browser_update_required');
-      response = await locks.request(BROWSER_CREDENTIAL_LOCK, { mode: 'exclusive' }, post);
+      response = await locks.request(BROWSER_CREDENTIAL_LOCK, { mode: 'exclusive' }, async () => {
+        // Abort native fetch/body consumption before releasing the credential lock.
+        // A Promise.race alone could release while a late Set-Cookie is still possible.
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), FIRST_ADMISSION_TIMEOUT_MS);
+        try { return await post(controller.signal); }
+        finally { clearTimeout(timer); }
+      });
     } else {
       response = await post();
     }

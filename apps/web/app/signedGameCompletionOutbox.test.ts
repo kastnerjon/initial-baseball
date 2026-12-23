@@ -166,3 +166,42 @@ it('never falls back to an unlocked first request when a Web Lock rejects', asyn
   await expect(transport.postJson(transport.path, { progressionToken: 'legacy' })).rejects.toThrow('lock unavailable');
   expect(post).not.toHaveBeenCalled();
 });
+ 
+it.each(['request', 'response body'] as const)('aborts a stalled first admission %s before releasing the credential lock', async stall => {
+  vi.useFakeTimers();
+  try {
+    let tail = Promise.resolve();
+    const locks = { request<T>(_name: string, _options: { mode: 'exclusive' }, task: () => Promise<T>) {
+      const current = tail.then(task);
+      tail = current.then(() => {}, () => {});
+      return current;
+    } };
+    let firstSignal: AbortSignal | null | undefined;
+    const post = vi.fn<typeof fetch>(async () => Response.json({ hintBundle: {} }));
+    post.mockImplementationOnce(async (_url, init) => {
+      firstSignal = init?.signal;
+      if (!firstSignal) throw new Error('missing admission signal');
+      const stalled = new Promise<never>((_, reject) => {
+        firstSignal!.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')), { once: true });
+      });
+      if (stall === 'request') return stalled;
+      return { ok: true, json: () => stalled } as unknown as Response;
+    });
+    vi.stubGlobal('fetch', post);
+    const a = signedGameResolutionTransport(null, undefined, locks);
+    const b = signedGameResolutionTransport(null, undefined, locks);
+    const one = a.postJson(a.path, { progressionToken: 'legacy-a' });
+    const rejected = expect(one).rejects.toMatchObject({ name: 'AbortError' });
+    const two = b.postJson(b.path, { progressionToken: 'legacy-b' });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(post).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(15_000);
+    await rejected;
+    await two;
+    expect(firstSignal?.aborted).toBe(true);
+    expect(post).toHaveBeenCalledTimes(2);
+    await a.postJson(a.path, { progressionToken: token });
+    expect(post.mock.calls[2]?.[1]?.signal).toBeUndefined();
+    expect(vi.getTimerCount()).toBe(0);
+  } finally { vi.useRealTimers(); }
+});
