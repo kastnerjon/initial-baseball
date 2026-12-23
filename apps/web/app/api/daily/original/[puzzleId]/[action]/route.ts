@@ -6,6 +6,8 @@ import { readOriginalPrimaryAttemptSigningKeys } from '../../../../../originalPr
 import { createOriginalPrimaryAttemptBrowserCredential } from '../../../../../customNineAttemptBrowserCredential';
 import { createServerOriginalPrimaryAttemptGame } from '../../../../../serverOriginalPrimaryAttemptGame';
 import { creatorAuthConfiguration, creatorAuthClient, inspectCreatorAccountSession } from '../../../../../serverCreatorAccountAuth';
+import { originalPrimaryAttemptNewStartsEnabled } from '../../../../../originalPrimaryAttemptAvailability';
+import { readOrNameOriginalPrimaryLeaderboard } from '../../../../../serverOriginalPrimaryLeaderboard';
 import { parseBody, readBoundedJson, respond } from '../../../../../officialDailyEditionRequest';
 
 export const dynamic = 'force-dynamic';
@@ -24,19 +26,26 @@ export async function POST(request: NextRequest, context: Context) {
   const {puzzleId,action} = await context.params;
   const date = puzzleId.slice(6,16);
   if (!isOriginalPrimaryPuzzleId(date,puzzleId) ||
-    !['bootstrap','scorecard','hints','resolve'].includes(action)) return reply({error:'not_found'},404);
+    !['bootstrap','scorecard','hints','resolve','leaderboard','name'].includes(action)) return reply({error:'not_found'},404);
   try { validateIssuedDailyCalendarDate(date); } catch { return reply({error:'not_found'},404); }
   const url = new URL(request.url);
   if (url.protocol !== 'https:' || request.headers.get('origin') !== url.origin) return reply({error:'forbidden'},403);
   if (url.search || request.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() !== 'application/json')
     return reply({error:'invalid_request'},400);
   let play: ReturnType<typeof parseBody> | undefined;
+  let displayName: unknown;
   try {
     const body = await readBoundedJson(request, 20480);
-    if (action === 'bootstrap' || action === 'scorecard') {
+    if (action === 'bootstrap' || action === 'scorecard' || action === 'leaderboard') {
       if (!body || typeof body !== 'object' || Array.isArray(body) ||
         Object.keys(body).join(',') !== 'date' || !('date' in body) || body.date !== date)
         return reply({error:'invalid_request'},400);
+    } else if (action === 'name') {
+      if (!body || typeof body !== 'object' || Array.isArray(body)
+        || Object.keys(body).sort().join(',') !== 'date,displayName'
+        || !('date' in body) || body.date !== date || !('displayName' in body))
+        return reply({error:'invalid_request'},400);
+      displayName = body.displayName;
     } else {
       play = parseBody(body, action === 'hints' ? 'hints' : 'resolve', 16384);
     }
@@ -48,7 +57,7 @@ export async function POST(request: NextRequest, context: Context) {
     const credential = createOriginalPrimaryAttemptBrowserCredential(signing.active,signing.legacy);
     const cookie = request.headers.get('cookie');
     const identity = credential.inspect(cookie,puzzleId,request.url);
-    const canStart = process.env.ORIGINAL_PRIMARY_ATTEMPT_NEW_STARTS_ENABLED === 'true' && date === getPacificDailyDateString();
+    const canStart = originalPrimaryAttemptNewStartsEnabled(date) && date === getPacificDailyDateString();
     if (identity.kind === 'absent') {
       if (action === 'scorecard') return reply({error:'not_found'},404);
       if (action !== 'bootstrap') return reply({error:'forbidden'},403);
@@ -88,6 +97,15 @@ export async function POST(request: NextRequest, context: Context) {
         const card = await game.readScorecard();
         if (!card) throw Error('Original Primary scorecard unavailable.');
         response = reply(card);
+      }
+    } else if (action === 'leaderboard' || action === 'name') {
+      const card = await game.readScorecard();
+      if (!card) response = reply({error:'not_found'},404);
+      else {
+        const result = await readOrNameOriginalPrimaryLeaderboard(card,
+          action === 'name' ? {kind:'submit',displayName} : {kind:'read'});
+        response = result.ok ? reply(result.value) : reply({error:result.error},
+          result.error === 'name_conflict' ? 409 : result.error === 'invalid_request' ? 400 : 404);
       }
     } else if (action === 'hints') response = reply(await game.getHintBundle(play!.progressionToken));
     else response = reply(await game.resolveAtBat(play!));

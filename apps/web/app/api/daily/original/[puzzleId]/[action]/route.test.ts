@@ -28,6 +28,9 @@ function cookie() { return credential.issue(ID,ORIGIN).setCookie.split(';')[0]!;
 beforeEach(() => {
   vi.resetAllMocks();
   vi.stubEnv('ORIGINAL_PRIMARY_ATTEMPT_TRANSPORT_ENABLED','true');
+  vi.stubEnv('ORIGINAL_PRIMARY_ATTEMPT_UI_ENABLED','true');
+  vi.stubEnv('DAILY_ANONYMOUS_LEADERBOARD_FROM','2026-12-22');
+  vi.stubEnv('DAILY_ANONYMOUS_LEADERBOARD_READ_ROLLBACK','false');
   vi.stubEnv('ORIGINAL_PRIMARY_ATTEMPT_NEW_STARTS_ENABLED','true');
   vi.stubEnv('ORIGINAL_PRIMARY_ATTEMPT_SECRET',SECRET);
   vi.stubEnv('ORIGINAL_PRIMARY_ATTEMPT_LEGACY_SECRETS_JSON','');
