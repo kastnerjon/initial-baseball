@@ -121,6 +121,7 @@ export function useDailyGameplayPersistence({
 
     const coordinator = createBrowserDailyAtBatOwnershipCoordinator({
       identity,
+      ...(signedCompletion ? { saveScope: signedSaveScope } : {}),
       // Preserve the existing exclusive gameplay lock, without creating or
       // changing a legacy competitive journal for the signed cohort.
       journal: signedCompletion ? { read: () => ({ kind: 'missing' }), advanceGeneration: () => 'unavailable' } : lifecycle.journal,

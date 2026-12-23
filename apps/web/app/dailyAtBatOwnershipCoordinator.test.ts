@@ -59,6 +59,34 @@ describe('Daily at-bat ownership coordinator', () => {
     second.stop();
   });
 
+  it('isolates signed save scopes while retaining same-scope exclusion', async () => {
+    const byName = new Map<string, FakeLocks>();
+    const port: DailyAtBatExclusiveLockPort = {
+      requestExclusive(name, signal, callback) {
+        let locks = byName.get(name);
+        if (!locks) { locks = new FakeLocks(); byName.set(name, locks); }
+        return locks.requestExclusive(name, signal, callback);
+      },
+    };
+    const a = 'a'.repeat(64), b = 'b'.repeat(64);
+    const first = makeCoordinator({ locks: port, journal: memoryJournal(), saveScope: a });
+    const second = makeCoordinator({ locks: port, journal: memoryJournal(), saveScope: b });
+    const guest = makeCoordinator({ locks: port, journal: memoryJournal(), saveScope: 'guest' });
+    const duplicate = makeCoordinator({ locks: port, journal: memoryJournal(), saveScope: a });
+    first.start(); second.start(); guest.start(); duplicate.start(); await tick();
+    expect(first.getState().status).toBe('owner');
+    expect(second.getState().status).toBe('owner');
+    expect(guest.getState().status).toBe('owner');
+    expect(duplicate.getState().status).toBe('follower');
+    expect(byName.size).toBe(3);
+    expect(getDailyAtBatOwnershipLockName(IDENTITY, a)).not.toBe(getDailyAtBatOwnershipLockName(IDENTITY));
+    first.stop(); await tick();
+    expect(duplicate.getState().status).toBe('owner');
+    expect(second.getState().status).toBe('owner');
+    expect(guest.getState().status).toBe('owner');
+    duplicate.stop(); second.stop(); guest.stop();
+  });
+
   it('advances an existing journal generation on each queued takeover', async () => {
     const locks = new FakeLocks();
     const journal = memoryJournal({ attemptId: 'attempt-one', generation: 1 });
@@ -240,12 +268,14 @@ describe('Daily at-bat ownership coordinator', () => {
 
 function makeCoordinator({
   locks,
+  saveScope,
   journal,
   storageSignals = null,
   reloadDurableState = () => {},
   onStorageSignal,
 }: {
   locks: DailyAtBatExclusiveLockPort;
+  saveScope?: string;
   journal: ReturnType<typeof memoryJournal> | {
     read(): JournalRead;
     advanceGeneration(): JournalMutationStatus;
@@ -256,6 +286,7 @@ function makeCoordinator({
 }) {
   return createDailyAtBatOwnershipCoordinator({
     identity: IDENTITY, journal, lockPort: locks, storageSignals,
+    ...(saveScope === undefined ? {} : { saveScope }),
     createAbortController: () => new AbortController(), reloadDurableState,
     ...(onStorageSignal === undefined ? {} : { onStorageSignal }),
   });

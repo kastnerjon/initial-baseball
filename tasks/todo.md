@@ -1,5 +1,11 @@
 # Initial Baseball — Current Work
 
+## December 23 ET — #836 independent review correction
+
+- [x] Verify prior exact head `7f5a011`, base/main, all five full CI lanes and matching READY Preview; independent review CHANGES REQUIRED, 6473852254.
+- [x] Stage signed save-scope lock isolation and regression fixture without changing legacy locks or adding network requests. New CI/Preview and review pending.
+- [ ] Resolve unsupported Web Locks first-credential collision without weakening browser binding or silently breaking legacy-browser play. Complete actual isolated races, authenticated CLI migration/protected QA, hosted/mobile parity and latency, final independent review and production authorization. No creator analytics or #656/#657 expansion.
+
 ## December 22 ET — #836 completed readback candidate
 
 - [x] Stage and verify prior stale-account Primary leaderboard fence (package/runtime/doc/plan lanes and exact Preview passed; aggregate pending at observation).
