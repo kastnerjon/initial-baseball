@@ -20,13 +20,18 @@ export function signedGameResolutionTransport(accountId: string | null, lineup?:
     // One browser cookie serves every Primary lineup. The existing per-lineup
     // ownership lock cannot prevent two different first games overwriting it.
     // Hold the origin-wide lock through response consumption (Set-Cookie).
-    // Already-admitted ordinary guesses never acquire this lock. Preserve the
-    // existing no-Web-Locks compatibility path, which needs separate QA.
+    // Already-admitted ordinary guesses never acquire this lock. New signed
+    // admission requires Web Locks (owner-approved minimum browser support).
+    // Never send an unlocked first action or downgrade to a legacy writer.
     const firstAction = typeof body.progressionToken === 'string'
       && !isSignedPrimaryGameToken(body.progressionToken);
-    const response = firstAction && locks
-      ? await locks.request(BROWSER_CREDENTIAL_LOCK, { mode: 'exclusive' }, post)
-      : await post();
+    let response: DailyResolutionResponse;
+    if (firstAction) {
+      if (typeof locks?.request !== 'function') throw new Error('browser_update_required');
+      response = await locks.request(BROWSER_CREDENTIAL_LOCK, { mode: 'exclusive' }, post);
+    } else {
+      response = await post();
+    }
     // A late terminal response must survive a tab/session remount even if the
     // request controller intentionally suppresses its stale UI callback.
     if (response.hintBundle === null) void deliverSignedGameCompletion(response.progressionToken, undefined, undefined, lineup);

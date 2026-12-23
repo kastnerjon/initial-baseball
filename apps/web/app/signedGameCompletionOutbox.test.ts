@@ -107,3 +107,26 @@ it('serializes unsigned first actions across lineups, not ordinary signed guesse
   expect(post).toHaveBeenCalledTimes(3);
   expect(names).toHaveLength(2);
 });
+
+it('refuses concurrent new signed games without Web Locks but permits already-admitted requests', async () => {
+  const post = vi.fn<typeof fetch>(async () => Response.json({ hintBundle: {} }));
+  vi.stubGlobal('fetch', post);
+  const a = signedGameResolutionTransport(null, undefined, null);
+  const b = signedGameResolutionTransport(null, undefined, null);
+  await Promise.all([
+    expect(a.postJson(a.path, { progressionToken: 'legacy-a', giveUp: true })).rejects.toThrow('browser_update_required'),
+    expect(b.postJson(b.path, { progressionToken: 'legacy-b', submittedPlayerId: 'player' })).rejects.toThrow('browser_update_required'),
+  ]);
+  expect(post).not.toHaveBeenCalled();
+  await a.postJson(a.path, { progressionToken: token, giveUp: true });
+  expect(post).toHaveBeenCalledTimes(1);
+});
+
+it('never falls back to an unlocked first request when a Web Lock rejects', async () => {
+  const post = vi.fn<typeof fetch>();
+  vi.stubGlobal('fetch', post);
+  const locks = { async request<T>(): Promise<T> { throw new Error('lock unavailable'); } };
+  const transport = signedGameResolutionTransport(null, undefined, locks);
+  await expect(transport.postJson(transport.path, { progressionToken: 'legacy' })).rejects.toThrow('lock unavailable');
+  expect(post).not.toHaveBeenCalled();
+});

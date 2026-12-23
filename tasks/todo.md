@@ -1,5 +1,11 @@
 # Initial Baseball — Current Work
 
+## December 23 ET — Owner-approved minimum browser support
+
+- [x] Verify scoped-lock correction head `e64a984`: full CI 51259057358 SUCCESS, matching READY Preview.
+- [x] Owner approved Web Locks minimum for new signed Primary admission. Stage client fail-closed first-action capability check and user-facing error; preserve historical and already-admitted recovery. New regression fixtures authored, not yet executed.
+- [ ] Full latest CI/Preview, final independent review, authenticated CLI migration/protected QA, actual DB/browser races and physical-device latency/restore acceptance, compatible rollback and production authorization.
+
 ## December 23 ET — #836 independent review correction
 
 - [x] Verify prior exact head `7f5a011`, base/main, all five full CI lanes and matching READY Preview; independent review CHANGES REQUIRED, 6473852254.

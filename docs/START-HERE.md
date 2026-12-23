@@ -1,5 +1,11 @@
 # Initial Baseball — Start Here
 
+## December 23 ET — Approved signed Primary browser support (HOLD)
+
+- Owner approved requiring Web Locks for new signed Daily admission, including guests, on December 23. Safari/iOS 15.4+, Chrome/Android 69+, Firefox 96+ support it. Feature detection, not UA sniffing. Existing historical unsigned gameplay and already-admitted signed continuation/outbox recovery remain unchanged. Unsupported new admission shows a browser update message and sends no first resolve; a rejected Web Lock never falls back to an unlocked request. No new round trip, hint request, attempt DB read, or ordinary signed guess lock. Browser feature support is not server authorization; all existing proof/owner/cohort checks remain authoritative.
+- Prior exact scoped-lock head `e64a984730ba3e627cfad2bf1a754f48b8621987` full CI 51259057358 SUCCESS, matching Preview READY dpl_8sU7aSfYeMTMYffRUjn887druQB4. Initial fixture typecheck failure corrected in that head. New browser-support candidate and targeted regression fixtures staged; fresh full CI/Preview and independent final-head review required. Prior isolated SQL rollback evidence still applicable to unchanged SQL, not actual concurrent or hosted acceptance.
+- Next: actual first-action and same-scope/different-scope browser races, protected authenticated CLI migration and isolated QA transfer, real concurrent DB races, mobile restore/offline/reveal/share/rank/performance budgets, compatible rollback and explicit production authorization. No new PR, no production mutation, no secondary competition or creator analytics.
+
 ## December 23 ET — #836 independent review and signed save lock correction (HOLD)
 
 - Exact reviewed head `7f5a011c9ab1549e61b1e00120bf98d6c8fa33ed` against main `21a4e03a0d9c6ca7f368e486c4bac6dd81001f1f`: CI 51254131342 all five lanes SUCCESS, matching Vercel READY dpl_Ck42UVAkUtHgNVRhC48zQHVZVfEC; main and READY production dpl_3titLgxLRV6pMGCrsdrwY3jUpw8q unchanged. Previous isolated SQL regression PASS; signed receipt table still absent in isolated QA. Exact-head independent review 6473852254: CHANGES REQUIRED, not final approval.
