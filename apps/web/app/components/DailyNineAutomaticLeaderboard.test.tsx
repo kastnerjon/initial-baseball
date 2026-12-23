@@ -118,8 +118,10 @@ describe('signed completion leaderboard', () => {
     for (const [, options] of fetchMock.mock.calls) expect(options?.method).toBeUndefined();
   });
   it('does not attribute an earlier winning rank or guest name form to a private duplicate', async () => {
-    fetchMock.mockResolvedValueOnce(response(false));
+    fetchMock.mockResolvedValueOnce(Response.json({ automaticEntries: true, totalEntries: 1,
+      leaders: [{ displayName: 'Leader', points: 36, rank: 1 }], ownEntry: null }));
     await act(async () => { root.render(<DailyNineLeaderboard puzzle={signed} signedPrimary deliveryStatus="private" />); });
+    expect(host.textContent).toContain('Leader');
     expect(String(fetchMock.mock.calls[0]![0])).toContain('scope=public');
     expect(host.textContent).not.toContain('Your rank:');
     expect(host.querySelector('form')).toBeNull();

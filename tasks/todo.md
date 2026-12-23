@@ -1,5 +1,11 @@
 # Initial Baseball — Current Work
 
+## December 22 ET — #836 independent correction checkpoint
+
+- [x] Verify exact original head/base, full CI and corrected documentation gate, matching original Preview and unchanged main production. Review identified concrete blocking defects; no approval.
+- [ ] Verify candidate initial-credential origin-wide lock, guest offline revalidation and private completion/leaderboard fixes with full exact-head CI and matching Preview; test real concurrent browsers (including unsupported Web Locks path), same-browser account/guest switching and recovery.
+- [ ] Finish verified cross-device completed reveal/share/Custom rank parity, stale Primary own-rank/naming scope, complete independent final-head review, CLI migration, actual isolated concurrency and hosted mobile latency/rollback acceptance. No production activation until explicit authorization. Keep sole #836 stream.
+
 ## December 22 ET — Guest history build recovery (#836)
 
 - [x] Diagnose failed CI 51247608805 and Preview at 952bdc4; stage nullable puzzle-number compatibility fixes.
