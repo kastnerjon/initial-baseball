@@ -331,23 +331,25 @@ describe('prospective private Custom result account provenance',()=>{
   const final=await winner.advanceTerminal(saved,'signed.final.owner',fact);
   expect(final).toMatchObject({status:'advanced',state:{status:'completed',
     resultAccount:{bound:true,id:owner,verifiedRevision:2}}});
-  expect(await loser.getByKey(KEY)).toMatchObject({status:'completed'});
+  expect(await loser.getByKey(KEY)).toBeNull();
   await expect(loser.advanceTerminal(saved,'signed.final.retry',fact)).resolves.toEqual({status:'conflict'});
   expect(db.read().result_account_id).toBe(owner);
  });
- it('keeps an anonymous completion unowned and a rollback/deleted-owner tombstone unclaimable',async()=>{
-  for(const bound of [false,true]){
-   const db=storedDb({...row(),...guestFields,result_account_bound:bound});
-   const repo=createSupabaseCustomLineupV2ReservationRepository(db.client,1,3,bound?A:null);
-   const saved=(await repo.getByKey(KEY))!;
-   const final=await repo.advanceTerminal(saved,'signed.final',fact);
-   expect(final).toMatchObject({status:'advanced',state:{status:'completed',
-     resultAccount:{bound,id:null,verifiedRevision:null}}});
-   const later=createSupabaseCustomLineupV2ReservationRepository(db.client,1,3,B);
-   const completed=(await later.getByKey(KEY))!;
-   expect(completed.resultAccount).toEqual({bound,id:null,verifiedRevision:null});
-   await expect(later.advanceTerminal(completed,'signed.replay',fact))
-     .rejects.toMatchObject({kind:'invalid-row'});
+ it('preserves anonymous completions and denies all reads of deleted/invalidated account tombstones',async()=>{
+  const guest=storedDb({...row(),...guestFields});
+  const repo=createSupabaseCustomLineupV2ReservationRepository(guest.client,1,3,null);
+  const saved=(await repo.getByKey(KEY))!;
+  const final=await repo.advanceTerminal(saved,'signed.final',fact);
+  expect(final).toMatchObject({status:'advanced',state:{status:'completed',
+    resultAccount:{bound:false,id:null,verifiedRevision:null}}});
+  const later=createSupabaseCustomLineupV2ReservationRepository(guest.client,1,3,B);
+  const completed=(await later.getByKey(KEY))!;
+  expect(completed.resultAccount).toEqual({bound:false,id:null,verifiedRevision:null});
+  await expect(later.advanceTerminal(completed,'signed.replay',fact)).rejects.toMatchObject({kind:'invalid-row'});
+  const tombstone=storedDb({...row(),...guestFields,result_account_bound:true});
+  for(const scope of [A,B,null]){
+    const foreign=createSupabaseCustomLineupV2ReservationRepository(tombstone.client,1,3,scope);
+    expect(await foreign.getByKey(KEY)).toBeNull();
   }
  });
  it('fails closed if enabled reads omit provenance or the verified revision is inconsistent',async()=>{

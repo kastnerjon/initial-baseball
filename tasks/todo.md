@@ -1,5 +1,12 @@
 # Initial Baseball — Current Work
 
+## December 22 ET — Custom duplicate completion and privacy (#836)
+
+- [x] Prior alias/fairness head full CI/Preview success. Stage atomic prospective account+lineup winner, retain later verified completion privately; combined rollback SQL PASS, private status UI and regression tests authored.
+- [x] Stage fail-closed bound-owner read/submit/compare/display fences, including completed/deleted rows; current exact source checks pending.
+- [ ] Complete safe same-browser account credential selection without losing legacy owner progress; signed guest history/deep links, exact source verification, actual concurrent/hosted/mobile acceptance, latency, compatible rollback, CLI migration and independent review. No activation. Creator-preview facts are not verified game results.
+
+
 ## December 22 ET — Finish account name parity and release recovery (#836)
 
 - [x] Stage shared profile naming for admitted Custom results, bound/tombstoned name-write fence, unchanged guest naming. Combined isolated rollback SQL PASS.

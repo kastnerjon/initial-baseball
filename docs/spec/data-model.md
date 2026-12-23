@@ -1,5 +1,10 @@
 # Data Model Spec
 
+## Prospective Custom competitive admission (draft #836)
+
+New verified Custom result links trigger a private competition decision within the existing atomic admission transaction; partial unique index enforces one new admitted account per exact challenge/ruleset. Previously linked scores are not rewritten and prevent another admission; newly completed duplicates retain canonical result and at-bat facts and immutable account link, but existing v2 eligible-scores function excludes them from all competitive readers. Shared history exposes populationAdmitted=false and exact lineup lookup prefers the admitted score. Account deletion anonymizes decision owner and keeps duplicate exclusion. Guests and creator exclusion are unchanged. Decision is distinct from ownership or hidden-answer authority. All new SQL is draft-only. Rehearsal load order: signed completion, signed leaderboard, Custom name projection, Custom competition admission, shared history, combined regression. No production application authorized.
+
+
 ## Custom profile name parity (draft #836)
 
 Private security-invoker display projection joins admitted Custom result facts to the exact terminal noncreator ledger, immutable verified result link and current account profile. Account-bound (including deleted or invalidated owners) results never fall back to immutable per-game guest names; missing/anonymous profiles display Anonymous. Unbound results keep the existing optional immutable display. Existing active/completed comparison and display-readback RPCs preserve signatures, eligibility and ranking populations, but read this projection. Existing display writer rejects bound attempts under its established row lock. No score rewrite, historical owner backfill or public grants. Combined isolated rollback regression covers owner edits, anonymity, guest and wrong-browser boundaries, deletion and unchanged ranks. Custom same-account competitive deduplication and private-practice completion support remain separate release blockers. The draft is not applied.

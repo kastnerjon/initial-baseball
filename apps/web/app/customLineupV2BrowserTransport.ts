@@ -122,10 +122,11 @@ export function createCustomLineupV2BrowserTransport(
       return decodeResolution(await post(id, 'resolve', { progressionToken: token, ...action }),
         currentPitch, totalAtBats, cap, localHints);
     },
-    submit: async (id: string): Promise<'created' | 'existing'> => {
+    submit: async (id: string): Promise<'created' | 'existing' | 'private'> => {
       const data = await post(id, 'submit');
-      if (!record(data) || (data.status !== 'created' && data.status !== 'existing')) invalid();
-      return data.status;
+      if (!record(data) || (data.status !== 'created' && data.status !== 'existing')
+        || (data.populationAdmitted !== undefined && typeof data.populationAdmitted !== 'boolean')) invalid();
+      return data.populationAdmitted === false ? 'private' : data.status;
     },
   };
 }

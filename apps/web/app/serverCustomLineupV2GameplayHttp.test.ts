@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('server-only', () => ({}));
+vi.mock('./serverCustomAttemptOwnerRead', () => ({ permitsCustomAttemptRead: vi.fn(async () => true) }));
 vi.mock('./serverCustomLineupV2AttemptBootstrap', () => ({
   createServerCustomLineupV2AttemptBootstrap: vi.fn(),
 }));
@@ -21,6 +22,7 @@ vi.mock('./serverCustomLineupV2AccountCreatorExclusion', () => ({
   inspectCustomLineupV2AccountCreator: vi.fn(),
 }));
 
+import { permitsCustomAttemptRead } from './serverCustomAttemptOwnerRead';
 import { createServerCustomLineupV2AttemptBootstrap } from './serverCustomLineupV2AttemptBootstrap';
 import { createServerCustomLineupV2AttemptHintService } from './serverCustomLineupV2AttemptHints';
 import { createServerCustomLineupV2IncorrectGuessService } from './serverCustomLineupV2IncorrectGuesses';
@@ -417,7 +419,7 @@ describe('independently gated Custom comparison endpoint',()=>{
 
  describe('private account-linked Custom gameplay scope',()=>{
   const accountId='123e4567-e89b-42d3-a456-426614174099';
-  it('passes only verified request identity to active gameplay; no owner is accepted at submit',async()=>{
+  it('passes only verified request identity to active gameplay and terminal admission',async()=>{
     vi.stubEnv('CUSTOM_RESULT_ACCOUNT_LINKS_ENABLED','true');
     vi.mocked(inspectCustomLineupV2AccountCreator).mockResolvedValue({
       owner:false,accountId,finish:r=>r,
@@ -431,8 +433,17 @@ describe('independently gated Custom comparison endpoint',()=>{
     expect((await send('resolve',{body:JSON.stringify({progressionToken:'signed-open',submittedPlayerId:player})})).status).toBe(200);
     expect(createServerCustomLineupV2IncorrectGuessService).toHaveBeenCalledWith({accountScope:accountId});
     expect((await send('submit')).status).toBe(201);
-    expect(createServerCustomLineupV2CompletedAdmissionService).toHaveBeenCalledWith();
+    expect(createServerCustomLineupV2CompletedAdmissionService).toHaveBeenCalledWith({accountScope:accountId});
     expect(submit).toHaveBeenCalledWith(ID,cookie);
+  });
+  it('denies another account’s personal comparison before invoking the reader',async()=>{
+    vi.stubEnv('CUSTOM_RESULT_ACCOUNT_LINKS_ENABLED','true');
+    vi.stubEnv('CUSTOM_LINEUP_V2_COMPARISON_READ_ENABLED','true');
+    vi.mocked(inspectCustomLineupV2AccountCreator).mockResolvedValue({owner:false,accountId,finish:r=>r});
+    vi.mocked(permitsCustomAttemptRead).mockResolvedValueOnce(false);
+    expect((await send('comparison')).status).toBe(403);
+    expect(permitsCustomAttemptRead).toHaveBeenCalledWith(ID,cookie,accountId);
+    expect(createServerCustomLineupV2CompetitiveRead).not.toHaveBeenCalled();
   });
   it('distinguishes guest from default-off and ignores spoofed client identity',async()=>{
     vi.stubEnv('CUSTOM_RESULT_ACCOUNT_LINKS_ENABLED','true');

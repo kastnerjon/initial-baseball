@@ -66,7 +66,7 @@ function CustomLineupGameSession({ puzzleId, displayTitle, creatorAlias, complet
     setGame(active ? restoreDepth(active) : snapshot);
   }, []);
   const [terminal, setTerminal] = useState<Terminal | null>(null);
-  const [admission, setAdmission] = useState<'idle'|'saving'|'saved'|'error'>('idle');
+  const [admission, setAdmission] = useState<'idle'|'saving'|'saved'|'private'|'error'>('idle');
 
   const restore = useCallback(() => {
     // Refresh and terminal continuation supersede all older callbacks, including
@@ -102,7 +102,7 @@ function CustomLineupGameSession({ puzzleId, displayTitle, creatorAlias, complet
     void requests.request({
       execute: () => client.submit(puzzleId),
       onStart: () => { setAdmission('saving'); },
-      onSuccess: () => { setAdmission('saved'); },
+      onSuccess: status => { setAdmission(status === 'private' ? 'private' : 'saved'); },
       onError: () => { setAdmission('error'); },
       onSettled: () => {},
     });

@@ -19,7 +19,7 @@ import { createCustomLineupResultShareText } from './customLineupResultShare';
 type Props={
   puzzleId:string; atBats:readonly CustomLineupV2PublicAtBat[];
   completedAtBats:readonly DailyCompletedAtBat[]; answers:DailyScorecardAnswers;
-  strikeLimit:number; admission:'idle'|'saving'|'saved'|'error';
+  strikeLimit:number; admission:'idle'|'saving'|'saved'|'private'|'error';
   retryAdmission:()=>void; comparisonEnabled:boolean; completionDisplayEnabled:boolean;
 };
 type ReadState={kind:'loading'|'unavailable'}|{kind:'ready';snapshot:CustomCompetitiveSnapshot;
@@ -51,7 +51,7 @@ export function CustomLineupCompletedResults(props:Props): JSX.Element {
   },[canRead,puzzleId,atBats.length,score,revision,identity]);
   const state=canRead && read?.identity===identity && read.revision===revision ? read.state : null;
   const presentation=state?.kind==='ready'?state.presentation:null;
-  const comparison:DailyNineCompletedComparisonState|undefined=!comparisonEnabled?undefined:
+  const comparison:DailyNineCompletedComparisonState|undefined=!comparisonEnabled||admission==='private'?undefined:
     presentation?.completed ?? {status:admission==='error'||state?.kind==='unavailable'?'unavailable':'loading',ownPoints:score};
   return <>
     <CustomLineupScorecard atBats={atBats} completedAtBats={completedAtBats} currentPitch={null}
@@ -59,7 +59,7 @@ export function CustomLineupCompletedResults(props:Props): JSX.Element {
       {...(comparison===undefined?{}:{completedComparison:comparison})}
       {...(presentation===null?{}:{comparisons:presentation.comparisons})}/>
     <section className="custom-lineup-finished">
-      <p aria-live="polite">{admission==='saved'?'Result saved.':admission==='saving'?'Saving your result…':
+      <p aria-live="polite">{admission==='saved'?'Result saved.':admission==='private'?'Result saved to your account. Your first eligible score remains on the leaderboard.':admission==='saving'?'Saving your result…':
         admission==='error'?'Could not save the result yet.':'Result complete.'}</p>
       {admission==='error' && <button type="button" className="custom-lineup-secondary" onClick={retryAdmission}>Retry saving result</button>}
     </section>

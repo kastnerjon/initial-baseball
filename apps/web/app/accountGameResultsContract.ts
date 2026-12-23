@@ -83,7 +83,7 @@ export function decodeAccountGameResult(value: unknown): AccountGameResult | nul
       || !integer(lineupNumber, 1) || strikeLimit !== 3
       || !new RegExp('^daily-' + lineupDate + '-editorial-[a-f0-9]{8}$').test(lineupId)) return null;
   } else if (lineupDate !== null || lineupNumber !== null || !lineupId.startsWith('custom-lineup-v2-')
-    || !ATTEMPT.test(lineupId.slice(17)) || !populationAdmitted
+    || !ATTEMPT.test(lineupId.slice(17))
     || typeof lineupTitle !== 'string' || !parseCustomLineupTitle(lineupTitle).ok) return null;
   const facts: (DailyCompletedAtBat & { score: number })[] = [];
   for (const [index, fact] of atBats.entries()) {

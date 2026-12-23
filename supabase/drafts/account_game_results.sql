@@ -18,11 +18,12 @@ language sql stable security invoker set search_path='' as $read$
   with owned as (
     select 'custom_v2'::text as result_source, r.submission_id as result_id,
       r.challenge_id as lineup_id, null::date as lineup_date, r.ruleset_version,
-      r.created_at as recorded_at, r.summary, true as population_admitted,
+      r.created_at as recorded_at, r.summary, coalesce(admission.admitted,true) as population_admitted,
       coalesce(i.display_title,'Custom Lineup') as lineup_title, null::integer as lineup_number,
       r.completed_at_bats as terminal_facts, coalesce(i.strike_limit,3)::integer as strike_limit
     from public.custom_result_account_links l
     join public.custom_nine_completed_results r on r.submission_id=l.submission_id
+    left join public.custom_account_competition_admissions admission on admission.submission_id=r.submission_id
     join public.custom_nine_issued_challenges i on i.puzzle_id=r.challenge_id and i.schema_version=2
       and i.ruleset_version=r.ruleset_version
     where l.account_id=p_account_id and r.schema_version=2

@@ -20,7 +20,7 @@ import { validCustomLineupV2SavedHistory } from './serverCustomLineupV2AttemptHi
 import { CUSTOM_NINE_SESSION_DATE } from './serverCustomNineBootstrap';
 import { createServerSupabaseClient } from './serverSupabaseClient';
 import { createSupabaseCustomLineupV2IssuedReader } from './supabaseCustomLineupV2IssuedReader';
-import { createSupabaseCustomLineupV2ReservationRepository } from './supabaseCustomLineupV2ReservationRepository';
+import { createSupabaseCustomLineupV2ReservationRepository, type CustomResultAccountScope } from './supabaseCustomLineupV2ReservationRepository';
 import {
   createSupabaseCustomLineupV2AdmissionRepository,
   type CustomLineupV2AdmissionInput,
@@ -31,25 +31,33 @@ type Summary = DailyPointsSummary & { strikeouts: number };
 type Dependencies = {
   getSecret: (env: Environment) => string;
   challenge: (id: string, env: Environment) => Promise<CustomLineupIssuedChallenge | null>;
-  attempt: (id: string, digest: string, n: number, cap: 1 | 2 | 3, env: Environment) =>
+  attempt: (id: string, digest: string, n: number, cap: 1 | 2 | 3, env: Environment, accountScope?: CustomResultAccountScope) =>
     Promise<CustomNineAttemptState | null>;
   admit: (input: CustomLineupV2AdmissionInput, env: Environment) =>
     Promise<{ status: 'created' | 'existing'; submissionId: string }>;
+  readPopulationAdmission?: (submissionId: string, env: Environment) => Promise<boolean>;
 };
 const DEFAULT: Dependencies = {
   getSecret: getDailyProgressionSecret,
   challenge: (id, env) =>
     createSupabaseCustomLineupV2IssuedReader(createServerSupabaseClient(env)).getById(id),
-  attempt: (id, digest, n, cap, env) =>
-    createSupabaseCustomLineupV2ReservationRepository(createServerSupabaseClient(env), n, cap)
+  attempt: (id, digest, n, cap, env, accountScope) =>
+    createSupabaseCustomLineupV2ReservationRepository(createServerSupabaseClient(env), n, cap, accountScope)
       .getByKey({ challengeId: id, browserKeyDigest: digest }),
   admit: (input, env) =>
     createSupabaseCustomLineupV2AdmissionRepository(createServerSupabaseClient(env)).admit(input),
+  readPopulationAdmission: async (submissionId, env) => {
+    const {data,error} = await createServerSupabaseClient(env).from('custom_account_competition_admissions')
+      .select('admitted').eq('submission_id',submissionId).maybeSingle();
+    if (error || (data !== null && typeof data.admitted !== 'boolean')) invalidCompletion();
+    // Unbound guests and grandfathered results have no prospective decision.
+    return data === null || data.admitted;
+  },
 };
 
 export type CustomLineupV2CompletedAdmissionResult =
   | { kind: 'not_found' | 'invalid_credential' | 'incomplete' }
-  | { kind: 'admitted'; status: 'created' | 'existing'; submissionId: string; summary: Summary };
+  | { kind: 'admitted'; status: 'created' | 'existing'; submissionId: string; summary: Summary; populationAdmitted?: boolean };
 
 function invalidCompletion(): never {
   // No signed tokens, issued answers, stored facts or database details leave this boundary.
@@ -61,8 +69,8 @@ function invalidCompletion(): never {
  * existing atomic v2 result+per-batter RPC, with engine-derived scoring.
  */
 export function createServerCustomLineupV2CompletedAdmissionService({
-  environment = process.env, dependencies = DEFAULT,
-}: { environment?: Environment; dependencies?: Dependencies } = {}) {
+  environment = process.env, dependencies = DEFAULT, accountScope,
+}: { environment?: Environment; dependencies?: Dependencies; accountScope?: CustomResultAccountScope } = {}) {
   return {
     async admit(puzzleId: unknown, cookieHeader: string | null):
       Promise<CustomLineupV2CompletedAdmissionResult> {
@@ -83,10 +91,15 @@ export function createServerCustomLineupV2CompletedAdmissionService({
       if (creator !== 'unmarked' || browser.kind !== 'valid') {
         return { kind: 'invalid_credential' };
       }
-      const state = await dependencies.attempt(
-        puzzleId, browser.browserKeyDigest, n, challenge.strikeLimit, environment);
+      const state = await (accountScope === undefined
+        ? dependencies.attempt(puzzleId, browser.browserKeyDigest, n, challenge.strikeLimit, environment)
+        : dependencies.attempt(puzzleId, browser.browserKeyDigest, n, challenge.strikeLimit, environment, accountScope));
       if (state === null || state.challengeId !== puzzleId
         || state.browserKeyDigest !== browser.browserKeyDigest) {
+        return { kind: 'invalid_credential' };
+      }
+      if (accountScope !== undefined && (!state.resultAccount
+        || (state.resultAccount.bound && (state.resultAccount.id === null || state.resultAccount.id !== accountScope)))) {
         return { kind: 'invalid_credential' };
       }
       if (state.creatorSeen === true) return { kind: 'invalid_credential' };
@@ -108,9 +121,16 @@ export function createServerCustomLineupV2CompletedAdmissionService({
         submissionId: state.attemptId, atBatCount: n, summary, awardedPoints,
       }, environment);
       if (committed.submissionId !== state.attemptId) invalidCompletion();
+      let populationAdmitted: boolean | undefined;
+      if (environment.ACCOUNT_GAME_RESULTS_ENABLED === 'true') {
+        if (!dependencies.readPopulationAdmission) invalidCompletion();
+        populationAdmitted = await dependencies.readPopulationAdmission(state.attemptId,environment);
+        if (typeof populationAdmitted !== 'boolean') invalidCompletion();
+      }
       return {
         kind: 'admitted', status: committed.status,
         submissionId: state.attemptId, summary,
+        ...(populationAdmitted === undefined ? {} : {populationAdmitted}),
       };
     },
   };

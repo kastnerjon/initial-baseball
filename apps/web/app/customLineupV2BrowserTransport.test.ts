@@ -335,3 +335,12 @@ describe('Custom Lineup v2 cross-tab first-bootstrap coordination (#470)', () =>
     expect(request).toHaveBeenCalledTimes(2);
   });
 });
+
+it('uses the authoritative private completion decision without treating it as a failed save',async()=>{
+  const s=setup([ok({status:'created',populationAdmitted:false}),ok({status:'existing',populationAdmitted:false}),
+    ok({status:'created',populationAdmitted:true}),ok({status:'created',populationAdmitted:'false'})]);
+  expect(await s.client.submit(ID)).toBe('private');
+  expect(await s.client.submit(ID)).toBe('private');
+  expect(await s.client.submit(ID)).toBe('created');
+  await expect(s.client.submit(ID)).rejects.toMatchObject({kind:'invalid_response'});
+});

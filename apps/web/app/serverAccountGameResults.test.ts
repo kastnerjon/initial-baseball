@@ -44,6 +44,11 @@ describe('shared account game history', () => {
     expect(x.rpc).toHaveBeenCalledWith('read_account_game_results_v1',
       { p_account_id: owner, p_before_at: null, p_before_source: null, p_before_result_id: null });
   });
+  it('retains a verified duplicate Custom score privately, outside competitive admission', async () => {
+    const x = db([{ ...custom, population_admitted: false }]);
+    const result = await listVerifiedAccountGameResults(x.client, owner, null);
+    expect(result.results[0]).toMatchObject({ lineupId: custom.lineup_id, points: 4, populationAdmitted: false });
+  });
   it('uses bounded compound keyset paging without truncating timestamps or lifetime totals', async () => {
     const rows = Array.from({ length: 51 }, (_, i) => ({ ...custom, history_games: 51,
       history_points: 204, history_maximum_points: 204, history_at_bats: 51, history_strikeouts: 0,
@@ -60,7 +65,7 @@ describe('shared account game history', () => {
   });
   it('rejects malformed rows, forged facts, inconsistent totals, invalid scope/cursor and private errors', async () => {
     for (const row of [{ ...primary, points: 37 }, { ...primary, lineup_date: null },
-      { ...custom, population_admitted: false }, { ...primary, result_source: 'unknown' },
+      { ...primary, result_source: 'unknown' },
       { ...primary, points: 19 }, { ...primary, terminal_facts: facts.slice(0,8) },
       { ...primary, history_maximum_points: 39 }]) {
       await expect(listVerifiedAccountGameResults(db([row]).client, owner, null)).rejects.toThrow('Account results unavailable.');

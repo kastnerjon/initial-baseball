@@ -3,6 +3,7 @@ import { validateCustomLineupPuzzleId } from '@initial-baseball/daily';
 import { readCustomNineJsonBody } from './customNineHintHttp';
 import { CustomNineHintRequestError } from './serverCustomNineHints';
 import { inspectCustomLineupV2AccountCreator } from './serverCustomLineupV2AccountCreatorExclusion';
+import { permitsCustomAttemptRead } from './serverCustomAttemptOwnerRead';
 import { createServerCustomV2CompletionDisplayService } from './serverCustomV2CompletionDisplay';
 import { createServerCustomV2CompletionDisplayReadService } from './serverCustomV2CompletionDisplayRead';
 
@@ -84,6 +85,10 @@ export async function handleCustomV2CompletionDisplay(
     );
     finish = access.finish;
     if (access.owner) return finish(response('invalid_credential', 403));
+    if (process.env.CUSTOM_RESULT_ACCOUNT_LINKS_ENABLED === 'true'
+      && !await permitsCustomAttemptRead(puzzleId,cookie,access.accountId ?? null)) {
+      return finish(response('invalid_credential',403));
+    }
     if (action === 'read') {
       const result = await createServerCustomV2CompletionDisplayReadService()
         .read(puzzleId, cookie);
