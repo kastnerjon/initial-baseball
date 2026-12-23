@@ -3,13 +3,30 @@ import { useEffect, useState } from 'react';
 import type { DailyResultSelection } from './dailyResultNavigation';
 import type { DailyResolutionResponse } from './dailyRuntimeContracts';
 import { postDailyGameplayJson } from './dailyGameplayRequestController';
-import { deliverSignedGameCompletion, type SignedCompletionDelivery } from './signedGameCompletionOutbox';
+import { deliverSignedGameCompletion, isSignedPrimaryGameToken, type SignedCompletionDelivery } from './signedGameCompletionOutbox';
 
-export function signedGameResolutionTransport(accountId: string | null, lineup?: DailyResultSelection) { return {
+type BrowserCredentialLock = {
+  request<T>(name: string, options: { mode: 'exclusive' }, task: () => Promise<T>): Promise<T>;
+};
+const BROWSER_CREDENTIAL_LOCK = 'initial-baseball:primary-game-browser:v1';
+
+export function signedGameResolutionTransport(accountId: string | null, lineup?: DailyResultSelection,
+  locks: BrowserCredentialLock | null = typeof navigator === 'undefined' ? null
+    : (navigator as Navigator & { locks?: BrowserCredentialLock }).locks ?? null) { return {
   path: '/api/daily/resolve',
   postJson: async (path: string, body: Record<string, unknown>) => {
-    const response = await postDailyGameplayJson<DailyResolutionResponse>(path, body,
+    const post = () => postDailyGameplayJson<DailyResolutionResponse>(path, body,
       { 'x-ib-game-protocol': 'signed-v1', 'x-expected-account-id': accountId ?? 'guest' });
+    // One browser cookie serves every Primary lineup. The existing per-lineup
+    // ownership lock cannot prevent two different first games overwriting it.
+    // Hold the origin-wide lock through response consumption (Set-Cookie).
+    // Already-admitted ordinary guesses never acquire this lock. Preserve the
+    // existing no-Web-Locks compatibility path, which needs separate QA.
+    const firstAction = typeof body.progressionToken === 'string'
+      && !isSignedPrimaryGameToken(body.progressionToken);
+    const response = firstAction && locks
+      ? await locks.request(BROWSER_CREDENTIAL_LOCK, { mode: 'exclusive' }, post)
+      : await post();
     // A late terminal response must survive a tab/session remount even if the
     // request controller intentionally suppresses its stale UI callback.
     if (response.hintBundle === null) void deliverSignedGameCompletion(response.progressionToken, undefined, undefined, lineup);

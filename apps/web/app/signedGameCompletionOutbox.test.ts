@@ -1,5 +1,8 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { deliverSignedGameCompletion, retryPendingSignedGameCompletions, signedGameResultId } from './signedGameCompletionOutbox';
+
+import { signedGameResolutionTransport } from './useSignedGameCompletion';
+afterEach(() => vi.unstubAllGlobals());
 
 const attempt = '123e4567-e89b-42d3-a456-426614174099';
 const id = 'primary-signed-' + attempt;
@@ -71,4 +74,36 @@ it('rotates bounded retry batches even when all older completions are inaccessib
   const attempted=new Set(post.mock.calls.map(([,init])=>JSON.parse(String(init?.body)).progressionToken));
   expect(attempted.size).toBe(25);
   expect(db.length).toBe(25);
+});
+
+it('serializes unsigned first actions across lineups, not ordinary signed guesses', async () => {
+  let tail = Promise.resolve();
+  const names: string[] = [];
+  const locks = { request<T>(name: string, _options: { mode: 'exclusive' }, task: () => Promise<T>) {
+    names.push(name);
+    const current = tail.then(task);
+    tail = current.then(() => {}, () => {});
+    return current;
+  } };
+  let release!: () => void;
+  let entered!: () => void;
+  const firstEntered = new Promise<void>(resolve => { entered = resolve; });
+  const hold = new Promise<void>(resolve => { release = resolve; });
+  const post = vi.fn<typeof fetch>(async () => Response.json({ hintBundle: {} }));
+  post.mockImplementationOnce(async () => { entered(); await hold; return Response.json({ hintBundle: {} }); });
+  vi.stubGlobal('fetch', post);
+  const a = signedGameResolutionTransport(null, { puzzleId: 'a', puzzleDate: '2026-12-22', puzzleNumber: 1 }, locks);
+  const b = signedGameResolutionTransport(null, { puzzleId: 'b', puzzleDate: '2026-12-23', puzzleNumber: 2 }, locks);
+  const one = a.postJson(a.path, { progressionToken: 'legacy-a' });
+  const two = b.postJson(b.path, { progressionToken: 'legacy-b' });
+  await firstEntered;
+  expect(post).toHaveBeenCalledTimes(1);
+  expect(names).toEqual([names[0], names[0]]);
+  // A signed request already has browser continuity and must not wait.
+  await b.postJson(b.path, { progressionToken: token });
+  expect(post).toHaveBeenCalledTimes(2);
+  release();
+  await Promise.all([one, two]);
+  expect(post).toHaveBeenCalledTimes(3);
+  expect(names).toHaveLength(2);
 });
