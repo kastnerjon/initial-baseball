@@ -1,17 +1,34 @@
 import { readDailyResultJsonBody } from '../../../dailyResultRequestBody';
 import { getDailyNineLeaderboardService } from '../../../serverDailyNineLeaderboard';
 
+import { readIdentity } from '../../../dailyNineLeaderboardService';
+import { isPrimarySignedCohort } from '../../../primarySignedCohort';
+import { handlePrimarySignedLeaderboard } from '../../../serverPrimarySignedLeaderboard';
+
 const HEADERS = { 'cache-control': 'private, no-store' } as const;
 
 export async function GET(request: Request): Promise<Response> {
   const query = new URL(request.url).searchParams;
   const number = query.get('number');
-  return respond(() => getDailyNineLeaderboardService().read({
+  const input = {
     puzzleId: query.get('puzzleId'),
     puzzleDate: query.get('date'),
     puzzleNumber: number !== null && /^\d+$/.test(number) ? Number(number) : null,
     rulesetVersion: query.get('ruleset'),
-  }));
+  };
+  try {
+    const identity = readIdentity(input);
+    if (identity !== null && isPrimarySignedCohort(identity)) {
+      if ([...query.keys()].some(key => !['puzzleId', 'date', 'number', 'ruleset', 'scope'].includes(key))
+        || new Set(query.keys()).size !== [...query.keys()].length
+        || (query.has('scope') && !['own', 'public'].includes(query.get('scope') ?? ''))) {
+        return Response.json({ error: 'invalid_request' }, { status: 400, headers: HEADERS });
+      }
+      return handlePrimarySignedLeaderboard(request, identity, query.get('scope') === 'own' ? 'own' : 'public');
+    }
+    if (query.has('scope')) return Response.json({ error: 'not_eligible' }, { status: 404, headers: HEADERS });
+    return respond(() => getDailyNineLeaderboardService().read(input));
+  } catch { return Response.json({ error: 'leaderboard_unavailable' }, { status: 503, headers: HEADERS }); }
 }
 
 export async function POST(request: Request): Promise<Response> {
@@ -24,6 +41,7 @@ export async function POST(request: Request): Promise<Response> {
     return Response.json({ error: 'invalid_request' }, { status: 400, headers: HEADERS });
   }
   const payload = input as Record<string, unknown>;
+  if (payload.action === 'signed_name') return handlePrimarySignedLeaderboard(request, payload, 'name');
   if (payload.action === 'submit') return respond(() => getDailyNineLeaderboardService().submit(payload));
   if (payload.action === 'rank') return respond(() => getDailyNineLeaderboardService().rank(payload));
   return Response.json({ error: 'invalid_request' }, { status: 400, headers: HEADERS });

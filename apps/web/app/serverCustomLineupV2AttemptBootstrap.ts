@@ -18,21 +18,22 @@ import { projectCustomNineAttemptHintBundle } from './serverCustomNineAttemptBoo
 import { validCustomLineupV2SavedHistory } from './serverCustomLineupV2AttemptHints';
 import { createSupabaseCustomLineupV2IssuedReader } from './supabaseCustomLineupV2IssuedReader';
 import { createServerSupabaseClient } from './serverSupabaseClient';
-import { createSupabaseCustomLineupV2ReservationRepository } from './supabaseCustomLineupV2ReservationRepository';
+import { createSupabaseCustomLineupV2ReservationRepository,
+  type CustomResultAccountScope } from './supabaseCustomLineupV2ReservationRepository';
 
 type Opening = NonNullable<Awaited<ReturnType<ReturnType<typeof createServerCustomLineupV2BootstrapService>['bootstrap']>>>;
 type Ledger = Pick<ReturnType<typeof createSupabaseCustomLineupV2ReservationRepository>,
   'getByKey' | 'getOrCreate'>;
 type Dependencies = {
   opening: (id: string, env: Record<string, string | undefined>) => Promise<Opening | null>;
-  repository: (env: Record<string, string | undefined>, n: number, cap: 1 | 2 | 3) => Ledger;
+  repository: (env: Record<string, string | undefined>, n: number, cap: 1 | 2 | 3, accountScope?: CustomResultAccountScope) => Ledger;
   readChallenge: (id: string, env: Record<string, string | undefined>) => Promise<CustomLineupIssuedChallenge | null>;
   getSecret: (env: Record<string, string | undefined>) => string;
   resolveName: (id: string) => string | null;
 };
 const DEFAULT: Dependencies = {
   opening: (id, env) => createServerCustomLineupV2BootstrapService({ environment: env }).bootstrap(id),
-  repository: (env, n, cap) => createSupabaseCustomLineupV2ReservationRepository(createServerSupabaseClient(env), n, cap),
+  repository: (env, n, cap, scope) => createSupabaseCustomLineupV2ReservationRepository(createServerSupabaseClient(env), n, cap, scope),
   readChallenge: (id, env) =>
     createSupabaseCustomLineupV2IssuedReader(createServerSupabaseClient(env)).getById(id),
   getSecret: getDailyProgressionSecret,
@@ -60,8 +61,9 @@ type Result =
  * result admission or competition activation; creators never reserve attempts.
  */
 export function createServerCustomLineupV2AttemptBootstrap({
-  environment = process.env, dependencies = DEFAULT,
-}: { environment?: Record<string, string | undefined>; dependencies?: Dependencies } = {}) {
+  environment = process.env, dependencies = DEFAULT, accountScope,
+}: { environment?: Record<string, string | undefined>; dependencies?: Dependencies;
+  accountScope?: CustomResultAccountScope } = {}) {
   return {
     async bootstrap(puzzleId: unknown, cookieHeader: string | null, requestUrl: string,
       verifiedOwner = false, localHints = false): Promise<Result> {
@@ -98,7 +100,9 @@ export function createServerCustomLineupV2AttemptBootstrap({
       };
       if (creator === 'creator' || verifiedOwner) return { kind: 'preview', bootstrap: redacted };
 
-      const repo = dependencies.repository(environment, length, opening.strikeLimit);
+      const repo = accountScope === undefined
+        ? dependencies.repository(environment, length, opening.strikeLimit)
+        : dependencies.repository(environment, length, opening.strikeLimit, accountScope);
       const issued = inspected.kind === 'absent' ? credentials.issue(puzzleId, requestUrl) : null;
       const key = {
         challengeId: puzzleId,

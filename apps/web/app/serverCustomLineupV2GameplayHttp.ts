@@ -10,6 +10,9 @@ import { createServerCustomLineupV2IncorrectGuessService } from './serverCustomL
 import { createServerCustomLineupV2CompletedAdmissionService } from './serverCustomLineupV2CompletedAdmission';
 import { createServerCustomLineupV2CompetitiveRead, isCustomLineupV2CompetitiveReadEnabled } from './serverCustomLineupV2CompetitiveRead';
 import { inspectCustomLineupV2AccountCreator } from './serverCustomLineupV2AccountCreatorExclusion';
+import { expectedCustomAccountMatches, scopedCustomAttemptsEnabled, selectCustomAttemptCookie } from './serverCustomScopedAttempt';
+import { permitsCustomAttemptRead } from './serverCustomAttemptOwnerRead';
+import type { CustomResultAccountScope } from './supabaseCustomLineupV2ReservationRepository';
 
 const HEADERS = { 'cache-control': 'private, no-store', 'vary': 'Cookie' } as const;
 type Action = 'bootstrap' | 'hint' | 'resolve' | 'submit' | 'comparison';
@@ -51,12 +54,13 @@ function serviceError(kind: string): Response {
 
 async function dispatchCustomLineupV2Action(
   request: Request, puzzleId: string, cookie: string | null,
-  action: Action, verifiedOwner: boolean,
+  action: Action, verifiedOwner: boolean, accountScope: CustomResultAccountScope,
 ): Promise<Response> {
+    const scopeOptions = accountScope === undefined ? undefined : { accountScope };
     const localHints = request.headers.get('x-ib-hints') === 'current-v1';
     if (action === 'bootstrap') {
       if (await hasUnexpectedCustomNinePostBody(request)) return response('invalid_request', 400);
-      const result = await createServerCustomLineupV2AttemptBootstrap()
+      const result = await createServerCustomLineupV2AttemptBootstrap(scopeOptions)
         .bootstrap(puzzleId, cookie, request.url, verifiedOwner, localHints);
       switch (result.kind) {
         case 'not_found':
@@ -83,6 +87,7 @@ async function dispatchCustomLineupV2Action(
     }
     if (action === 'comparison') {
       if (await hasUnexpectedCustomNinePostBody(request)) return response('invalid_request',400);
+      if (accountScope !== undefined && !await permitsCustomAttemptRead(puzzleId,cookie,accountScope)) return response('invalid_credential',403);
       const comparison = createServerCustomLineupV2CompetitiveRead();
       const result = request.headers.get('x-ib-comparison') === 'active-v1'
         ? await comparison.readActive(puzzleId, cookie)
@@ -93,10 +98,13 @@ async function dispatchCustomLineupV2Action(
     }
     if (action === 'submit') {
       if (await hasUnexpectedCustomNinePostBody(request)) return response('invalid_request', 400);
-      const result = await createServerCustomLineupV2CompletedAdmissionService()
-        .admit(puzzleId, cookie);
+      const service = scopeOptions === undefined ? createServerCustomLineupV2CompletedAdmissionService()
+        : createServerCustomLineupV2CompletedAdmissionService(scopeOptions);
+      const result = await service.admit(puzzleId, cookie);
       if (result.kind !== 'admitted') return serviceError(result.kind);
-      return Response.json({ status: result.status }, {
+      return Response.json({ status: result.status,
+        ...(result.populationAdmitted === undefined ? {} : { populationAdmitted: result.populationAdmitted }),
+      }, {
         status: result.status === 'created' ? 201 : 200, headers: HEADERS,
       });
     }
@@ -107,7 +115,7 @@ async function dispatchCustomLineupV2Action(
     if (action === 'hint') {
       const token = tokenOnly(body);
       if (token === null) return response('invalid_request', 400);
-      const result = await createServerCustomLineupV2AttemptHintService()
+      const result = await createServerCustomLineupV2AttemptHintService(scopeOptions)
         .reveal(puzzleId, cookie, token);
       if (result.kind !== 'revealed') return serviceError(result.kind);
       return Response.json({
@@ -117,7 +125,7 @@ async function dispatchCustomLineupV2Action(
     }
     const guess = resolveBody(body);
     if (guess === null) return response('invalid_request', 400);
-    const result = await createServerCustomLineupV2IncorrectGuessService()
+    const result = await createServerCustomLineupV2IncorrectGuessService(scopeOptions)
       .attempt(puzzleId, cookie, guess, localHints);
     if (result.kind !== 'incorrect' && result.kind !== 'terminal') {
       return serviceError(result.kind);
@@ -163,9 +171,19 @@ export async function handleCustomLineupV2GameplayPost(
     if (access.owner && action !== 'bootstrap') {
       return finish(response('invalid_credential', 403));
     }
-    return finish(await dispatchCustomLineupV2Action(
-      request, puzzleId, cookie, action, access.owner,
-    ));
+    const scope = process.env.CUSTOM_RESULT_ACCOUNT_LINKS_ENABLED === 'true' ? access.accountId ?? null : undefined;
+    if (scopedCustomAttemptsEnabled()) {
+      if (scope === undefined) return finish(response('session_unavailable', 503));
+      if (!expectedCustomAccountMatches(request, scope)) return finish(response('account_changed', 409));
+      if (!access.owner) {
+        const selected = await selectCustomAttemptCookie(request, puzzleId, scope, action === 'bootstrap');
+        if (selected.kind === 'invalid') return finish(response('invalid_credential', 403));
+        return finish(selected.finish(await dispatchCustomLineupV2Action(
+          request, puzzleId, selected.cookie, action, false, scope,
+        )));
+      }
+    }
+    return finish(await dispatchCustomLineupV2Action(request, puzzleId, cookie, action, access.owner, scope));
   } catch (error) {
     if (error instanceof CustomNineHintRequestError) {
       return finish(response('invalid_request', 400));

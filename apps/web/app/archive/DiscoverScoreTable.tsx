@@ -39,6 +39,7 @@ function usePercentiles(rows: readonly OfficialDiscoverRow[], history: BrowserCo
     void Promise.all(Array.from({ length: Math.min(4, completed.length) }, async () => {
       while (!controller.signal.aborted && index < completed.length) {
         const game = completed[index++]!;
+        if (game.puzzleNumber === null) continue;
         try {
           const { comparison } = await client.readCompleted({ kind: 'completed', puzzleId: game.puzzleId,
             puzzleDate: game.puzzleDate, puzzleNumber: game.puzzleNumber, rulesetVersion: 'points-v4',

@@ -9,6 +9,7 @@ import { readDailyResultSelection, type DailyResultSelection } from '../dailyRes
 import { submitCompletedDailyResultIfNeeded } from '../dailyCompletedResultClient';
 import { isDailyResultCollectionEnabled } from '../dailyGameplayPersistenceAuthority';
 import { matchesDailyResultSelection, retrySelectedDailyResult } from './selectedDailyResultRecovery';
+import { SIGNED_GAME_HISTORY_CHANGED } from '../signedGameCompletionOutbox';
 import { RESULTS_PAGE_SIZE, resultComparisonKey, useResultPercentiles } from './resultPercentiles';
 
 export function ResultsView({ originalPrimaryReplayEnabled = false }: { originalPrimaryReplayEnabled?: boolean } = {}): JSX.Element {
@@ -36,7 +37,16 @@ export function ResultsView({ originalPrimaryReplayEnabled = false }: { original
     if (requested !== null && /^archive-beta-v1-daily-[1-9]\d{0,5}$/.test(requested)) {
       setArchivePuzzleId(requested);
     }
-    return () => { active = false; };
+    function refreshLocal() { if (active) setHistory(readHistory()); }
+    window.addEventListener(SIGNED_GAME_HISTORY_CHANGED, refreshLocal);
+    window.addEventListener('storage', refreshLocal);
+    window.addEventListener('focus', refreshLocal);
+    return () => {
+      active = false;
+      window.removeEventListener(SIGNED_GAME_HISTORY_CHANGED, refreshLocal);
+      window.removeEventListener('storage', refreshLocal);
+      window.removeEventListener('focus', refreshLocal);
+    };
   }, []);
   return <ResultsList history={history} archivePuzzleId={archivePuzzleId} dailySelection={dailySelection} originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />;
 }
@@ -100,12 +110,13 @@ export function ResultCard({ game, percentile, originalPrimaryReplayEnabled = fa
 }): JSX.Element {
   const pending = percentile === undefined && resultComparisonKey(game) !== null;
   const rank = percentile ?? (pending ? '…' : '—');
+  const title = game.customTitle ?? game.editionTitle ?? game.mode + ' #' + game.puzzleNumber;
   return (
     <li>
       <details className="my-result" open={expanded || undefined}>
         <summary className="scorebook-row scorebook-results-grid">
           <span className="my-result-title">
-            <strong title={game.editionTitle ?? game.mode + ' #' + game.puzzleNumber}>{game.editionTitle ?? game.mode + ' #' + game.puzzleNumber}</strong>
+            <strong title={title}>{title}</strong>
             <time dateTime={game.puzzleDate}>{resultDateFormat.format(new Date(game.puzzleDate + 'T00:00:00Z'))}{game.editionTitle && ' · Daily #' + game.puzzleNumber}</time>
           </span>
           <span className="my-result-metric">
@@ -120,15 +131,16 @@ export function ResultCard({ game, percentile, originalPrimaryReplayEnabled = fa
           <span className="my-result-open" aria-hidden="true">⌄</span>
         </summary>
         <div className="my-result-detail">
-          {game.editionTitle && <p className="my-result-full-title">{game.editionTitle}</p>}
+          {(game.editionTitle || game.customTitle) && <p className="my-result-full-title">{game.editionTitle ?? game.customTitle}</p>}
           <p className="my-result-status">{game.submissionStatus === 'submitted'
-            ? 'Saved result' : 'Saved locally · not confirmed as submitted'}</p>
+            ? (game.populationAdmitted === false ? 'Saved result · Noncompetitive result' : 'Saved result') : 'Saved locally · not confirmed as submitted'}</p>
+          {game.mode === 'Custom' && <p><a href={'/custom/' + game.puzzleId}>Open lineup</a></p>}
           {game.editionTitle && <p><a href={`/daily/editions/${game.puzzleId}?date=${game.puzzleDate}`}>Open scorecard</a></p>}
           {originalPrimaryReplayEnabled && game.originalPrimaryReplay === true && game.mode === 'Daily'
             && game.rulesetVersion === 'points-v4' && isOriginalPrimaryPuzzleId(game.puzzleDate, game.puzzleId)
             && <p><a href={originalPrimaryReplayPath(game.puzzleDate, game.puzzleId)}>Open scorecard</a></p>}
           <table className="my-result-table">
-            <caption>{game.mode} #{game.puzzleNumber} · At-bat results</caption>
+            <caption>{title} · At-bat results</caption>
             <thead><tr><th scope="col">AB</th><th scope="col">Initials</th>
               <th scope="col">Outcome</th><th scope="col">{game.maximum === null ? 'Runs' : 'Points'}</th></tr></thead>
             <tbody>{game.atBats.map(atBat => <tr key={atBat.pitchNumber}>

@@ -161,3 +161,20 @@ describe('Daily Nine leaderboard submission and read orchestration', () => {
     expect(repo.read).not.toHaveBeenCalled();
   });
 });
+
+describe('signed cohort legacy writer fence', () => {
+  it('rejects legacy readers and bearer-by-ID naming or ranking for signed results', async () => {
+    const scope = { ...IDENTITY, puzzleId: 'daily-2026-10-08-editorial-abcdef01' };
+    vi.stubEnv('PRIMARY_DAILY_SIGNED_FROM', scope.puzzleDate);
+    const repo = fakeRepository(), service = createDailyNineLeaderboardService(repo);
+    expect(await service.read(scope)).toEqual({ ok: false, error: 'invalid_request' });
+    vi.mocked(repo.findCompletion).mockResolvedValue({ ...scope, submissionId: 'attempt1' });
+    expect(await service.rank({ submissionId: 'attempt1' })).toEqual({ ok: false, error: 'not_eligible' });
+    expect(await service.submit({ submissionId: 'attempt1', displayName: 'Name' })).toEqual({ ok: false, error: 'not_eligible' });
+    vi.stubEnv('PRIMARY_DAILY_SIGNED_FROM', '');
+    vi.mocked(repo.findCompletion).mockResolvedValue({ ...scope, submissionId: 'primary-signed-test' });
+    expect(await service.rank({ submissionId: 'primary-signed-test' })).toEqual({ ok: false, error: 'not_eligible' });
+    expect(repo.read).not.toHaveBeenCalled();
+    expect(repo.insertName).not.toHaveBeenCalled();
+  });
+});

@@ -335,3 +335,26 @@ describe('Custom Lineup v2 cross-tab first-bootstrap coordination (#470)', () =>
     expect(request).toHaveBeenCalledTimes(2);
   });
 });
+
+it('uses the authoritative private completion decision without treating it as a failed save',async()=>{
+  const s=setup([ok({status:'created',populationAdmitted:false}),ok({status:'existing',populationAdmitted:false}),
+    ok({status:'created',populationAdmitted:true}),ok({status:'created',populationAdmitted:'false'})]);
+  expect(await s.client.submit(ID)).toBe('private');
+  expect(await s.client.submit(ID)).toBe('private');
+  expect(await s.client.submit(ID)).toBe('created');
+  await expect(s.client.submit(ID)).rejects.toMatchObject({kind:'invalid_response'});
+});
+
+it('carries the frozen expected-account fence on bootstrap and submit without using it as an owner selector',async()=>{
+  const owner='123e4567-e89b-42d3-a456-426614174099';
+  for(const expected of [owner,null]){
+    const fetcher=vi.fn(async (_url:string,_init:RequestInit)=>ok(opening(1)));
+    const client=createCustomLineupV2BrowserTransport(fetcher,immediateLocks,false,expected);
+    await client.bootstrap(ID);
+    expect(fetcher.mock.calls[0]?.[1].headers).toEqual({'x-expected-account-id':expected??'guest'});
+    fetcher.mockResolvedValueOnce(ok({status:'created'}));
+    await client.submit(ID);
+    expect(fetcher.mock.calls[1]?.[1].headers).toEqual({'x-expected-account-id':expected??'guest'});
+    expect(fetcher.mock.calls[1]?.[1].body).toBeUndefined();
+  }
+});

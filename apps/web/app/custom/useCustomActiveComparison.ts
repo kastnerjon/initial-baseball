@@ -1,5 +1,6 @@
 'use client';
 
+import { useAccountLineupContext } from '../components/AccountLineupGate';
 import { useEffect, useState } from 'react';
 import { readCustomActiveComparison } from '../customCompetitiveBrowserTransport';
 import { createCustomPeerPresentation } from '../customCompetitivePresentation';
@@ -17,6 +18,7 @@ export function useCustomActiveComparison(puzzleId: string, atBatCount: number |
   gameAverage: DailyNineCompletedComparisonState;
   snapshot?: CustomActiveComparison;
 } {
+  const expectedAccount = useAccountLineupContext()?.accountId;
   const identity = atBatCount === null ? null : puzzleId + ':' + atBatCount;
   const [read, setRead] = useState<ActiveRead | null>(null);
   useEffect(() => {
@@ -25,7 +27,7 @@ export function useCustomActiveComparison(puzzleId: string, atBatCount: number |
       return;
     }
     const controller = new AbortController();
-    void readCustomActiveComparison(puzzleId, controller.signal).then(snapshot => {
+    void readCustomActiveComparison(puzzleId, controller.signal, undefined, expectedAccount).then(snapshot => {
       if (snapshot.atBatCount !== atBatCount) throw new Error('Custom comparison mismatch.');
       const presentation = createCustomPeerPresentation(snapshot);
       if (!controller.signal.aborted) setRead({ identity, status: 'success', presentation, snapshot });
@@ -33,7 +35,7 @@ export function useCustomActiveComparison(puzzleId: string, atBatCount: number |
       if (!controller.signal.aborted) setRead({ identity, status: 'unavailable' });
     });
     return () => controller.abort();
-  }, [puzzleId, atBatCount, identity]);
+  }, [puzzleId, atBatCount, identity, expectedAccount]);
 
   if (read?.identity === identity && read.status === 'success') {
     const { total, comparisons } = read.presentation;
