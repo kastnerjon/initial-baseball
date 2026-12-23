@@ -6,8 +6,9 @@ vi.mock('server-only', () => ({}));
 
 const mocks = vi.hoisted(() => ({
   game: vi.fn(), config: vi.fn(), auth: vi.fn(), session: vi.fn(),
-  readScorecard: vi.fn(), getBootstrap: vi.fn(), resolveAtBat: vi.fn(), getHintBundle: vi.fn(),
+  readScorecard: vi.fn(), getBootstrap: vi.fn(), resolveAtBat: vi.fn(), getHintBundle: vi.fn(), leaderboard: vi.fn(),
 }));
+vi.mock('../../../../../serverOriginalPrimaryLeaderboard', () => ({readOrNameOriginalPrimaryLeaderboard:mocks.leaderboard}));
 vi.mock('../../../../../serverOriginalPrimaryAttemptGame', () => ({createServerOriginalPrimaryAttemptGame:mocks.game}));
 vi.mock('../../../../../serverCreatorAccountAuth', () => ({
   creatorAuthConfiguration:mocks.config, creatorAuthClient:mocks.auth, inspectCreatorAccountSession:mocks.session,
@@ -87,5 +88,29 @@ describe('original Primary authenticated HTTP boundary',()=>{
     expect((await post('bootstrap',{date:DATE},cookie())).status).toBe(404);
     expect(mocks.getBootstrap).not.toHaveBeenCalled();
     expect((await post('resolve',{progressionToken:'token',giveUp:true},cookie()+'x')).status).toBe(403);
+  });
+});
+
+describe('Original Primary scoped leaderboard',()=>{
+  it('rejects client result identity and does not reserve on read/name',async()=>{
+    expect((await post('name',{date:DATE,displayName:'Fan',submissionId:'other'},cookie())).status).toBe(400);
+    expect((await post('leaderboard',{date:DATE,accountId:ACCOUNT},cookie())).status).toBe(400);
+    expect((await post('name',{date:DATE,displayName:'Fan'})).status).toBe(403);
+    mocks.readScorecard.mockResolvedValue(null);
+    expect((await post('leaderboard',{date:DATE},cookie())).status).toBe(404);
+    expect(mocks.getBootstrap).not.toHaveBeenCalled();
+    expect(mocks.leaderboard).not.toHaveBeenCalled();
+  });
+  it('derives rank and name authority solely from the verified card',async()=>{
+    const completed={status:'completed',comparisonResultId:'original-primary-3f3adba3-1405-4ffd-9cb9-082146a47814'};
+    mocks.readScorecard.mockResolvedValue(completed);
+    mocks.leaderboard.mockResolvedValue({ok:true,value:{totalEntries:0,leaders:[],ownEntry:null}});
+    expect((await post('leaderboard',{date:DATE},cookie())).status).toBe(200);
+    expect((await post('name',{date:DATE,displayName:'Fan'},cookie())).status).toBe(200);
+    expect(mocks.leaderboard).toHaveBeenNthCalledWith(1,completed,{kind:'read'});
+    expect(mocks.leaderboard).toHaveBeenNthCalledWith(2,completed,{kind:'submit',displayName:'Fan'});
+    mocks.readScorecard.mockRejectedValue(Error('unauthorized'));
+    expect((await post('name',{date:DATE,displayName:'Fan'},cookie())).status).toBe(503);
+    expect(mocks.leaderboard).toHaveBeenCalledTimes(2);
   });
 });
