@@ -5,6 +5,7 @@ import { isOriginalPrimaryPuzzleId } from './originalPrimaryReplayIdentity';
 
 const PREFIX = 'primary-daily-signed-attempt-v1';
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const ACCOUNT_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const DIGEST = /^[0-9a-f]{64}$/;
 const MAX_TOKEN = 4096;
 
@@ -109,7 +110,7 @@ export function createPrimaryDailyProofCodec(secret: string, legacySecrets: read
   return {
     mint(input: { puzzleId: string; puzzleDate: string; purpose: PrimaryDailyAdmission;
       startedAt: number; progressionToken: string; browserDigest: string; verifiedAccountId: string | null }): PrimaryDailyProof {
-      if (!DIGEST.test(input.browserDigest) || (input.verifiedAccountId !== null && !UUID.test(input.verifiedAccountId))) throw invalid();
+      if (!DIGEST.test(input.browserDigest) || (input.verifiedAccountId !== null && !ACCOUNT_UUID.test(input.verifiedAccountId))) throw invalid();
       const scope = { attemptId: randomUUID(), puzzleId: input.puzzleId };
       return parse({ ...scope, version: 1, purpose: input.purpose, puzzleDate: input.puzzleDate,
         rulesetVersion: 'points-v4', startedAt: input.startedAt, progressionToken: input.progressionToken, atBats: [],
@@ -125,7 +126,7 @@ export function createPrimaryDailyProofCodec(secret: string, legacySecrets: read
       // verified account must not advance a bound attempt. Final sync always
       // requires fresh authoritative verification of the original account.
       if (proof.owner.kind === 'account' && currentVerifiedAccount !== undefined
-        && (currentVerifiedAccount === null || !UUID.test(currentVerifiedAccount)
+        && (currentVerifiedAccount === null || !ACCOUNT_UUID.test(currentVerifiedAccount)
           || !matchesTag('account', proof, currentVerifiedAccount, proof.owner.tag))) throw invalid();
       return proof;
     },
@@ -133,7 +134,7 @@ export function createPrimaryDailyProofCodec(secret: string, legacySecrets: read
       const proof = verify(token);
       verifyBrowser(proof, browserDigest);
       if (proof.owner.kind === 'guest') return null; // no retroclaim
-      if (verifiedAccountId === null || !UUID.test(verifiedAccountId)
+      if (verifiedAccountId === null || !ACCOUNT_UUID.test(verifiedAccountId)
         || !matchesTag('account', proof, verifiedAccountId, proof.owner.tag)) throw invalid();
       return verifiedAccountId;
     },

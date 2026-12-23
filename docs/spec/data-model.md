@@ -1,5 +1,10 @@
 # Data Model Spec
 
+## Proposed Primary Daily signed terminal storage (#477; draft only)
+
+Owner approved prospective guest/account proof and first eligible committed result rather than first-ever play; preserve the separate #656 stronger competition and #657 edition gates. The draft `supabase/drafts/primary_daily_signed_completion.sql` has no migration or public callers. A private RLS-protected terminal receipt stores exact puzzle/ruleset, server-generated submission identity, engine-derived result and nine AB facts, immutable purpose, verified account association (FK ON DELETE SET NULL with bound tombstone), scoped browser digest and eligibility. No active state, start reservation, raw signed token or per-guess write. One service-only RPC accepts verified server-derived facts, serializes same-attempt retry, atomically chooses the first eligible account/puzzle/ruleset or guest browser/puzzle/ruleset through unique indexes, and writes the eligible completion and nine observations into existing comparison tables in the same transaction. Duplicate/practice completions remain private, not a second competitive result. A guest and signed-in account on the same browser are distinct identities; guest cookies/multiple accounts cannot prove unique humans. The initial NULL policy is OFF; only a separately authorized prospective cutover may fence all legacy Primary points-v4 writers for new cohorts, including random legacy IDs. Old cohorts remain unchanged; never reset/move the activated cutoff to bypass admission. No profile/rank/guest naming changes or secondary scoring enabled. Browser-visible history, account isolation, real two-connection races, old-client/retry behavior, matching leaderboard and comparison readers, privacy/deletion, and physical latency parity are release gates. Candidate 30-day new receipt window and completed-only eligible per-batter population need final rollout review; exact retries after a successful commit retain idempotence. No persistent schema or production activation authorized.
+
+
 Status: Current persistence contract and approved next entities  
 Last updated: 2026-11-05
 

@@ -1,5 +1,14 @@
 # Initial Baseball — Current Work
 
+## December 22 ET — #477 approved lightweight Daily ownership (active)
+
+- [x] Record owner-approved first eligible committed result and stateless signed Daily architecture; preserve full-ledger WIP as reference only.
+- [x] Stage source-only proof, terminal derivation and private completion transaction. Exact rollback-only isolated SQL fixture passed and postflight verified; no persistent schema changes.
+- [ ] Obtain full exact-head CI and independent review of the foundation; finalize migration via CLI and run real concurrency tests. Keep candidate source-only until route/reader/UI compatibility and production gates are met.
+- [ ] Connect existing resolve/hints/terminal delivery to immutable prospective ownership without an additional browser start handshake or per-guess remote Auth/attempt DB calls. Verify same browser and original account at terminal, account switch and sign-out, legacy cohort fence, prior outbox retry, guest names, automatic profile projection and cross-device completed state. Confirm comparison semantics and latency in protected isolated QA; no secondary scoring, production DDL or flag changes without authorization.
+- [ ] Continue unified Results/Stats and creator analytics on verified ownership; no historical retroclaim.
+
+
 ## December 22 ET — Account profile and verified result ownership
 
 - [x] #829 production migration, merged source, exact CI, protected QA and production activation configuration verified; fixed Dec23 Pacific cutover. Observe first actual eligible result after rollover; retain guarded rollback.
