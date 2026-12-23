@@ -1,11 +1,14 @@
 import { NextResponse } from 'next/server';
 import { DailyRuntimeRequestError } from '../../../dailyRuntimeService';
 import { dailyRuntime } from '../../../serverCanonicalRuntime';
+import { handlePrimarySignedGameRequest } from '../../../serverPrimarySignedGameTransport';
 
 export async function POST(request: Request): Promise<NextResponse> {
   try {
     const body = await request.json() as Record<string, unknown>;
-    return privateJson(await dailyRuntime.revealHint(requireProgressionToken(body.progressionToken)));
+    const progressionToken = requireProgressionToken(body.progressionToken);
+    const signed = await handlePrimarySignedGameRequest(request, 'hint', { progressionToken });
+    return signed ?? privateJson(await dailyRuntime.revealHint(progressionToken));
   } catch (error) { return errorResponse(error); }
 }
 function requireProgressionToken(value: unknown): string {

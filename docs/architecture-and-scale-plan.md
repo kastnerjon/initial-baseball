@@ -1,5 +1,10 @@
 # Architecture and launch-scale plan
 
+## Proposed signed game transport (December 22 ET; #836, draft)
+
+The original Primary admission adapter uses existing POST resolve and existing bundled hints, with one authoritative frozen publication load per request. No additional start handshake. Browser continuity uses a host-only signed random nonce; short-lived (five-minute) account continuity evidence is bound to the same browser digest and exact unchanged Supabase Auth cookie material, signed only after verified Auth. Changed/expired evidence is reverified, known signout or account mismatch cannot advance account-bound proof, and final sync always freshly verifies the original account. Ordinary same-session signed guesses have no new attempt DB/remote Auth call; revocation during cached evidence can allow ordinary progression only until expiry, never a freshly verified account commit. No client owner or score input. Guest ownership stays immutable. Protected cohort routes are off by default and must not be enabled until browser journal/outbox, signed leaderboard routing, rollback, exact review and hosted/mobile verification are complete. Five-minute evidence is an engineering choice to limit verification frequency and stale-session exposure; validate under real provider refresh/signout before release.
+
+
 ## December 22 ET — Universal game-result ownership (owner clarification)
 
 Account ownership is a property of a verified immutable game completion, **not a game mode**. Every lineup has an exact immutable identity and ruleset. All future official, themed, archived, private and public user-created gameplay must expose one logical result contract: result identity (including source namespace for legacy collision safety), exact lineup ID, ruleset, verified owner where present, immutable terminal score/summary, recorded timestamp and separate competition-population decision. Personal history is distinct from public ranking and does not imply unique-human or strict anti-fork proof. Never infer owner from a client-supplied UUID, current browser alone or historical score.

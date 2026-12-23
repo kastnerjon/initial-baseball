@@ -1,5 +1,11 @@
 # Initial Baseball — Current Work
 
+## December 22 ET — #836 signed transport
+
+- [x] Stage existing resolve/hints dispatch and terminal-proof endpoint with default-off prospective cohort; one frozen load, scoped browser and bounded session evidence.
+- [ ] Full CI and independent security review of new head; signed client persistence/outbox, protected legacy writer fence, rank/name reader dispatch, cross-device shared results, isolated races/hosted/mobile verification. Do not activate partial transport. Verify session expiry/refresh, account switches and loss of first response.
+
+
 ## December 22 ET — Universal account ownership, one results experience (#836)
 
 - [x] Owner clarification: account-linked **all verified games**, not mode-specific account systems. Preserve canonical facts and existing trusted completion adapters, separate competition policy.
