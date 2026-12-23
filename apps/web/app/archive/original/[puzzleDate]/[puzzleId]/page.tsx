@@ -5,6 +5,8 @@ import { loadOriginalPrimaryReplayBootstrap } from '../../../../serverOriginalPr
 import { originalPrimaryReplayPath } from '../../../../originalPrimaryReplayIdentity';
 import { getPacificDailyDateString } from '../../../../getPacificDailyDateString';
 import { DailyInningGame } from '../../../../components/DailyInningGame';
+import { OriginalPrimaryGame } from '../../../../components/OriginalPrimaryGame';
+import { originalPrimaryAttemptUiEnabled } from '../../../../originalPrimaryAttemptAvailability';
 import { OriginalPrimaryReplayHistoryMarker } from '../../../../components/OriginalPrimaryReplayHistoryMarker';
 import { DailyHowToDialog } from '../../../../components/DailyHowToDialog';
 import { FeaturedLineupIdentity } from '../../../../components/FeaturedLineupNavigation';
@@ -43,9 +45,12 @@ export default async function OriginalPrimaryReplayPage({ params }: {
       <FeaturedLineupIdentity kind="original-primary" puzzleId={puzzleId} puzzleDate={puzzleDate} path={originalPrimaryReplayPath(puzzleDate, puzzleId)} />
       <section className="daily-card">
         <OriginalPrimaryReplayHistoryMarker puzzleDate={puzzleDate} puzzleId={puzzleId} />
-        <DailyInningGame header={header} key={puzzleId} puzzle={bootstrap.puzzle} rulesetVersion={bootstrap.rulesetVersion}
+        {originalPrimaryAttemptUiEnabled(puzzleDate) && bootstrap.rulesetVersion === 'points-v4'
+          ? <OriginalPrimaryGame key={puzzleId} header={header} legacy={bootstrap}
+            archivePath={originalPrimaryReplayPath(puzzleDate,puzzleId)} newStarts={false}/>
+          : <DailyInningGame header={header} key={puzzleId} puzzle={bootstrap.puzzle} rulesetVersion={bootstrap.rulesetVersion}
           initialProgressionToken={bootstrap.progressionToken} initialHintBundle={bootstrap.hintBundle}
-          archivePath={originalPrimaryReplayPath(puzzleDate, puzzleId)} />
+          archivePath={originalPrimaryReplayPath(puzzleDate, puzzleId)} />}
       </section>
     </main>
   );

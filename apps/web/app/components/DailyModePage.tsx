@@ -14,6 +14,8 @@ import { getDailyHowToContent } from '../dailyHowTo';
 import { DailyHowToDialog } from './DailyHowToDialog';
 import { FeaturedLineupIdentity } from './FeaturedLineupNavigation';
 import { DailyInningGame } from './DailyInningGame';
+import { OriginalPrimaryGame } from './OriginalPrimaryGame';
+import { originalPrimaryAttemptUiEnabled, originalPrimaryAttemptNewStartsEnabled } from '../originalPrimaryAttemptAvailability';
 import { DailyModeNavigation } from './DailyModeNavigation';
 import { DailyFooter } from './DailyFooter';
 import { OfficialDateHeading } from './OfficialDateHeading';
@@ -73,13 +75,17 @@ export async function DailyModePage({ rulesetVersion, requestedDate }: DailyMode
           classicInningEnabled={isClassicInningEnabled()}
         />
         {exactPath && <OriginalPrimaryReplayHistoryMarker puzzleDate={puzzleDate} puzzleId={id} />}
-        <DailyInningGame header={header}
+        {authoritative && mode.path === '/' && bootstrap.originalPrimarySealed === true &&
+          bootstrap.rulesetVersion === 'points-v4' && isOriginalPrimaryPuzzleId(puzzleDate,id) && originalPrimaryAttemptUiEnabled(puzzleDate)
+          ? <OriginalPrimaryGame key={id} legacy={bootstrap} header={header} newStarts={originalPrimaryAttemptNewStartsEnabled(puzzleDate)}
+            {...(exactPath===undefined?{}:{archivePath:exactPath})}/>
+          : <DailyInningGame header={header}
           {...(exactPath === undefined ? {} : { archivePath: exactPath })}
           puzzle={bootstrap.puzzle}
           rulesetVersion={bootstrap.rulesetVersion}
           initialProgressionToken={bootstrap.progressionToken}
           initialHintBundle={bootstrap.hintBundle}
-        />
+        />}
 
         {mode.path === '/classic' && <DailyFooter createLineupAvailable={
           process.env.CUSTOM_LINEUP_PUBLIC_CREATION_ENABLED === 'true'

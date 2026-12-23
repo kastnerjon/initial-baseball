@@ -56,7 +56,7 @@ export function OriginalPrimaryGame({legacy,header,archivePath,newStarts}:Props)
       if (closed) return;
       if (existing) {ready(existing); await held; return;}
       let marker:string|null=null;
-      try {marker=cache?.getItem(key)??null;} catch {/* unknown storage falls back to legacy only before a new start */}
+      try {marker=cache?.getItem(key)??null;} catch { throw Error('Saved game authority unavailable.'); }
       if (marker==='confirmed' || (marker!==null && marker!=='pending')) throw Error('Saved game unavailable.');
       if (marker==='pending' && (!allowNew || !newStarts)) throw Error('Saved start unavailable.');
       const legacyState=originalPrimaryLegacyState(puzzle,cache);
