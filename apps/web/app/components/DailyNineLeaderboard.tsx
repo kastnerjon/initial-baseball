@@ -19,8 +19,8 @@ export function DailyNineLeaderboard({ puzzle, showHeading = true, ...submission
   const officialEdition = submission.officialEdition === true;
   const signedPrimary = submission.signedPrimary === true;
   const attemptId = submission.officialEdition || submission.signedPrimary || submission.viewOnly ? null : submission.attemptId;
-  const canName = !submission.viewOnly && (officialEdition || signedPrimary || attemptId !== null);
   const signedDelivery = submission.deliveryStatus;
+  const canName = !submission.viewOnly && (officialEdition || (signedPrimary && signedDelivery === 'saved') || attemptId !== null);
   const [readGeneration, setReadGeneration] = useState(0);
   const [view, setView] = useState<DailyNineLeaderboardView | null>(null);
   const [loading, setLoading] = useState(true);
@@ -43,7 +43,7 @@ export function DailyNineLeaderboard({ puzzle, showHeading = true, ...submission
     void (async () => {
       try {
         let result = signedPrimary
-          ? await readSignedDailyNineLeaderboard(puzzle, !submission.viewOnly, controller.signal)
+          ? await readSignedDailyNineLeaderboard(puzzle, canName, controller.signal)
           : officialEdition ? await readOfficialDailyNineLeaderboard(puzzle, controller.signal)
           : await readDailyNineLeaderboard(puzzle, controller.signal);
         if (!signedPrimary && !officialEdition && attemptId !== null) {
@@ -82,7 +82,7 @@ export function DailyNineLeaderboard({ puzzle, showHeading = true, ...submission
     return () => controller.abort();
   }, [puzzle.id, puzzle.puzzleDate, puzzle.puzzleNumber, attemptId, officialEdition, canName, signedPrimary, signedDelivery, readGeneration, submission.viewOnly]);
 
-  const own = view?.ownEntry ?? null;
+  const own = signedPrimary && signedDelivery !== 'saved' ? null : view?.ownEntry ?? null;
   const automatic = view?.automaticEntries === true;
   // Do not present the legacy score opt-in while the server mode/eligibility is unknown.
   const canShowName = canName && !loading && !unavailable && view !== null
@@ -115,7 +115,9 @@ export function DailyNineLeaderboard({ puzzle, showHeading = true, ...submission
         Your rank: #{own.rank} of {view?.totalEntries} · {own.points} points
       </p> : null}
       {!submission.viewOnly && view?.namingPaused ? <p className="daily-nine-leaderboard-note">Saving names is temporarily unavailable.</p> : null}
-      {!submission.viewOnly && canShowName ? (
+      {!submission.viewOnly && signedPrimary && signedDelivery === 'private' ? <p className="daily-nine-leaderboard-note">This saved result is noncompetitive.</p>
+        : !submission.viewOnly && signedPrimary && signedDelivery !== 'saved' ? null
+        : !submission.viewOnly && canShowName ? (
         <form className="daily-nine-leaderboard-form" onSubmit={(event) => {
           event.preventDefault();
           void submitName();

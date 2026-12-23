@@ -79,7 +79,8 @@ export function GameCompleteView({
         </section>
       )}
       {deliveryStatus && deliveryStatus !== 'saved' && (
-        <p role="status">{deliveryStatus === 'pending' ? 'Score sync pending. Reconnect or sign back into the original account to retry.'
+        <p role="status">{deliveryStatus === 'private' ? 'Score saved to your history. This result is not competitive.'
+          : deliveryStatus === 'pending' ? 'Score sync pending. Reconnect or sign back into the original account to retry.'
           : deliveryStatus === 'conflict' ? 'A different completion for this attempt is already queued.'
           : 'Score could not be saved yet. Keep this game open and try reconnecting.'}</p>
       )}

@@ -113,10 +113,17 @@ describe('signed completion leaderboard', () => {
     expect(host.textContent).toContain('Your rank: #11 of 11');
     expect(host.querySelector('form')).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    for (const [path, options] of fetchMock.mock.calls) {
-      expect(String(path)).toContain('scope=own');
-      expect(options?.method).toBeUndefined();
-    }
+    expect(String(fetchMock.mock.calls[0]![0])).toContain('scope=public');
+    expect(String(fetchMock.mock.calls[1]![0])).toContain('scope=own');
+    for (const [, options] of fetchMock.mock.calls) expect(options?.method).toBeUndefined();
+  });
+  it('does not attribute an earlier winning rank or guest name form to a private duplicate', async () => {
+    fetchMock.mockResolvedValueOnce(response(false));
+    await act(async () => { root.render(<DailyNineLeaderboard puzzle={signed} signedPrimary deliveryStatus="private" />); });
+    expect(String(fetchMock.mock.calls[0]![0])).toContain('scope=public');
+    expect(host.textContent).not.toContain('Your rank:');
+    expect(host.querySelector('form')).toBeNull();
+    expect(host.textContent).toContain('This saved result is noncompetitive.');
   });
   it('guest naming sends only exact lineup identity and the optional name', async () => {
     fetchMock.mockResolvedValueOnce(response(false)).mockResolvedValueOnce(new Response(JSON.stringify({

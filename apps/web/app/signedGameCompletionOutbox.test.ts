@@ -27,6 +27,14 @@ describe('signed completion outbox', () => {
     expect(await deliverSignedGameCompletion(token, db, post)).toBe('saved');
     expect(post).toHaveBeenCalledTimes(2);
   });
+  it('preserves a private duplicate acknowledgement on initial delivery and reload', async () => {
+    const db = storage();
+    const post = vi.fn<typeof fetch>(async () => Response.json({ status: 'created', submissionId: id, eligible: false }));
+    expect(await deliverSignedGameCompletion(token, db, post)).toBe('private');
+    expect(await deliverSignedGameCompletion(token, db, post)).toBe('private');
+    await retryPendingSignedGameCompletions(db, post);
+    expect(post).toHaveBeenCalledTimes(1);
+  });
   it('does not replace the frozen proof, including after sign-out or an account mismatch', async () => {
     const db = storage(), post = vi.fn<typeof fetch>(async () => Response.json({}, { status: 409 }));
     expect(await deliverSignedGameCompletion(token, db, post)).toBe('pending');

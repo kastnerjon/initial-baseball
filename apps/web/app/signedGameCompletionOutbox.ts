@@ -8,7 +8,7 @@ export const SIGNED_COMPLETION_STORAGE_PREFIX = 'initial-baseball:signed-complet
 const MAX_TOKEN = 4096;
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 type StoragePort = Pick<Storage, 'getItem' | 'setItem' | 'key' | 'length'>;
-export type SignedCompletionDelivery = 'saved' | 'pending' | 'not_saved' | 'conflict';
+export type SignedCompletionDelivery = 'saved' | 'private' | 'pending' | 'not_saved' | 'conflict';
 type Receipt = { submissionId: string; eligible: boolean };
 type RecordValue = { token: string; receipt?: Receipt; lastAttemptAt?: number; guestLineup?: DailyResultSelection };
 const inFlight = new Map<string, Promise<SignedCompletionDelivery>>();
@@ -112,7 +112,7 @@ export function deliverSignedGameCompletion(
           ...(identity ? { guestLineup: identity } : {}) }));
         if (identity) notifyHistory();
       }
-      if (previous?.receipt) return Promise.resolve('saved');
+      if (previous?.receipt) return Promise.resolve(previous.receipt.eligible ? 'saved' : 'private');
       durable = true;
     }
   } catch { /* still try the server; do not pretend persistence succeeded */ }
@@ -137,7 +137,7 @@ export function deliverSignedGameCompletion(
         if (current.guestLineup) notifyHistory();
       }
     } catch { /* the server committed; a later exact retry is safe */ }
-    return 'saved';
+    return receipt.eligible ? 'saved' : 'private';
   })();
   inFlight.set(token, delivery);
   void delivery.finally(() => { if (inFlight.get(token) === delivery) inFlight.delete(token); });

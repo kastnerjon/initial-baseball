@@ -32,6 +32,28 @@ describe('account-aware lineup gate',()=>{
     expect(host.textContent).toContain('Guest game');
     expect(mockFetch).not.toHaveBeenCalled();
   });
+  it('keeps previously verified guest gameplay visible after an offline focus and rechecks on reconnect',async()=>{
+    await act(async()=>{root.render(<AccountLineupGate lineupId={id} initiallyGuest><Game/></AccountLineupGate>);});
+    mockFetch.mockRejectedValueOnce(new Error('offline'));
+    await act(async()=>{window.dispatchEvent(new Event('focus'));});
+    expect(host.textContent).toContain('Guest game');
+    expect(host.querySelector('[hidden]')).toBeNull();
+    expect(host.textContent).toContain('Account check unavailable');
+    mockFetch.mockResolvedValueOnce(Response.json({accountId:owner,saveScope:'a'.repeat(64),result:null}));
+    await act(async()=>{window.dispatchEvent(new Event('online'));});
+    expect(host.textContent).not.toContain('Guest game');
+    expect(host.textContent).toContain('Account game');
+  });
+  it('never falls back to guest or retains account results when focus verification fails',async()=>{
+    mockFetch.mockResolvedValueOnce(Response.json({accountId:owner,saveScope:'a'.repeat(64),result}));
+    await act(async()=>{root.render(<AccountLineupGate lineupId={id} initiallyGuest={false}><Game/></AccountLineupGate>);});
+    expect(host.textContent).toContain('Favorite Mets');
+    mockFetch.mockRejectedValueOnce(new Error('offline'));
+    await act(async()=>{window.dispatchEvent(new Event('focus'));});
+    expect(host.textContent).not.toContain('Favorite Mets');
+    expect(host.textContent).not.toContain('Guest game');
+    expect(host.textContent).toContain('Could not verify your saved game');
+  });
   it('restores a completed account result, not a fresh game, and clears it after an account switch',async()=>{
     mockFetch.mockResolvedValueOnce(Response.json({accountId:owner,saveScope:'a'.repeat(64),result}));
     await act(async()=>{root.render(<AccountLineupGate lineupId={id} initiallyGuest={false}><Game/></AccountLineupGate>);});

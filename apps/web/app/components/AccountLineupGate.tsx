@@ -1,5 +1,5 @@
 'use client';
-import React, { createContext, useContext, useEffect, useState, type JSX, type ReactNode } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
 import { decodeAccountLineupContext, GUEST_LINEUP_CONTEXT, type AccountLineupContext } from '../accountGameResultsContract';
 import { DailyNineLeaderboard } from './DailyNineLeaderboard';
 import { AccountResultCard } from '../results/AccountGameResultsView';
@@ -14,6 +14,7 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children }: {
   lineupId: string; initiallyGuest: boolean; children: ReactNode;
 }): JSX.Element {
   const [context, setContext] = useState<AccountLineupContext | null>(initiallyGuest ? GUEST_LINEUP_CONTEXT : null);
+  const verifiedContext = useRef(context);
   const [checking, setChecking] = useState(!initiallyGuest);
   const [unavailable, setUnavailable] = useState(false);
   const [retry, setRetry] = useState(0);
@@ -22,7 +23,9 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children }: {
     function hide() {
       active?.abort();
       active = null;
-      setChecking(true);
+      // Only previously verified guest UI is safe to keep visible without Auth.
+      // Account data remains hidden while identity is being revalidated.
+      setChecking(verifiedContext.current?.saveScope !== 'guest');
       setUnavailable(false);
     }
     function refresh() {
@@ -38,9 +41,21 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children }: {
           if (!response.ok) throw new Error('Unavailable');
           const result = decodeAccountLineupContext(await response.json(), lineupId);
           if (!result) throw new Error('Invalid context');
-          if (!controller.signal.aborted) { setContext(result); setChecking(false); }
+          if (!controller.signal.aborted) {
+            verifiedContext.current = result;
+            setContext(result); setChecking(false);
+          }
         } catch {
-          if (!controller.signal.aborted) { setContext(null); setUnavailable(true); setChecking(false); }
+          if (!controller.signal.aborted) {
+            // Never downgrade an unknown or account-owned session to guest.
+            // A known guest may retain only its existing device-local display;
+            // every gameplay mutation still has the server stale-account fence.
+            if (verifiedContext.current?.saveScope !== 'guest') {
+              verifiedContext.current = null;
+              setContext(null);
+            }
+            setUnavailable(true); setChecking(false);
+          }
         }
       })();
     }
@@ -49,12 +64,14 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children }: {
     if (!initiallyGuest || retry > 0) refresh();
     document.addEventListener('visibilitychange', visibility);
     window.addEventListener('focus', refresh);
+    window.addEventListener('online', refresh);
     window.addEventListener('pagehide', hide);
     window.addEventListener('pageshow', restored);
     return () => {
       active?.abort();
       document.removeEventListener('visibilitychange', visibility);
       window.removeEventListener('focus', refresh);
+      window.removeEventListener('online', refresh);
       window.removeEventListener('pagehide', hide);
       window.removeEventListener('pageshow', restored);
     };
@@ -68,6 +85,7 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children }: {
         {unavailable && <button type="button" className="button-secondary" onClick={() => setRetry(value => value + 1)}>Try again</button>}
       </section>
     </div>}
+    {!waiting && unavailable && context?.saveScope === 'guest' && <p role="status">Account check unavailable. Your guest game is still available. <button type="button" className="button-secondary" onClick={() => setRetry(value => value + 1)}>Try again</button></p>}
     {context !== null && <div hidden={waiting} inert={waiting}>
       {context.result !== null ? <div className="game-shell">
         <section className="at-bat-card">
@@ -76,7 +94,7 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children }: {
           <ul className="my-results-list scorebook-list"><AccountResultCard result={context.result} expanded /></ul>
           {context.result.lineupDate !== null && context.result.lineupNumber !== null &&
             <DailyNineLeaderboard puzzle={{ id: context.result.lineupId, puzzleDate: context.result.lineupDate,
-              puzzleNumber: context.result.lineupNumber }} signedPrimary deliveryStatus="saved" />}
+              puzzleNumber: context.result.lineupNumber }} signedPrimary deliveryStatus={context.result.populationAdmitted ? "saved" : "private"} />}
           <a className="button-secondary" href="/results">My Results &amp; Stats</a>
         </section>
       </div> : <LineupContext.Provider key={context.saveScope} value={context}>{children}</LineupContext.Provider>}
