@@ -27,6 +27,7 @@ function errorMessage(error: unknown): string {
     if (error.kind === 'not_found') return 'This lineup is not available.';
     if (error.kind === 'unsupported_browser') return 'Update your browser to play this lineup.';
     if (error.kind === 'invalid_credential') return 'This browser cannot access that attempt.';
+    if (error.kind === 'account_attempt_conflict') return 'More than one saved game exists for this lineup. Your progress is preserved. Reopen the game in its original browser.';
     if (error.kind === 'completed') return 'This lineup is already finished in this browser.';
   }
   return 'Could not reach the game server. Your saved progress has not been reset.';

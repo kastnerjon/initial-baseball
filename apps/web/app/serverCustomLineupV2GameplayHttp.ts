@@ -105,7 +105,7 @@ async function dispatchCustomLineupV2Action(
       if (await hasUnexpectedCustomNinePostBody(request)) return response('invalid_request',400);
       if (accountScope !== undefined && !await permitsCustomAttemptRead(puzzleId,cookie,accountScope)) return response('invalid_credential',403);
       const comparison = typeof cookie==='object' && cookie!==null
-        ? createServerCustomLineupV2CompetitiveRead({accountScope}) : createServerCustomLineupV2CompetitiveRead();
+        ? createServerCustomLineupV2CompetitiveRead({accountScope:accountScope??null}) : createServerCustomLineupV2CompetitiveRead();
       const result = request.headers.get('x-ib-comparison') === 'active-v1'
         ? await comparison.readActive(puzzleId, cookie)
         : await comparison.read(puzzleId, cookie);
