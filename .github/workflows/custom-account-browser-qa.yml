@@ -11,6 +11,7 @@ permissions:
 concurrency:
   group: isolated-qa-custom-account
   cancel-in-progress: false
+  queue: max
 
 jobs:
   account-browser-qa:
