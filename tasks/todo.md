@@ -1,5 +1,7 @@
 # Initial Baseball — Current Work
 
+- [ ] #840: exact final review and full CI after review 6490502904; verify every guest selection is pinned before abrupt termination and explicit choice supersedes stale intent, recheck under lock, and confirm unchanged 500-line guard. Protected QA and production authorization still required.
+
 - [ ] #840: verify corrective delta after independent review 6490402212 (13a8b8a). Exact tab-local adoption intent for unchanged contender, stale/bound/live rejection, no-lock safe fallback, BFCache lease resume and browser regression. Full CI/Preview and independent review on new head; protected QA transfer and mobile acceptance before explicit production authorization. No new implementation PR.
 
 - [ ] #840: resolve hosted guest-copy UX defect (#477 8018367353) in existing PR. Exact final independent review/full CI/Preview, protected transfer and focused hosted browser/mobile acceptance; confirm repeated refresh/reopen retains one logical guest draft and genuine concurrent edits preserved, explicit/implicit import and stale owner fences. Reuse unchanged migration's rollback and actual transaction races; separate production authorization before merge/activation. Preserve already-issued receipts on rollback.

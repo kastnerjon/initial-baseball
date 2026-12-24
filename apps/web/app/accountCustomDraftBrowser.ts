@@ -104,15 +104,16 @@ function readGuest(id:string|null):GuestDraft|null{
 }
 function selectedGuest(){return readGuest(get(storage('sessionStorage'),GUEST_TAB_KEY));}
 // An unchanged second editor selects the visible source, not a new durable
-// copy. Its tab-local snapshot fences implicit adoption against later edits.
+// copy. Every tab-local selection pins the displayed payload, even if the
+// browser terminates before pagehide or cleanup can run.
 function clearGuestSelection(){
   const tab=storage('sessionStorage');
   remove(tab,GUEST_TAB_KEY);remove(tab,GUEST_INTENT_KEY);
 }
-function selectGuest(id:string,expected?:GuestDraft):boolean{
+function selectGuest(id:string,expected:GuestDraft):boolean{
   clearGuestSelection();
   const tab=storage('sessionStorage');
-  if(expected&&!put(tab,GUEST_INTENT_KEY,JSON.stringify(expected)))return false;
+  if(!put(tab,GUEST_INTENT_KEY,JSON.stringify(expected)))return false;
   if(put(tab,GUEST_TAB_KEY,id))return true;
   clearGuestSelection();return false;
 }
@@ -146,7 +147,7 @@ function promoteLegacySession():GuestDraft|null{
     }
     const draft={id,accountId,payload},raw=JSON.stringify(draft);
     durablePut(guestKey(id),raw);
-    if(durableGet(guestKey(id))!==raw||!selectGuest(id))return null;
+    if(durableGet(guestKey(id))!==raw||!selectGuest(id,draft))return null;
     durablePut(GUEST_LAST_KEY,id);
     remove(storage('sessionStorage'),CUSTOM_LINEUP_DRAFT_KEY);remove(storage('sessionStorage'),LEGACY_IMPORT_KEY);
     return draft;
@@ -206,7 +207,7 @@ export async function beginDurableGuestDraft(requestedId?:string,signal?:AbortSi
     lease?.();id=newAccountDraftId();lease=await tryGuestEditorLease(id,signal);
   }
   if(signal?.aborted){lease?.();throw new AccountDraftBrowserError('unavailable');}
-  const selected=source?selectGuest(source.id,reused?undefined:source):false;
+  const selected=source?selectGuest(source.id,source):false;
   if(!source)clearGuestSelection();
   let baseline=source?.payload??null,closed=false,lifecycle=0;
   const editor:GuestDraftEditor={
@@ -226,15 +227,7 @@ export async function beginDurableGuestDraft(requestedId?:string,signal?:AbortSi
       editor.stored=result.stored;editor.durable=result.durable;
       if(result.stored)baseline=payload;
     },
-    close(){
-      lifecycle++;closed=true;
-      // A normally owned draft can also change after navigation releases its
-      // lease. Keep the exact last displayed selection for subsequent adoption.
-      const tab=storage('sessionStorage');
-      if(editor.stored&&baseline&&get(tab,GUEST_TAB_KEY)===editor.id)
-        put(tab,GUEST_INTENT_KEY,JSON.stringify({id:editor.id,accountId:null,payload:baseline}));
-      lease?.();lease=null;
-    },
+    close(){lifecycle++;closed=true;lease?.();lease=null;},
     async resume(){
       if(!closed)return;
       const attempt=++lifecycle,originalId=editor.id;
@@ -256,7 +249,7 @@ export function saveDurableGuestDraft(id:string,payload:CustomLineupDraft,previo
   const durable=durablePut(guestKey(id),raw);
   const stored=durableGet(guestKey(id))===raw;
   if(!stored)return {stored:false,durable:false};
-  const selected=selectGuest(id);
+  const selected=selectGuest(id,{id,accountId:null,payload,...(isolated?{isolated:true as const}:{})});
   durablePut(GUEST_LAST_KEY,id);
   return {stored:true,durable:durable&&selected};
 }
@@ -301,7 +294,7 @@ export async function importGuestAccountDraft(accountId:string,signal?:AbortSign
     const claimExact=()=>{
       if(signal?.aborted)throw new AccountDraftBrowserError('unavailable');
       const current=readGuest(candidate.id);
-      if(intent&&(!current||current.accountId!==null||!same(current.payload,intent.payload)))throw new AccountDraftBrowserError('conflict');
+      if(!current||current.accountId!==candidate.accountId||!same(current.payload,candidate.payload))throw new AccountDraftBrowserError('conflict');
       return claimGuestImport(accountId,candidate.id);
     };
     if(!locks)return claimExact();

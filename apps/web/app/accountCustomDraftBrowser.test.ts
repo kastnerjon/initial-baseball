@@ -307,3 +307,23 @@ it('explicitly adopts an unbound browser copy after tab closure and does not cla
     expect(listDurableGuestDrafts()).toEqual([]);
   }finally{vi.unstubAllGlobals();}
 });
+
+it('pins normal selections before pagehide and allows an explicit newer browser choice',async()=>{
+  const first=memoryStorage(),second=memoryStorage();
+  vi.stubGlobal('navigator',guestLockFixture());vi.stubGlobal('localStorage',memoryStorage());vi.stubGlobal('sessionStorage',first);
+  const write=vi.fn().mockResolvedValue(Response.json(saved(1,'Newer')));vi.stubGlobal('fetch',write);
+  try{
+    expect(saveDurableGuestDraft(id,p('Original'),false).durable).toBe(true);
+    // The original document disappears without pagehide. A second editor
+    // subsequently updates the same logical draft while its old intent remains.
+    vi.stubGlobal('sessionStorage',second);
+    const later=await beginDurableGuestDraft();later.save(p('Newer'));later.close();await Promise.resolve();
+    vi.stubGlobal('sessionStorage',first);
+    await expect(importGuestAccountDraft('owner')).rejects.toThrow('conflict');
+    expect(write).not.toHaveBeenCalled();
+    await expect(importGuestAccountDraft('owner',undefined,id)).resolves.toEqual(saved(1,'Newer'));
+    await expect(importGuestAccountDraft('owner')).resolves.toBeNull();
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(listDurableGuestDrafts()).toEqual([]);
+  }finally{vi.unstubAllGlobals();}
+});

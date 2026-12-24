@@ -7,7 +7,7 @@ import { parseCustomLineupTitle, type HintType } from '@initial-baseball/shared'
 import type { CustomLineupStrikeLimit } from '@initial-baseball/daily';
 import { CustomLineupShareLink } from '../custom-lineup/CustomLineupShareLink';
 import { CustomLineupSlotPicker } from './CustomLineupSlotPicker';
-import { CUSTOM_LINEUP_DRAFT_KEY, parseCustomLineupDraft, type CustomLineupDraft } from './customLineupDraftSession';
+import { CUSTOM_LINEUP_DRAFT_KEY, creatorDraftStorage, parseCustomLineupDraft, type CustomLineupDraft } from './customLineupDraftSession';
 import { beginDurableGuestDraft, listDurableGuestDrafts, clearDurableGuestDraft, withAccountDraftDeadline, type GuestDraftEditor } from '../../accountCustomDraftBrowser';
 import { createCustomNineCreatorIssueGate } from './customNineCreatorIssueGate';
 import {
@@ -38,15 +38,6 @@ function isCandidate(value: unknown): value is SearchCandidate {
 const AMBIGUOUS_PUBLIC_CREATION = 'Could not confirm whether your lineup was created. '
   + 'A retry may create a second challenge and use another creation attempt. '
   + 'Check My Creations once available before retrying.';
-
-/** The web tsconfig deliberately avoids ambient DOM storage globals. */
-function creatorDraftStorage() {
-  return (globalThis as unknown as { sessionStorage?: {
-    getItem(key: string): string | null;
-    setItem(key: string, value: string): void;
-    removeItem(key: string): void;
-  } }).sessionStorage;
-}
 
 function playerLabel(player: SearchCandidate): string {
   const first = player.metadata?.firstYear;
