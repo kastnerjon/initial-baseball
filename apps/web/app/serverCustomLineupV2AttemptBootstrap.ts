@@ -9,6 +9,7 @@ import type { CustomNineAttemptState } from './customNineAttemptRowCodec';
 import type { DailyProgressionClaims } from './dailyProgressionToken';
 import { createCustomLineupV2AttemptBrowserCredential } from './customNineAttemptBrowserCredential';
 import { createCustomLineupV2CreatorBrowserMarker } from './customNineCreatorBrowser';
+import { selectCanonicalCustomAttempt } from './serverCanonicalCustomAttempt';
 import { getDailyProgressionSecret } from './dailyProgressionSecret';
 import { CUSTOM_NINE_SESSION_DATE } from './serverCustomNineBootstrap';
 import {
@@ -30,6 +31,7 @@ type Dependencies = {
   readChallenge: (id: string, env: Record<string, string | undefined>) => Promise<CustomLineupIssuedChallenge | null>;
   getSecret: (env: Record<string, string | undefined>) => string;
   resolveName: (id: string) => string | null;
+  selectCanonical?: typeof selectCanonicalCustomAttempt;
 };
 const DEFAULT: Dependencies = {
   opening: (id, env) => createServerCustomLineupV2BootstrapService({ environment: env }).bootstrap(id),
@@ -47,7 +49,7 @@ export type CustomLineupV2AttemptProgress = Readonly<{
   completedAtBats: readonly DailyCompletedAtBat[];
 }>;
 type Result =
-  | { kind: 'not_found' | 'invalid_credential' }
+  | { kind: 'not_found' | 'invalid_credential' | 'ambiguous' | 'conflict' }
   | { kind: 'completed'; atBats: Opening['atBats']; strikeLimit: Opening['strikeLimit'];
       completedAtBats: readonly DailyCompletedAtBat[]; revision: number; completedAt: string;
       resolvedAnswers?: DailyScorecardAnswers }
@@ -61,9 +63,9 @@ type Result =
  * result admission or competition activation; creators never reserve attempts.
  */
 export function createServerCustomLineupV2AttemptBootstrap({
-  environment = process.env, dependencies = DEFAULT, accountScope,
+  environment = process.env, dependencies = DEFAULT, accountScope, canonicalAccountAttempt = false,
 }: { environment?: Record<string, string | undefined>; dependencies?: Dependencies;
-  accountScope?: CustomResultAccountScope } = {}) {
+  accountScope?: CustomResultAccountScope; canonicalAccountAttempt?: boolean } = {}) {
   return {
     async bootstrap(puzzleId: unknown, cookieHeader: string | null, requestUrl: string,
       verifiedOwner = false, localHints = false): Promise<Result> {
@@ -74,7 +76,7 @@ export function createServerCustomLineupV2AttemptBootstrap({
       const credentials = createCustomLineupV2AttemptBrowserCredential(secret);
       const creator = creators.inspect(cookieHeader, puzzleId);
       const inspected = credentials.inspect(cookieHeader, puzzleId);
-      if (creator === 'invalid' || inspected.kind === 'invalid') return { kind: 'invalid_credential' };
+      if (creator === 'invalid' || (!canonicalAccountAttempt && inspected.kind === 'invalid')) return { kind: 'invalid_credential' };
 
       const opening = await dependencies.opening(puzzleId, environment);
       if (opening === null) return { kind: 'not_found' };
@@ -103,16 +105,26 @@ export function createServerCustomLineupV2AttemptBootstrap({
       const repo = accountScope === undefined
         ? dependencies.repository(environment, length, opening.strikeLimit)
         : dependencies.repository(environment, length, opening.strikeLimit, accountScope);
-      const issued = inspected.kind === 'absent' ? credentials.issue(puzzleId, requestUrl) : null;
+      let selected: Awaited<ReturnType<typeof selectCanonicalCustomAttempt>> | null = null;
+      if (canonicalAccountAttempt) {
+        if (typeof accountScope !== 'string') return { kind: 'invalid_credential' };
+        selected = await (dependencies.selectCanonical ?? selectCanonicalCustomAttempt)(
+          accountScope,puzzleId,opening.progressionToken,cookieHeader);
+        if (selected.kind === 'creator') return { kind: 'preview', bootstrap: redacted };
+        if (selected.kind !== 'ready') return { kind: selected.kind };
+      }
+      const issued = !selected && inspected.kind === 'absent' ? credentials.issue(puzzleId, requestUrl) : null;
       const key = {
         challengeId: puzzleId,
-        browserKeyDigest: issued?.browserKeyDigest
+        browserKeyDigest: selected?.access.browserKeyDigest ?? issued?.browserKeyDigest
           ?? (inspected.kind === 'valid' ? inspected.browserKeyDigest : ''),
       };
       const saved: CustomNineAttemptState | null = issued === null
         ? await repo.getByKey(key)
         : (await repo.getOrCreate(key, opening.progressionToken)).state;
-      if (saved === null) return { kind: 'invalid_credential' };
+      if (saved === null || (selected && (saved.attemptId !== selected.access.attemptId
+        || !saved.resultAccount?.bound || saved.resultAccount.id !== accountScope
+        || saved.resultAccount.verifiedRevision !== saved.revision))) return { kind: 'invalid_credential' };
       if (saved.creatorSeen === true) return { kind: 'preview', bootstrap: redacted };
       if (saved.challengeId !== puzzleId || saved.browserKeyDigest !== key.browserKeyDigest) {
         throw new Error('Custom v2 saved attempt identity mismatch.');

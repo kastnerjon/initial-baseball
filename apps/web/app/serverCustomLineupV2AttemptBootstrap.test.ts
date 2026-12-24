@@ -341,3 +341,31 @@ it('signs only remaining active slots on local-hint resume and keeps creator pre
  expect(await s.service.bootstrap(ID,cookie,URL,true,true))
    .toMatchObject({kind:'preview',bootstrap:{hintBundle:{hints:[],checkpoints:[]}}});
 });
+
+describe('canonical account Custom bootstrap',()=>{
+  const account='123e4567-e89b-42d3-a456-426614174099';
+  it('resumes the same verified existing ledger without issuing or requiring a cookie',async()=>{
+    const s=setup(5),digest='a'.repeat(64);
+    const progressed=tokens.sign({...tokens.verify(OPEN),revealCount:2,strikeCount:1});
+    const state={...saved(digest,progressed,'active',3),resultAccount:{bound:true,id:account,verifiedRevision:3}};
+    s.map.set(digest,state);
+    const selectCanonical=vi.fn(async()=>({kind:'ready' as const,access:{kind:'account' as const,accountId:account,
+      challengeId:ID,attemptId:state.attemptId,browserKeyDigest:digest,cookieHeader:null}}));
+    const service=createServerCustomLineupV2AttemptBootstrap({dependencies:{...s.deps,selectCanonical},accountScope:account,canonicalAccountAttempt:true});
+    const [a,b]=await Promise.all([service.bootstrap(ID,null,URL,false,true),service.bootstrap(ID,'other=browser',URL,false,true)]);
+    expect(a).toEqual(b);
+    expect(a).toMatchObject({kind:'ready',setCookie:null,attemptProgress:{strikeCount:1,completedAtBats:[]},
+      bootstrap:{progressionToken:progressed,hintBundle:{pitchNumber:1,revealedCount:2}}});
+    expect(JSON.stringify(a)).not.toContain(digest);
+    expect(s.repo.getOrCreate).not.toHaveBeenCalled();
+    expect(selectCanonical).toHaveBeenCalledWith(account,ID,OPEN,null);
+  });
+  it('does not select for a creator or resolve an ambiguous historical account',async()=>{
+    const s=setup(5),selectCanonical=vi.fn(async()=>({kind:'ambiguous' as const}));
+    const service=createServerCustomLineupV2AttemptBootstrap({dependencies:{...s.deps,selectCanonical},accountScope:account,canonicalAccountAttempt:true});
+    expect(await service.bootstrap(ID,null,URL,true,true)).toMatchObject({kind:'preview'});
+    expect(selectCanonical).not.toHaveBeenCalled();
+    expect(await service.bootstrap(ID,null,URL,false,true)).toEqual({kind:'ambiguous'});
+    expect(s.repo.getOrCreate).not.toHaveBeenCalled();
+  });
+});
