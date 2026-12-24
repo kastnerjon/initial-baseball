@@ -84,22 +84,34 @@ async function login(c,email,page){
   const {data,error}=await admin.auth.admin.generateLink({type:'magiclink',email});
   assert.ok(!error && /^\d{6}$/.test(data?.properties?.email_otp??''),'Synthetic OTP generation failed');
   const otp=data.properties.email_otp;
+  // Playwright only routes the first hop. Keep the POST in the shared cookie
+  // context, validate its redirect without following, then route a fresh GET.
+  const response=await call(c,'/api/account/auth/verify',null,{method:'POST',form:{email,token:otp}});
+  try{assert.equal(response.status(),303);assert.equal(response.headers().location,ORIGIN+'/account');}finally{await response.dispose();}
   if(page){
-    const form=page.locator('form[action="/api/account/auth/verify"]');
-    try{
-      await form.getByLabel('Email',{exact:true}).fill(email);
-      await form.getByLabel('Six-digit code').fill(otp);
-      const [response]=await Promise.all([page.waitForResponse(r=>new URL(r.url()).pathname==='/api/account/auth/verify'&&r.request().method()==='POST'),form.getByRole('button',{name:'Verify code'}).click()]);
-      assert.equal(response.status(),303);
-      await page.getByLabel('Player profile').waitFor({timeout:25000});
-    }catch{throw Error('Browser verification did not complete');}
-  }else{
-    const response=await call(c,'/api/account/auth/verify',null,{method:'POST',form:{email,token:otp}});
-    try{assert.equal(response.status(),303);assert.equal(response.headers().location,ORIGIN+'/account');}finally{await response.dispose();}
+    await navigate(page,'/account');
+    await page.getByLabel('Player profile').waitFor({timeout:25000});
   }
   const session=await json(c,'/api/account/session');
   assert.ok(session.accountId===data.user.id,'App must verify the exact isolated QA identity');
   return session.accountId;
+}
+
+// Track only this run's generated guest IDs in verified synthetic owner contexts.
+const fixtures=new Map();
+async function cleanup(){
+  for(const [draftId,{context:c,id}] of fixtures){
+    try{
+      if(!(await list(c,id)).some(row=>row.id===draftId))continue;
+      const current=await draft(c,id,draftId);
+      if(current.kind==='issued')continue;
+      assert.ok(current.kind==='saved'&&current.id===draftId&&current.payload.title.startsWith(title+' '));
+      await json(c,'/api/account/drafts',id,200,{method:'POST',data:{action:'discard',id:draftId,revision:current.revision}});
+    }catch{
+      console.error('FAIL synthetic draft cleanup');
+      process.exitCode=1;
+    }
+  }
 }
 
 try{
@@ -119,6 +131,7 @@ try{
   await navigate(stale,'/account');
   let writes=0;a.on('request',r=>{if(new URL(r.url()).pathname==='/api/account/drafts'&&r.method()==='POST')writes++;});
   const id=await login(a,ownerEmail,stale);
+  fixtures.set(d,{context:a,id});
   await stale.getByText('Your draft could not be synced.',{exact:false}).waitFor({timeout:25000});
   assert.equal(writes,0,'Stale implicit selection must not send a write');
   assert.ok(!(await list(a,id)).some(x=>x.id===d));
@@ -187,10 +200,12 @@ try{
   await p2.getByText('Challenge issued.',{exact:true}).waitFor({timeout:25000});
   assert.deepEqual(await draft(b,id,d),receipt);
   assert.ok(!(await list(b,id)).some(x=>x.id===d));
+  fixtures.delete(d);
   console.log('PASS immutable issuance and actual browser retry after lost reply');
   stage='ordinary adoption and cleanup';
   const e=await context(),q=await e.newPage();await open(q);await field(q).fill(title+' implicit');
   await wait(async()=>await intent(q)===title+' implicit');const d2=(await rows(q))[0].id;
+  fixtures.set(d2,{context:e,id});
   await navigate(q,'/account');assert.equal(await login(e,ownerEmail,q),id);
   await wait(async()=>(await list(e,id)).some(x=>x.id===d2));
   const imported=await draft(e,id,d2);assert.equal(imported.payload.title,title+' implicit');
@@ -223,6 +238,7 @@ try{
   const recovered=await draft(e,id,d2);
   assert.ok(recovered.revision>imported.revision);
   await json(e,'/api/account/drafts',id,200,{method:'POST',data:{action:'discard',id:d2,revision:recovered.revision}});
+  fixtures.delete(d2);
   console.log('PASS closed-tab unsynced recovery and synthetic draft discard');
   stage='unrelated fresh tab must not import';
   const f=await context(),originating=await f.newPage();await open(originating);
@@ -239,12 +255,14 @@ try{
   await freshRow.getByRole('link',{name:'Import guest draft'}).waitFor({timeout:25000});
   assert.equal(unrelatedWrites,0);
   assert.ok(!(await list(f,id)).some(x=>x.id===d3));
+  fixtures.set(d3,{context:f,id});
   await freshRow.getByRole('link',{name:'Import guest draft'}).click();
   await field(fresh).waitFor({timeout:25000});
   assert.equal(await field(fresh).inputValue(),title+' fresh tab');
   const chosen=await draft(f,id,d3);assert.equal(chosen.payload.title,title+' fresh tab');
   await wait(async()=> (await rows(fresh)).length===0);
   await json(f,'/api/account/drafts',id,200,{method:'POST',data:{action:'discard',id:d3,revision:chosen.revision}});
+  fixtures.delete(d3);
   console.log('PASS fresh-tab no implicit adoption, explicit recovery and cleanup');
   stage='postflight';await binding();
   console.log('PASS hosted account candidate '+request.sha+' '+request.deployment+'; operator must confirm unchanged Vercel alias and binding');
@@ -252,4 +270,4 @@ try{
   // Do not emit error objects, Playwright call logs, headers, cookies, OTPs or page HTML.
   console.error('FAIL hosted account candidate at '+stage);
   process.exitCode=1;
-}finally{if(browser)await browser.close();}
+}finally{await cleanup();if(browser)await browser.close();}

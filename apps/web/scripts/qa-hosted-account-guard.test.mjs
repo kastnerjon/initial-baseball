@@ -49,3 +49,10 @@ test('reject wrong-project legacy credentials without printing their value',()=>
   assert.throws(()=>assertQaRole(fake('iklbnlicgsxxhaoiscor','anon')));
   assert.throws(()=>assertQaRole('x'.repeat(40)));
 });
+
+test('serialize both QA workflows without replacing pending requests',()=>{
+  for(const file of ['qa-hosted-account-candidate.yml','custom-account-browser-qa.yml']){
+    const workflow=readFileSync(new URL('../../../.github/workflows/'+file,import.meta.url),'utf8');
+    assert.match(workflow,/group: isolated-qa-custom-account\s+cancel-in-progress: false\s+queue: max/);
+  }
+});

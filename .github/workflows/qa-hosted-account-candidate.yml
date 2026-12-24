@@ -31,6 +31,7 @@ jobs:
     concurrency:
       group: isolated-qa-custom-account
       cancel-in-progress: false
+      queue: max
     permissions:
       contents: read
       statuses: read
