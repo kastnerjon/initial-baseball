@@ -371,7 +371,9 @@ it('issues exact stored draft recipe and returns the same receipt before quota o
   expect(await (await POST(draftRequest())).json()).toEqual({puzzleId:ID});
   expect(issue).toHaveBeenCalledWith({canonicalPlayerIds:ids},'Mets draft',ACCOUNT,draft);
   expect(reserve).toHaveBeenCalledOnce();
-  vi.mocked(readAccountCustomDraft).mockResolvedValueOnce({kind:'issued',puzzleId:ID});
+  vi.mocked(readAccountCustomDraft).mockResolvedValueOnce({kind:'issued',puzzleId:ID,revision:2});
   expect(await (await POST(draftRequest())).json()).toEqual({puzzleId:ID});
+  vi.mocked(readAccountCustomDraft).mockResolvedValueOnce({kind:'issued',puzzleId:ID,revision:3});
+  expect((await POST(draftRequest())).status).toBe(409);
   expect(reserve).toHaveBeenCalledOnce();expect(issue).toHaveBeenCalledOnce();
 });

@@ -3,7 +3,7 @@ import React,{useCallback,useEffect,useRef,useState,type JSX} from 'react';
 import {CustomNineCreatorView,type CloudDraftBinding} from '../admin/custom-nine/CustomNineCreatorView';
 import {parseCustomLineupDraft,type CustomLineupDraft} from '../admin/custom-nine/customLineupDraftSession';
 import {isAccountDraftId} from '../accountCustomDraft';
-import {AccountDraftBrowserError,clearDraftRecovery,createAccountDraftSaveQueue,hasBoundGuestDraft,importGuestAccountDraft,loadDraftRecovery,newAccountDraftId,persistDraftRecovery,readBrowserAccountDraft,reconcileDraftRecovery,verifyDraftSession,writeBrowserAccountDraft,type DraftRecovery} from '../accountCustomDraftBrowser';
+import {AccountDraftBrowserError,clearDraftRecovery,createAccountDraftSaveQueue,importGuestAccountDraft,loadDraftRecovery,newAccountDraftId,persistDraftRecovery,readBrowserAccountDraft,reconcileDraftRecovery,verifyDraftSession,writeBrowserAccountDraft,type DraftRecovery} from '../accountCustomDraftBrowser';
 
 type Props={gameplayAvailable:boolean;variableStrikesAvailable:boolean};
 type Loaded={kind:'guest';accountId:null}|{kind:'issued';accountId:string;puzzleId:string}|
@@ -23,7 +23,7 @@ async function load(accountId:string|null,signal:AbortSignal):Promise<State>{
   const url=currentUrl(),id=url.searchParams.get('draft'),recoveryId=url.searchParams.get('recovery'),fresh=url.searchParams.get('new')==='1';
   if(recoveryId!==null&&(!isAccountDraftId(recoveryId)||id===null))return {kind:'blocked',message:'This recovery link is invalid.'};
   if((id!==null&&!isAccountDraftId(id))||(id!==null&&fresh))return {kind:'blocked',message:'This draft link is invalid.'};
-  if(accountId===null)return id!==null||hasBoundGuestDraft()
+  if(accountId===null)return id!==null
     ? {kind:'blocked',message:'Sign in to resume this account draft.'} : {kind:'guest',accountId:null};
   if(id!==null){
     const stored=await readBrowserAccountDraft(accountId,id,signal);

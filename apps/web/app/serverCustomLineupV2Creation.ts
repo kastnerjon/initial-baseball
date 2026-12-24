@@ -118,7 +118,7 @@ export function createServerCustomLineupV2CreationService({
         const committed = await commitAccountCustomDraft(client, creatorAccountId, draft, requested, normalizedTitle);
         if (committed.kind === 'not_found') throw new ServerCustomLineupV2CreationError('draft_not_found');
         if (committed.kind === 'conflict') throw new ServerCustomLineupV2CreationError('draft_conflict');
-        if (committed.kind !== 'issued' || committed.puzzleId !== requested.puzzleId) throw new Error('Draft issuance unavailable');
+        if (committed.kind !== 'issued' || committed.puzzleId !== requested.puzzleId || committed.revision !== draft.revision) throw new Error('Draft issuance unavailable');
         return { puzzleId: committed.puzzleId, ownerCapability: null };
       }
       const repository = dependencies.createRepository(client);

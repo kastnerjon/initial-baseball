@@ -55,7 +55,7 @@ begin
   elsif d.discarded_at is not null then
     return jsonb_build_object('kind','not_found');
   elsif d.issued_puzzle_id is not null then
-    return jsonb_build_object('kind','issued','puzzleId',d.issued_puzzle_id);
+    return jsonb_build_object('kind','issued','puzzleId',d.issued_puzzle_id,'revision',d.revision);
   elsif d.revision = p_expected_revision then
     if d.payload is distinct from p_payload then
       update public.account_custom_lineup_drafts
@@ -90,7 +90,8 @@ begin
     where draft_id=p_draft_id and account_id=p_account_id for update;
   if not found or d.discarded_at is not null then return jsonb_build_object('kind','not_found'); end if;
   if d.issued_puzzle_id is not null then
-    return jsonb_build_object('kind','issued','puzzleId',d.issued_puzzle_id);
+    if d.revision is distinct from p_expected_revision then return jsonb_build_object('kind','conflict'); end if;
+    return jsonb_build_object('kind','issued','puzzleId',d.issued_puzzle_id,'revision',d.revision);
   end if;
   if d.revision is distinct from p_expected_revision
      or d.payload is distinct from p_expected_payload then
@@ -116,7 +117,7 @@ begin
     c.issued_at,c.display_title,p_account_id,c.strike_limit);
   update public.account_custom_lineup_drafts set payload=null,issued_puzzle_id=c.puzzle_id,updated_at=now()
     where draft_id=p_draft_id and account_id=p_account_id;
-  return jsonb_build_object('kind','issued','puzzleId',c.puzzle_id);
+  return jsonb_build_object('kind','issued','puzzleId',c.puzzle_id,'revision',d.revision);
 end;
 $issue$;
 revoke all on function public.issue_account_custom_lineup_draft(uuid,uuid,integer,jsonb,jsonb)

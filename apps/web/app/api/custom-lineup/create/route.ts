@@ -72,6 +72,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       const observed = await readAccountCustomDraft(createServerSupabaseClient(),account.id,input.draftId);
       if (!observed) return auth.finish(fail('not_found',404));
       if (observed.kind === 'issued') {
+        if(observed.revision!==input.draftRevision)return auth.finish(fail('draft_conflict',409));
         // Recover the original immutable issuance without another quota reservation.
         const marker = createCustomLineupV2CreatorBrowserMarker(getDailyProgressionSecret());
         const finished = auth.finish(NextResponse.json({puzzleId:observed.puzzleId},{status:201,headers:HEADERS}));

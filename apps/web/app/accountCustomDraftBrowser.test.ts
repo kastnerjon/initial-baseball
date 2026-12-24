@@ -1,5 +1,5 @@
 import {describe,expect,it,vi} from 'vitest';
-import {createAccountDraftSaveQueue,reconcileDraftRecovery,withAccountDraftDeadline,loadDraftRecovery,persistDraftRecovery,clearDraftRecovery,listDraftRecoveries,loadDurableGuestDraft,saveDurableGuestDraft,hasBoundGuestDraft,importGuestAccountDraft,type DraftRecovery} from './accountCustomDraftBrowser';
+import {createAccountDraftSaveQueue,reconcileDraftRecovery,withAccountDraftDeadline,loadDraftRecovery,persistDraftRecovery,clearDraftRecovery,listDraftRecoveries,loadDurableGuestDraft,saveDurableGuestDraft,beginDurableGuestDraft,listDurableGuestDrafts,importGuestAccountDraft,type DraftRecovery} from './accountCustomDraftBrowser';
 import type {SavedAccountDraft} from './accountCustomDraft';
 const id='123e4567-e89b-42d3-a456-426614174000';
 const p=(title:string)=>({title,slots:[null,null,null],strikeLimit:3 as const});
@@ -28,7 +28,7 @@ describe('account draft save queue',()=>{
     const conflict=reconcileDraftRecovery(saved(3,'Other device'),local);
     expect(conflict).toEqual({recovery:local,conflict:true});
     expect(reconcileDraftRecovery(saved(3,'Other device'),conflict!.recovery)?.conflict).toBe(true);
-    expect(reconcileDraftRecovery({kind:'issued',puzzleId:'custom-lineup-v2-'+id},local)).toEqual({recovery:local,conflict:true});
+    expect(reconcileDraftRecovery({kind:'issued',puzzleId:'custom-lineup-v2-'+id,revision:2},local)).toEqual({recovery:local,conflict:true});
   });
 });
 
@@ -91,13 +91,16 @@ it('restores a guest after closing a tab, binds import before the network and re
     expect(saveDurableGuestDraft(id,p('Guest'),false)).toEqual({stored:true,durable:true});
     vi.stubGlobal('sessionStorage',memoryStorage());
     expect(loadDurableGuestDraft()).toEqual({id,payload:p('Guest')});
+    await expect(importGuestAccountDraft('other')).resolves.toBeNull();
+    expect(write).not.toHaveBeenCalled();
+    // Explicitly resume the local record before signing in.
+    expect(saveDurableGuestDraft(id,p('Guest'),true).durable).toBe(true);
     await expect(importGuestAccountDraft('owner')).rejects.toThrow('lost reply');
-    expect(hasBoundGuestDraft()).toBe(false);expect(loadDurableGuestDraft()).toBeNull();
+    expect(loadDurableGuestDraft()).toBeNull();
     await expect(importGuestAccountDraft('other')).resolves.toBeNull();
     expect(write).toHaveBeenCalledTimes(1);
     await expect(importGuestAccountDraft('owner')).resolves.toEqual(saved(1,'Guest'));
     expect(write.mock.calls.map(c=>JSON.parse(c[1].body))).toEqual([{id,revision:0,payload:p('Guest')},{id,revision:0,payload:p('Guest')}]);
-    expect(hasBoundGuestDraft()).toBe(false);
     expect(loadDurableGuestDraft()).toBeNull();
     expect(saveDurableGuestDraft(id,p('Stale guest edit'),true).durable).toBe(false);
     expect(loadDurableGuestDraft()).toBeNull();
@@ -123,7 +126,7 @@ it('keeps a failed import owner-scoped while a new guest can draft, and converts
 });
 it('does not discard pending local changes when another device has issued the draft',async()=>{
   const initial={revision:2,base:p('Saved'),current:p('New edits'),pending:null};
-  const q=createAccountDraftSaveQueue(initial,vi.fn().mockResolvedValue({kind:'issued',puzzleId:'custom-lineup-v2-'+id}),()=>{});
+  const q=createAccountDraftSaveQueue(initial,vi.fn().mockResolvedValue({kind:'issued',puzzleId:'custom-lineup-v2-'+id,revision:2}),()=>{});
   await expect(q.flush()).rejects.toThrow('conflict');
   expect(q.dirty()).toBe(true);
   expect(q.snapshot().current).toEqual(p('New edits'));
@@ -135,5 +138,21 @@ it('reports unavailable durable storage rather than claiming browser persistence
     const pending={revision:0,base:p(''),current:p('Unsaved'),pending:null};
     expect(persistDraftRecovery('owner',id,editor1,pending)).toBe(false);
     expect(loadDraftRecovery('owner',id,editor1)).toEqual(pending);
+  }finally{vi.unstubAllGlobals();}
+});
+
+it('isolates mounted guest editors and keeps settings-only drafts',()=>{
+  const first=memoryStorage(),second=memoryStorage();
+  vi.stubGlobal('localStorage',memoryStorage());vi.stubGlobal('sessionStorage',first);
+  try{
+    const settings={title:'',slots:Array.from({length:9},()=>null),strikeLimit:1 as const};
+    expect(saveDurableGuestDraft(id,settings,false).durable).toBe(true);
+    vi.stubGlobal('sessionStorage',second);
+    const copy=beginDurableGuestDraft();
+    expect(copy.id).not.toBe(id);expect(copy.payload).toEqual(settings);
+    expect(saveDurableGuestDraft(copy.id,p('Second tab'),true).durable).toBe(true);
+    vi.stubGlobal('sessionStorage',first);
+    expect(saveDurableGuestDraft(id,p('First tab'),true).durable).toBe(true);
+    expect(listDurableGuestDrafts().map(d=>d.title).sort()).toEqual(['First tab','Second tab']);
   }finally{vi.unstubAllGlobals();}
 });

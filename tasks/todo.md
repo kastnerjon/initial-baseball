@@ -1,21 +1,8 @@
 # Initial Baseball — Current Work
 
-- [ ] #840 exact d7c2a30 independent review 6489349886 CHANGES REQUIRED. Full CI/Preview and prior database races passed; corrected stale guest issuance and owner-bound import recovery, bounded account/draft requests staged. New exact CI/Preview and independent review, isolated migration/protected hosted QA, mobile verification and explicit production authorization outstanding. No new gameplay stream.
-
-- [ ] #840 finish exact current recovery candidate: previous full run runtime/package/test passed, docs formatting corrected. Durable guest/local unsynced journal, recovery list and issued/new draft path implemented in candidate; verify new CI, independent review, Preview, isolated real transaction races, actual closure/recovery/cross-device/privacy acceptance, production authorization. Plan #477 8015096867. No production change.
-- [ ] Implement unified active-game contract after #840. Then contextual auth/guest adoption, bounded personalized discovery and Continue Playing, universal personal history/scorecards, journey QA. No new infra or speculative anti-cheat; protect existing signed scoring/eligibility and instant hints. Creator analytics/public publishing follow.
-
-- [ ] Finish #840 account hub/synced drafts first. Audit #477 8014821310: bounded requests, clean remote refresh, navigation flush, persistent unsynced recovery/guest tab-close protection, exact CI/review/Preview and actual isolated DB/browser/mobile acceptance. Consolidate overlapping #839 after retaining unique tests. Do not ship partially verified candidate.
-- [ ] Next primary release: account-level active-game continuity, safe guest adoption and contextual auth return; one exact lineup/ruleset identity, canonical resume across devices and paths, bounded batch Play/Resume/Results + Continue Playing, universal history/statistics parity without eligibility expansion. Creator analytics/public publishing follow. Keep instant hints, immutable scoring and explicit release gates.
-
-- [ ] #840 compact account + synced multiple drafts: exact new full CI/Preview, independent review, installed isolated migration + real overlapping CAS/issue/discard races, authenticated guest import/cross-device autosave and conflict/recovery/lost-issue retry, mobile visual checks, explicit production approval. Rollback-only SQL fixture passed. Preserve #836 prospective cutoff and no secondary activation. Creator analytics next after this slice.
-
-- [ ] Observe genuine Dec24 signed Daily rollover and results/population/latency (#477 8013208625); #836 already activated. Do not reset cutoff or expand secondary competition.
-- [ ] Integrate compact My Account and searchable image-free My Creations: full CI, independent review, Preview, isolated authenticated and mobile QA, production authorization. Current single draft is tab-local; durable multi-draft account storage and universal name enforcement outside Account UI follow separately. Creator analytics next. Older #836 HOLD items below are historical.
-
-- [ ] #836: finish deletion-race correction (20261223190349), independent exact-head review and full CI/Preview, protected QA additive migration/transfer, remaining hosted account/Custom acceptance and terminal reveal latency release gate. Actual deletion ordering and integrated rollback regression passed locally/isolated; guard not installed persistently. See current START-HERE and #477. Production unchanged.
-
-- [ ] #836/#837: resolve independent review 6482133046 Custom recovery deadline; verify final exact CI/Preview and independent source/transfer review, fresh #788 OIDC readiness, isolated migration/hosted races and mobile latency, compatible rollback, production approval. No new implementation stream.
+- [ ] #840: complete final-head independent review, exact full CI/Preview, isolated rollback and actual transaction races against revised exact-revision issuance migration, protected QA transfer, authenticated browser/tab closure/cross-device/privacy/mobile acceptance and explicit production approval. No production changes. Preserve already-issued receipts on rollback.
+- [ ] Observe genuine Dec24 signed Daily rollover and results/population/latency (#477 8013208625); #836 already activated. No cutoff reset or secondary competition.
+- [ ] After #840: one account+exact lineup+ruleset active attempt contract, contextual auth/guest adoption, shared bounded Discover/Continue Playing and universal history subject to eligibility. No per-hint requests, no new infrastructure. Creator analytics/public publishing later. Plan #477 8015096867.
 
 ## December 23 ET — Actual concurrency and first-admission recovery
 

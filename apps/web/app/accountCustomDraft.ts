@@ -1,7 +1,7 @@
 import { parseCustomLineupDraft, type CustomLineupDraft } from './admin/custom-nine/customLineupDraftSession';
 
 export type SavedAccountDraft = Readonly<{ kind: 'saved'; id: string; revision: number; updatedAt: string; payload: CustomLineupDraft }>;
-export type IssuedAccountDraft = Readonly<{ kind: 'issued'; puzzleId: string }>;
+export type IssuedAccountDraft = Readonly<{ kind: 'issued'; puzzleId: string; revision: number }>;
 export type AccountDraft = SavedAccountDraft | IssuedAccountDraft;
 export type AccountDraftSummary = Readonly<{ id: string; revision: number; updatedAt: string; title: string; selected: number; slots: number }>;
 
@@ -14,8 +14,8 @@ export function isAccountDraftRevision(value: unknown, allowNew = false): value 
 export function decodeAccountDraft(value: unknown, id: string): AccountDraft | null {
   if (!isAccountDraftId(id) || !value || typeof value !== 'object' || Array.isArray(value)) return null;
   const row = value as Record<string, unknown>;
-  if (row.kind === 'issued') return row.puzzleId === 'custom-lineup-v2-' + id
-    ? { kind:'issued', puzzleId: row.puzzleId as string } : null;
+  if (row.kind === 'issued') return row.puzzleId === 'custom-lineup-v2-' + id && isAccountDraftRevision(row.revision)
+    ? { kind:'issued', puzzleId: row.puzzleId as string, revision:row.revision } : null;
   if (row.kind !== 'saved' || row.id !== id || !isAccountDraftRevision(row.revision)
     || typeof row.updatedAt !== 'string' || !Number.isFinite(Date.parse(row.updatedAt))) return null;
   const payload = parseCustomLineupDraft(row.payload);

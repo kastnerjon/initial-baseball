@@ -25,6 +25,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   const auth = creatorAuthClient(request, config);
   const account = await verifiedCreatorAccount(auth.client);
   if (!account) return auth.finish(fail('authentication_required', 401));
+  const expected=request.headers.get('x-expected-account-id');
+  if(expected!==null&&expected!==account.id)return auth.finish(fail('account_changed',409));
 
   try {
     const page = await listVerifiedCreatorCreations(

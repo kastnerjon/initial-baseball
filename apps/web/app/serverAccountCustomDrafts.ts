@@ -20,7 +20,7 @@ function decodeRow(value: unknown): AccountDraft {
   if (!isAccountDraftId(row.draft_id)) throw new Error('Draft unavailable');
   const parsed = decodeAccountDraft(row.issued_puzzle_id === null
     ? {kind:'saved',id:row.draft_id,revision:row.revision,updatedAt:row.updated_at,payload:row.payload}
-    : {kind:'issued',puzzleId:row.issued_puzzle_id},row.draft_id);
+    : {kind:'issued',puzzleId:row.issued_puzzle_id,revision:row.revision},row.draft_id);
   if (!parsed) throw new Error('Draft unavailable');
   return parsed;
 }

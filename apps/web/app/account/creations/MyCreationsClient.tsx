@@ -85,6 +85,7 @@ export default function MyCreationsClient({attributionEnabled=false,cloudDraftsE
   const [discardError,setDiscardError]=useState(false);
   const discardController=useRef<AbortController|null>(null);
   const [importError,setImportError]=useState(false);
+  const [draftUnavailable,setDraftUnavailable]=useState(false);
   const [checking, setChecking] = useState(true);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [error, setError] = useState<'sign-in' | 'unavailable' | 'account-changed' | null>(null);
@@ -117,7 +118,7 @@ export default function MyCreationsClient({attributionEnabled=false,cloudDraftsE
     function hide() {
       active?.abort(); olderController.current?.abort(); discardController.current?.abort();
       setChecking(true); setLoadingMore(false); setOlderError(false); setCopyStatus(null);
-      setCreations(null); setAccountScope(null); setNextCursor(null); setError(null); setDraft(null);setAccountDrafts([]);setLocalRecoveries([]);setImportError(false);setDraftOwner(null);setDiscardConfirm(null);setDiscardBusy(false);setDiscardError(false);
+      setNextCursor(null); setError(null); setDraft(null);setDraftUnavailable(false);setAccountDrafts([]);setLocalRecoveries([]);setImportError(false);setDraftOwner(null);setDiscardConfirm(null);setDiscardBusy(false);setDiscardError(false);
     }
     function refresh() {
       hide();
@@ -132,22 +133,24 @@ export default function MyCreationsClient({attributionEnabled=false,cloudDraftsE
           if(cloudDraftsEnabled){
             expectedAccount=await verifyDraftSession(controller.signal);
             if(controller.signal.aborted)return;
-            if(expectedAccount===null){setError('sign-in');setChecking(false);return;}
+            if(expectedAccount===null){setCreations(null);setAccountScope(null);setError('sign-in');setChecking(false);return;}
             try{await importGuestAccountDraft(expectedAccount,controller.signal);}
             catch{if(!controller.signal.aborted)setImportError(true);}
             if(controller.signal.aborted)return;
           }
           const pageResult=await withAccountDraftDeadline(async signal=>{
-            const response=await fetch('/api/account/creations'+(search?'?'+params.toString():''),{credentials:'same-origin',cache:'no-store',signal});
+            const response=await fetch('/api/account/creations'+(search?'?'+params.toString():''),{credentials:'same-origin',cache:'no-store',signal,...(expectedAccount?{headers:{'x-expected-account-id':expectedAccount}}:{})});
+            if(response.status===409)return {changed:true as const};
             if(response.status===401)return null;
             if(!response.ok)throw new Error('unavailable');
-            return {page:parseCreationsPage(await response.json())};
+            return {changed:false as const,page:parseCreationsPage(await response.json())};
           },controller.signal);
           if(controller.signal.aborted)return;
-          if(!pageResult){setError('sign-in');setChecking(false);return;}
+          if(!pageResult||pageResult.changed){setCreations(null);setAccountScope(null);setError(pageResult?'account-changed':'sign-in');setChecking(false);return;}
           const page=pageResult.page;
           if(!page)throw new Error('invalid response');
           if(cloudDraftsEnabled&&expectedAccount){
+            try{
             const draftResult=await withAccountDraftDeadline(async signal=>{
               const draftResponse=await fetch('/api/account/drafts',{credentials:'same-origin',cache:'no-store',signal,
                 headers:{'x-expected-account-id':expectedAccount!}});
@@ -156,11 +159,12 @@ export default function MyCreationsClient({attributionEnabled=false,cloudDraftsE
               return {drafts:parseAccountDraftSummaries(await draftResponse.json())};
             },controller.signal);
             if(controller.signal.aborted)return;
-            if(!draftResult){setError('account-changed');setChecking(false);return;}
+            if(!draftResult){setCreations(null);setAccountScope(null);setError('account-changed');setChecking(false);return;}
             const drafts=draftResult.drafts;
             if(!drafts)throw new Error('invalid draft response');
-            if(drafts.accountScope!==page.accountScope){if(!controller.signal.aborted){setError('account-changed');setChecking(false);}return;}
+            if(drafts.accountScope!==page.accountScope){if(!controller.signal.aborted){setCreations(null);setAccountScope(null);setError('account-changed');setChecking(false);}return;}
             if(!controller.signal.aborted){setAccountDrafts(drafts.drafts);setDraftOwner(expectedAccount);setLocalRecoveries(listDraftRecoveries(expectedAccount));}
+            }catch{if(!controller.signal.aborted){setDraftUnavailable(true);setLocalRecoveries(listDraftRecoveries(expectedAccount));}}
           }
           if(!controller.signal.aborted){
             if(!cloudDraftsEnabled)try{
@@ -169,7 +173,7 @@ export default function MyCreationsClient({attributionEnabled=false,cloudDraftsE
             }catch{/* Browser storage is optional. */}
             setCreations(page.creations);setAccountScope(page.accountScope);setNextCursor(page.nextCursor);setChecking(false);
           }
-        }catch{if(!controller.signal.aborted){setError('unavailable');setChecking(false);}}
+        }catch{if(!controller.signal.aborted){setCreations(null);setAccountScope(null);setError('unavailable');setChecking(false);}}
       })();
     }
     function visible() { if (document.visibilityState === 'visible') refresh(); else hide(); }
@@ -281,6 +285,7 @@ export default function MyCreationsClient({attributionEnabled=false,cloudDraftsE
         : error === 'account-changed' ? <p role="alert">Your account changed. <a href="/account/creations">Reload your creations</a>.</p>
         : error === 'unavailable' ? <p role="alert">Your creations are temporarily unavailable. Try again later.</p>
         : tab==='drafts'&&cloudDraftsEnabled?<>
+          {draftUnavailable&&<p role="alert">Account drafts are temporarily unavailable. Saved lineups are still available.</p>}
           {importError&&<p role="alert">Your local draft could not be imported. It remains in browser recovery storage if available. <a href="/create">Resume or retry import</a>.</p>}
           {visibleRecoveries.length>0&&<><h2>Unsynced changes on this browser</h2>
             <p className="creator-account-library-note">These edits are not confirmed on your account yet. Resume to recover or save a copy.</p>
@@ -303,7 +308,7 @@ export default function MyCreationsClient({attributionEnabled=false,cloudDraftsE
               </div>
               {discardError&&<p role="alert">Could not confirm discard. Retry or reload to check the latest version.</p>}
             </div>}
-          </li>)}</ol>:<p>{search?'No matching drafts.':'No saved drafts yet.'}</p>}
+          </li>)}</ol>:draftUnavailable?null:<p>{search?'No matching drafts.':'No saved drafts yet.'}</p>}
         </>: tab === 'drafts' ? <>
           <p className="creator-account-library-note">Your current draft is saved in this browser tab.</p>
           {visibleDraft ? <ol className="creator-account-creation-list"><li className="creator-account-creation">
@@ -311,7 +316,8 @@ export default function MyCreationsClient({attributionEnabled=false,cloudDraftsE
             <p className="creator-account-library-note">{visibleDraft.selected} of {visibleDraft.slots} players selected</p>
             <a className="creator-account-primary" href="/create">Resume draft</a>
           </li></ol> : <p>{search ? 'No matching drafts.' : 'No draft in this tab.'}</p>}
-        </> : <>
+        </> : null}
+        <div key={accountScope??'unverified'} hidden={checking||error!==null||tab!=='saved'} inert={checking||error!==null||tab!=='saved'}>
           <p className="creator-account-library-note">Your saved lineups are unlisted and playable through their friend links.</p>
           {creations?.length === 0 && <p>{search ? 'No matching lineups.' : 'No saved lineups yet.'}</p>}
           {creations && creations.length > 0 && <ol className="creator-account-creation-list">
@@ -322,7 +328,7 @@ export default function MyCreationsClient({attributionEnabled=false,cloudDraftsE
             {loadingMore ? 'Loading older lineups…' : 'Show older lineups'}
           </button></p>}
           {olderError && <p role="alert">Older lineups are temporarily unavailable. Try again.</p>}
-        </>}
+        </div>
     </div>
   </main>;
 }

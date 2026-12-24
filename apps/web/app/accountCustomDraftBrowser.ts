@@ -79,9 +79,13 @@ export async function writeBrowserAccountDraft(accountId:string,id:string,revisi
 }
 
 const GUEST_KEY=CUSTOM_LINEUP_DRAFT_KEY+':durable-v2';
+const GUEST_PREFIX=CUSTOM_LINEUP_DRAFT_KEY+':guest-v3:';
+const GUEST_TAB_KEY=CUSTOM_LINEUP_DRAFT_KEY+':guest-tab-v3';
+const GUEST_LAST_KEY=CUSTOM_LINEUP_DRAFT_KEY+':guest-last-v3';
 const boundGuestKey=(accountId:string)=>GUEST_KEY+':owner:'+accountId;
 const LEGACY_IMPORT_KEY=CUSTOM_LINEUP_DRAFT_KEY+':account-import-v1';
 type GuestDraft={id:string;accountId:string|null;payload:CustomLineupDraft};
+const guestKey=(id:string)=>GUEST_PREFIX+id;
 function parseGuestDraft(raw:string|null):GuestDraft|null{
   if(!raw||raw.length>12000)return null;
   try{
@@ -91,11 +95,29 @@ function parseGuestDraft(raw:string|null):GuestDraft|null{
     return payload?{id:v.id,accountId:v.accountId as string|null,payload}:null;
   }catch{return null;}
 }
-function nonempty(payload:CustomLineupDraft){return !!payload.title.trim()||payload.slots.some(Boolean);}
-function getGuestDraft():GuestDraft|null{
-  const raw=durableGet(GUEST_KEY);
-  if(raw!==null)return parseGuestDraft(raw);
-  // Promote the prior same-tab guest draft once, without changing the off-flag builder.
+function nonempty(payload:CustomLineupDraft){
+  return !!payload.title.trim()||payload.slots.some(Boolean)||payload.slots.length!==9||payload.strikeLimit!==3||payload.hintTypes!==undefined;
+}
+function readGuest(id:string|null):GuestDraft|null{
+  return isAccountDraftId(id)?parseGuestDraft(durableGet(guestKey(id))):null;
+}
+function selectedGuest(){return readGuest(get(storage('sessionStorage'),GUEST_TAB_KEY));}
+function forgetGuest(id:string){
+  durableRemove(guestKey(id));
+  if(durableGet(GUEST_LAST_KEY)===id)durableRemove(GUEST_LAST_KEY);
+  if(get(storage('sessionStorage'),GUEST_TAB_KEY)===id)remove(storage('sessionStorage'),GUEST_TAB_KEY);
+}
+function allGuests():GuestDraft[]{
+  const keys=new Set<string>();
+  for(const store of [storage('localStorage'),storage('sessionStorage')]){
+    try{for(let i=0;store&&i<store.length;i++){const key=store.key(i);if(key?.startsWith(GUEST_PREFIX))keys.add(key);}}catch{}
+  }
+  const rows:GuestDraft[]=[];
+  for(const key of keys){const draft=parseGuestDraft(durableGet(key));if(draft&&key===guestKey(draft.id)&&nonempty(draft.payload))rows.push(draft);}
+  return rows;
+}
+// Only the originating tab's legacy session draft is eligible for implicit import.
+function promoteLegacySession():GuestDraft|null{
   const legacy=get(storage('sessionStorage'),CUSTOM_LINEUP_DRAFT_KEY);
   if(!legacy||legacy.length>6000)return null;
   try{
@@ -108,73 +130,93 @@ function getGuestDraft():GuestDraft|null{
       if(!isAccountDraftId(bound.id)||typeof bound.accountId!=='string')return null;
       id=bound.id;accountId=bound.accountId;
     }
-    const draft={id,accountId,payload};
-    const serialized=JSON.stringify(draft);
-    durablePut(GUEST_KEY,serialized);
-    if(durableGet(GUEST_KEY)!==serialized)return null;
+    const draft={id,accountId,payload},raw=JSON.stringify(draft);
+    durablePut(guestKey(id),raw);
+    if(durableGet(guestKey(id))!==raw||!put(storage('sessionStorage'),GUEST_TAB_KEY,id))return null;
+    durablePut(GUEST_LAST_KEY,id);
     remove(storage('sessionStorage'),CUSTOM_LINEUP_DRAFT_KEY);remove(storage('sessionStorage'),LEGACY_IMPORT_KEY);
     return draft;
   }catch{return null;}
 }
-export function hasBoundGuestDraft():boolean{return getGuestDraft()?.accountId!=null;}
-export function loadDurableGuestDraft():{id:string;payload:CustomLineupDraft}|null{
-  const draft=getGuestDraft();return draft&&draft.accountId===null?{id:draft.id,payload:draft.payload}:null;
+function guestSource(requestedId?:string):GuestDraft|null{
+  if(requestedId)return readGuest(requestedId);
+  const own=selectedGuest()??promoteLegacySession();
+  if(own?.accountId===null)return own;
+  const last=readGuest(durableGet(GUEST_LAST_KEY));
+  if(last?.accountId===null)return last;
+  return allGuests().find(d=>d.accountId===null)??null;
 }
-/** Capture one editor's identity. Do not let an older guest editor resurrect an
- * imported draft or overwrite a different guest draft on this browser. */
+export function loadDurableGuestDraft():{id:string;payload:CustomLineupDraft}|null{
+  const draft=guestSource();return draft&&draft.accountId===null?{id:draft.id,payload:draft.payload}:null;
+}
+export function listDurableGuestDrafts():{id:string;title:string}[]{
+  return allGuests().filter(d=>d.accountId===null).map(d=>({id:d.id,title:d.payload.title.trim()||'Untitled lineup'}));
+}
+/** Each mounted guest editor owns a separate durable record. Recover the
+ * latest browser copy when needed, but never implicitly transfer it to Auth
+ * from an unrelated tab. Preserve the source until explicit discard/import. */
+export function beginDurableGuestDraft(requestedId?:string):{id:string;payload:CustomLineupDraft|null;stored:boolean;durable:boolean}{
+  const source=guestSource(requestedId);
+  const id=newAccountDraftId();
+  if(!source||source.accountId!==null){
+    remove(storage('sessionStorage'),GUEST_TAB_KEY);
+    return {id,payload:null,stored:false,durable:true};
+  }
+  const saved=saveDurableGuestDraft(id,source.payload,false);
+  // Do not erase a source another live tab may still be editing.
+  // Users can explicitly discard redundant browser copies.
+  return {id,payload:source.payload,...saved};
+}
 export function saveDurableGuestDraft(id:string,payload:CustomLineupDraft,previouslyStored:boolean):{stored:boolean;durable:boolean}{
-  const current=getGuestDraft();
-  if(current&&(current.accountId!==null||current.id!==id)||!current&&previouslyStored)return {stored:previouslyStored,durable:false};
+  const current=readGuest(id);
+  if(current?.accountId!=null||(!current&&previouslyStored))return {stored:false,durable:false};
   if(!nonempty(payload)&&!current)return {stored:false,durable:true};
   const raw=JSON.stringify({id,accountId:null,payload});
-  const durable=durablePut(GUEST_KEY,raw);
-  return {stored:durableGet(GUEST_KEY)===raw,durable};
+  const durable=durablePut(guestKey(id),raw);
+  const stored=durableGet(guestKey(id))===raw;
+  if(!stored)return {stored:false,durable:false};
+  const selected=put(storage('sessionStorage'),GUEST_TAB_KEY,id);
+  durablePut(GUEST_LAST_KEY,id);
+  return {stored:true,durable:durable&&selected};
 }
 export function clearDurableGuestDraft(id:string){
-  const draft=getGuestDraft();
-  if(draft?.id===id&&draft.accountId===null)durableRemove(GUEST_KEY);
+  const draft=readGuest(id);if(draft?.accountId===null)forgetGuest(id);
 }
-/** Bind before delivery, then move the pending import into the verified
- * owner's partition so a different account or a new guest can draft normally.
- * The global marker is retained if durable owner storage cannot be confirmed. */
+/** Bind only this tab's selected draft (or an already-bound owner retry).
+ * A different browser tab opening My Account cannot claim the last guest copy. */
 function claimGuestImport(accountId:string):GuestDraft|null{
   const key=boundGuestKey(accountId);
   const pending=parseGuestDraft(durableGet(key));
   if(pending?.accountId===accountId)return pending;
-  const guest=getGuestDraft();
+  const guest=selectedGuest()??promoteLegacySession()??allGuests().find(d=>d.accountId===accountId);
   if(!guest||!nonempty(guest.payload)||(guest.accountId!==null&&guest.accountId!==accountId))return null;
-  const bound={...guest,accountId};
-  const marker=JSON.stringify(bound);
-  durablePut(GUEST_KEY,marker);
-  if(durableGet(GUEST_KEY)!==marker)throw new AccountDraftBrowserError('unavailable');
-  if(durablePut(key,marker)&&durableGet(key)===marker&&durableGet(GUEST_KEY)===marker)
-    durableRemove(GUEST_KEY);
+  const bound={...guest,accountId},marker=JSON.stringify(bound);
+  durablePut(guestKey(guest.id),marker);
+  if(durableGet(guestKey(guest.id))!==marker)throw new AccountDraftBrowserError('unavailable');
+  if(durablePut(key,marker)&&durableGet(key)===marker&&durableGet(guestKey(guest.id))===marker)forgetGuest(guest.id);
   return bound;
 }
 export async function importGuestAccountDraft(accountId:string,signal?:AbortSignal):Promise<AccountDraft|null>{
   if(signal?.aborted)throw new AccountDraftBrowserError('unavailable');
-  // Serialize only the storage claim, not the network request.
   const locks=(globalThis as unknown as {navigator?:{locks?:{request<T>(name:string,options:{signal?:AbortSignal},callback:()=>T):Promise<T>}}}).navigator?.locks;
-  const draft=locks
-    ? await locks.request('ib:custom-guest-import',{...(signal?{signal}:{})},()=>claimGuestImport(accountId))
-    : claimGuestImport(accountId);
+  const draft=locks?await locks.request('ib:custom-guest-import',{...(signal?{signal}:{})},()=>claimGuestImport(accountId)):claimGuestImport(accountId);
   if(!draft)return null;
   if(signal?.aborted)throw new AccountDraftBrowserError('unavailable');
   const key=boundGuestKey(accountId),marker=JSON.stringify(draft);
   function clearExact(){
     if(durableGet(key)===marker)durableRemove(key);
-    if(durableGet(GUEST_KEY)===marker)durableRemove(GUEST_KEY);
+    if(durableGet(guestKey(draft!.id))===marker)forgetGuest(draft!.id);
   }
   try{
     const result=await writeBrowserAccountDraft(accountId,draft.id,0,draft.payload,signal);
-    if(result.kind==='saved'&&!same(result.payload,draft.payload))throw new AccountDraftBrowserError('conflict');
+    if((result.kind==='saved'&&!same(result.payload,draft.payload))||(result.kind==='issued'&&result.revision!==1))throw new AccountDraftBrowserError('conflict');
     if(!signal?.aborted)clearExact();
     return result;
   }catch(error){
-    // A conflict (unlike generic not_found) proves this owner has the draft.
-    // Preserve the original payload as explicit unsynced recovery.
-    if(!signal?.aborted&&error instanceof AccountDraftBrowserError&&error.kind==='conflict'){
-      const blank:CustomLineupDraft={title:'',slots:draft.payload.slots.map(()=>null),strikeLimit:3};
+    // Never overwrite or silently reassign a bound draft. A rejected exact
+    // retry becomes explicit local recovery under the original account.
+    if(!signal?.aborted&&error instanceof AccountDraftBrowserError&&(error.kind==='conflict'||error.kind==='not_found')){
+      const blank:CustomLineupDraft={title:'',slots:Array.from({length:9},()=>null),strikeLimit:3};
       if(persistDraftRecovery(accountId,draft.id,draft.id,{revision:0,base:blank,current:draft.payload,pending:{revision:0,payload:draft.payload}}))clearExact();
     }
     throw error;
