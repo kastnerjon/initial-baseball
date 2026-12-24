@@ -6,6 +6,15 @@ import type { CustomLineupSlots } from './customNineCreatorSelection';
 export const CUSTOM_LINEUP_DRAFT_KEY = 'initial-baseball-custom-creator-draft-v1';
 export type CustomLineupDraft = Readonly<{ title: string; slots: CustomLineupSlots; strikeLimit: CustomLineupStrikeLimit; hintTypes?: readonly HintType[] }>;
 
+/** The web tsconfig deliberately avoids ambient DOM storage globals. */
+export function creatorDraftStorage() {
+  return (globalThis as unknown as { sessionStorage?: {
+    getItem(key: string): string | null;
+    setItem(key: string, value: string): void;
+    removeItem(key: string): void;
+  } }).sessionStorage;
+}
+
 /** Browser session-only draft. Never persists hints, owner codes, answers for unselected players, or credentials. */
 export function parseCustomLineupDraft(value: unknown): CustomLineupDraft | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
@@ -43,4 +52,16 @@ export function parseCustomLineupDraft(value: unknown): CustomLineupDraft | null
   if (hints === null) return null;
   return { title: draft.title, slots, strikeLimit,
     ...(usesDefaultCustomLineupHints(hints) ? {} : { hintTypes: hints }) };
+}
+
+/** Project existing tab-local draft metadata, not account-owned storage. */
+export function readCustomLineupDraftSummary(raw: string | null): { title: string; selected: number; slots: number } | null {
+  if (!raw || raw.length > 6000) return null;
+  try {
+    const draft = parseCustomLineupDraft(JSON.parse(raw));
+    if (!draft) return null;
+    const selected = draft.slots.filter(Boolean).length;
+    if (!draft.title.trim() && selected === 0) return null;
+    return { title: draft.title.trim() || 'Untitled lineup', selected, slots: draft.slots.length };
+  } catch { return null; }
 }

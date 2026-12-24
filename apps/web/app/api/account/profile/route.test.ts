@@ -20,8 +20,8 @@ import { readAccountProfile, saveAccountProfile } from '../../../serverAccountPr
 const origin = 'https://game.example';
 const owner = '123e4567-e89b-42d3-a456-426614174099';
 const other = '123e4567-e89b-42d3-a456-426614174098';
-const payload = { alias: ' Captain ', showAnonymous: true };
-const saved = { alias: 'Captain', showAnonymous: true };
+const payload = { alias: ' Captain ', showAnonymous: false };
+const saved = { alias: 'Captain', showAnonymous: false };
 function request(write = false, body: unknown = payload, scope = owner, host = origin, requestOrigin = origin) {
   return new NextRequest(host + '/api/account/profile', {
     method: write ? 'POST' : 'GET',
@@ -83,4 +83,14 @@ it('selects only the verified session owner, normalizes saves and returns no pri
   expect(readAccountProfile).toHaveBeenCalledWith(expect.anything(), owner);
   vi.mocked(saveAccountProfile).mockRejectedValueOnce(new Error('PRIVATE SQL'));
   expect(await (await POST(request(true))).json()).toEqual({ error: 'profile_unavailable' });
+});
+
+it('rejects anonymous or missing names while retaining legacy reads', async () => {
+  for (const body of [{ alias: null, showAnonymous: false }, { alias: '   ', showAnonymous: false },
+    { alias: 'Captain', showAnonymous: true }, { alias: 'Anonymous', showAnonymous: false }]) {
+    expect((await POST(request(true, body))).status).toBe(400);
+  }
+  expect(saveAccountProfile).not.toHaveBeenCalled();
+  vi.mocked(readAccountProfile).mockResolvedValueOnce({ alias: null, showAnonymous: true });
+  expect(await (await GET(request())).json()).toEqual({ alias: null, showAnonymous: true });
 });

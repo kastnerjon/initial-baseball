@@ -16,13 +16,15 @@ function mockDb(data: unknown, error: unknown = null) {
   const order = vi.fn();
   const or = vi.fn();
   const eq = vi.fn();
-  const chain = { eq, order, or, limit };
+  const ilike = vi.fn();
+  const chain = { eq, order, or, limit, ilike };
+  ilike.mockReturnValue(chain);
   eq.mockReturnValue(chain);
   or.mockReturnValue(chain);
   order.mockReturnValue(chain);
   const select = vi.fn().mockReturnValue(chain);
   const from = vi.fn().mockReturnValue({ select });
-  return { client: { from } as unknown as SupabaseClient, from, select, eq, order, or, limit };
+  return { client: { from } as unknown as SupabaseClient, from, select, eq, order, or, limit, ilike };
 }
 
 describe('private creator My Creations keyset read', () => {
@@ -96,4 +98,14 @@ describe('private creator My Creations keyset read', () => {
     await expect(listVerifiedCreatorCreations(mockDb(null, { message: 'private SQL' }).client, UUID))
       .rejects.toThrow('Creator creations unavailable.');
   });
+});
+
+it('searches only the verified owner’s title column, escaping wildcards and bounding input', async () => {
+  const db = mockDb([row()]);
+  await listVerifiedCreatorCreations(db.client, UUID, null, 'Mets_%');
+  expect(db.eq).toHaveBeenCalledWith('creator_account_id', UUID);
+  expect(db.ilike).toHaveBeenCalledWith('display_title', '%Mets\\_\\%%');
+  for (const search of ['', ' x', 'x'.repeat(121), 'x\n', '*']) {
+    await expect(listVerifiedCreatorCreations(db.client, UUID, null, search)).rejects.toBeInstanceOf(CreatorCreationsReadError);
+  }
 });

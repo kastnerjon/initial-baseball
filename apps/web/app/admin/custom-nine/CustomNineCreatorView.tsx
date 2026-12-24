@@ -2,12 +2,13 @@
 
 import { CUSTOM_LINEUP_HINT_OPTIONS, DEFAULT_CUSTOM_LINEUP_HINTS, isCustomLineupHintType,
   usesDefaultCustomLineupHints, validCreationLength } from '../../customCreationRules';
-import React, { useEffect, useRef, useState, type JSX } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
 import { parseCustomLineupTitle, type HintType } from '@initial-baseball/shared';
 import type { CustomLineupStrikeLimit } from '@initial-baseball/daily';
 import { CustomLineupShareLink } from '../custom-lineup/CustomLineupShareLink';
 import { CustomLineupSlotPicker } from './CustomLineupSlotPicker';
-import { CUSTOM_LINEUP_DRAFT_KEY, parseCustomLineupDraft } from './customLineupDraftSession';
+import { CUSTOM_LINEUP_DRAFT_KEY, creatorDraftStorage, parseCustomLineupDraft, type CustomLineupDraft } from './customLineupDraftSession';
+import { beginDurableGuestDraft, listDurableGuestDrafts, clearDurableGuestDraft, withAccountDraftDeadline, type GuestDraftEditor } from '../../accountCustomDraftBrowser';
 import { createCustomNineCreatorIssueGate } from './customNineCreatorIssueGate';
 import {
   appendCustomNinePlayer,
@@ -38,15 +39,6 @@ const AMBIGUOUS_PUBLIC_CREATION = 'Could not confirm whether your lineup was cre
   + 'A retry may create a second challenge and use another creation attempt. '
   + 'Check My Creations once available before retrying.';
 
-/** The web tsconfig deliberately avoids ambient DOM storage globals. */
-function creatorDraftStorage() {
-  return (globalThis as unknown as { sessionStorage?: {
-    getItem(key: string): string | null;
-    setItem(key: string, value: string): void;
-    removeItem(key: string): void;
-  } }).sessionStorage;
-}
-
 function playerLabel(player: SearchCandidate): string {
   const first = player.metadata?.firstYear;
   const last = player.metadata?.lastYear;
@@ -55,9 +47,19 @@ function playerLabel(player: SearchCandidate): string {
   return player.displayName + years;
 }
 
+export type CloudDraftBinding = {
+  initial:CustomLineupDraft;
+  onChange(payload:CustomLineupDraft):void;
+  prepareIssue(payload:CustomLineupDraft):Promise<{accountId:string;draftId:string;draftRevision:number}>;
+  onIssued(puzzleId:string):void;
+  onStartAnother():void;
+  readOnly:boolean;
+  notice:JSX.Element;
+};
+
 /** Reuses the exact tested ordered picker for admin and no-sign-in creators. */
 export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, audience = 'admin',
-  variableStrikesAvailable = false, visualOnly = false }: {
+  variableStrikesAvailable = false, visualOnly = false, cloudDraft, durableGuestDraft = false }: {
   mode?: 'v1' | 'v2';
   gameplayAvailable?: boolean;
   audience?: 'admin' | 'public';
@@ -65,6 +67,8 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
   variableStrikesAvailable?: boolean;
   /** Credential-free protected visual review; never issue a challenge. */
   visualOnly?: boolean;
+  cloudDraft?: CloudDraftBinding;
+  durableGuestDraft?: boolean;
 } = {}): JSX.Element {
   const isV2 = mode === 'v2';
   const isPublic = audience === 'public' && isV2;
@@ -73,21 +77,26 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
   const creationEndpoint = isPublic ? '/api/custom-lineup/create'
     : isV2 ? '/api/custom-lineup/challenges' : '/api/custom-nine/challenges';
   const [query, setQuery] = useState('');
-  const [title, setTitle] = useState('');
-  const [hintTypes, setHintTypes] = useState<readonly HintType[]>(DEFAULT_CUSTOM_LINEUP_HINTS);
-  const [strikeLimit, setStrikeLimit] = useState<CustomLineupStrikeLimit>(3);
+  const [title, setTitle] = useState(cloudDraft?.initial.title ?? '');
+  const [hintTypes, setHintTypes] = useState<readonly HintType[]>(cloudDraft?.initial.hintTypes ?? DEFAULT_CUSTOM_LINEUP_HINTS);
+  const [strikeLimit, setStrikeLimit] = useState<CustomLineupStrikeLimit>(cloudDraft?.initial.strikeLimit ?? 3);
   const [suggestions, setSuggestions] = useState<SearchCandidate[]>([]);
   const [players, setPlayers] = useState<readonly ChosenCustomNinePlayer[]>([]);
-  const [slots, setSlots] = useState<CustomLineupSlots>(() => Array.from({ length: 9 }, () => null));
+  const [slots, setSlots] = useState<CustomLineupSlots>(() => cloudDraft?.initial.slots ?? Array.from({ length: 9 }, () => null));
   const [searchBusy, setSearchBusy] = useState(false);
   const [searchError, setSearchError] = useState(false);
   const [issuing, setIssuing] = useState(false);
   const [createdId, setCreatedId] = useState<string | null>(null);
   const [issueError, setIssueError] = useState<string | null>(null);
   const [draftHydrated, setDraftHydrated] = useState(false);
+  const guestIdentity=useRef<GuestDraftEditor|null>(null);
+  const [guestDurable,setGuestDurable]=useState(true);
+  const [,refreshGuestList]=useState(0);
   const [needsSignIn, setNeedsSignIn] = useState(false);
   const [copyMessage, setCopyMessage] = useState<string | null>(null);
-  const draftEditable = isCustomNineDraftEditable(createdId, issuing);
+  const draftEditable = isCustomNineDraftEditable(createdId, issuing) && !cloudDraft?.readOnly && (!durableGuestDraft||draftHydrated);
+  const cloudEnabled = cloudDraft !== undefined;
+  const onCloudChange = cloudDraft?.onChange;
   const titleValid = parseCustomLineupTitle(title).ok;
   const validSelection = isV2
     ? isCompleteCustomLineupSlots(slots) && (!isPublic || validCreationLength(slots.length))
@@ -95,30 +104,70 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
   const displayedSlots = maximumPlayers;
 
   useEffect(() => {
-    if (!isPublic) return;
-    try {
-      const value = creatorDraftStorage()?.getItem(CUSTOM_LINEUP_DRAFT_KEY);
-      if (value && value.length <= 6000) {
-        const draft = parseCustomLineupDraft(JSON.parse(value));
-        if (draft) {
-          setHintTypes(draft.hintTypes ?? DEFAULT_CUSTOM_LINEUP_HINTS);
-          setTitle(draft.title); setSlots(draft.slots);
-          setStrikeLimit(variableStrikesAvailable ? draft.strikeLimit : 3);
+    if (!isPublic || cloudEnabled) return;
+    const controller=new AbortController();
+    function hydrate(value:string|null){
+      if(controller.signal.aborted)return;
+      try{
+        if(value&&value.length<=6000){
+          const draft=parseCustomLineupDraft(JSON.parse(value));
+          if(draft){
+            setHintTypes(draft.hintTypes??DEFAULT_CUSTOM_LINEUP_HINTS);
+            setTitle(draft.title);setSlots(draft.slots);
+            setStrikeLimit(variableStrikesAvailable?draft.strikeLimit:3);
+          }
         }
-      }
-    } catch { /* Browser may disable storage; unsaved drafting still works. */ }
-    setDraftHydrated(true);
-  }, [isPublic, variableStrikesAvailable]);
+      }catch{/* Browser storage is optional. */}
+      setDraftHydrated(true);
+    }
+    if(!durableGuestDraft){
+      try{hydrate(creatorDraftStorage()?.getItem(CUSTOM_LINEUP_DRAFT_KEY)??null);}
+      catch{hydrate(null);}
+      return;
+    }
+    let pageHidden=false;
+    const close=()=>{pageHidden=true;guestIdentity.current?.close();};
+    const reopen=()=>{
+      pageHidden=false;
+      const guest=guestIdentity.current;
+      if(!guest)return;
+      setDraftHydrated(false);
+      void guest.resume().finally(()=>{
+        if(!controller.signal.aborted&&!pageHidden&&guestIdentity.current===guest)setDraftHydrated(true);
+      });
+    };
+    window.addEventListener('pagehide',close);
+    window.addEventListener('pageshow',reopen);
+    const requested=new URL((globalThis as unknown as {location:{href:string}}).location.href).searchParams.get('guestDraft')??undefined;
+    void beginDurableGuestDraft(requested,controller.signal).then(guest=>{
+      if(controller.signal.aborted){guest.close();return;}
+      guestIdentity.current=guest;if(pageHidden)guest.close();setGuestDurable(guest.durable);
+      hydrate(guest.payload?JSON.stringify(guest.payload):null);
+    }).catch(()=>{if(!controller.signal.aborted){setGuestDurable(false);hydrate(null);}});
+    return()=>{controller.abort();close();guestIdentity.current=null;window.removeEventListener('pagehide',close);window.removeEventListener('pageshow',reopen);};
+  }, [isPublic, variableStrikesAvailable, cloudEnabled, durableGuestDraft]);
 
-  useEffect(() => {
-    if (!isPublic || !draftHydrated) return;
+  useLayoutEffect(() => {
+    if (!isPublic || !draftHydrated || cloudEnabled) return;
     try {
+      if(durableGuestDraft){
+        const identity=guestIdentity.current;
+        if(!identity)return;
+        if(createdId!==null){identity.close();void clearDurableGuestDraft(identity.id).catch(()=>{});return;}
+        const payload=parseCustomLineupDraft({title,slots,hintTypes,strikeLimit:variableStrikesAvailable?strikeLimit:3});
+        if(!payload)return;
+        identity.save(payload);setGuestDurable(identity.durable);return;
+      }
       if (createdId !== null) creatorDraftStorage()?.removeItem(CUSTOM_LINEUP_DRAFT_KEY);
       else creatorDraftStorage()?.setItem(CUSTOM_LINEUP_DRAFT_KEY, JSON.stringify({
         title, slots, hintTypes, strikeLimit: variableStrikesAvailable ? strikeLimit : 3,
       }));
     } catch { /* Storage is best-effort and contains only public player selection. */ }
-  }, [isPublic, draftHydrated, createdId, title, slots, hintTypes, strikeLimit, variableStrikesAvailable]);
+  }, [isPublic, draftHydrated, createdId, title, slots, hintTypes, strikeLimit, variableStrikesAvailable, cloudEnabled, durableGuestDraft]);
+
+  useLayoutEffect(() => {
+    if (onCloudChange && createdId === null) onCloudChange({title,slots,hintTypes,strikeLimit});
+  }, [onCloudChange,createdId,title,slots,hintTypes,strikeLimit]);
 
   useEffect(() => {
     const trimmed = query.trim();
@@ -169,20 +218,27 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
       setIssueError(null);
       setCopyMessage(null);
       try {
+        let draftRequest:{accountId:string;draftId:string;draftRevision:number}|undefined;
+        if(cloudDraft){
+          try{draftRequest=await cloudDraft.prepareIssue({title,slots,hintTypes,strikeLimit});}
+          catch{setIssueError('Save your draft successfully before sharing.');return false;}
+        }
+        const submit=async(signal?:AbortSignal)=>{
         const response = await fetch(creationEndpoint, {
+          ...(signal?{signal}:{}),
           method: 'POST',
           credentials: 'same-origin',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({
+          headers: { 'content-type': 'application/json', ...(draftRequest?{'x-expected-account-id':draftRequest.accountId}:durableGuestDraft?{'x-expected-account-id':'guest'}:{}) },
+          body: JSON.stringify(draftRequest?{draftId:draftRequest.draftId,draftRevision:draftRequest.draftRevision}:{
             canonicalPlayerIds: isV2 ? slots.map(player => player!.playerId) : players.map(player => player.playerId),
             ...(isPublic ? { title: parseCustomLineupTitle(title).ok ? title : '' } : {}),
             ...(isPublic && !usesDefaultCustomLineupHints(hintTypes) ? { hintTypes } : {}),
             ...(isPublic && variableStrikesAvailable ? { strikeLimit } : {}),
           }),
         });
-        if (isPublic && response.status === 401) {
+        if (isPublic && (response.status === 401 || (durableGuestDraft && response.status === 409))) {
           setNeedsSignIn(true);
-          setIssueError('Sign in to save and share this lineup. Your unsaved draft stays on this device.');
+          setIssueError(response.status === 409 ? 'Your sign-in changed. Open My Account to resume your draft before sharing.' : 'Sign in to save and share this lineup. Your unsaved draft stays on this device.');
           return false;
         }
         if (!isPublic && response.status === 401) {
@@ -197,7 +253,7 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
             : response.status === 400
               ? isV2 ? isPublic ? 'Enter a name and select 3–9 distinct players.' : 'Choose 1–10 distinct players and try again.' : 'The nine-player selection is invalid. Verify all slots and try again.'
               : isPublic && response.status >= 500
-                ? AMBIGUOUS_PUBLIC_CREATION
+                ? cloudDraft ? 'Could not confirm issuance. Retry safely; this draft can only be issued once.' : AMBIGUOUS_PUBLIC_CREATION
                 : 'Challenge could not be issued. Try again later.');
           return false;
         }
@@ -209,15 +265,19 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
             : /^custom-nine-v1-[a-f0-9-]{36}$/.test(value.puzzleId))) {
           throw new Error('Invalid issue response');
         }
+        if(draftRequest&&value.puzzleId!=='custom-lineup-v2-'+draftRequest.draftId)throw new Error('Unexpected draft receipt');
         if (isPublic && ('ownerCapability' in value || 'creatorAccountId' in value)) {
           throw new Error('Unexpected private ownership data in public issue response');
         }
         setNeedsSignIn(false);
+        cloudDraft?.onIssued(value.puzzleId);
         setCreatedId(value.puzzleId);
         return true;
+        };
+        return cloudDraft||durableGuestDraft?await withAccountDraftDeadline(submit):await submit();
       } catch {
         setIssueError(isPublic
-          ? AMBIGUOUS_PUBLIC_CREATION
+          ? cloudDraft ? 'Could not confirm issuance. Retry safely; this draft can only be issued once.' : AMBIGUOUS_PUBLIC_CREATION
           : 'Challenge could not be issued. Try again later.');
         return false;
       } finally {
@@ -238,6 +298,7 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
     }
   }
 
+  const otherGuestDrafts=durableGuestDraft&&draftHydrated?listDurableGuestDrafts().filter(d=>d.id!==guestIdentity.current?.id):[];
   const openSlots = slots.filter(player => player === null).length;
 
   return (
@@ -260,6 +321,9 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
           </a></p>
         </> : null}
       </header>
+      {cloudDraft && createdId===null && cloudDraft.notice}
+      {otherGuestDrafts.length>0&&<details><summary>Other drafts on this browser</summary><ul>{otherGuestDrafts.map(d=><li key={d.id}><a href={'/create?guestDraft='+encodeURIComponent(d.id)}>{d.title}</a> <button type="button" onClick={()=>{void clearDurableGuestDraft(d.id).then(()=>refreshGuestList(n=>n+1)).catch(()=>setIssueError('Close the other editing tab before discarding this draft.'));}}>Discard browser copy</button></li>)}</ul></details>}
+      {durableGuestDraft&&!guestDurable&&<p role="alert">Could not save this draft to browser storage. Keep this page open or sign in to save it.</p>}
       {isPublic && !validCreationLength(slots.length) ? <p role="status">
         Choose 3–9 slots to save this draft. Remove extra players first.
       </p> : null}
@@ -407,6 +471,7 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
                 <p>Save or copy this ID before starting another challenge. Your issued lineup is locked.</p>
               </>}
               <button type="button" onClick={() => {
+                if(cloudDraft){cloudDraft.onStartAnother();return;}
                 issueGate.current.reset();
                 setPlayers([]);
                 setSlots(Array.from({ length: 9 }, () => null));

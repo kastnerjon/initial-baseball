@@ -10,5 +10,5 @@ export const dynamic = 'force-dynamic';
 export default async function MyCreationsPage(): Promise<JSX.Element> {
   const config = creatorAuthEnvironment();
   if (!config || !creatorAuthPageHostAllowed(config, (await headers()).get('host'))) notFound();
-  return <MyCreationsClient attributionEnabled={isCustomLineupCreatorAttributionEnabled()} />;
+  return <MyCreationsClient attributionEnabled={isCustomLineupCreatorAttributionEnabled()} cloudDraftsEnabled={process.env.CUSTOM_LINEUP_ACCOUNT_DRAFTS_ENABLED === 'true'} />;
 }

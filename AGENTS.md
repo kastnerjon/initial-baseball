@@ -28,6 +28,10 @@ security, architectural decision or execution limits. Avoid unnecessary
 coordination, repeated failed operations and ceremonial PRs; never trade away
 correctness or review independence for velocity.
 
+## Unified player continuity — release acceptance (owner direction December 23, 2026)
+
+Treat a verified account as the durable home of a player's work, progress, results and preferences, not merely completed-score ownership. Before implementing a player-facing capability, trace start, save, leave, resume, alternate entry route, sign-in/out, account switch, another device, concurrent edits, lost acknowledgement, offline/reconnect, and applicable rollover/archival behavior. State which journeys are supported, which are explicitly deferred, and what the user sees on failure. Guests can play without accounts and retain same-browser continuity where feasible. Never label an unacknowledged save as synced, never invent legacy ownership, and never sacrifice immutable exact puzzle identity, signed progression, private account isolation, competitive eligibility, instant local hints or gameplay responsiveness. Use a common account/lineup state contract and bounded mode adapters rather than independent per-screen histories. New account-facing features must assess these cross-cutting requirements before implementation, not rely on the owner to discover obvious continuity gaps. See #477 audit 8014821310; no authorization to activate secondary competition or bypass release gates.
+
 ## Risk-based release verification (owner-approved December 16, 2026)
 
 While the audience is primarily family and friends, match the release process
