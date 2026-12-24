@@ -184,11 +184,14 @@ export function clearDurableGuestDraft(id:string){
 }
 /** Bind only this tab's selected draft (or an already-bound owner retry).
  * A different browser tab opening My Account cannot claim the last guest copy. */
-function claimGuestImport(accountId:string):GuestDraft|null{
+function claimGuestImport(accountId:string,requestedId?:string):GuestDraft|null{
   const key=boundGuestKey(accountId);
   const pending=parseGuestDraft(durableGet(key));
-  if(pending?.accountId===accountId)return pending;
-  const guest=selectedGuest()??promoteLegacySession()??allGuests().find(d=>d.accountId===accountId);
+  if(pending?.accountId===accountId){
+    if(requestedId&&pending.id!==requestedId)throw new AccountDraftBrowserError('conflict');
+    return pending;
+  }
+  const guest=requestedId?readGuest(requestedId):selectedGuest()??promoteLegacySession()??allGuests().find(d=>d.accountId===accountId);
   if(!guest||!nonempty(guest.payload)||(guest.accountId!==null&&guest.accountId!==accountId))return null;
   const bound={...guest,accountId},marker=JSON.stringify(bound);
   durablePut(guestKey(guest.id),marker);
@@ -196,11 +199,11 @@ function claimGuestImport(accountId:string):GuestDraft|null{
   if(durablePut(key,marker)&&durableGet(key)===marker&&durableGet(guestKey(guest.id))===marker)forgetGuest(guest.id);
   return bound;
 }
-export async function importGuestAccountDraft(accountId:string,signal?:AbortSignal):Promise<AccountDraft|null>{
+export async function importGuestAccountDraft(accountId:string,signal?:AbortSignal,requestedId?:string):Promise<AccountDraft|null>{
   if(signal?.aborted)throw new AccountDraftBrowserError('unavailable');
   const locks=(globalThis as unknown as {navigator?:{locks?:{request<T>(name:string,options:{signal?:AbortSignal},callback:()=>T):Promise<T>}}}).navigator?.locks;
-  const draft=locks?await locks.request('ib:custom-guest-import',{...(signal?{signal}:{})},()=>claimGuestImport(accountId)):claimGuestImport(accountId);
-  if(!draft)return null;
+  const draft=locks?await locks.request('ib:custom-guest-import',{...(signal?{signal}:{})},()=>claimGuestImport(accountId,requestedId)):claimGuestImport(accountId,requestedId);
+  if(!draft){if(requestedId)throw new AccountDraftBrowserError('not_found');return null;}
   if(signal?.aborted)throw new AccountDraftBrowserError('unavailable');
   const key=boundGuestKey(accountId),marker=JSON.stringify(draft);
   function clearExact(){
@@ -209,7 +212,7 @@ export async function importGuestAccountDraft(accountId:string,signal?:AbortSign
   }
   try{
     const result=await writeBrowserAccountDraft(accountId,draft.id,0,draft.payload,signal);
-    if((result.kind==='saved'&&!same(result.payload,draft.payload))||(result.kind==='issued'&&result.revision!==1))throw new AccountDraftBrowserError('conflict');
+    if((result.kind==='saved'&&(result.revision!==1||!same(result.payload,draft.payload)))||(result.kind==='issued'&&result.revision!==1))throw new AccountDraftBrowserError('conflict');
     if(!signal?.aborted)clearExact();
     return result;
   }catch(error){

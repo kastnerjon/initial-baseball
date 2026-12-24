@@ -2,7 +2,7 @@
 import React, { useEffect, useRef, useState, type JSX } from 'react';
 import { parseCustomLineupTitle } from '@initial-baseball/shared';
 import { parseAccountDraftSummaries, type AccountDraftSummary } from '../../accountCustomDraft';
-import { importGuestAccountDraft, verifyDraftSession, listDraftRecoveries, withAccountDraftDeadline, type DraftRecoverySummary } from '../../accountCustomDraftBrowser';
+import { importGuestAccountDraft, verifyDraftSession, listDraftRecoveries, listDurableGuestDrafts, withAccountDraftDeadline, type DraftRecoverySummary } from '../../accountCustomDraftBrowser';
 import { CUSTOM_LINEUP_DRAFT_KEY, readCustomLineupDraftSummary } from '../../admin/custom-nine/customLineupDraftSession';
 import { CreatorAttributionEditor } from './CreatorAttributionEditor';
 import { creationShareUrl } from '../../customLineupShareUrl';
@@ -79,6 +79,7 @@ export default function MyCreationsClient({attributionEnabled=false,cloudDraftsE
   const [draft, setDraft] = useState<ReturnType<typeof readCustomLineupDraftSummary>>(null);
   const [accountDrafts,setAccountDrafts]=useState<AccountDraftSummary[]>([]);
   const [localRecoveries,setLocalRecoveries]=useState<DraftRecoverySummary[]>([]);
+  const [guestCopies,setGuestCopies]=useState<ReturnType<typeof listDurableGuestDrafts>>([]);
   const [draftOwner,setDraftOwner]=useState<string|null>(null);
   const [discardConfirm,setDiscardConfirm]=useState<string|null>(null);
   const [discardBusy,setDiscardBusy]=useState(false);
@@ -118,7 +119,7 @@ export default function MyCreationsClient({attributionEnabled=false,cloudDraftsE
     function hide() {
       active?.abort(); olderController.current?.abort(); discardController.current?.abort();
       setChecking(true); setLoadingMore(false); setOlderError(false); setCopyStatus(null);
-      setNextCursor(null); setError(null); setDraft(null);setDraftUnavailable(false);setAccountDrafts([]);setLocalRecoveries([]);setImportError(false);setDraftOwner(null);setDiscardConfirm(null);setDiscardBusy(false);setDiscardError(false);
+      setNextCursor(null); setError(null); setDraft(null);setDraftUnavailable(false);setAccountDrafts([]);setLocalRecoveries([]);setGuestCopies([]);setImportError(false);setDraftOwner(null);setDiscardConfirm(null);setDiscardBusy(false);setDiscardError(false);
     }
     function refresh() {
       hide();
@@ -171,6 +172,7 @@ export default function MyCreationsClient({attributionEnabled=false,cloudDraftsE
               const storage=(globalThis as unknown as {sessionStorage?:{getItem(key:string):string|null}}).sessionStorage;
               setDraft(readCustomLineupDraftSummary(storage?.getItem(CUSTOM_LINEUP_DRAFT_KEY)??null));
             }catch{/* Browser storage is optional. */}
+            if(cloudDraftsEnabled)setGuestCopies(listDurableGuestDrafts());
             setCreations(page.creations);setAccountScope(page.accountScope);setNextCursor(page.nextCursor);setChecking(false);
           }
         }catch{if(!controller.signal.aborted){setCreations(null);setAccountScope(null);setError('unavailable');setChecking(false);}}
@@ -203,10 +205,15 @@ export default function MyCreationsClient({attributionEnabled=false,cloudDraftsE
     try {
       const params = new URLSearchParams({ cursor: nextCursor });
       if (search) params.set('q', search);
-      const response = await fetch('/api/account/creations?' + params.toString(), {
-        credentials: 'same-origin', cache: 'no-store', signal: controller.signal,
-      });
-      if (response.status === 401) {
+      const result = await withAccountDraftDeadline(async signal=>{
+        const response=await fetch('/api/account/creations?' + params.toString(), {credentials:'same-origin',cache:'no-store',signal});
+        if(response.status===401)return null;
+        if(!response.ok)throw new Error('unavailable');
+        const page=parseCreationsPage(await response.json());
+        if(!page)throw new Error('invalid response');
+        return page;
+      },controller.signal);
+      if (result===null) {
         if (!controller.signal.aborted) {
           setCreations(null);
           setNextCursor(null);
@@ -214,10 +221,8 @@ export default function MyCreationsClient({attributionEnabled=false,cloudDraftsE
         }
         return;
       }
-      if (!response.ok) throw new Error('unavailable');
-      const page = parseCreationsPage(await response.json());
-      if (!page) throw new Error('invalid response');
       if (!controller.signal.aborted) {
+        const page=result;
         const appended = appendCreationsPage(creations, accountScope, page);
         if (appended === null) {
           setCreations(null);
@@ -261,6 +266,7 @@ export default function MyCreationsClient({attributionEnabled=false,cloudDraftsE
   const visibleDraft = draft && (!search || draft.title.toLowerCase().includes(search.toLowerCase())) ? draft : null;
   const visibleAccountDrafts=accountDrafts.filter(item=>!search||item.title.toLowerCase().includes(search.toLowerCase()));
   const visibleRecoveries=localRecoveries.filter(item=>!search||item.title.toLowerCase().includes(search.toLowerCase()));
+  const visibleGuestCopies=guestCopies.filter(item=>!search||item.title.toLowerCase().includes(search.toLowerCase()));
   function submitSearch(value: string) {
     const next = value.trim();
     if (next.length > 120 || Array.from(next).length > 60 || /[\u0000-\u001f\u007f*]/u.test(next)) { setSearchError(true); return; }
@@ -293,6 +299,10 @@ export default function MyCreationsClient({attributionEnabled=false,cloudDraftsE
               <strong>{item.title}</strong><p>{item.selected} of {item.slots} players selected</p>
               <a className="creator-account-primary" href={'/create?draft='+encodeURIComponent(item.id)+'&recovery='+encodeURIComponent(item.editorId)}>Recover changes</a>
             </li>)}</ol></>}
+          {visibleGuestCopies.length>0&&<><h2>Guest drafts on this browser</h2>
+            <p className="creator-account-library-note">These drafts are not linked to an account. Choose a draft to save it to your signed-in account.</p>
+            <ol className="creator-account-creation-list">{visibleGuestCopies.map(item=><li key={item.id} className="creator-account-creation"><strong>{item.title}</strong>
+              <a className="creator-account-primary" href={'/create?guestDraft='+encodeURIComponent(item.id)}>Import guest draft</a></li>)}</ol></>}
           <p className="creator-account-library-note">Drafts are private and saved to your account.</p>
           {visibleAccountDrafts.length?<ol className="creator-account-creation-list">{visibleAccountDrafts.map(item=><li key={item.id} className="creator-account-creation">
             <div className="creator-account-creation-heading"><strong>{item.title}</strong><time dateTime={item.updatedAt}>{new Date(item.updatedAt).toLocaleDateString()}</time><small className="creator-account-creation-visibility">Draft</small></div>

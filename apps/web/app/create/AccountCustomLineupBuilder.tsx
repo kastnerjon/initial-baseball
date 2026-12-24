@@ -20,9 +20,9 @@ function setDraftUrl(id:string,editorId:string){
 }
 function navigate(url:string){(globalThis as unknown as {location:{assign(url:string):void}}).location.assign(url);}
 async function load(accountId:string|null,signal:AbortSignal):Promise<State>{
-  const url=currentUrl(),id=url.searchParams.get('draft'),recoveryId=url.searchParams.get('recovery'),fresh=url.searchParams.get('new')==='1';
+  const url=currentUrl(),id=url.searchParams.get('draft'),recoveryId=url.searchParams.get('recovery'),fresh=url.searchParams.get('new')==='1',guestId=url.searchParams.get('guestDraft');
   if(recoveryId!==null&&(!isAccountDraftId(recoveryId)||id===null))return {kind:'blocked',message:'This recovery link is invalid.'};
-  if((id!==null&&!isAccountDraftId(id))||(id!==null&&fresh))return {kind:'blocked',message:'This draft link is invalid.'};
+  if((id!==null&&!isAccountDraftId(id))||(id!==null&&fresh)||(guestId!==null&&(!isAccountDraftId(guestId)||id!==null||fresh)))return {kind:'blocked',message:'This draft link is invalid.'};
   if(accountId===null)return id!==null
     ? {kind:'blocked',message:'Sign in to resume this account draft.'} : {kind:'guest',accountId:null};
   if(id!==null){
@@ -44,7 +44,7 @@ async function load(accountId:string|null,signal:AbortSignal):Promise<State>{
     return {kind:'account',accountId,id,editorId,...recovered};
   }
   if(!fresh){
-    const imported=await importGuestAccountDraft(accountId,signal);
+    const imported=await importGuestAccountDraft(accountId,signal,guestId??undefined);
     if(imported?.kind==='issued')return {kind:'issued',accountId,puzzleId:imported.puzzleId};
     if(imported?.kind==='saved'){
       return {kind:'account',accountId,id:imported.id,editorId:newAccountDraftId(),conflict:false,

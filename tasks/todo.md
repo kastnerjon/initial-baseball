@@ -1,6 +1,6 @@
 # Initial Baseball — Current Work
 
-- [ ] #840: complete final-head independent review, exact full CI/Preview, isolated rollback and actual transaction races against revised exact-revision issuance migration, protected QA transfer, authenticated browser/tab closure/cross-device/privacy/mobile acceptance and explicit production approval. No production changes. Preserve already-issued receipts on rollback.
+- [ ] #840: verify candidate correction for exact-head review 6489593373 and failed CI 51482602526; complete final-head independent review, exact full CI/Preview, isolated rollback and actual transaction races against revised exact-revision issuance migration, protected QA transfer, authenticated browser/tab closure/cross-device/privacy/mobile acceptance and explicit production approval. No production changes. Preserve already-issued receipts on rollback.
 - [ ] Observe genuine Dec24 signed Daily rollover and results/population/latency (#477 8013208625); #836 already activated. No cutoff reset or secondary competition.
 - [ ] After #840: one account+exact lineup+ruleset active attempt contract, contextual auth/guest adoption, shared bounded Discover/Continue Playing and universal history subject to eligibility. No per-hint requests, no new infrastructure. Creator analytics/public publishing later. Plan #477 8015096867.
 

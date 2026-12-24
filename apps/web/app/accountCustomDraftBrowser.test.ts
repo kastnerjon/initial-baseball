@@ -156,3 +156,19 @@ it('isolates mounted guest editors and keeps settings-only drafts',()=>{
     expect(listDurableGuestDrafts().map(d=>d.title).sort()).toEqual(['First tab','Second tab']);
   }finally{vi.unstubAllGlobals();}
 });
+
+it('explicitly adopts an unbound browser copy after tab closure and does not claim it for another account',async()=>{
+  vi.stubGlobal('localStorage',memoryStorage());vi.stubGlobal('sessionStorage',memoryStorage());
+  const write=vi.fn().mockRejectedValueOnce(new Error('lost reply')).mockResolvedValueOnce(Response.json(saved(1,'Guest')));
+  vi.stubGlobal('fetch',write);
+  try{
+    expect(saveDurableGuestDraft(id,p('Guest'),false).durable).toBe(true);
+    vi.stubGlobal('sessionStorage',memoryStorage());
+    await expect(importGuestAccountDraft('owner')).resolves.toBeNull();
+    await expect(importGuestAccountDraft('owner',undefined,id)).rejects.toThrow('lost reply');
+    await expect(importGuestAccountDraft('other',undefined,id)).rejects.toThrow('not_found');
+    await expect(importGuestAccountDraft('owner',undefined,id)).resolves.toEqual(saved(1,'Guest'));
+    expect(write.mock.calls.map(c=>c[1].headers['x-expected-account-id'])).toEqual(['owner','owner']);
+    expect(listDurableGuestDrafts()).toEqual([]);
+  }finally{vi.unstubAllGlobals();}
+});

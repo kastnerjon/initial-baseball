@@ -24,7 +24,8 @@ it('uses the existing current-tab draft and keeps saved lineup rows image-free',
   expect(host.querySelector('input[type="search"]')).not.toBeNull();
   await act(async()=>button('Drafts (1)').click());
   expect(host.textContent).toContain('Draft Mets');expect(host.textContent).toContain('this browser tab');
-  expect(host.textContent).not.toContain('Mets Legends');
+  expect(host.querySelector('[hidden][inert]')?.textContent).toContain('Mets Legends');
+  expect([...host.querySelectorAll('strong')].filter(e=>!e.closest('[hidden]')).map(e=>e.textContent)).toEqual(['Draft Mets']);
   expect(host.querySelector('a[href="/create"]')?.textContent).toBe('Open builder');
   expect([...host.querySelectorAll('a[href="/create"]')].some(a=>a.textContent==='Resume draft')).toBe(true);
 });
