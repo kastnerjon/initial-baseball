@@ -44,3 +44,15 @@ export function parseCustomLineupDraft(value: unknown): CustomLineupDraft | null
   return { title: draft.title, slots, strikeLimit,
     ...(usesDefaultCustomLineupHints(hints) ? {} : { hintTypes: hints }) };
 }
+
+/** Reuse the actual builder's current tab-local draft; this is not account-owned storage. */
+export function readCustomLineupDraftSummary(raw: string | null): { title: string; selected: number; slots: number } | null {
+  if (!raw || raw.length > 6000) return null;
+  try {
+    const draft = parseCustomLineupDraft(JSON.parse(raw));
+    if (!draft) return null;
+    const selected = draft.slots.filter(Boolean).length;
+    if (!draft.title.trim() && selected === 0) return null;
+    return { title: draft.title.trim() || 'Untitled lineup', selected, slots: draft.slots.length };
+  } catch { return null; }
+}

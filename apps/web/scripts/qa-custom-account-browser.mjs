@@ -130,15 +130,17 @@ async function assertProfile(browser, context, page, base, accountId) {
   const original=await read(context);
   const second=await browser.newContext({serviceWorkers:'block'});
   const alias='QA Profile '+randomBytes(4).toString('hex');
-  const edited={alias,showAnonymous:true};
+  const edited={alias,showAnonymous:false};
   try {
-    const nickname=page.getByLabel('Nickname',{exact:true});
-    const anonymous=page.getByLabel('Show as Anonymous',{exact:true});
-    await nickname.waitFor();
+    const nickname=page.getByLabel('Leaderboard name',{exact:true});
+    const edit=page.getByRole('button',{name:'Edit name',exact:true});
+    const openEditor=async()=>{await page.getByLabel('Player profile').waitFor();await Promise.race([edit.waitFor(),nickname.waitFor()]);if(await edit.isVisible())await edit.click();await nickname.waitFor();};
+    await openEditor();
+    assert.equal(await page.getByLabel('Show as Anonymous',{exact:true}).count(),0);
+    await page.getByText(fixtureEmails.owner,{exact:true}).waitFor();
     await nickname.fill(' '+alias+' ');
-    await anonymous.check();
     // Delay real session verification; the draft stays mounted but hidden/inert.
-    const sessionUrl=new URL('/api/account/session',base).href;
+    const sessionUrl=new URL('/api/account/session?view=identity',base).href;
     let releaseSession;
     const hold=new Promise(resolve=>{releaseSession=resolve;});
     await page.route(sessionUrl,async route=>{await hold;await route.continue();},{times:1});
@@ -152,18 +154,17 @@ async function assertProfile(browser, context, page, base, accountId) {
     } finally {releaseSession();}
     await nickname.waitFor();
     assert.equal(await nickname.inputValue(),' '+alias+' ');
-    assert.equal(await anonymous.isChecked(),true);
-    await page.getByRole('button',{name:'Save profile'}).click();
+    await page.getByRole('button',{name:'Save name'}).click();
     await page.getByText('Profile saved.',{exact:true}).waitFor();
     assert.deepEqual(await read(context),edited);
     await page.reload();
-    await nickname.waitFor();
+    await page.getByText(alias,{exact:true}).waitFor();
+    await openEditor();
     assert.equal(await nickname.inputValue(),alias);
-    assert.equal(await anonymous.isChecked(),true);
     assert.equal(await login(second,base,fixtureEmails.owner),accountId);
     assert.deepEqual(await read(second),edited,'Profile must follow the verified account');
 
-    const pair=[{alias:'QA Race A',showAnonymous:false},{alias:'QA Race B',showAnonymous:true}];
+    const pair=[{alias:'QA Race A',showAnonymous:false},{alias:'QA Race B',showAnonymous:false}];
     const saves=await Promise.all([context,second].map((c,i)=>
       c.request.post(url,{headers,data:pair[i]})));
     for(const response of saves)assert.equal(response.status(),200);
@@ -172,10 +173,9 @@ async function assertProfile(browser, context, page, base, accountId) {
       'Concurrent saves must preserve one complete preference pair');
 
     await page.reload();
-    await nickname.waitFor();
+    await openEditor();
     const recovered={alias:'QA Recovered',showAnonymous:false};
     await nickname.fill(recovered.alias);
-    await anonymous.uncheck();
     let lost=false;
     await page.route(url,async route=>{
       if(route.request().method()==='POST'&&!lost){
@@ -185,26 +185,33 @@ async function assertProfile(browser, context, page, base, accountId) {
       }
       await route.continue();
     });
-    await page.getByRole('button',{name:'Save profile'}).click();
+    await page.getByRole('button',{name:'Save name'}).click();
     await page.getByText('Could not confirm the save. Reload your profile to check.',{exact:true}).waitFor();
     assert.ok(lost);
     await page.getByRole('button',{name:'Reload profile'}).click();
     await nickname.waitFor();
     assert.equal(await nickname.inputValue(),recovered.alias);
-    assert.equal(await anonymous.isChecked(),false);
     assert.deepEqual(await read(second),recovered);
     await page.getByText('An earlier unconfirmed save may still finish. Reload to check the latest stored settings.',{exact:true}).waitFor();
     await page.unroute(url);
 
     await nickname.fill('');
-    await page.getByRole('button',{name:'Save profile'}).click();
+    assert.equal(await page.getByRole('button',{name:'Save name'}).isDisabled(),true);
+    for(const invalid of [{alias:null,showAnonymous:false},{alias:'QA hidden',showAnonymous:true}]){
+      assert.equal((await context.request.post(url,{headers,data:invalid})).status(),400);
+    }
+    assert.deepEqual(await read(second),recovered);
+    await nickname.fill(recovered.alias);
+    await page.getByRole('button',{name:'Save name'}).click();
     await page.getByText('Profile saved.',{exact:true}).waitFor();
-    assert.deepEqual(await read(second),{alias:null,showAnonymous:false});
-    console.log('PASS isolated account profile browser: normalize/edit/clear alias, independent Anonymous, second device, atomic saves, lost response readback');
+    console.log('PASS isolated account profile browser: verified email, required name, edit/reload, second device, atomic saves, lost response readback');
   } finally {
     await page.unroute(url);
-    const restored=await context.request.post(url,{headers,data:original});
-    assert.equal(restored.status(),200,'Restore dedicated QA profile preferences');
+    // Preserve an existing valid dedicated QA name; legacy unnamed fixtures
+    // complete the new name setup rather than writing a now-forbidden preference.
+    const restored=await context.request.post(url,{headers,data:original.alias&&!original.showAnonymous&&original.alias.toLowerCase()!=='anonymous'
+      ? original : {alias:'QA Creator',showAnonymous:false}});
+    assert.equal(restored.status(),200,'Restore named dedicated QA fixture');
     await second.close();
   }
 }
@@ -229,7 +236,7 @@ async function loginThroughBrowser(context,page,email) {
     throw Error('QA browser OTP interaction did not complete');
   }
   assert.equal(response.status(),303,'QA browser email OTP sign-in failed');
-  await page.getByRole('link',{name:'Return to Custom Lineup draft'}).waitFor();
+  await page.getByLabel('Player profile').waitFor();
   const session=await jsonResponse(
     await context.request.get(new URL('/api/account/session',page.url()).href),200);
   assert.match(session.accountId??'',/^[a-f0-9-]{36}$/);
@@ -311,7 +318,9 @@ try {
   const profileUrl=new URL('/api/account/profile',base).href;
   assert.equal((await guest.request.get(profileUrl,{headers:{'x-expected-account-id':ownerId}})).status(),401);
   await assertProfile(browser,owner,ownerPage,base,ownerId);
-  await ownerPage.getByRole('link',{name:'Return to Custom Lineup draft'}).click();
+  await ownerPage.getByRole('link',{name:'My Creations'}).click();
+  await ownerPage.getByRole('button',{name:'Drafts (1)',exact:true}).click();
+  await ownerPage.getByRole('link',{name:'Resume draft'}).click();
   await assertRestoredDraft(ownerPage);
 
   const issuedResponse=ownerPage.waitForResponse(response=>response.url()===createUrl);
@@ -372,6 +381,12 @@ try {
   await savedLineup.getByRole('button',{name:'Copy friend link'}).click();
   await savedLineup.getByText('Link copied.',{exact:true}).waitFor();
   assert.equal(await creationsPage.evaluate(()=>navigator.clipboard.readText()),friendLink);
+  await creationsPage.getByLabel('Search lineups',{exact:true}).fill(testName);
+  await creationsPage.getByRole('button',{name:'Search',exact:true}).click();
+  await savedLineup.waitFor();
+  assert.equal(await creationsPage.getByRole('listitem').count(),1,'Search should return only the exact fixture title');
+  await creationsPage.getByLabel('Search lineups',{exact:true}).fill('');
+  await savedLineup.waitFor();
 
   await savedLineup.getByRole('button',{name:'Creator credit',exact:true}).click();
   await savedLineup.getByLabel('Creator alias').fill('QA Creator');

@@ -3,7 +3,7 @@ import { creatorAuthClient, creatorAuthConfiguration, creatorAuthResponse,
   inspectCreatorAccountSession, sameOriginPost } from '../../../serverCreatorAccountAuth';
 import { readDailyResultJsonBody } from '../../../dailyResultRequestBody';
 import { createServerSupabaseClient } from '../../../serverSupabaseClient';
-import { parseAccountProfile } from '../../../accountProfile';
+import { parseNamedAccountProfile } from '../../../accountProfile';
 import { accountProfileEnabled, readAccountProfile, saveAccountProfile } from '../../../serverAccountProfile';
 
 const fail = (error: string, status: number) => creatorAuthResponse(NextResponse.json({ error }, { status }));
@@ -30,7 +30,7 @@ async function handle(request: NextRequest, write: boolean): Promise<NextRespons
   try {
     if (write) {
       const body = await readDailyResultJsonBody(request, 1024);
-      const profile = body.ok ? parseAccountProfile(body.value) : null;
+      const profile = body.ok ? parseNamedAccountProfile(body.value) : null;
       if (!profile) return auth.finish(fail('invalid_request', 400));
       const saved = await saveAccountProfile(createServerSupabaseClient(), session.id, profile);
       return auth.finish(NextResponse.json(saved));

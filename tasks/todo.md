@@ -1,10 +1,9 @@
 # Initial Baseball — Current Work
 
-- [ ] #836: finish deletion-race correction (20261223190349), independent exact-head review and full CI/Preview, protected QA additive migration/transfer, remaining hosted account/Custom acceptance and terminal reveal latency release gate. Actual deletion ordering and integrated rollback regression passed locally/isolated; guard not installed persistently. See current START-HERE and #477. Production unchanged.
+- [ ] Observe genuine Dec24 signed Daily rollover, score/at-bat population, owner sync and nickname, guest flow and physical responsiveness; #836 migrations, main CI and production activation verified (#477 8013208625). Slight reveal lag accepted as later optimization, no secondary enablement.
+- [ ] Finish compact My Account and searchable My Creations candidate: exact CI/Preview, independent review, private email and name validation, normal signup/name setup, tab-local draft restore, search pagination/account switch, isolated browser/mobile QA, separate production approval. Existing single tab-local draft remains local; multi-draft account storage and stricter onboarding enforcement outside Account UI are follow-ups. Creator analytics after this release.
 
-- [ ] #836/#837: resolve independent review 6482133046 Custom recovery deadline; verify final exact CI/Preview and independent source/transfer review, fresh #788 OIDC readiness, isolated migration/hosted races and mobile latency, compatible rollback, production approval. No new implementation stream.
-
-## December 23 ET — Actual concurrency and first-admission recovery
+## Historical December 23 ET — Actual concurrency and first-admission recovery
 
 - [x] Exact prior head `5bbe4c7`: all five CI jobs and Preview passed; disposable actual PostgreSQL Primary same-ID/distinct account/guest/rollback races and exact public population sums passed; fresh full QA rollback fixture passed, unchanged postflight.
 - [x] Reproduce browser first-admission lock stall using actual Chromium tabs; synthetic endpoint proposed abort passes headers/body/cookie tests. Stage 15-second first-admission-only abort and regression, CLI-generated migration candidate with exact five draft sections.

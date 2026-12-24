@@ -1,5 +1,8 @@
 # Web visual system
 
+## December 23 — compact account and creation library candidate
+Use one lightly outlined cream profile card with forest name, private verified email, sage avatar and compact Edit name affordance; expand the name form only on demand or required onboarding. No account Anonymous toggle or stale “scores are not linked” copy. Three account actions: My Results & Stats, My Creations, Sign out. My Creations uses the same serif masthead, bounded title search, Saved lineups/Drafts selector, image-free compact rows and existing friend-link/attribution actions. Saved lineups are unlisted, not public discoveries. The current draft is explicitly tab-local and resumes the existing builder. Maintain 44px controls, narrow-screen wrapping, keyboard focus, no private identity while verification is pending, and truthful empty/error states. Inspect signed-in/out, editing/required-name and saved/draft/search states on mobile/desktop before release.
+
 ## Account-linked results (draft #836)
 
 Keep My Results on the existing light-header scorebook surface. Add My Stats above account-owned scorecards with compact sage tiles and forest text, no separate mode-specific history. Show score as earned / maximum and score percentage for variable lineup lengths; aggregate score percentage is total earned / total possible, not mean raw points. Preserve expandable at-bat tables, 44px native controls and separate device-only legacy history; never display private account IDs or result keys. Account data available only under verified configured origin/session. Test narrow/desktop and signed-in/out/account-switch states before release.

@@ -33,6 +33,11 @@ export function isValidCreatorCreationsCursor(value: unknown): value is string {
     && Number.isFinite(Date.parse(parts[0] ?? '')) && ID.test(parts[1] ?? '');
 }
 
+/** Bounded literal title search; never part of a raw PostgREST OR/filter expression. */
+export function isValidCreatorCreationsSearch(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 120 && Array.from(value).length <= 60
+    && value.trim() === value && value.length > 0 && !/[\u0000-\u001f\u007f]/u.test(value);
+}
 function readItem(value: unknown): CreatorCreationListItem {
   if (!value || typeof value !== 'object' || Array.isArray(value)) {
     throw new CreatorCreationsReadError();
@@ -52,16 +57,19 @@ function readItem(value: unknown): CreatorCreationListItem {
  * Only projected public-safe metadata can cross the service-role read boundary.
  */
 export async function listVerifiedCreatorCreations(
-  client: SupabaseClient, verifiedAccountId: string, cursor: string | null = null,
+  client: SupabaseClient, verifiedAccountId: string, cursor: string | null = null, search: string | null = null,
 ): Promise<CreatorCreationsPage> {
   if (!ACCOUNT.test(verifiedAccountId)
-    || (cursor !== null && !isValidCreatorCreationsCursor(cursor))) {
+    || (cursor !== null && !isValidCreatorCreationsCursor(cursor))
+    || (search !== null && !isValidCreatorCreationsSearch(search))) {
     throw new CreatorCreationsReadError();
   }
   let result;
   try {
     let query = client.from(TABLE).select(PROJECTION)
       .eq('creator_account_id', verifiedAccountId).eq('schema_version', 2);
+    if (search !== null) query = query.ilike('display_title', '%' + search.replace(/[\\%_*]/g, '\\      .eq('creator_account_id', verifiedAccountId).eq('schema_version', 2);
+    if (cursor !== null)') + '%');
     if (cursor !== null) {
       const [issuedAt, puzzleId] = cursor.split('|');
       // Cursor validation excludes PostgREST filter metacharacters.

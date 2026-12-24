@@ -58,7 +58,7 @@ describe('verified creator My Creations paginated API', () => {
     expect(payload).toEqual({ ...page, accountScope: createHash('sha256')
       .update('initial-baseball:my-creations:v1:' + UUID).digest('hex') });
     expect(JSON.stringify(payload)).not.toContain(UUID);
-    expect(listVerifiedCreatorCreations).toHaveBeenCalledWith(expect.anything(), UUID, null);
+    expect(listVerifiedCreatorCreations).toHaveBeenCalledWith(expect.anything(), UUID, null, null);
   });
 
   it('changes the presentation scope when another verified account pages the list', async () => {
@@ -68,14 +68,14 @@ describe('verified creator My Creations paginated API', () => {
     const b = await (await GET(request('?cursor=' + encodeURIComponent(CURSOR)))).json() as { accountScope: string };
     expect(a.accountScope).toMatch(/^[0-9a-f]{64}$/);
     expect(b.accountScope).not.toBe(a.accountScope);
-    expect(listVerifiedCreatorCreations).toHaveBeenLastCalledWith(expect.anything(), other, CURSOR);
+    expect(listVerifiedCreatorCreations).toHaveBeenLastCalledWith(expect.anything(), other, CURSOR, null);
     expect(JSON.stringify(b)).not.toContain(other);
   });
 
   it('allows a bounded exact cursor without accepting account filters or duplicates', async () => {
     const response = await GET(request('?cursor=' + encodeURIComponent(CURSOR)));
     expect(response.status).toBe(200);
-    expect(listVerifiedCreatorCreations).toHaveBeenCalledWith(expect.anything(), UUID, CURSOR);
+    expect(listVerifiedCreatorCreations).toHaveBeenCalledWith(expect.anything(), UUID, CURSOR, null);
     vi.mocked(listVerifiedCreatorCreations).mockClear();
     vi.mocked(createServerSupabaseClient).mockClear();
     for (const query of [
@@ -95,4 +95,14 @@ describe('verified creator My Creations paginated API', () => {
     expect(response.status).toBe(503);
     expect(await response.json()).toEqual({ error: 'creations_unavailable' });
   });
+});
+
+it('searches the account library with a bounded title filter and exact cursor', async () => {
+  expect((await GET(request('?q=Mets&cursor=' + encodeURIComponent(CURSOR)))).status).toBe(200);
+  expect(listVerifiedCreatorCreations).toHaveBeenCalledWith(expect.anything(), UUID, CURSOR, 'Mets');
+  vi.mocked(listVerifiedCreatorCreations).mockClear();
+  for (const query of ['?q=', '?q=Mets&q=Yankees', '?q=Mets&accountId=other', '?q=' + 'x'.repeat(121)]) {
+    expect((await GET(request(query))).status).toBe(404);
+  }
+  expect(listVerifiedCreatorCreations).not.toHaveBeenCalled();
 });

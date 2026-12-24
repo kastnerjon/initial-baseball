@@ -1,5 +1,8 @@
 # Daily web API specification
 
+## Compact private account identity and creation title search (candidate)
+The default GET /api/account/session still returns only accountId. Explicit ?view=identity on the configured same origin returns only {accountId,email} from freshly verified confirmed nonanonymous Auth user (both null for guest); verification outage returns 503, unknown/duplicate query or foreign Origin fails closed, private/no-store, never provider metadata or tokens. Profile GET continues accepting legacy blank/anonymous preferences; POST accepts only a valid nonblank display alias other than the reserved Anonymous, showAnonymous=false, retaining exact verified account and stale-tab fences. Normal first-sign-in Account UI requires a name before exposing account menu links. Existing guest gameplay/scoring paths are unchanged. GET /api/account/creations optionally accepts q (trimmed literal title substring, bounded 60 code points/120 code units) alongside existing cursor, with fixed owner/schema filters, escaped ILIKE, existing keyset order and safe metadata projection. No new result, public discovery or draft persistence API.
+
 Status: Living source of truth  
 Last updated: 2026-10-15
 

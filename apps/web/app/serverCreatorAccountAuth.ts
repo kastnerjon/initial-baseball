@@ -94,9 +94,9 @@ export function creatorAuthClient(request: NextRequest, config: NonNullable<Retu
  * Server gameplay callers must fail closed on unavailable Auth; creation can
  * continue to return a generic unauthorized status without exposing details.
  */
-export async function inspectCreatorAccountSession(
+export async function inspectCreatorAccountIdentity(
   client: ReturnType<typeof creatorAuthClient>['client'],
-): Promise<{ kind: 'verified'; id: string } | { kind: 'guest' } | { kind: 'unavailable' }> {
+): Promise<{ kind: 'verified'; id: string; email: string | null } | { kind: 'guest' } | { kind: 'unavailable' }> {
   try {
     const { data, error } = await client.auth.getUser();
     if (error) {
@@ -112,8 +112,14 @@ export async function inspectCreatorAccountSession(
     }
     const user = data.user;
     if (!user || user.is_anonymous === true || !user.email_confirmed_at) return { kind: 'guest' };
-    return { kind: 'verified', id: user.id };
+    return { kind: 'verified', id: user.id, email: typeof user.email === 'string' && user.email.length > 0 && user.email.length <= 254 ? user.email : null };
   } catch { return { kind: 'unavailable' }; }
+}
+
+/** Shared gameplay/session view remains identity-only. Email is an explicit private account-page projection. */
+export async function inspectCreatorAccountSession(client: ReturnType<typeof creatorAuthClient>['client']) {
+  const observed = await inspectCreatorAccountIdentity(client);
+  return observed.kind === 'verified' ? { kind: 'verified' as const, id: observed.id } : observed;
 }
 
 export async function verifiedCreatorAccount(client: ReturnType<typeof creatorAuthClient>['client']) {
