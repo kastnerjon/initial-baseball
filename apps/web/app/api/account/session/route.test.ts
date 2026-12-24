@@ -22,3 +22,21 @@ it('returns no account for a revoked or expired session', async () => {
   const response = await GET(new NextRequest('https://game.example/api/account/session'));
   expect(await response.json()).toEqual({ accountId: null });
 });
+
+it('returns only verified email to the explicit private identity view', async () => {
+  getUser.mockResolvedValue({ data: { user: { id: 'uuid', email: 'private@example.com', user_metadata: { email: 'spoof@example.com' }, email_confirmed_at: 'date' } }, error: null });
+  const response = await GET(new NextRequest('https://game.example/api/account/session?view=identity'));
+  expect(await response.json()).toEqual({ accountId: 'uuid', email: 'private@example.com' });
+  expect(response.headers.get('cache-control')).toBe('private, no-store');
+});
+it('rejects foreign origins and owner selectors before reading identity', async () => {
+  expect((await GET(new NextRequest('https://game.example/api/account/session?view=identity', { headers: { origin: 'https://evil.example' } }))).status).toBe(403);
+  for (const query of ['view=identity&accountId=other','view=identity&view=identity','view=unknown']) {
+    expect((await GET(new NextRequest('https://game.example/api/account/session?' + query))).status).toBe(400);
+  }
+  expect(getUser).not.toHaveBeenCalled();
+  getUser.mockResolvedValueOnce({ data: { user: { id: 'uuid', email: 'private@example.com' } }, error: null });
+  expect(await (await GET(new NextRequest('https://game.example/api/account/session?view=identity'))).json()).toEqual({ accountId: null, email: null });
+  getUser.mockRejectedValueOnce(new Error('offline'));
+  expect((await GET(new NextRequest('https://game.example/api/account/session?view=identity'))).status).toBe(503);
+});

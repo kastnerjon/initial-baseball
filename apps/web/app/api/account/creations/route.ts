@@ -5,7 +5,7 @@ import {
 } from '../../../serverCreatorAccountAuth';
 import { createServerSupabaseClient } from '../../../serverSupabaseClient';
 import {
-  isValidCreatorCreationsCursor, listVerifiedCreatorCreations,
+  isValidCreatorCreationsCursor, isValidCreatorCreationsSearch, listVerifiedCreatorCreations,
 } from '../../../serverCreatorCreationsRead';
 
 const fail = (error: string, status: number) =>
@@ -16,17 +16,21 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
   const config = creatorAuthConfiguration(request);
   const keys = [...request.nextUrl.searchParams.keys()];
   const cursor = request.nextUrl.searchParams.get('cursor');
-  if (!config || keys.length > 1 || (keys.length === 1
-    && (keys[0] !== 'cursor' || !isValidCreatorCreationsCursor(cursor)))) {
+  const search = request.nextUrl.searchParams.get('q');
+  if (!config || keys.some(key => key !== 'cursor' && key !== 'q') || new Set(keys).size !== keys.length
+    || (cursor !== null && !isValidCreatorCreationsCursor(cursor))
+    || (search !== null && !isValidCreatorCreationsSearch(search))) {
     return fail('not_found', 404);
   }
   const auth = creatorAuthClient(request, config);
   const account = await verifiedCreatorAccount(auth.client);
   if (!account) return auth.finish(fail('authentication_required', 401));
+  const expected=request.headers.get('x-expected-account-id');
+  if(expected!==null&&expected!==account.id)return auth.finish(fail('account_changed',409));
 
   try {
     const page = await listVerifiedCreatorCreations(
-      createServerSupabaseClient(), account.id, cursor,
+      createServerSupabaseClient(), account.id, cursor, search,
     );
     // A presentation continuity marker, never an authorization or database selector.
     const accountScope = createHash('sha256')

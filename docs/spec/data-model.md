@@ -1,5 +1,8 @@
 # Data Model Spec
 
+## Private mutable account Custom drafts (candidate)
+account_custom_lineup_drafts: stable UUIDv4, verified account FK cascade, optimistic integer revision, bounded editable JSON payload, updated_at, mutually exclusive active/issued/discarded state. Service-role-only RLS table/RPCs, fixed owner predicate, 100 active per account serialized on creation. Active payload contains only chosen public player metadata, title and clue-type settings, no frozen hints/credentials. Exact lost-ack saves return committed revision; stale edits conflict. Issuance under draft row lock validates expected revision and payload, canonical ordered IDs and existing immutable issued schema, inserts existing challenge with draft UUID and clears draft payload in same transaction. Receipt keeps identity only, prevents duplicate issuance. Explicit discard under same lock clears payload and leaves nonresurrectable tombstone. No scores touched, no historical migration. Account deletion cascades drafts; issued history retains established behavior. No compaction until retry/retention policy reviewed.
+
 New Custom v2 completion inserts require non-tombstoned verified account provenance when previously bound. An admission-time row lock serializes with account deletion/legacy invalidation; deletion-first rejects the new completion atomically instead of admitting it as a guest, while admission-first preserves the existing anonymized result. Genuine unbound guest attempts and exact existing retries are unchanged. No additional resolve or hint access. Additive migration follows the signed account-results migration; no historical rewrite.
 
 ## Device-only guest history (draft #836)

@@ -1,12 +1,14 @@
 'use client';
 import React, { useEffect, useRef, useState, type JSX } from 'react';
-import { decodeAccountProfile, parseAccountProfile } from '../accountProfile';
+import { withAccountDraftDeadline } from '../accountCustomDraftBrowser';
+import { decodeAccountProfile, parseNamedAccountProfile, type AccountProfile } from '../accountProfile';
 
 type Status = 'loading' | 'ready' | 'saving' | 'unavailable' | 'changed';
 
-export default function AccountProfileEditor({ accountId }: { accountId: string }): JSX.Element {
+export default function AccountProfileEditor({ accountId, email, onNamed }: { accountId: string; email: string | null; onNamed: (id: string | null) => void }): JSX.Element {
   const [alias, setAlias] = useState('');
-  const [anonymous, setAnonymous] = useState(false);
+  const [savedProfile, setSavedProfile] = useState<AccountProfile | null>(null);
+  const [editing, setEditing] = useState(false);
   const [status, setStatus] = useState<Status>('loading');
   const [message, setMessage] = useState('');
   const [uncertainSave, setUncertainSave] = useState(false);
@@ -17,29 +19,36 @@ export default function AccountProfileEditor({ accountId }: { accountId: string 
     const controller = new AbortController();
     active.current = controller;
     busy.current = false;
-    setStatus('loading'); setAlias(''); setAnonymous(false); setMessage('');
+    setStatus('loading'); setAlias(''); setMessage('');
     void (async () => {
       try {
-        const response = await fetch('/api/account/profile', {
-          credentials: 'same-origin', cache: 'no-store', signal: controller.signal,
-          headers: { 'x-expected-account-id': accountId },
-        });
-        if (controller.signal.aborted) return;
-        if (response.status === 409 || response.status === 401) { setStatus('changed'); return; }
-        if (!response.ok) throw new Error();
-        const value = decodeAccountProfile(await response.json());
+        const result=await withAccountDraftDeadline(async signal=>{
+          const response=await fetch('/api/account/profile',{
+            credentials:'same-origin',cache:'no-store',signal,headers:{'x-expected-account-id':accountId},
+          });
+          if(response.status===409||response.status===401)return null;
+          if(!response.ok)throw new Error();
+          return {value:decodeAccountProfile(await response.json())};
+        },controller.signal);
+        if(controller.signal.aborted)return;
+        if(!result){onNamed(null);setSavedProfile(null);setStatus('changed');return;}
+        const value=result.value;
         if (!value) throw new Error();
         if (!controller.signal.aborted) {
-          setAlias(value.alias ?? ''); setAnonymous(value.showAnonymous); setStatus('ready');
+          const named = parseNamedAccountProfile(value) !== null;
+          setSavedProfile(value); setAlias(value.alias ?? ''); setStatus('ready');
+          if (!named) setEditing(true);
+          onNamed(named ? accountId : null);
         }
       } catch {
-        if (!controller.signal.aborted) setStatus('unavailable');
+        if (!controller.signal.aborted) { onNamed(null); setStatus('unavailable'); }
       }
     })();
     return () => { controller.abort(); active.current?.abort(); };
-  }, [accountId, reload]);
+  }, [accountId, reload, onNamed]);
 
-  const draft = parseAccountProfile({ alias: alias.trim() === '' ? null : alias, showAnonymous: anonymous });
+  const named = savedProfile !== null && parseNamedAccountProfile(savedProfile) !== null;
+  const draft = parseNamedAccountProfile({ alias, showAnonymous: false });
   async function save() {
     if (busy.current || status !== 'ready' || !draft) return;
     busy.current = true;
@@ -48,25 +57,26 @@ export default function AccountProfileEditor({ accountId }: { accountId: string 
     active.current = controller;
     setStatus('saving'); setMessage('');
     try {
-      const response = await fetch('/api/account/profile', {
-        method: 'POST', credentials: 'same-origin', cache: 'no-store', signal: controller.signal,
-        headers: { 'content-type': 'application/json', 'x-expected-account-id': accountId },
-        body: JSON.stringify(draft),
-      });
-      if (controller.signal.aborted) return;
-      if (response.status === 409 || response.status === 401) {
-        setAlias(''); setAnonymous(false); setStatus('changed'); return;
-      }
-      if (!response.ok) throw new Error();
-      const saved = decodeAccountProfile(await response.json());
+      const result=await withAccountDraftDeadline(async signal=>{
+        const response=await fetch('/api/account/profile',{
+          method:'POST',credentials:'same-origin',cache:'no-store',signal,
+          headers:{'content-type':'application/json','x-expected-account-id':accountId},body:JSON.stringify(draft),
+        });
+        if(response.status===409||response.status===401)return null;
+        if(!response.ok)throw new Error();
+        return {saved:decodeAccountProfile(await response.json())};
+      },controller.signal);
+      if(controller.signal.aborted)return;
+      if(!result){setAlias('');setSavedProfile(null);onNamed(null);setStatus('changed');return;}
+      const saved=result.saved;
       if (!saved || saved.alias !== draft.alias || saved.showAnonymous !== draft.showAnonymous) throw new Error();
       if (!controller.signal.aborted) {
-        setAlias(saved.alias ?? ''); setAnonymous(saved.showAnonymous);
-        setStatus('ready'); setMessage('Profile saved.');
+        setAlias(saved.alias ?? ''); setSavedProfile(saved);
+        onNamed(accountId); setEditing(false); setStatus('ready'); setMessage('Profile saved.');
       }
     } catch {
       if (!controller.signal.aborted) {
-        setAlias(''); setAnonymous(false); setStatus('unavailable');
+        setAlias(''); setStatus('unavailable');
         setUncertainSave(true);
         setMessage('Could not confirm the save. Reload your profile to check.');
       }
@@ -74,27 +84,31 @@ export default function AccountProfileEditor({ accountId }: { accountId: string 
       if (active.current === controller) busy.current = false;
     }
   }
-  return <section className="creator-account-profile" aria-label="Player profile">
-    <h2>Player profile</h2>
+  return <section className="creator-account-identity-card" aria-label="Player profile">
+    <div className="creator-account-identity-heading">
+      <span className="creator-account-avatar" aria-hidden="true"><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"><circle cx="12" cy="8" r="3.5"/><path d="M4.5 20c0-4.2 3.4-6 7.5-6s7.5 1.8 7.5 6"/></svg></span>
+      <div className="creator-account-identity-text">
+        <h2>{status === 'changed' ? 'Account changed' : named ? savedProfile?.alias : 'Your profile'}</h2>
+        {status !== 'changed' && <p>{email ?? 'Email unavailable'}</p>}
+        {status === 'ready' && named && !editing && <button className="creator-account-edit-name" type="button" onClick={() => { setEditing(true); setMessage(''); }}>Edit name</button>}
+      </div>
+    </div>
     {status === 'loading' ? <p role="status">Loading profile…</p> :
       status === 'changed' ? <p role="alert">Your account changed. Refresh this page before editing your profile.</p> :
       status === 'unavailable' ? <>
         <p role="alert">{message || 'Profile unavailable.'}</p>
         <button className="creator-account-secondary" type="button" onClick={() => setReload(n => n + 1)}>Reload profile</button>
-      </> : <form onSubmit={event => { event.preventDefault(); void save(); }}>
-        <p>Choose a nickname, not your email address. This sets your display preference for future account-linked leaderboards. Scores are not linked to your account yet.</p>
-        <label>Nickname <input type="text" value={alias} maxLength={32} placeholder="Anonymous"
+      </> : (editing || !named || status === 'saving') && <form className="creator-account-name-form" onSubmit={event => { event.preventDefault(); void save(); }}>
+        {!named && <p>Choose a display name to finish setting up your account.</p>}
+        <label>Leaderboard name <input type="text" value={alias} maxLength={32} placeholder="Your name" required
           autoComplete="off" disabled={status === 'saving'} onChange={event => { setAlias(event.target.value); setMessage(''); }} /></label>
-        <label className="creator-account-anonymous">
-          <input type="checkbox" checked={anonymous} disabled={status === 'saving'}
-            onChange={event => { setAnonymous(event.target.checked); setMessage(''); }} />
-          Show as Anonymous
-        </label>
-        <button className="creator-account-primary" type="submit" disabled={status === 'saving' || !draft}>
-          {status === 'saving' ? 'Saving…' : 'Save profile'}
-        </button>
-        {message && <p role="status">{message}</p>}
-        {uncertainSave && <p role="status">An earlier unconfirmed save may still finish. Reload to check the latest stored settings.</p>}
+        <p>This name appears on account-linked leaderboards. Your email stays private.</p>
+        <div className="creator-account-name-actions">
+          <button className="creator-account-primary" type="submit" disabled={status === 'saving' || !draft}>{status === 'saving' ? 'Saving…' : 'Save name'}</button>
+          {named && <button className="creator-account-secondary" type="button" disabled={status === 'saving'} onClick={() => { setAlias(savedProfile?.alias ?? ''); setEditing(false); setMessage(''); }}>Cancel</button>}
+        </div>
       </form>}
+    {message && status !== 'unavailable' && <p role="status">{message}</p>}
+    {uncertainSave && <p role="status">An earlier unconfirmed save may still finish. Reload to check the latest stored settings.</p>}
   </section>;
 }

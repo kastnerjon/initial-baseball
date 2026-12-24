@@ -7,6 +7,8 @@ vi.mock('../../../serverCreatorAccountAuth', () => ({
   creatorAuthClient: vi.fn(() => ({ client: { auth: {} }, finish: (response: unknown) => response })),
   verifiedCreatorAccount: vi.fn(),
 }));
+vi.mock('../../../serverSupabaseClient',()=>({createServerSupabaseClient:vi.fn(()=>({}))}));
+vi.mock('../../../serverAccountCustomDrafts',async importOriginal=>({...await importOriginal<typeof import('../../../serverAccountCustomDrafts')>(),readAccountCustomDraft:vi.fn()}));
 vi.mock('../../../serverCustomLineupCreationBudget', () => ({
   reservePublicCustomLineupCreation: vi.fn(),
 }));
@@ -22,6 +24,7 @@ vi.mock('../../../serverCustomLineupV2GameplayHttp', () => ({
 }));
 
 import { POST } from './route';
+import { readAccountCustomDraft } from '../../../serverAccountCustomDrafts';
 import { creatorAuthClient, creatorAuthConfiguration, verifiedCreatorAccount } from '../../../serverCreatorAccountAuth';
 import { reservePublicCustomLineupCreation } from '../../../serverCustomLineupCreationBudget';
 import {
@@ -165,6 +168,15 @@ describe('default-disabled, account-gated Custom v2 creation', () => {
     expect(response.headers.has('set-cookie')).toBe(false);
   });
 
+  it('rejects stale guest and other-account legacy submissions before quota or issuance',async()=>{
+    for(const expected of ['guest','other-account']){
+      const response=await POST(request(undefined,{'x-expected-account-id':expected}));
+      expect(response.status).toBe(409);
+      expect(await response.json()).toEqual({error:'account_changed'});
+    }
+    expect(reserve).not.toHaveBeenCalled();
+    expect(issue).not.toHaveBeenCalled();
+  });
   it('rejects caller-supplied creator IDs instead of authorizing from JSON', async () => {
     const response = await POST(new NextRequest(request(), {
       body: JSON.stringify({ canonicalPlayerIds: ['ibp_00000000000000000001','ibp_00000000000000000002','ibp_00000000000000000003'],
@@ -342,4 +354,26 @@ it.each([1,2,10])('rejects %i players before consuming account creation quota', 
   expect(response.status).toBe(400);
   expect(reserve).not.toHaveBeenCalled();
   expect(issue).not.toHaveBeenCalled();
+});
+
+it('issues exact stored draft recipe and returns the same receipt before quota on retry',async()=>{
+  vi.stubEnv('CUSTOM_LINEUP_ACCOUNT_DRAFTS_ENABLED','true');
+  const id=ID.slice('custom-lineup-v2-'.length);
+  const ids=['ibp_00000000000000000001','ibp_00000000000000000002','ibp_00000000000000000003'];
+  const draft={kind:'saved' as const,id,revision:2,updatedAt:'2026-12-23T20:00:00Z',
+    payload:{title:'Mets draft',strikeLimit:3 as const,slots:ids.map(playerId=>({playerId,displayName:'Player',label:'Player'}))}};
+  const draftRequest=(revision=2,scope=ACCOUNT)=>new NextRequest(BASE_URL,{method:'POST',headers:{origin:new URL(BASE_URL).origin,'content-type':'application/json','x-expected-account-id':scope},body:JSON.stringify({draftId:id,draftRevision:revision})});
+  expect((await POST(draftRequest(2,'other'))).status).toBe(409);
+  vi.mocked(readAccountCustomDraft).mockResolvedValueOnce(draft);
+  expect((await POST(draftRequest(1))).status).toBe(409);
+  expect(reserve).not.toHaveBeenCalled();
+  vi.mocked(readAccountCustomDraft).mockResolvedValueOnce(draft);
+  expect(await (await POST(draftRequest())).json()).toEqual({puzzleId:ID});
+  expect(issue).toHaveBeenCalledWith({canonicalPlayerIds:ids},'Mets draft',ACCOUNT,draft);
+  expect(reserve).toHaveBeenCalledOnce();
+  vi.mocked(readAccountCustomDraft).mockResolvedValueOnce({kind:'issued',puzzleId:ID,revision:2});
+  expect(await (await POST(draftRequest())).json()).toEqual({puzzleId:ID});
+  vi.mocked(readAccountCustomDraft).mockResolvedValueOnce({kind:'issued',puzzleId:ID,revision:3});
+  expect((await POST(draftRequest())).status).toBe(409);
+  expect(reserve).toHaveBeenCalledOnce();expect(issue).toHaveBeenCalledOnce();
 });
