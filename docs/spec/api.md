@@ -1,5 +1,8 @@
 # Daily web API specification
 
+## Compact private identity and creation search (candidate)
+Default GET /api/account/session retains only accountId. Explicit ?view=identity on configured origin projects verified confirmed nonanonymous Auth user's {accountId,email}; null fields for guest, 503 on unavailable, private/no-store, no provider metadata or credentials. Reject foreign Origin and unknown/duplicate query. Profile GET remains legacy-compatible; POST requires a valid nonblank alias other than Anonymous, showAnonymous=false, exact verified account/stale-tab fence. No change to gameplay admission. GET /api/account/creations accepts optional q alongside cursor, bounded trimmed literal title substring (no asterisks/control characters), escaped ILIKE, verified owner and existing keyset pagination. No draft server API.
+
 Status: Living source of truth  
 Last updated: 2026-10-15
 

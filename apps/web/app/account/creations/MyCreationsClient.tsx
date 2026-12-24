@@ -1,6 +1,7 @@
 'use client';
 import React, { useEffect, useRef, useState, type JSX } from 'react';
 import { parseCustomLineupTitle } from '@initial-baseball/shared';
+import { CUSTOM_LINEUP_DRAFT_KEY, readCustomLineupDraftSummary } from '../../admin/custom-nine/customLineupDraftSession';
 import { CreatorAttributionEditor } from './CreatorAttributionEditor';
 import { creationShareUrl } from '../../customLineupShareUrl';
 export { creationShareUrl } from '../../customLineupShareUrl';
@@ -51,6 +52,7 @@ export function CreationRow({ creation, copyStatus, onCopy, attributionEnabled =
     <div className="creator-account-creation-heading">
       <strong>{creation.title}</strong>
       <time dateTime={creation.issuedAt}>{new Date(creation.issuedAt).toLocaleDateString()}</time>
+      <small className="creator-account-creation-visibility">Unlisted</small>
     </div>
     <div className="creator-account-creation-actions">
       <a className="creator-account-secondary" href={'/custom/' + encodeURIComponent(creation.puzzleId)}>Open friend link</a>
@@ -68,6 +70,12 @@ export function CreationRow({ creation, copyStatus, onCopy, attributionEnabled =
 
 export default function MyCreationsClient({attributionEnabled=false}:{attributionEnabled?:boolean}={}): JSX.Element {
   const [creations, setCreations] = useState<readonly Creation[] | null>(null);
+  const [tab, setTab] = useState<'saved' | 'drafts'>('saved');
+  const [searchInput, setSearchInput] = useState('');
+  const [search, setSearch] = useState('');
+  const [searchError, setSearchError] = useState(false);
+  const [draft, setDraft] = useState<ReturnType<typeof readCustomLineupDraftSummary>>(null);
+  const [checking, setChecking] = useState(true);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [error, setError] = useState<'sign-in' | 'unavailable' | 'account-changed' | null>(null);
   const [accountScope, setAccountScope] = useState<string | null>(null);
@@ -95,35 +103,66 @@ export default function MyCreationsClient({attributionEnabled=false}:{attributio
   }
 
   useEffect(() => {
-    const controller = new AbortController();
-    void fetch('/api/account/creations', { credentials: 'same-origin', signal: controller.signal })
-      .then(async response => {
-        if (controller.signal.aborted) return;
-        if (response.status === 401) { setError('sign-in'); return; }
-        if (!response.ok) throw new Error('unavailable');
-        const page = parseCreationsPage(await response.json());
-        if (!page) throw new Error('invalid response');
-        if (!controller.signal.aborted) {
-          setCreations(page.creations);
-          setAccountScope(page.accountScope);
-          setNextCursor(page.nextCursor);
-        }
-      }).catch(() => {
-        if (!controller.signal.aborted) setError('unavailable');
-      });
-    return () => { controller.abort(); olderController.current?.abort(); };
-  }, []);
+    let active: AbortController | null = null;
+    function hide() {
+      active?.abort(); olderController.current?.abort();
+      setChecking(true); setLoadingMore(false); setOlderError(false); setCopyStatus(null);
+      setCreations(null); setAccountScope(null); setNextCursor(null); setError(null); setDraft(null);
+    }
+    function refresh() {
+      hide();
+      if (document.visibilityState === 'hidden') return;
+      const controller = new AbortController();
+      active = controller;
+      const params = new URLSearchParams();
+      if (search) params.set('q', search);
+      void fetch('/api/account/creations' + (search ? '?' + params.toString() : ''), { credentials: 'same-origin', cache: 'no-store', signal: controller.signal })
+        .then(async response => {
+          if (controller.signal.aborted) return;
+          if (response.status === 401) { setError('sign-in'); setChecking(false); return; }
+          if (!response.ok) throw new Error('unavailable');
+          const page = parseCreationsPage(await response.json());
+          if (!page) throw new Error('invalid response');
+          if (!controller.signal.aborted) {
+            try {
+              const storage = (globalThis as unknown as { sessionStorage?: { getItem(key: string): string | null } }).sessionStorage;
+              setDraft(readCustomLineupDraftSummary(storage?.getItem(CUSTOM_LINEUP_DRAFT_KEY) ?? null));
+            } catch { /* Browser storage is optional. */ }
+            setCreations(page.creations); setAccountScope(page.accountScope); setNextCursor(page.nextCursor); setChecking(false);
+          }
+        }).catch(() => {
+          if (!controller.signal.aborted) { setError('unavailable'); setChecking(false); }
+        });
+    }
+    function visible() { if (document.visibilityState === 'visible') refresh(); else hide(); }
+    function restored(event: PageTransitionEvent) { if (event.persisted) refresh(); }
+    function focus() { if (document.visibilityState === 'visible') refresh(); }
+    refresh();
+    document.addEventListener('visibilitychange', visible);
+    window.addEventListener('focus', focus);
+    window.addEventListener('pagehide', hide);
+    window.addEventListener('pageshow', restored);
+    return () => {
+      active?.abort(); olderController.current?.abort();
+      document.removeEventListener('visibilitychange', visible);
+      window.removeEventListener('focus', focus);
+      window.removeEventListener('pagehide', hide);
+      window.removeEventListener('pageshow', restored);
+    };
+  }, [search]);
 
   async function loadOlder(): Promise<void> {
-    if (!nextCursor || !creations || loadingMore) return;
+    if (checking || !nextCursor || !creations || loadingMore) return;
     const controller = new AbortController();
     olderController.current?.abort();
     olderController.current = controller;
     setLoadingMore(true);
     setOlderError(false);
     try {
-      const response = await fetch('/api/account/creations?cursor=' + encodeURIComponent(nextCursor), {
-        credentials: 'same-origin', signal: controller.signal,
+      const params = new URLSearchParams({ cursor: nextCursor });
+      if (search) params.set('q', search);
+      const response = await fetch('/api/account/creations?' + params.toString(), {
+        credentials: 'same-origin', cache: 'no-store', signal: controller.signal,
       });
       if (response.status === 401) {
         if (!controller.signal.aborted) {
@@ -156,30 +195,49 @@ export default function MyCreationsClient({attributionEnabled=false}:{attributio
     }
   }
 
+  const visibleDraft = draft && (!search || draft.title.toLowerCase().includes(search.toLowerCase())) ? draft : null;
+  function submitSearch(value: string) {
+    const next = value.trim();
+    if (next.length > 120 || Array.from(next).length > 60 || /[\u0000-\u001f\u007f*]/u.test(next)) { setSearchError(true); return; }
+    setSearchError(false);
+    if (next === search) return;
+    olderController.current?.abort(); setChecking(true); setCreations(null); setCopyStatus(null); setNextCursor(null); setError(null); setSearch(next);
+  }
   return <main className="creator-account-page creator-account-creations-page">
     <header className="creator-account-masthead"><h1>My Creations</h1></header>
-    <div className="creator-account-content">
-    <p>Private, unlisted Custom Lineups saved by this account. Your friends can play using each sharing link.</p>
-    <div className="creator-account-creation-actions">
-      <a className="creator-account-primary" href="/create">Create another lineup</a>
-      <a className="creator-account-secondary" href="/account">Account</a>
-    </div>
-    {error === 'sign-in' ? <p role="alert">Sign in to view your creations. <a href="/account">Sign in</a></p> : null}
-    {error === 'account-changed' ? <p role="alert">Your account changed. <a href="/account/creations">Reload your creations</a>.</p> : null}
-    {error === 'unavailable' ? <p role="alert">Your creations are temporarily unavailable. Try again later.</p> : null}
-    {creations === null && error === null ? <p role="status">Loading creations…</p> : null}
-    {creations?.length === 0 ? <p>No saved lineups yet.</p> : null}
-    {creations && creations.length > 0 ? <ol className="creator-account-creation-list">
-      {creations.map(creation => <CreationRow key={creation.puzzleId}
-        creation={creation} copyStatus={copyStatus} attributionEnabled={attributionEnabled}
-        onCopy={id => { void copyFriendLink(id); }} />)}
-    </ol> : null}
-    {nextCursor && error === null ? <p>
-      <button className="creator-account-secondary" type="button" disabled={loadingMore} onClick={() => { void loadOlder(); }}>
-        {loadingMore ? 'Loading older lineups…' : 'Show older lineups'}
-      </button>
-    </p> : null}
-    {olderError ? <p role="alert">Older lineups are temporarily unavailable. Try again.</p> : null}
+    <div className="creator-account-content creator-account-library">
+      <div className="creator-account-library-heading"><a href="/account">‹ My Account</a><a className="creator-account-secondary" href="/create">Open builder</a></div>
+      <form className="creator-account-search" role="search" onSubmit={event => { event.preventDefault(); submitSearch(searchInput); }}>
+        <label><span className="creator-account-sr-only">Search lineups</span><input type="search" value={searchInput} maxLength={60} placeholder="Search lineups" onChange={event => { setSearchInput(event.target.value); setSearchError(false); if (!event.target.value.trim()) submitSearch(''); }}/></label>
+        <button type="submit" className="creator-account-secondary">Search</button>
+      </form>
+      {searchError && <p role="alert">Use a title search without asterisks or control characters.</p>}
+      <div className="creator-account-tabs" role="group" aria-label="Lineup status">
+        <button type="button" aria-pressed={tab === 'saved'} onClick={() => setTab('saved')}>Saved lineups</button>
+        <button type="button" aria-pressed={tab === 'drafts'} onClick={() => setTab('drafts')}>Drafts{!checking && error === null && draft ? ' (1)' : ''}</button>
+      </div>
+      {checking ? <p role="status">Loading creations…</p> : error === 'sign-in' ? <p role="alert">Sign in to view your creations. <a href="/account">Sign in</a></p>
+        : error === 'account-changed' ? <p role="alert">Your account changed. <a href="/account/creations">Reload your creations</a>.</p>
+        : error === 'unavailable' ? <p role="alert">Your creations are temporarily unavailable. Try again later.</p>
+        : tab === 'drafts' ? <>
+          <p className="creator-account-library-note">Your current draft is saved in this browser tab.</p>
+          {visibleDraft ? <ol className="creator-account-creation-list"><li className="creator-account-creation">
+            <div className="creator-account-creation-heading"><strong>{visibleDraft.title}</strong><small className="creator-account-creation-visibility">Draft</small></div>
+            <p className="creator-account-library-note">{visibleDraft.selected} of {visibleDraft.slots} players selected</p>
+            <a className="creator-account-primary" href="/create">Resume draft</a>
+          </li></ol> : <p>{search ? 'No matching drafts.' : 'No draft in this tab.'}</p>}
+        </> : <>
+          <p className="creator-account-library-note">Your saved lineups are unlisted and playable through their friend links.</p>
+          {creations?.length === 0 && <p>{search ? 'No matching lineups.' : 'No saved lineups yet.'}</p>}
+          {creations && creations.length > 0 && <ol className="creator-account-creation-list">
+            {creations.map(creation => <CreationRow key={creation.puzzleId} creation={creation} copyStatus={copyStatus}
+              attributionEnabled={attributionEnabled} onCopy={id => { void copyFriendLink(id); }} />)}
+          </ol>}
+          {nextCursor && <p><button className="creator-account-secondary" type="button" disabled={loadingMore} onClick={() => { void loadOlder(); }}>
+            {loadingMore ? 'Loading older lineups…' : 'Show older lineups'}
+          </button></p>}
+          {olderError && <p role="alert">Older lineups are temporarily unavailable. Try again.</p>}
+        </>}
     </div>
   </main>;
 }

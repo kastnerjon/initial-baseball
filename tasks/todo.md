@@ -1,5 +1,8 @@
 # Initial Baseball — Current Work
 
+- [ ] Observe genuine Dec24 signed Daily rollover and results/population/latency (#477 8013208625); #836 already activated. Do not reset cutoff or expand secondary competition.
+- [ ] Integrate compact My Account and searchable image-free My Creations: full CI, independent review, Preview, isolated authenticated and mobile QA, production authorization. Current single draft is tab-local; durable multi-draft account storage and universal name enforcement outside Account UI follow separately. Creator analytics next. Older #836 HOLD items below are historical.
+
 - [ ] #836: finish deletion-race correction (20261223190349), independent exact-head review and full CI/Preview, protected QA additive migration/transfer, remaining hosted account/Custom acceptance and terminal reveal latency release gate. Actual deletion ordering and integrated rollback regression passed locally/isolated; guard not installed persistently. See current START-HERE and #477. Production unchanged.
 
 - [ ] #836/#837: resolve independent review 6482133046 Custom recovery deadline; verify final exact CI/Preview and independent source/transfer review, fresh #788 OIDC readiness, isolated migration/hosted races and mobile latency, compatible rollback, production approval. No new implementation stream.

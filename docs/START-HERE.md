@@ -1,5 +1,9 @@
 # Initial Baseball — Start Here
 
+## December 23 ET — #836 production activated; account hub candidate
+- Main fa7fa55e885774d233ea6bf036f5f93d11232245, main full CI 51459771783 SUCCESS, production READY dpl_Fe6S6jZUq5mWGokGoye4TFjvMYfR. Both reviewed migrations installed, signed cutover Dec24 matches app/DB; all 381 Daily/5 Custom/1 link preserved. Pre/post activation live checks PASS. See #477 comment 8013208625. Genuine post-rollover Daily scoring, account sync, population and responsiveness observation remains pending; no secondary expansion or cutoff reset.
+- Owner approved compact My Account and image-free searchable My Creations with drafts (#477 8013598007). Candidate private email, mandatory name on normal onboarding, three menu rows, existing tab-local draft, owner-scoped search. No new draft DB or gameplay changes. Exact-head CI/review/Preview and isolated authenticated QA required; production approval for consequential changes. Creator analytics follows integration. Older HOLD entries below are historical.
+
 ## December 23 ET — Hosted acceptance and Custom deletion-race correction (HOLD)
 
 - Reviewed source c0e2f537, protected QA exact-tree merge e0f75c69 (#837), active isolated deployment dpl_41A7DXeugh43p1Ga6AUwPE4usKZ6. Original migration installed in isolated iklbnlicgsxxhaoiscor only; prospective QA cutoff Dec23. Full source/transfer CI/Preview passed. Hosted guest interrupted/lost-ack Daily recovery and concurrent exact retry, Custom close/reopen/share, verified-account Daily physical phone and computer result readback PASS. Owner's authenticated Custom result has correct three facts, one ownership link and competitive winner, correct nickname. See #477 comments 8003943947, 8004290304. Custom other-device UI acceptance remains unconfirmed. Do not reset adopted QA cutoff or return to unscoped reader.
