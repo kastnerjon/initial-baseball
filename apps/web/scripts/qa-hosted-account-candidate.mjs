@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { createClient } from '@supabase/supabase-js';
 import { setTimeout as delay } from 'node:timers/promises';
-import { REPO, BRANCH, ORIGIN, QA_DB, AUDIENCE, parseRequest, sameOrigin, assertIdentity, assertCandidate } from './qa-hosted-account-guard.mjs';
+import { REPO, BRANCH, ORIGIN, QA_DB, AUDIENCE, parseRequest, sameOrigin, assertIdentity, assertCandidate, assertProtection, assertQaRole } from './qa-hosted-account-guard.mjs';
 
 const request=parseRequest(process.env.QA_REQUEST);
 const ownerEmail='qa-robot-owner-initial-baseball@example.com';
@@ -11,7 +11,7 @@ const title='QA hosted draft '+Date.now().toString(36);
 const key='initial-baseball-custom-creator-draft-v1';
 let browser,stage='preflight',cachedToken,tokenPromise;
 const role=process.env.QA_SERVICE_ROLE;
-assert.ok(typeof role==='string' && role.length>32,'Dedicated isolated QA credential required');
+assertQaRole(role);
 const admin=createClient(QA_DB,role,{auth:{persistSession:false,autoRefreshToken:false}});
 const browserEnv={PATH:process.env.PATH,HOME:process.env.HOME,LANG:'C.UTF-8'};
 
@@ -105,7 +105,8 @@ async function login(c,email,page){
 try{
   await binding();
   const unauth=await fetch(ORIGIN+'/account',{redirect:'manual',signal:AbortSignal.timeout(15000)});
-  assert.ok([302,401,403,307].includes(unauth.status),'QA hosting protection not proven');
+  assertProtection(unauth.status,unauth.headers.get('location'),unauth.headers.get('content-type'),
+    [401,403].includes(unauth.status)?await unauth.text():'');
   const {chromium}=await import(process.env.QA_PLAYWRIGHT_MODULE);
   browser=await chromium.launch({headless:true,env:browserEnv});
   stage='stale guest and browser sign-in';
@@ -157,9 +158,13 @@ try{
   await p2.getByText('Draft saved to your account',{exact:true}).waitFor({timeout:25000});
   await wait(async()=>{const value=await draft(b,id,d);return value.payload.slots.length===3&&value.payload.slots.filter(Boolean).length===3;});
   const saved=await draft(b,id,d);assert.equal(saved.payload.title,title+' edited');
+  const expectedIssue={draftId:d,draftRevision:saved.revision};
   let committed=false;
   await p2.route(ORIGIN+'/api/custom-lineup/create',async route=>{
     try{
+      assert.equal(route.request().method(),'POST');
+      assert.deepEqual(route.request().postDataJSON(),expectedIssue);
+      assert.equal(route.request().headers()['x-expected-account-id'],id);
       const response=await route.fetch({headers:await headers(route.request().headers()),maxRedirects:0,timeout:20000});
       try{
         assert.equal(response.status(),201);
@@ -172,10 +177,17 @@ try{
   await p2.getByRole('button',{name:'Save & share'}).click();
   await p2.getByText('Could not confirm issuance. Retry safely; this draft can only be issued once.',{exact:true}).waitFor({timeout:25000});
   assert.ok(committed);
-  const receipt=await json(b,'/api/custom-lineup/create',id,201,{method:'POST',data:{draftId:d,draftRevision:saved.revision}});
-  assert.equal(receipt.puzzleId,'custom-lineup-v2-'+d);
+  const receipt=await draft(b,id,d);
+  assert.deepEqual(receipt,{kind:'issued',puzzleId:'custom-lineup-v2-'+d,revision:saved.revision});
   assert.ok(!(await list(b,id)).some(x=>x.id===d));
-  console.log('PASS immutable issuance and exact receipt retry after lost reply');
+  const [retry]=await Promise.all([p2.waitForResponse(r=>new URL(r.url()).pathname==='/api/custom-lineup/create'&&r.request().method()==='POST'),p2.getByRole('button',{name:'Save & share'}).click()]);
+  assert.equal(retry.status(),201);
+  assert.deepEqual(retry.request().postDataJSON(),expectedIssue);
+  assert.equal((await retry.json()).puzzleId,receipt.puzzleId);
+  await p2.getByText('Challenge issued.',{exact:true}).waitFor({timeout:25000});
+  assert.deepEqual(await draft(b,id,d),receipt);
+  assert.ok(!(await list(b,id)).some(x=>x.id===d));
+  console.log('PASS immutable issuance and actual browser retry after lost reply');
   stage='ordinary adoption and cleanup';
   const e=await context(),q=await e.newPage();await open(q);await field(q).fill(title+' implicit');
   await wait(async()=>await intent(q)===title+' implicit');const d2=(await rows(q))[0].id;
@@ -183,8 +195,57 @@ try{
   await wait(async()=>(await list(e,id)).some(x=>x.id===d2));
   const imported=await draft(e,id,d2);assert.equal(imported.payload.title,title+' implicit');
   await wait(async()=> (await rows(q)).length===0);
-  await json(e,'/api/account/drafts',id,200,{method:'POST',data:{action:'discard',id:d2,revision:imported.revision}});
-  console.log('PASS ordinary implicit adoption and synthetic draft discard');
+  console.log('PASS ordinary implicit adoption');
+  stage='failed cloud save and closed-tab recovery';
+  await open(q,'/create?draft='+d2);
+  let blockedWrites=0;
+  await q.route(ORIGIN+'/api/account/drafts',async route=>{
+    if(route.request().method()==='POST'){blockedWrites++;await route.abort();}else await route.fallback();
+  });
+  await field(q).fill(title+' unsynced');
+  await q.getByText('Could not confirm the save. Your changes are not yet synced.',{exact:true}).waitFor({timeout:25000});
+  assert.ok(blockedWrites>0);
+  assert.deepEqual(await draft(e,id,d2),imported);
+  await q.close();
+  const recovery=await e.newPage();await navigate(recovery,'/account/creations');
+  await recovery.getByRole('button',{name:/^Drafts/}).click();
+  await recovery.getByRole('listitem').filter({has:recovery.getByText(title+' unsynced',{exact:true})}).getByRole('link',{name:'Recover changes'}).click();
+  await field(recovery).waitFor({timeout:25000});
+  assert.equal(await field(recovery).inputValue(),title+' unsynced');
+  // Recovery is explicitly retriable if the interrupted save was not auto-resumed.
+  await wait(async()=>{
+    const observed=await draft(e,id,d2);
+    if(observed.payload.title===title+' unsynced')return true;
+    const retrySave=recovery.getByRole('button',{name:'Retry save'});
+    if(await retrySave.isVisible())await retrySave.click();
+    return false;
+  });
+  const recovered=await draft(e,id,d2);
+  assert.ok(recovered.revision>imported.revision);
+  await json(e,'/api/account/drafts',id,200,{method:'POST',data:{action:'discard',id:d2,revision:recovered.revision}});
+  console.log('PASS closed-tab unsynced recovery and synthetic draft discard');
+  stage='unrelated fresh tab must not import';
+  const f=await context(),originating=await f.newPage();await open(originating);
+  await field(originating).fill(title+' fresh tab');
+  await wait(async()=>await intent(originating)===title+' fresh tab');
+  const d3=(await rows(originating))[0].id;await originating.close();
+  const fresh=await f.newPage();await navigate(fresh,'/account');
+  assert.equal(await intent(fresh),undefined);
+  let unrelatedWrites=0;f.on('request',r=>{if(new URL(r.url()).pathname==='/api/account/drafts'&&r.method()==='POST')unrelatedWrites++;});
+  assert.equal(await login(f,ownerEmail,fresh),id);
+  await navigate(fresh,'/account/creations');
+  await fresh.getByRole('button',{name:/^Drafts/}).click();
+  const freshRow=fresh.getByRole('listitem').filter({has:fresh.getByText(title+' fresh tab',{exact:true})});
+  await freshRow.getByRole('link',{name:'Import guest draft'}).waitFor({timeout:25000});
+  assert.equal(unrelatedWrites,0);
+  assert.ok(!(await list(f,id)).some(x=>x.id===d3));
+  await freshRow.getByRole('link',{name:'Import guest draft'}).click();
+  await field(fresh).waitFor({timeout:25000});
+  assert.equal(await field(fresh).inputValue(),title+' fresh tab');
+  const chosen=await draft(f,id,d3);assert.equal(chosen.payload.title,title+' fresh tab');
+  await wait(async()=> (await rows(fresh)).length===0);
+  await json(f,'/api/account/drafts',id,200,{method:'POST',data:{action:'discard',id:d3,revision:chosen.revision}});
+  console.log('PASS fresh-tab no implicit adoption, explicit recovery and cleanup');
   stage='postflight';await binding();
   console.log('PASS hosted account candidate '+request.sha+' '+request.deployment+'; operator must confirm unchanged Vercel alias and binding');
 }catch{

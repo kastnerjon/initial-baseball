@@ -19,6 +19,7 @@ jobs:
       github.repository == 'kastnerjon/initial-baseball' &&
       github.ref == 'refs/heads/main' &&
       github.actor_id == '39913552' &&
+      github.triggering_actor == 'kastnerjon' &&
       ((github.event_name == 'workflow_dispatch') ||
       (github.event_name == 'issue_comment' &&
       github.event.issue.number == 477 &&
@@ -44,14 +45,14 @@ jobs:
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '22'
-      - name: Test fixed target and request guard without credentials
+      - name: Test fixed target and request guard before service-role secret injection
         run: node --test apps/web/scripts/qa-hosted-account-guard.test.mjs
       - name: Install trusted main dependencies
         run: |
           corepack enable
           corepack prepare pnpm@9.15.0 --activate
-          pnpm install --frozen-lockfile
-          npm install --prefix /tmp/ib-hosted-account playwright@1.56.1
+          pnpm install --frozen-lockfile --ignore-scripts
+          npm install --ignore-scripts --no-audit --no-fund --prefix /tmp/ib-hosted-account playwright@1.56.1
           /tmp/ib-hosted-account/node_modules/.bin/playwright install --with-deps chromium
       - name: Run trusted synthetic-account browser acceptance against protected QA
         env:

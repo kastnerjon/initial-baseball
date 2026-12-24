@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseRequest, sameOrigin, assertIdentity, assertCandidate, ORIGIN, REPO, AUDIENCE, WORKFLOW } from './qa-hosted-account-guard.mjs';
+import { parseRequest, sameOrigin, assertIdentity, assertCandidate, assertProtection, assertQaRole, ORIGIN, REPO, AUDIENCE, WORKFLOW } from './qa-hosted-account-guard.mjs';
 
 const sha='a'.repeat(40),deployment='dpl_1234567890abcdefgh',cmd='/qa-account-candidate '+sha+' '+deployment;
 test('accept only exact bounded command; never caller-supplied URLs or shell fragments',()=>{
@@ -19,16 +19,33 @@ test('require all approved GitHub workload claims and preview audience',()=>{
 });
 test('exact branch and successful Vercel status must agree',()=>{
   const request=parseRequest(cmd),branch={commit:{sha}},status={context:'Vercel',state:'success',target_url:'https://vercel.com/kastnerjons-projects/initial-baseball-web/'+deployment.slice(4)};
-  assert.doesNotThrow(()=>assertCandidate(branch,{statuses:[status]},request));
-  assert.throws(()=>assertCandidate({commit:{sha:'b'.repeat(40)}},{statuses:[status]},request));
-  assert.throws(()=>assertCandidate(branch,{statuses:[{...status,state:'pending'}]},request));
-  assert.throws(()=>assertCandidate(branch,{statuses:[{...status,target_url:status.target_url+'other'}]},request));
+  assert.doesNotThrow(()=>assertCandidate(branch,{sha,statuses:[status]},request));
+  assert.throws(()=>assertCandidate({commit:{sha:'b'.repeat(40)}},{sha,statuses:[status]},request));
+  assert.throws(()=>assertCandidate(branch,{sha,statuses:[{...status,state:'pending'}]},request));
+  assert.throws(()=>assertCandidate(branch,{sha,statuses:[{...status,target_url:status.target_url+'other'}]},request)
+  );
+  assert.throws(()=>assertCandidate(branch,{sha:'b'.repeat(40),statuses:[status]},request));
 });
 test('workflow retains trusted main owner and credential boundaries',()=>{
   const w=readFileSync(new URL('../../../.github/workflows/qa-hosted-account-candidate.yml',import.meta.url),'utf8');
-  for(const required of ["github.ref == 'refs/heads/main'","github.actor_id == '39913552'","github.event.issue.number == 477","github.event.comment.author_association == 'OWNER'","environment: qa-custom-account","persist-credentials: false","group: isolated-qa-custom-account","id-token: write","secrets.QA_CUSTOM_ACCOUNT_SUPABASE_SERVICE_ROLE_KEY"]) assert.ok(w.includes(required),required);
+  for(const required of ["github.ref == 'refs/heads/main'","github.actor_id == '39913552'","github.triggering_actor == 'kastnerjon'","github.event.issue.number == 477","github.event.comment.author_association == 'OWNER'","environment: qa-custom-account","persist-credentials: false","group: isolated-qa-custom-account","id-token: write","secrets.QA_CUSTOM_ACCOUNT_SUPABASE_SERVICE_ROLE_KEY"]) assert.ok(w.includes(required),required);
   assert.doesNotMatch(w,/pull_request_target|\n  push:|protection-bypass|dwreeiydvwikpamlokji/);
   assert.equal(w.match(/secrets\./g)?.length,1);
+  assert.match(w,/pnpm install --frozen-lockfile --ignore-scripts/);
+  assert.match(w,/npm install --ignore-scripts --no-audit --no-fund/);
   assert.doesNotMatch(w,/^concurrency:/m,'Skipped issue comments must not contend for QA lock');
   assert.match(w,/^    concurrency:\n      group: isolated-qa-custom-account/m);
+});
+
+test('protection probe rejects arbitrary redirects and application JSON denial',()=>{
+  assert.doesNotThrow(()=>assertProtection(302,'https://vercel.com/sso-api?url=x',null,''));
+  assert.doesNotThrow(()=>assertProtection(401,null,'text/html; charset=utf-8','<title>Authentication Required</title>'));
+  for(const bad of [[302,ORIGIN+'/account'],[302,'https://vercel.com.evil.test/sso-api'],[302,'https://vercel.com/other'],[401,null,'application/json','{"error":"unauthorized"}'],[200,null,'text/html','<title>Authentication Required</title>']]) assert.throws(()=>assertProtection(...bad));
+});
+test('reject wrong-project legacy credentials without printing their value',()=>{
+  const fake=(ref,role)=>'header.'+Buffer.from(JSON.stringify({ref,role})).toString('base64url')+'.signature';
+  assert.doesNotThrow(()=>assertQaRole(fake('iklbnlicgsxxhaoiscor','service_role')));
+  assert.throws(()=>assertQaRole(fake('wrong-project','service_role')));
+  assert.throws(()=>assertQaRole(fake('iklbnlicgsxxhaoiscor','anon')));
+  assert.throws(()=>assertQaRole('x'.repeat(40)));
 });
