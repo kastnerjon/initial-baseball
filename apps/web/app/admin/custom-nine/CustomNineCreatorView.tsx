@@ -8,7 +8,7 @@ import type { CustomLineupStrikeLimit } from '@initial-baseball/daily';
 import { CustomLineupShareLink } from '../custom-lineup/CustomLineupShareLink';
 import { CustomLineupSlotPicker } from './CustomLineupSlotPicker';
 import { CUSTOM_LINEUP_DRAFT_KEY, parseCustomLineupDraft, type CustomLineupDraft } from './customLineupDraftSession';
-import { beginDurableGuestDraft, listDurableGuestDrafts, saveDurableGuestDraft, clearDurableGuestDraft, newAccountDraftId, withAccountDraftDeadline } from '../../accountCustomDraftBrowser';
+import { beginDurableGuestDraft, listDurableGuestDrafts, clearDurableGuestDraft, withAccountDraftDeadline, type GuestDraftEditor } from '../../accountCustomDraftBrowser';
 import { createCustomNineCreatorIssueGate } from './customNineCreatorIssueGate';
 import {
   appendCustomNinePlayer,
@@ -98,12 +98,12 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
   const [createdId, setCreatedId] = useState<string | null>(null);
   const [issueError, setIssueError] = useState<string | null>(null);
   const [draftHydrated, setDraftHydrated] = useState(false);
-  const guestIdentity=useRef<{id:string;stored:boolean}|null>(null);
+  const guestIdentity=useRef<GuestDraftEditor|null>(null);
   const [guestDurable,setGuestDurable]=useState(true);
   const [,refreshGuestList]=useState(0);
   const [needsSignIn, setNeedsSignIn] = useState(false);
   const [copyMessage, setCopyMessage] = useState<string | null>(null);
-  const draftEditable = isCustomNineDraftEditable(createdId, issuing) && !cloudDraft?.readOnly;
+  const draftEditable = isCustomNineDraftEditable(createdId, issuing) && !cloudDraft?.readOnly && (!durableGuestDraft||draftHydrated);
   const cloudEnabled = cloudDraft !== undefined;
   const onCloudChange = cloudDraft?.onChange;
   const titleValid = parseCustomLineupTitle(title).ok;
@@ -114,20 +114,35 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
 
   useEffect(() => {
     if (!isPublic || cloudEnabled) return;
-    try {
-      const guest=durableGuestDraft?beginDurableGuestDraft(new URL((globalThis as unknown as {location:{href:string}}).location.href).searchParams.get('guestDraft')??undefined):null;
-      if(guest){guestIdentity.current={id:guest.id,stored:guest.stored};setGuestDurable(guest.durable);}
-      const value = durableGuestDraft?(guest?.payload?JSON.stringify(guest.payload):null):creatorDraftStorage()?.getItem(CUSTOM_LINEUP_DRAFT_KEY);
-      if (value && value.length <= 6000) {
-        const draft = parseCustomLineupDraft(JSON.parse(value));
-        if (draft) {
-          setHintTypes(draft.hintTypes ?? DEFAULT_CUSTOM_LINEUP_HINTS);
-          setTitle(draft.title); setSlots(draft.slots);
-          setStrikeLimit(variableStrikesAvailable ? draft.strikeLimit : 3);
+    const controller=new AbortController();
+    function hydrate(value:string|null){
+      if(controller.signal.aborted)return;
+      try{
+        if(value&&value.length<=6000){
+          const draft=parseCustomLineupDraft(JSON.parse(value));
+          if(draft){
+            setHintTypes(draft.hintTypes??DEFAULT_CUSTOM_LINEUP_HINTS);
+            setTitle(draft.title);setSlots(draft.slots);
+            setStrikeLimit(variableStrikesAvailable?draft.strikeLimit:3);
+          }
         }
-      }
-    } catch { /* Browser may disable storage; unsaved drafting still works. */ }
-    setDraftHydrated(true);
+      }catch{/* Browser storage is optional. */}
+      setDraftHydrated(true);
+    }
+    if(!durableGuestDraft){
+      try{hydrate(creatorDraftStorage()?.getItem(CUSTOM_LINEUP_DRAFT_KEY)??null);}
+      catch{hydrate(null);}
+      return;
+    }
+    const close=()=>guestIdentity.current?.close();
+    window.addEventListener('pagehide',close);
+    const requested=new URL((globalThis as unknown as {location:{href:string}}).location.href).searchParams.get('guestDraft')??undefined;
+    void beginDurableGuestDraft(requested,controller.signal).then(guest=>{
+      if(controller.signal.aborted){guest.close();return;}
+      guestIdentity.current=guest;setGuestDurable(guest.durable);
+      hydrate(guest.payload?JSON.stringify(guest.payload):null);
+    }).catch(()=>{if(!controller.signal.aborted){setGuestDurable(false);hydrate(null);}});
+    return()=>{controller.abort();close();guestIdentity.current=null;window.removeEventListener('pagehide',close);};
   }, [isPublic, variableStrikesAvailable, cloudEnabled, durableGuestDraft]);
 
   useLayoutEffect(() => {
@@ -136,12 +151,10 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
       if(durableGuestDraft){
         const identity=guestIdentity.current;
         if(!identity)return;
-        if(createdId!==null){clearDurableGuestDraft(identity.id);return;}
+        if(createdId!==null){identity.close();void clearDurableGuestDraft(identity.id).catch(()=>{});return;}
         const payload=parseCustomLineupDraft({title,slots,hintTypes,strikeLimit:variableStrikesAvailable?strikeLimit:3});
         if(!payload)return;
-        let saved=saveDurableGuestDraft(identity.id,payload,identity.stored);
-        if(identity.stored&&!saved.stored){identity.id=newAccountDraftId();saved=saveDurableGuestDraft(identity.id,payload,false);}
-        identity.stored=saved.stored;setGuestDurable(saved.durable);return;
+        identity.save(payload);setGuestDurable(identity.durable);return;
       }
       if (createdId !== null) creatorDraftStorage()?.removeItem(CUSTOM_LINEUP_DRAFT_KEY);
       else creatorDraftStorage()?.setItem(CUSTOM_LINEUP_DRAFT_KEY, JSON.stringify({
@@ -307,7 +320,7 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
         </> : null}
       </header>
       {cloudDraft && createdId===null && cloudDraft.notice}
-      {otherGuestDrafts.length>0&&<details><summary>Other drafts on this browser</summary><ul>{otherGuestDrafts.map(d=><li key={d.id}><a href={'/create?guestDraft='+encodeURIComponent(d.id)}>{d.title}</a> <button type="button" onClick={()=>{clearDurableGuestDraft(d.id);refreshGuestList(n=>n+1);}}>Discard browser copy</button></li>)}</ul></details>}
+      {otherGuestDrafts.length>0&&<details><summary>Other drafts on this browser</summary><ul>{otherGuestDrafts.map(d=><li key={d.id}><a href={'/create?guestDraft='+encodeURIComponent(d.id)}>{d.title}</a> <button type="button" onClick={()=>{void clearDurableGuestDraft(d.id).then(()=>refreshGuestList(n=>n+1)).catch(()=>setIssueError('Close the other editing tab before discarding this draft.'));}}>Discard browser copy</button></li>)}</ul></details>}
       {durableGuestDraft&&!guestDurable&&<p role="alert">Could not save this draft to browser storage. Keep this page open or sign in to save it.</p>}
       {isPublic && !validCreationLength(slots.length) ? <p role="status">
         Choose 3–9 slots to save this draft. Remove extra players first.

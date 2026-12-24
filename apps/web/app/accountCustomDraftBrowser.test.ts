@@ -141,19 +141,70 @@ it('reports unavailable durable storage rather than claiming browser persistence
   }finally{vi.unstubAllGlobals();}
 });
 
-it('isolates mounted guest editors and keeps settings-only drafts',()=>{
+function guestLockFixture(){
+  const held=new Set<string>();
+  return {locks:{async request<T>(name:string,options:{ifAvailable?:boolean},callback:(lock:unknown|null)=>T|Promise<T>):Promise<T>{
+    if(held.has(name)){if(options.ifAvailable)return callback(null);throw Error('unexpected waiting lock');}
+    held.add(name);try{return await callback({name});}finally{held.delete(name);}
+  }}};
+}
+it('reuses one guest ID on repeated reopen, reload and sequential edit',async()=>{
+  vi.stubGlobal('navigator',guestLockFixture());
+  vi.stubGlobal('localStorage',memoryStorage());vi.stubGlobal('sessionStorage',memoryStorage());
+  try{
+    expect(saveDurableGuestDraft(id,p('Guest'),false).durable).toBe(true);
+    for(let i=0;i<5;i++){
+      vi.stubGlobal('sessionStorage',memoryStorage());
+      const editor=await beginDurableGuestDraft();
+      expect(editor.id).toBe(id);expect(editor.payload).toEqual(p('Guest'));
+      editor.save(p('Guest'));editor.close();await Promise.resolve();
+      expect(listDurableGuestDrafts()).toEqual([{id,title:'Guest'}]);
+    }
+    const editor=await beginDurableGuestDraft();editor.save(p('Edited'));editor.close();await Promise.resolve();
+    expect(listDurableGuestDrafts()).toEqual([{id,title:'Edited'}]);
+  }finally{vi.unstubAllGlobals();}
+});
+it('isolates live guest editors, but forks only on a real change',async()=>{
   const first=memoryStorage(),second=memoryStorage();
-  vi.stubGlobal('localStorage',memoryStorage());vi.stubGlobal('sessionStorage',first);
+  vi.stubGlobal('navigator',guestLockFixture());vi.stubGlobal('localStorage',memoryStorage());vi.stubGlobal('sessionStorage',first);
   try{
     const settings={title:'',slots:Array.from({length:9},()=>null),strikeLimit:1 as const};
     expect(saveDurableGuestDraft(id,settings,false).durable).toBe(true);
+    const original=await beginDurableGuestDraft();expect(original.id).toBe(id);
     vi.stubGlobal('sessionStorage',second);
-    const copy=beginDurableGuestDraft();
+    const copy=await beginDurableGuestDraft();
     expect(copy.id).not.toBe(id);expect(copy.payload).toEqual(settings);
-    expect(saveDurableGuestDraft(copy.id,p('Second tab'),true).durable).toBe(true);
+    copy.save(settings);expect(listDurableGuestDrafts()).toHaveLength(1);
+    copy.save(p('Second tab'));expect(copy.durable).toBe(true);
     vi.stubGlobal('sessionStorage',first);
-    expect(saveDurableGuestDraft(id,p('First tab'),true).durable).toBe(true);
+    original.save(p('First tab'));
     expect(listDurableGuestDrafts().map(d=>d.title).sort()).toEqual(['First tab','Second tab']);
+    original.close();copy.close();
+  }finally{vi.unstubAllGlobals();}
+});
+it('falls back to lazy isolated copies without Web Locks and never recreates an unchanged stale editor',async()=>{
+  vi.stubGlobal('navigator',{});vi.stubGlobal('localStorage',memoryStorage());vi.stubGlobal('sessionStorage',memoryStorage());
+  try{
+    expect(saveDurableGuestDraft(id,p('Guest'),false).durable).toBe(true);
+    const editor=await beginDurableGuestDraft();editor.save(p('Guest'));
+    expect(listDurableGuestDrafts()).toHaveLength(1);
+    editor.save(p('Changed'));expect(listDurableGuestDrafts()).toHaveLength(2);
+    editor.close();editor.save(p('Changed'));expect(listDurableGuestDrafts()).toHaveLength(2);
+  }finally{vi.unstubAllGlobals();}
+});
+it('refuses to claim another live editor, then permits exact import after release',async()=>{
+  vi.stubGlobal('navigator',guestLockFixture());vi.stubGlobal('localStorage',memoryStorage());vi.stubGlobal('sessionStorage',memoryStorage());
+  const write=vi.fn().mockResolvedValue(Response.json(saved(1,'Guest')));
+  vi.stubGlobal('fetch',write);
+  try{
+    expect(saveDurableGuestDraft(id,p('Guest'),false).durable).toBe(true);
+    const editor=await beginDurableGuestDraft();
+    await expect(importGuestAccountDraft('owner',undefined,id)).rejects.toThrow('conflict');
+    expect(write).not.toHaveBeenCalled();
+    editor.close();await Promise.resolve();
+    await expect(importGuestAccountDraft('owner',undefined,id)).resolves.toEqual(saved(1,'Guest'));
+    editor.save(p('Guest'));expect(listDurableGuestDrafts()).toEqual([]);
+    editor.save(p('New edit'));expect(listDurableGuestDrafts().map(d=>d.title)).toEqual(['New edit']);
   }finally{vi.unstubAllGlobals();}
 });
 
