@@ -1,5 +1,6 @@
 'use client';
 import { AccountCompletedDailyGame } from './AccountCompletedDailyGame';
+import { restorePrimaryAccountGame } from '../restorePrimaryAccountGame';
 import { useAccountLineupContext } from './AccountLineupGate';
 import { signedGameResultId } from '../signedGameCompletionOutbox';
 import { useSignedGameCompletion, signedGameResolutionTransport } from '../useSignedGameCompletion';
@@ -155,7 +156,7 @@ function DailyInningGameSession({
   const signedDelivery = useSignedGameCompletion(signedCompletion, progressionToken, hasLoadedSavedState
     && (isGameComplete || pendingAdvance?.points.completed === true || pendingAdvance?.score.completed === true), { puzzleId: puzzle.id, puzzleDate: puzzle.puzzleDate, puzzleNumber: puzzle.puzzleNumber });
   const requestPending = resolutionRequests.pendingAction !== null;
-  const isRestoringActiveHints = hasLoadedSavedState && hintBundle === null
+  const isRestoringActiveHints = (hasLoadedSavedState || (!!accountContext?.primaryResume && requestError !== null)) && hintBundle === null
     && pendingAdvance === null && !isGameComplete;
   const shareResult = useMemo(
     () => createCompletedDailyShareResult(gameState, isGameComplete, archivePath),
@@ -200,7 +201,7 @@ function DailyInningGameSession({
     );
   }
   if (isRestoringActiveHints) {
-    return withHeader(<DailyActiveHintsRecovery pending={bundlePending} error={requestError} onReset={handleResetToday} />);
+    return withHeader(<DailyActiveHintsRecovery pending={bundlePending} error={requestError} onReset={handleResetToday} {...(accountContext?.primaryResume ? {retryLabel:'Refresh saved game'} : {})} />);
   }
   if (currentPitch === null || (hintBundle === null && pendingAdvance === null)) {
     return withHeader(<div className="game-shell" />);
@@ -416,6 +417,7 @@ function DailyInningGameSession({
     setRequestError(null);
   }
   function handleResetToday(): void {
+    if (accountContext?.primaryResume) { window.location.reload(); return; }
     if (!gameplayPersistence.resetPersistedState()) return;
     completedComparison.invalidate();
     scorecardComparisons.invalidate();
@@ -439,6 +441,17 @@ function DailyInningGameSession({
     completedComparison.invalidate();
     scorecardComparisons.invalidate();
     resolutionRequests.invalidate();
+    if (signedCompletion && accountContext?.primaryResume) {
+      savedGameRestoreController.invalidate();
+      try {
+        applySavedGame(restorePrimaryAccountGame(puzzle,accountContext.primaryResume,loaded));
+        setHintBundle(accountContext.primaryResume.hintBundle);
+        setBundlePending(false); setRequestError(null); setHasLoadedSavedState(true);
+      } catch {
+        setHintBundle(null); setBundlePending(false); setRequestError('Could not restore your account game. Refresh to try again.'); setHasLoadedSavedState(false);
+      }
+      return;
+    }
     savedGameRestoreController.restore({
       loaded,
       totalAtBats: puzzle.pitches.length,

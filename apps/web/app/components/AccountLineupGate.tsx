@@ -1,10 +1,11 @@
 'use client';
 import React, { createContext, useContext, useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
-import { decodeAccountLineupContext, GUEST_LINEUP_CONTEXT, type AccountLineupContext } from '../accountGameResultsContract';
+import { decodeAccountLineupContext, GUEST_LINEUP_CONTEXT } from '../accountGameResultsContract';
 import { DailyNineLeaderboard } from './DailyNineLeaderboard';
 import { AccountResultCard } from '../results/AccountGameResultsView';
+import { fetchPrimaryAccountResume, type ResumedAccountLineupContext } from '../primaryAccountResume';
 
-const LineupContext = createContext<AccountLineupContext | null>(null);
+const LineupContext = createContext<ResumedAccountLineupContext | null>(null);
 export function useAccountLineupContext() { return useContext(LineupContext); }
 
 /** Account-bound data is never rendered for an unverified new session. The
@@ -13,7 +14,7 @@ export function useAccountLineupContext() { return useContext(LineupContext); }
 export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreCompleted = false }: {
   lineupId: string; initiallyGuest: boolean; children: ReactNode; restoreCompleted?: boolean;
 }): JSX.Element {
-  const [context, setContext] = useState<AccountLineupContext | null>(initiallyGuest ? GUEST_LINEUP_CONTEXT : null);
+  const [context, setContext] = useState<ResumedAccountLineupContext | null>(initiallyGuest ? GUEST_LINEUP_CONTEXT : null);
   const verifiedContext = useRef(context);
   const [checking, setChecking] = useState(!initiallyGuest);
   const [unavailable, setUnavailable] = useState(false);
@@ -35,12 +36,27 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
       active = controller;
       void (async () => {
         try {
-          const response = await fetch('/api/account/game-context?lineupId=' + encodeURIComponent(lineupId), {
-            cache: 'no-store', credentials: 'same-origin', signal: controller.signal,
-          });
-          if (!response.ok) throw new Error('Unavailable');
-          const result = decodeAccountLineupContext(await response.json(), lineupId);
-          if (!result) throw new Error('Invalid context');
+          const readContext = async () => {
+            const response = await fetch('/api/account/game-context?lineupId=' + encodeURIComponent(lineupId), {
+              cache: 'no-store', credentials: 'same-origin', signal: controller.signal,
+            });
+            if (!response.ok) throw new Error('Unavailable');
+            const result = decodeAccountLineupContext(await response.json(), lineupId);
+            if (!result) throw new Error('Invalid context');
+            return result;
+          };
+          const observed = await readContext();
+          let result: ResumedAccountLineupContext = observed;
+          if (observed.primaryCheckpoint) {
+            const resumed = await fetchPrimaryAccountResume(observed,lineupId,controller.signal);
+            if (resumed.kind === 'completed') {
+              const recovered = await readContext();
+              if (recovered.accountId !== observed.accountId || !recovered.result) throw new Error('Result unavailable');
+              result = recovered;
+            } else {
+              result = {...observed,primaryResume:resumed};
+            }
+          }
           if (!controller.signal.aborted) {
             verifiedContext.current = result;
             setContext(result); setChecking(false);
@@ -97,7 +113,7 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
               puzzleNumber: context.result.lineupNumber }} signedPrimary expectedAccountId={context.accountId} deliveryStatus={context.result.populationAdmitted ? "saved" : "private"} />}
           <a className="button-secondary" href="/results">My Results &amp; Stats</a>
         </section>
-      </div> : <LineupContext.Provider key={context.saveScope} value={context}>{children}</LineupContext.Provider>}
+      </div> : <LineupContext.Provider key={context.saveScope + (context.primaryResume ? ':' + context.primaryResume.attemptId + ':' + context.primaryResume.revision : '')} value={context}>{children}</LineupContext.Provider>}
     </div>}
   </>;
 }
