@@ -1,5 +1,8 @@
 # Daily web API specification
 
+## Custom canonical checkpoint re-entry (proposed)
+GET /api/account/game-context may return `customCheckpoint:{attemptId,revision}` only to the verified owner of a canonical Custom attempt without a completed account result, when continuity is enabled. No browser credential, nonce, digest, signed progress token or answer is present in this metadata. The client retains an unchanged game on identity revalidation, and reopens the exact canonical ledger through the existing bootstrap if the checkpoint changes. Hint-only local depth remains device-local. Confirmed gameplay facts and receipts remain authoritative; a pending reveal presentation may be superseded by a newer committed revision. No additional per-hint network calls.
+
 ## Account active-game operational pause (proposed)
 Once the reviewed canonical checkpoint schema and readers are installed and activated, keep `PRIMARY_DAILY_ACCOUNT_CHECKPOINTS_ENABLED`, `CUSTOM_CANONICAL_ACCOUNT_ATTEMPTS_ENABLED` and required account/transport dependencies enabled. To stop new canonical account starts, set `ACCOUNT_ACTIVE_GAME_ADMISSIONS_PAUSED=true`. New account starts without an existing verified attempt return private `503 account_admissions_paused`; existing canonical resume, CAS actions, terminal recovery, verified legacy device continuation and guests retain their normal paths. Do not roll back to an older binary lacking canonical readers or remove the schema after rows exist. This pause is a compatible operational mitigation, not a database rollback. Hosted deployment and acceptance remain pending.
 

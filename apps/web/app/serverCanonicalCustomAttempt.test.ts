@@ -17,7 +17,7 @@ describe('private canonical Custom scope',()=>{
   it('reads exact verified owner and challenge without any browser credential',async()=>{
     const {db,query}=setup();
     const access=await readCanonicalCustomAttempt(account,id,null,db);
-    expect(access).toEqual({kind:'account',accountId:account,challengeId:id,attemptId:attempt,browserKeyDigest:digest,cookieHeader:null});
+    expect(access).toEqual({kind:'account',accountId:account,challengeId:id,attemptId:attempt,browserKeyDigest:digest,cookieHeader:null,revision:3});
     expect(query.eq.mock.calls).toEqual([['challenge_id',id],['result_account_id',account],['canonical_account_attempt',true]]);
     expect(inspectCustomAttemptAccess(secret,access!,id,account).browser).toEqual({kind:'valid',browserKeyDigest:digest});
     expect(inspectCustomAttemptAccess(secret,access!,id,other).browser).toEqual({kind:'invalid'});

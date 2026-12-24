@@ -34,7 +34,7 @@ function key(value:unknown,accountId:string,challengeId:string,cookieHeader:stri
 /** Private indexed exact owner read; no raw nonce is reconstructed or sent to
  * a different browser. The HTTP boundary already verified the account. */
 export async function readCanonicalCustomAttempt(accountId:string,challengeId:string,cookieHeader:string|null,
-  db:Pick<SupabaseClient,'from'>=createServerSupabaseClient()):Promise<CanonicalCustomAttempt|null> {
+  db:Pick<SupabaseClient,'from'>=createServerSupabaseClient()):Promise<(CanonicalCustomAttempt & {revision:number})|null> {
   scope(accountId,challengeId);
   const {data,error}=await db.from('custom_nine_attempt_states')
     .select('attempt_id,browser_key_digest,result_account_bound,result_account_id,result_account_verified_revision,revision,creator_seen')
@@ -42,9 +42,9 @@ export async function readCanonicalCustomAttempt(accountId:string,challengeId:st
   if (error) throw unavailable();
   if (data===null) return null;
   if (!record(data) || data.result_account_bound!==true || data.result_account_id!==accountId
-    || data.creator_seen!==false || !Number.isSafeInteger(data.revision)
+    || data.creator_seen!==false || typeof data.revision!=='number' || !Number.isSafeInteger(data.revision) || data.revision<0
     || data.result_account_verified_revision!==data.revision) throw unavailable();
-  return key(data,accountId,challengeId,cookieHeader);
+  return {...key(data,accountId,challengeId,cookieHeader),revision:data.revision};
 }
 
 /** Actual bootstrap only, after verifying the exact frozen opening. */

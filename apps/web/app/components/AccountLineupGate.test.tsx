@@ -143,3 +143,22 @@ describe('Primary canonical resume through the account gate',()=>{
     expect(host.textContent).not.toContain('Fresh game');
   });
 });
+
+it('reopens Custom gameplay only when a verified canonical checkpoint changes on reentry',async()=>{
+  let mounts=0;
+  function Session(){React.useEffect(()=>{mounts++;},[]);return <p>Custom session</p>;}
+  const active={accountId:owner,saveScope:'a'.repeat(64),result:null,customCheckpoint:{attemptId:attempt,revision:1}};
+  mockFetch.mockResolvedValueOnce(Response.json(active));
+  await act(async()=>{root.render(<AccountLineupGate lineupId={id} initiallyGuest={false}><Session/></AccountLineupGate>);});
+  expect(mounts).toBe(1);
+  mockFetch.mockResolvedValueOnce(Response.json(active));
+  await act(async()=>{window.dispatchEvent(new Event('focus'));});
+  expect(mounts).toBe(1);
+  mockFetch.mockResolvedValueOnce(Response.json({...active,customCheckpoint:{attemptId:attempt,revision:2}}));
+  await act(async()=>{window.dispatchEvent(new Event('focus'));});
+  expect(mounts).toBe(2);
+  mockFetch.mockResolvedValueOnce(Response.json({...active,customCheckpoint:{attemptId:attempt,revision:3,browserKeyDigest:'private'}}));
+  await act(async()=>{window.dispatchEvent(new Event('focus'));});
+  expect(host.textContent).toContain('Could not verify your saved game');
+  expect(host.textContent).not.toContain('Custom session');
+});

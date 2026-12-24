@@ -10,6 +10,7 @@ import { readAccountCompletedDetails } from '../../../serverAccountCompletedLine
 import { readVerifiedAccountLineupResult } from '../../../serverAccountGameResults';
 import { createPrimaryDailyAccountCheckpointService, primaryDailyAccountCheckpointsEnabled } from '../../../primaryDailyAccountCheckpointService';
 import { createSupabasePrimaryDailyAccountCheckpointStore } from '../../../supabasePrimaryDailyAccountCheckpointStore';
+import { canonicalCustomAttemptsEnabled, readCanonicalCustomAttempt } from '../../../serverCanonicalCustomAttempt';
 
 const respond = (value: unknown, status = 200) => creatorAuthResponse(NextResponse.json(value, { status }));
 
@@ -51,8 +52,11 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       ? await createPrimaryDailyAccountCheckpointService(getDailyProgressionSecret(),createSupabasePrimaryDailyAccountCheckpointStore(db))
         .status({ verifiedAccountId:observed.id,puzzleId:lineupId,purpose:'ranked' })
       : null;
+    const custom = result === null && lineupId.startsWith('custom-lineup-v2-') && canonicalCustomAttemptsEnabled()
+      ? await readCanonicalCustomAttempt(observed.id,lineupId,null,db) : null;
+    const customCheckpoint = custom === null ? null : {attemptId:custom.attemptId,revision:custom.revision};
     const saveScope = createHmac('sha256', getDailyProgressionSecret())
       .update(JSON.stringify(['initial-baseball:account-local-save:v1', config.origin, observed.id])).digest('hex');
-    return finish(respond({ accountId: observed.id, saveScope, result, ...(completedDetails === undefined ? {} : { completedDetails }), ...(primaryCheckpoint === null ? {} : { primaryCheckpoint }) }));
+    return finish(respond({ accountId: observed.id, saveScope, result, ...(completedDetails === undefined ? {} : { completedDetails }), ...(primaryCheckpoint === null ? {} : { primaryCheckpoint }), ...(customCheckpoint === null ? {} : {customCheckpoint}) }));
   } catch { return finish(respond({ error: 'results_unavailable' }, 503)); }
 }

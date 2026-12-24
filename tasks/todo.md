@@ -1,5 +1,9 @@
 # Initial Baseball — Current Work
 
+## December 24 — CLI and real DB race verification
+- [x] CLI-generated combined migration; disposable PostgreSQL 17.11 exact prerequisite migrations and both regressions plus ten actual independent transaction races PASS (`cmd_c356291059ca4ae997319396f3eb`). Add reproducible CI workflow.
+- [ ] Verify final Custom re-entry metadata integration, full CI and matching Preview, independent final-head review, protected hosted QA and latency, separate production authorization. No hosted migration applied.
+
 ## December 24 — compatible account gameplay admission pause
 - [x] Pause new admissions while existing canonical and verified legacy gameplay, guest play and completion recovery remain available; explicit error rather than parallel new attempt. 235/235 focused tests/typecheck/file-size guard on `efdb006a1b0ed03c5b7e36485374aca9701d3829`. #477 8047010325.
 - [ ] Final focus/reentry and stale-state checks, CLI-generated migration and real database transaction races, exact review/full CI/Preview/hosted acceptance/latency and separate production authorization. Preserve installed continuity readers when pausing starts; no old-binary rollback after activation.

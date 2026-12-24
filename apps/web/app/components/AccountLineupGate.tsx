@@ -94,6 +94,8 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
   }, [lineupId, initiallyGuest, retry]);
 
   const waiting = checking || context === null;
+  const checkpoint = context?.primaryResume ?? context?.customCheckpoint;
+  const gameKey = (context?.saveScope ?? '') + (checkpoint ? ':' + checkpoint.attemptId + ':' + checkpoint.revision : '');
   return <>
     {waiting && <div className="game-shell">
       <section className="at-bat-card">
@@ -113,7 +115,7 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
               puzzleNumber: context.result.lineupNumber }} signedPrimary expectedAccountId={context.accountId} deliveryStatus={context.result.populationAdmitted ? "saved" : "private"} />}
           <a className="button-secondary" href="/results">My Results &amp; Stats</a>
         </section>
-      </div> : <LineupContext.Provider key={context.saveScope + (context.primaryResume ? ':' + context.primaryResume.attemptId + ':' + context.primaryResume.revision : '')} value={context}>{children}</LineupContext.Provider>}
+      </div> : <LineupContext.Provider key={gameKey} value={context}>{children}</LineupContext.Provider>}
     </div>}
   </>;
 }

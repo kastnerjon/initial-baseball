@@ -11,6 +11,8 @@ vi.mock('../../../serverSupabaseClient', () => ({ createServerSupabaseClient: vi
 vi.mock('../../../serverAccountGameResults', () => ({ readVerifiedAccountLineupResult: vi.fn() }));
 vi.mock('../../../serverAccountCompletedLineup', () => ({ readAccountCompletedDetails: vi.fn() }));
 const checkpointStatus=vi.hoisted(()=>vi.fn());
+const customStatus=vi.hoisted(()=>vi.fn());
+vi.mock('../../../serverCanonicalCustomAttempt',async original=>{const real=await original<typeof import('../../../serverCanonicalCustomAttempt')>();return {...real,readCanonicalCustomAttempt:customStatus};});
 vi.mock('../../../supabasePrimaryDailyAccountCheckpointStore',()=>({createSupabasePrimaryDailyAccountCheckpointStore:()=>({})}));
 vi.mock('../../../primaryDailyAccountCheckpointService',async importOriginal=>{
   const actual=await importOriginal<typeof import('../../../primaryDailyAccountCheckpointService')>();
@@ -35,6 +37,9 @@ beforeEach(() => {
   vi.stubEnv('ACCOUNT_GAME_RESULTS_ENABLED','true');
   vi.stubEnv('PRIMARY_DAILY_ACCOUNT_CHECKPOINTS_ENABLED','false');
   checkpointStatus.mockResolvedValue(null);
+  customStatus.mockResolvedValue(null);
+  vi.stubEnv('CUSTOM_CANONICAL_ACCOUNT_ATTEMPTS_ENABLED','false');
+  vi.stubEnv('CUSTOM_RESULT_ACCOUNT_LINKS_ENABLED','true');
   vi.stubEnv('PRIMARY_DAILY_SIGNED_FROM','2026-12-23');
   vi.stubEnv('CUSTOM_LINEUP_V2_GAMEPLAY_TRANSPORT_ENABLED','true');
   vi.stubEnv('CREATOR_AUTH_ENABLED','true');
@@ -109,4 +114,18 @@ it('returns only canonical checkpoint metadata to the verified owner and never q
   expect((await (await GET(req())).json()).primaryCheckpoint).toBeUndefined();
   expect((await (await GET(req(custom,'sb-qa-auth-token=value'))).json()).primaryCheckpoint).toBeUndefined();
   expect(checkpointStatus).not.toHaveBeenCalled();
+});
+
+it('projects only verified Custom checkpoint identity and revision, never internal browser material',async()=>{
+  vi.stubEnv('CUSTOM_CANONICAL_ACCOUNT_ATTEMPTS_ENABLED','true');
+  customStatus.mockResolvedValue({kind:'account',accountId:owner,challengeId:custom,attemptId:other,
+    revision:3,browserKeyDigest:'c'.repeat(64),cookieHeader:'private'});
+  const c=await (await GET(req(custom,'sb-qa-auth-token=value'))).json();
+  expect(c.customCheckpoint).toEqual({attemptId:other,revision:3});
+  expect(JSON.stringify(c)).not.toContain('private');
+  expect(JSON.stringify(c)).not.toContain('c'.repeat(64));
+  expect(customStatus).toHaveBeenCalledWith(owner,custom,null,expect.anything());
+  customStatus.mockClear();
+  await GET(req(custom));await GET(req(daily,'sb-qa-auth-token=value'));
+  expect(customStatus).not.toHaveBeenCalled();
 });

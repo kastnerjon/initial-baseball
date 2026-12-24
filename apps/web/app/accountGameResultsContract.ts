@@ -141,12 +141,13 @@ export type AccountLineupContext = Readonly<{
   result: AccountGameResult | null;
   completedDetails?: AccountCompletedDetails;
   primaryCheckpoint?: PrimaryAccountCheckpointStatus;
+  customCheckpoint?: Readonly<{attemptId:string;revision:number}>;
 }>;
 export const GUEST_LINEUP_CONTEXT: AccountLineupContext = { accountId: null, saveScope: 'guest', result: null };
 
 export function decodeAccountLineupContext(value: unknown, lineupId: string): AccountLineupContext | null {
   if (!resultRecord(value) || !isAccountResultLineupId(lineupId)) return null;
-  if (value.accountId === null) return value.saveScope === 'guest' && value.result === null && value.completedDetails === undefined && value.primaryCheckpoint === undefined ? GUEST_LINEUP_CONTEXT : null;
+  if (value.accountId === null) return value.saveScope === 'guest' && value.result === null && value.completedDetails === undefined && value.primaryCheckpoint === undefined && value.customCheckpoint === undefined ? GUEST_LINEUP_CONTEXT : null;
   if (typeof value.accountId !== 'string' || !ACCOUNT_ID.test(value.accountId)
     || typeof value.saveScope !== 'string' || !/^[a-f0-9]{64}$/.test(value.saveScope)) return null;
   const result = value.result === null ? null : decodeAccountGameResult(value.result);
@@ -173,6 +174,14 @@ export function decodeAccountLineupContext(value: unknown, lineupId: string): Ac
       || !integer(p.revision,p.kind === 'terminal' ? 9 : 1,27)) return null;
     primaryCheckpoint = { kind:p.kind,attemptId:p.attemptId,revision:p.revision };
   }
+  let customCheckpoint: AccountLineupContext['customCheckpoint'];
+  if (value.customCheckpoint !== undefined) {
+    const c=value.customCheckpoint;
+    if (result !== null || !lineupId.startsWith('custom-lineup-v2-') || !resultRecord(c)
+      || Object.keys(c).length!==2 || typeof c.attemptId!=='string' || !ATTEMPT.test(c.attemptId)
+      || !integer(c.revision,0)) return null;
+    customCheckpoint={attemptId:c.attemptId,revision:c.revision};
+  }
   return { accountId: value.accountId, saveScope: value.saveScope, result, ...(completedDetails === undefined ? {} : { completedDetails }),
-    ...(primaryCheckpoint === undefined ? {} : { primaryCheckpoint }) };
+    ...(primaryCheckpoint === undefined ? {} : { primaryCheckpoint }), ...(customCheckpoint === undefined ? {} : {customCheckpoint}) };
 }
