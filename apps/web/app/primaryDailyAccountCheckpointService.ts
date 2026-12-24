@@ -33,7 +33,10 @@ export type PrimaryAccountCheckpointStore = {
     { kind: 'committed'; revision: number } | { kind: 'conflict' | 'completed' }>;
 };
 type Runtime = Pick<ReturnType<typeof createPrimaryDailySignedRuntime>,
-  'admitAndResolve' | 'resolveAtBat' | 'getHintBundle'>;
+  'admitAndResolve' | 'resolveAtBat' | 'getHintBundle' | 'readResolvedNames'>;
+export function primaryDailyAccountCheckpointsEnabled(env: Record<string, string | undefined> = process.env) {
+  return env.PRIMARY_DAILY_ACCOUNT_CHECKPOINTS_ENABLED === 'true' && env.ACCOUNT_GAME_RESULTS_ENABLED === 'true';
+}
 const invalid = () => new PrimaryDailyProofError('Primary account checkpoint unavailable.');
 const factKeys = ['pitchNumber','initials','outcome','hintsRevealed','wrongGuesses','resolution'] as const;
 function sameFacts(raw: unknown, facts: DailyCompletedAtBat[]): boolean {
@@ -62,7 +65,7 @@ export function createPrimaryDailyAccountCheckpointService(
       || row.key.purpose !== scope.purpose || !Number.isSafeInteger(row.revision)
       || row.revision < 1 || row.revision > 27) throw invalid();
     const state = codec.inspect(row.progressionToken, row.key);
-    if (state.proof.startedAt !== row.startedAt) throw invalid();
+    if (state.proof.checkpointed !== true || state.proof.startedAt !== row.startedAt) throw invalid();
     if (state.claims.completed) {
       if (row.revision < 9 || row.terminalBrowserDigest === null
         || !sameFacts(row.terminalAtBats, state.proof.atBats)) throw invalid();
@@ -71,6 +74,11 @@ export function createPrimaryDailyAccountCheckpointService(
     return { row, ...state };
   }
   return {
+    async status(scope: PrimaryAccountScope) {
+      const saved = await load(scope);
+      return saved ? { kind: saved.claims.completed ? 'terminal' as const : 'active' as const,
+        attemptId: saved.row.key.attemptId, revision: saved.row.revision } : null;
+    },
     /** Resume only the server-selected canonical attempt, without taking
      * ownership of any browser-local unsigned/legacy history. */
     async resume(scope: PrimaryAccountScope, browserDigest: string, runtime: Runtime) {
@@ -81,7 +89,8 @@ export function createPrimaryDailyAccountCheckpointService(
       const { hintBundle } = await runtime.getHintBundle(token);
       return { kind: 'active' as const, attemptId: saved.row.key.attemptId,
         revision: saved.row.revision, progressionToken: token, hintBundle,
-        completedAtBats: saved.proof.atBats, strikeCount: saved.claims.strikeCount };
+        completedAtBats: saved.proof.atBats, strikeCount: saved.claims.strikeCount,
+        resolvedNames: runtime.readResolvedNames(token) };
     },
     /** Internal terminal recovery for a fresh verified owner. These original
      * credentials are for the server's existing completion service ONLY and
@@ -97,7 +106,8 @@ export function createPrimaryDailyAccountCheckpointService(
       const signed = input.progressionToken.startsWith('primary-daily-signed-attempt-v1.');
       const saved = await load(scope);
       if (saved?.claims.completed) return { kind: 'completed' as const };
-      if (!saved && signed) return { kind: 'legacy' as const };
+      if (!saved && signed) return { kind: proofs.verify(input.progressionToken).checkpointed === true
+        ? 'conflict' as const : 'legacy' as const };
       if (saved && !signed) return { kind: 'conflict' as const };
       if (saved) {
         try {
@@ -109,11 +119,11 @@ export function createPrimaryDailyAccountCheckpointService(
       }
       const result = saved
         ? await runtime.resolveAtBat(input)
-        : await runtime.admitAndResolve(input, { purpose: scope.purpose, verifiedAccountId: scope.verifiedAccountId });
+        : await runtime.admitAndResolve(input, { purpose: scope.purpose, verifiedAccountId: scope.verifiedAccountId, checkpointed: true });
       const nextProof = proofs.verifyProgression(result.progressionToken, browserDigest, scope.verifiedAccountId);
       const key = saved?.row.key ?? { ...scope, attemptId: nextProof.attemptId };
       const next = codec.inspect(result.progressionToken, key);
-      if (saved && next.proof.startedAt !== saved.row.startedAt) throw invalid();
+      if (next.proof.checkpointed !== true || (saved && next.proof.startedAt !== saved.row.startedAt)) throw invalid();
       const write: PrimaryAccountCheckpointWrite = {
         key, puzzleDate: next.proof.puzzleDate, startedAt: next.proof.startedAt,
         expectedRevision: saved?.row.revision ?? 0,

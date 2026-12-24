@@ -12,6 +12,7 @@ const MAX_TOKEN = 4096;
 export type PrimaryDailyAdmission = 'ranked' | 'practice';
 export type PrimaryDailyProof = {
   version: 1;
+  checkpointed?: true;
   purpose: PrimaryDailyAdmission;
   attemptId: string;
   puzzleId: string;
@@ -59,7 +60,7 @@ function parseAtBat(value: unknown, pitchNumber: number): DailyCompletedAtBat {
     wrongGuesses: value.wrongGuesses as number, resolution: value.resolution as DailyCompletedAtBat['resolution'] };
 }
 function parse(value: unknown): PrimaryDailyProof {
-  if (!record(value) || value.version !== 1 || (value.purpose !== 'ranked' && value.purpose !== 'practice')
+  if (!record(value) || value.version !== 1 || (value.checkpointed !== undefined && value.checkpointed !== true) || (value.purpose !== 'ranked' && value.purpose !== 'practice')
     || typeof value.attemptId !== 'string' || !UUID.test(value.attemptId)
     || typeof value.puzzleDate !== 'string' || !validDate(value.puzzleDate)
     || !isOriginalPrimaryPuzzleId(value.puzzleDate, value.puzzleId)
@@ -74,7 +75,8 @@ function parse(value: unknown): PrimaryDailyProof {
     if (typeof value.owner.tag !== 'string' || !DIGEST.test(value.owner.tag)) throw invalid();
     owner = { kind: 'account', tag: value.owner.tag };
   }
-  return { version: 1, purpose: value.purpose, attemptId: value.attemptId, puzzleId: value.puzzleId,
+  if (value.checkpointed === true && owner.kind !== 'account') throw invalid();
+  return { version: 1, ...(value.checkpointed === true ? { checkpointed: true as const } : {}), purpose: value.purpose, attemptId: value.attemptId, puzzleId: value.puzzleId,
     puzzleDate: value.puzzleDate, rulesetVersion: 'points-v4', startedAt: value.startedAt as number,
     browserTag: value.browserTag, owner, progressionToken: value.progressionToken,
     atBats: value.atBats.map((fact, i) => parseAtBat(fact, i + 1)) };
@@ -134,11 +136,11 @@ export function createPrimaryDailyProofCodec(secret: string, legacySecrets: read
       if (!DIGEST.test(browserDigest) || proof.atBats.length >= 9) throw invalid();
       return sign({ ...proof, browserTag: tag('browser', proof, browserDigest, secret).toString('hex') });
     },
-    mint(input: { puzzleId: string; puzzleDate: string; purpose: PrimaryDailyAdmission;
+    mint(input: { puzzleId: string; puzzleDate: string; purpose: PrimaryDailyAdmission; checkpointed?: true;
       startedAt: number; progressionToken: string; browserDigest: string; verifiedAccountId: string | null }): PrimaryDailyProof {
       if (!DIGEST.test(input.browserDigest) || (input.verifiedAccountId !== null && !ACCOUNT_UUID.test(input.verifiedAccountId))) throw invalid();
       const scope = { attemptId: randomUUID(), puzzleId: input.puzzleId };
-      return parse({ ...scope, version: 1, purpose: input.purpose, puzzleDate: input.puzzleDate,
+      return parse({ ...scope, version: 1, ...(input.checkpointed ? { checkpointed: true } : {}), purpose: input.purpose, puzzleDate: input.puzzleDate,
         rulesetVersion: 'points-v4', startedAt: input.startedAt, progressionToken: input.progressionToken, atBats: [],
         browserTag: tag('browser', scope, input.browserDigest, secret).toString('hex'),
         owner: input.verifiedAccountId === null ? { kind: 'guest' } :

@@ -10,6 +10,12 @@ vi.mock('../../../serverCreatorAccountAuth', async importOriginal => {
 vi.mock('../../../serverSupabaseClient', () => ({ createServerSupabaseClient: vi.fn(() => ({})) }));
 vi.mock('../../../serverAccountGameResults', () => ({ readVerifiedAccountLineupResult: vi.fn() }));
 vi.mock('../../../serverAccountCompletedLineup', () => ({ readAccountCompletedDetails: vi.fn() }));
+const checkpointStatus=vi.hoisted(()=>vi.fn());
+vi.mock('../../../supabasePrimaryDailyAccountCheckpointStore',()=>({createSupabasePrimaryDailyAccountCheckpointStore:()=>({})}));
+vi.mock('../../../primaryDailyAccountCheckpointService',async importOriginal=>{
+  const actual=await importOriginal<typeof import('../../../primaryDailyAccountCheckpointService')>();
+  return {...actual,createPrimaryDailyAccountCheckpointService:()=>({status:checkpointStatus})};
+});
 import { readAccountCompletedDetails } from '../../../serverAccountCompletedLineup';
 import { GET } from './route';
 import { inspectCreatorAccountSession } from '../../../serverCreatorAccountAuth';
@@ -27,6 +33,8 @@ function req(id = daily, cookie = '', extra = '', host = origin) {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv('ACCOUNT_GAME_RESULTS_ENABLED','true');
+  vi.stubEnv('PRIMARY_DAILY_ACCOUNT_CHECKPOINTS_ENABLED','false');
+  checkpointStatus.mockResolvedValue(null);
   vi.stubEnv('PRIMARY_DAILY_SIGNED_FROM','2026-12-23');
   vi.stubEnv('CUSTOM_LINEUP_V2_GAMEPLAY_TRANSPORT_ENABLED','true');
   vi.stubEnv('CREATOR_AUTH_ENABLED','true');
@@ -87,4 +95,17 @@ describe('verified exact lineup open', () => {
     vi.stubEnv('ACCOUNT_GAME_RESULTS_ENABLED','false');
     expect((await GET(req())).status).toBe(404);
   });
+});
+
+it('returns only canonical checkpoint metadata to the verified owner and never queries it for guests or Custom',async()=>{
+  vi.stubEnv('PRIMARY_DAILY_ACCOUNT_CHECKPOINTS_ENABLED','true');
+  const checkpoint={kind:'active',attemptId:other,revision:3};
+  checkpointStatus.mockResolvedValue(checkpoint);
+  const a=await (await GET(req(daily,'sb-qa-auth-token=value'))).json();
+  expect(a.primaryCheckpoint).toEqual(checkpoint);
+  expect(checkpointStatus).toHaveBeenCalledWith({verifiedAccountId:owner,puzzleId:daily,purpose:'ranked'});
+  checkpointStatus.mockClear();
+  expect((await (await GET(req())).json()).primaryCheckpoint).toBeUndefined();
+  expect((await (await GET(req(custom,'sb-qa-auth-token=value'))).json()).primaryCheckpoint).toBeUndefined();
+  expect(checkpointStatus).not.toHaveBeenCalled();
 });

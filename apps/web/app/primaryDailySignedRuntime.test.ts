@@ -358,6 +358,10 @@ describe('durable Primary account checkpoint coordinator (unmounted)', () => {
     expect(a.attemptId).toBe(b.attemptId);
     expect(a.completedAtBats).toEqual(b.completedAtBats);
     expect(a.hintBundle.pitchNumber).toBe(2);
+    expect(a.resolvedNames).toEqual(['Hidden Player']);
+    expect(proofs.verify(b.progressionToken).checkpointed).toBe(true);
+    expect(await setup().service.resolve(scope, secondBrowser, { progressionToken:b.progressionToken,giveUp:true },second))
+      .toEqual({kind:'conflict'});
     const deeper = b.hintBundle.checkpoints[1]!.progressionToken;
     const branches = await Promise.all([
       service.resolve(scope, BROWSER, { progressionToken: a.progressionToken, giveUp: true }, first),

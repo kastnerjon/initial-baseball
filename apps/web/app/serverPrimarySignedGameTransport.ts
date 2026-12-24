@@ -14,6 +14,8 @@ import { createServerSupabaseClient } from './serverSupabaseClient';
 import { automaticDailyLeaderboardCutover } from './dailyAnonymousLeaderboardPolicy';
 import { ACCOUNT_ID } from './accountGameResultsContract';
 import { isPrimarySignedCohort, primarySignedCutover } from './primarySignedCohort';
+import { createPrimaryDailyAccountCheckpointService, primaryDailyAccountCheckpointsEnabled } from './primaryDailyAccountCheckpointService';
+import { createSupabasePrimaryDailyAccountCheckpointStore } from './supabasePrimaryDailyAccountCheckpointStore';
 
 type Action = 'resolve' | 'hints' | 'hint' | 'complete';
 const PREFIX = 'primary-daily-signed-attempt-v1.';
@@ -122,8 +124,20 @@ export async function handlePrimarySignedGameRequest(
         createSupabasePrimaryDailyCompletionStore(createServerSupabaseClient()));
       result = await service.submit(input.progressionToken, accountId);
     } else if (action === 'resolve') {
-      result = signed ? await runtime.resolveAtBat(input)
-        : await runtime.admitAndResolve(input, { purpose: 'ranked', verifiedAccountId: accountId });
+      if (accountId !== null && (proof?.checkpointed === true || primaryDailyAccountCheckpointsEnabled())) {
+        // A marked token never silently falls back, even if new admissions
+        // are disabled. Existing canonical rows and the receipt guard survive rollback.
+        const checkpoints = createPrimaryDailyAccountCheckpointService(secret,
+          createSupabasePrimaryDailyAccountCheckpointStore(createServerSupabaseClient()));
+        const resolved = await checkpoints.resolve({ verifiedAccountId: accountId,
+          puzzleId: claims.puzzleId, purpose: proof?.purpose ?? 'ranked' }, browser.browserDigest, input, runtime);
+        if (resolved.kind === 'committed') result = resolved.result;
+        else if (resolved.kind === 'legacy' && proof?.checkpointed !== true) result = await runtime.resolveAtBat(input);
+        else return response({ error: 'game_conflict' }, 409);
+      } else {
+        result = signed ? await runtime.resolveAtBat(input)
+          : await runtime.admitAndResolve(input, { purpose: 'ranked', verifiedAccountId: accountId });
+      }
     } else {
       const bundle = await runtime.getHintBundle(input.progressionToken);
       if (action === 'hints') result = bundle;

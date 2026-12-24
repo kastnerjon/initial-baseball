@@ -8,6 +8,8 @@ import { isPrimarySignedCohort } from '../../../primarySignedCohort';
 import { isAccountResultLineupId, GUEST_LINEUP_CONTEXT } from '../../../accountGameResultsContract';
 import { readAccountCompletedDetails } from '../../../serverAccountCompletedLineup';
 import { readVerifiedAccountLineupResult } from '../../../serverAccountGameResults';
+import { createPrimaryDailyAccountCheckpointService, primaryDailyAccountCheckpointsEnabled } from '../../../primaryDailyAccountCheckpointService';
+import { createSupabasePrimaryDailyAccountCheckpointStore } from '../../../supabasePrimaryDailyAccountCheckpointStore';
 
 const respond = (value: unknown, status = 200) => creatorAuthResponse(NextResponse.json(value, { status }));
 
@@ -45,8 +47,12 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const db = createServerSupabaseClient();
     const result = await readVerifiedAccountLineupResult(db, observed.id, lineupId);
     const completedDetails = result === null ? undefined : await readAccountCompletedDetails(db, observed.id, result);
+    const primaryCheckpoint = result === null && lineupId.startsWith('daily-') && primaryDailyAccountCheckpointsEnabled()
+      ? await createPrimaryDailyAccountCheckpointService(getDailyProgressionSecret(),createSupabasePrimaryDailyAccountCheckpointStore(db))
+        .status({ verifiedAccountId:observed.id,puzzleId:lineupId,purpose:'ranked' })
+      : null;
     const saveScope = createHmac('sha256', getDailyProgressionSecret())
       .update(JSON.stringify(['initial-baseball:account-local-save:v1', config.origin, observed.id])).digest('hex');
-    return finish(respond({ accountId: observed.id, saveScope, result, ...(completedDetails === undefined ? {} : { completedDetails }) }));
+    return finish(respond({ accountId: observed.id, saveScope, result, ...(completedDetails === undefined ? {} : { completedDetails }), ...(primaryCheckpoint === null ? {} : { primaryCheckpoint }) }));
   } catch { return finish(respond({ error: 'results_unavailable' }, 503)); }
 }
