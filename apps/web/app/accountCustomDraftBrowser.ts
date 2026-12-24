@@ -82,6 +82,7 @@ const GUEST_KEY=CUSTOM_LINEUP_DRAFT_KEY+':durable-v2';
 const GUEST_PREFIX=CUSTOM_LINEUP_DRAFT_KEY+':guest-v3:';
 const GUEST_TAB_KEY=CUSTOM_LINEUP_DRAFT_KEY+':guest-tab-v3';
 const GUEST_LAST_KEY=CUSTOM_LINEUP_DRAFT_KEY+':guest-last-v3';
+const GUEST_INTENT_KEY=CUSTOM_LINEUP_DRAFT_KEY+':guest-intent-v3';
 const boundGuestKey=(accountId:string)=>GUEST_KEY+':owner:'+accountId;
 const LEGACY_IMPORT_KEY=CUSTOM_LINEUP_DRAFT_KEY+':account-import-v1';
 type GuestDraft={id:string;accountId:string|null;payload:CustomLineupDraft;isolated?:true};
@@ -102,10 +103,23 @@ function readGuest(id:string|null):GuestDraft|null{
   return isAccountDraftId(id)?parseGuestDraft(durableGet(guestKey(id))):null;
 }
 function selectedGuest(){return readGuest(get(storage('sessionStorage'),GUEST_TAB_KEY));}
+// An unchanged second editor selects the visible source, not a new durable
+// copy. Its tab-local snapshot fences implicit adoption against later edits.
+function clearGuestSelection(){
+  const tab=storage('sessionStorage');
+  remove(tab,GUEST_TAB_KEY);remove(tab,GUEST_INTENT_KEY);
+}
+function selectGuest(id:string,expected?:GuestDraft):boolean{
+  clearGuestSelection();
+  const tab=storage('sessionStorage');
+  if(expected&&!put(tab,GUEST_INTENT_KEY,JSON.stringify(expected)))return false;
+  if(put(tab,GUEST_TAB_KEY,id))return true;
+  clearGuestSelection();return false;
+}
 function forgetGuest(id:string){
   durableRemove(guestKey(id));
   if(durableGet(GUEST_LAST_KEY)===id)durableRemove(GUEST_LAST_KEY);
-  if(get(storage('sessionStorage'),GUEST_TAB_KEY)===id)remove(storage('sessionStorage'),GUEST_TAB_KEY);
+  if(get(storage('sessionStorage'),GUEST_TAB_KEY)===id)clearGuestSelection();
 }
 function allGuests():GuestDraft[]{
   const keys=new Set<string>();
@@ -132,7 +146,7 @@ function promoteLegacySession():GuestDraft|null{
     }
     const draft={id,accountId,payload},raw=JSON.stringify(draft);
     durablePut(guestKey(id),raw);
-    if(durableGet(guestKey(id))!==raw||!put(storage('sessionStorage'),GUEST_TAB_KEY,id))return null;
+    if(durableGet(guestKey(id))!==raw||!selectGuest(id))return null;
     durablePut(GUEST_LAST_KEY,id);
     remove(storage('sessionStorage'),CUSTOM_LINEUP_DRAFT_KEY);remove(storage('sessionStorage'),LEGACY_IMPORT_KEY);
     return draft;
@@ -172,7 +186,7 @@ async function tryGuestEditorLease(id:string,signal?:AbortSignal):Promise<(()=>v
 }
 export type GuestDraftEditor={
   id:string;payload:CustomLineupDraft|null;stored:boolean;durable:boolean;
-  save(payload:CustomLineupDraft):void;close():void;
+  save(payload:CustomLineupDraft):void;close():void;resume():Promise<void>;
 };
 /** Resume a stable guest draft without copying on mount. If another editor
  * owns it, or Web Locks are unavailable, fork lazily on the first real edit.
@@ -192,11 +206,11 @@ export async function beginDurableGuestDraft(requestedId?:string,signal?:AbortSi
     lease?.();id=newAccountDraftId();lease=await tryGuestEditorLease(id,signal);
   }
   if(signal?.aborted){lease?.();throw new AccountDraftBrowserError('unavailable');}
-  const selected=reused?put(storage('sessionStorage'),GUEST_TAB_KEY,id):false;
-  if(!reused)remove(storage('sessionStorage'),GUEST_TAB_KEY);
-  let baseline=source?.payload??null,closed=false;
+  const selected=source?selectGuest(source.id,reused?undefined:source):false;
+  if(!source)clearGuestSelection();
+  let baseline=source?.payload??null,closed=false,lifecycle=0;
   const editor:GuestDraftEditor={
-    id,payload:baseline,stored:reused,durable:!reused||(selected&&get(storage('localStorage'),guestKey(id))!==null),
+    id,payload:baseline,stored:reused,durable:!source||(selected&&get(storage('localStorage'),guestKey(source.id))!==null),
     save(payload){
       // Hydration, repeated renders, and unchanged stale editors never create
       // copies. Only a changed payload may produce a separate recovery draft.
@@ -205,14 +219,24 @@ export async function beginDurableGuestDraft(requestedId?:string,signal?:AbortSi
       if(editor.stored){
         const current=readGuest(editor.id);
         if(closed||current?.accountId!==null||!baseline||!same(current.payload,baseline)){
-          lease?.();lease=null;editor.id=newAccountDraftId();editor.stored=false;closed=false;
+          lease?.();lease=null;lifecycle++;editor.id=newAccountDraftId();editor.stored=false;closed=false;
         }
       }
       const result=saveDurableGuestDraft(editor.id,payload,editor.stored,!lease);
       editor.stored=result.stored;editor.durable=result.durable;
       if(result.stored)baseline=payload;
     },
-    close(){closed=true;lease?.();lease=null;},
+    close(){lifecycle++;closed=true;lease?.();lease=null;},
+    async resume(){
+      if(!closed)return;
+      const attempt=++lifecycle,originalId=editor.id;
+      const acquired=await tryGuestEditorLease(originalId,signal);
+      if(attempt!==lifecycle||originalId!==editor.id||signal?.aborted){acquired?.();return;}
+      const current=readGuest(originalId);
+      if(acquired&&(!editor.stored||(current?.accountId===null&&!current.isolated&&baseline&&same(current.payload,baseline)))){
+        lease=acquired;closed=false;
+      }else acquired?.();
+    },
   };
   return editor;
 }
@@ -224,7 +248,7 @@ export function saveDurableGuestDraft(id:string,payload:CustomLineupDraft,previo
   const durable=durablePut(guestKey(id),raw);
   const stored=durableGet(guestKey(id))===raw;
   if(!stored)return {stored:false,durable:false};
-  const selected=put(storage('sessionStorage'),GUEST_TAB_KEY,id);
+  const selected=selectGuest(id);
   durablePut(GUEST_LAST_KEY,id);
   return {stored:true,durable:durable&&selected};
 }
@@ -260,13 +284,22 @@ export async function importGuestAccountDraft(accountId:string,signal?:AbortSign
   const claim=async()=>{
     const pending=parseGuestDraft(durableGet(boundGuestKey(accountId)));
     if(pending?.accountId===accountId)return claimGuestImport(accountId,requestedId);
-    const candidate=requestedId?readGuest(requestedId):selectedGuest()??promoteLegacySession()??allGuests().find(d=>d.accountId===accountId);
+    const intentRaw=requestedId?null:get(storage('sessionStorage'),GUEST_INTENT_KEY);
+    const intent=parseGuestDraft(intentRaw);
+    const candidate=requestedId?readGuest(requestedId):selectedGuest()??(intentRaw?null:promoteLegacySession()??allGuests().find(d=>d.accountId===accountId));
+    if(intentRaw&&(!intent||!candidate||candidate.id!==intent.id||candidate.accountId!==null||!same(candidate.payload,intent.payload)))
+      throw new AccountDraftBrowserError('conflict');
     if(!candidate||(candidate.accountId!==null&&candidate.accountId!==accountId))return null;
-    if(!locks)return claimGuestImport(accountId,candidate.id);
+    const claimExact=()=>{
+      if(signal?.aborted)throw new AccountDraftBrowserError('unavailable');
+      const current=readGuest(candidate.id);
+      if(intent&&(!current||current.accountId!==null||!same(current.payload,intent.payload)))throw new AccountDraftBrowserError('conflict');
+      return claimGuestImport(accountId,candidate.id);
+    };
+    if(!locks)return claimExact();
     return locks.request(guestEditorLock(candidate.id),{ifAvailable:true},lock=>{
       if(!lock)throw new AccountDraftBrowserError('conflict');
-      if(signal?.aborted)throw new AccountDraftBrowserError('unavailable');
-      return claimGuestImport(accountId,candidate.id);
+      return claimExact();
     });
   };
   const draft=locks?await locks.request('ib:custom-guest-import',{...(signal?{signal}:{})},claim):await claim();

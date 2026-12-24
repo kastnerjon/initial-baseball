@@ -192,6 +192,87 @@ it('falls back to lazy isolated copies without Web Locks and never recreates an 
     editor.close();editor.save(p('Changed'));expect(listDurableGuestDrafts()).toHaveLength(2);
   }finally{vi.unstubAllGlobals();}
 });
+it('adopts an unchanged contending editor only after the original releases its exact draft',async()=>{
+  vi.stubGlobal('navigator',guestLockFixture());vi.stubGlobal('localStorage',memoryStorage());
+  const first=memoryStorage(),second=memoryStorage();
+  vi.stubGlobal('sessionStorage',first);
+  const write=vi.fn().mockResolvedValue(Response.json(saved(1,'Guest')));
+  vi.stubGlobal('fetch',write);
+  try{
+    saveDurableGuestDraft(id,p('Guest'),false);
+    const original=await beginDurableGuestDraft();
+    vi.stubGlobal('sessionStorage',second);
+    const contender=await beginDurableGuestDraft();
+    contender.save(p('Guest'));
+    expect(listDurableGuestDrafts()).toEqual([{id,title:'Guest'}]);
+    contender.close();await Promise.resolve();
+    await expect(importGuestAccountDraft('owner')).rejects.toThrow('conflict');
+    expect(write).not.toHaveBeenCalled();
+    original.close();await Promise.resolve();
+    await expect(importGuestAccountDraft('owner')).resolves.toEqual(saved(1,'Guest'));
+    expect(write).toHaveBeenCalledTimes(1);
+    expect(listDurableGuestDrafts()).toEqual([]);
+  }finally{vi.unstubAllGlobals();}
+});
+it('does not adopt a contending editor\u2019s source after the other editor changes or binds it',async()=>{
+  vi.stubGlobal('navigator',guestLockFixture());vi.stubGlobal('localStorage',memoryStorage());
+  const first=memoryStorage(),second=memoryStorage();
+  vi.stubGlobal('sessionStorage',first);
+  const write=vi.fn().mockResolvedValue(Response.json(saved(1,'Changed')));
+  vi.stubGlobal('fetch',write);
+  try{
+    saveDurableGuestDraft(id,p('Guest'),false);
+    const original=await beginDurableGuestDraft();
+    vi.stubGlobal('sessionStorage',second);
+    const contender=await beginDurableGuestDraft();
+    contender.close();
+    vi.stubGlobal('sessionStorage',first);
+    original.save(p('Changed'));original.close();await Promise.resolve();
+    vi.stubGlobal('sessionStorage',second);
+    await expect(importGuestAccountDraft('other')).rejects.toThrow('conflict');
+    expect(write).not.toHaveBeenCalled();
+    vi.stubGlobal('sessionStorage',first);
+    await expect(importGuestAccountDraft('owner')).resolves.toEqual(saved(1,'Changed'));
+    vi.stubGlobal('sessionStorage',second);
+    await expect(importGuestAccountDraft('other')).rejects.toThrow('conflict');
+    expect(write).toHaveBeenCalledTimes(1);
+  }finally{vi.unstubAllGlobals();}
+});
+it('retains exact implicit adoption without Web Locks when the source has not changed',async()=>{
+  vi.stubGlobal('navigator',{});vi.stubGlobal('localStorage',memoryStorage());vi.stubGlobal('sessionStorage',memoryStorage());
+  const write=vi.fn().mockResolvedValue(Response.json(saved(1,'Guest')));
+  vi.stubGlobal('fetch',write);
+  try{
+    saveDurableGuestDraft(id,p('Guest'),false);
+    const editor=await beginDurableGuestDraft();
+    editor.save(p('Guest'));editor.close();
+    expect(listDurableGuestDrafts()).toHaveLength(1);
+    await expect(importGuestAccountDraft('owner')).resolves.toEqual(saved(1,'Guest'));
+    expect(write).toHaveBeenCalledTimes(1);
+  }finally{vi.unstubAllGlobals();}
+});
+it('reacquires a restored editor lease without copying, but preserves divergent stale edits',async()=>{
+  vi.stubGlobal('navigator',guestLockFixture());vi.stubGlobal('localStorage',memoryStorage());
+  const first=memoryStorage(),second=memoryStorage();
+  vi.stubGlobal('sessionStorage',first);
+  try{
+    saveDurableGuestDraft(id,p('Guest'),false);
+    const editor=await beginDurableGuestDraft();
+    editor.close();await Promise.resolve();await editor.resume();
+    editor.save(p('Restored'));
+    expect(editor.id).toBe(id);
+    expect(listDurableGuestDrafts()).toEqual([{id,title:'Restored'}]);
+    editor.close();await Promise.resolve();
+    vi.stubGlobal('sessionStorage',second);
+    const another=await beginDurableGuestDraft();another.save(p('Other edit'));another.close();await Promise.resolve();
+    vi.stubGlobal('sessionStorage',first);
+    await editor.resume();editor.save(p('Restored'));
+    expect(listDurableGuestDrafts()).toEqual([{id,title:'Other edit'}]);
+    editor.save(p('Divergent edit'));
+    expect(listDurableGuestDrafts().map(d=>d.title).sort()).toEqual(['Divergent edit','Other edit']);
+    editor.close();
+  }finally{vi.unstubAllGlobals();}
+});
 it('refuses to claim another live editor, then permits exact import after release',async()=>{
   vi.stubGlobal('navigator',guestLockFixture());vi.stubGlobal('localStorage',memoryStorage());vi.stubGlobal('sessionStorage',memoryStorage());
   const write=vi.fn().mockResolvedValue(Response.json(saved(1,'Guest')));

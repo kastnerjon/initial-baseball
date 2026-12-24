@@ -134,15 +134,26 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
       catch{hydrate(null);}
       return;
     }
-    const close=()=>guestIdentity.current?.close();
+    let pageHidden=false;
+    const close=()=>{pageHidden=true;guestIdentity.current?.close();};
+    const reopen=()=>{
+      pageHidden=false;
+      const guest=guestIdentity.current;
+      if(!guest)return;
+      setDraftHydrated(false);
+      void guest.resume().finally(()=>{
+        if(!controller.signal.aborted&&!pageHidden&&guestIdentity.current===guest)setDraftHydrated(true);
+      });
+    };
     window.addEventListener('pagehide',close);
+    window.addEventListener('pageshow',reopen);
     const requested=new URL((globalThis as unknown as {location:{href:string}}).location.href).searchParams.get('guestDraft')??undefined;
     void beginDurableGuestDraft(requested,controller.signal).then(guest=>{
       if(controller.signal.aborted){guest.close();return;}
-      guestIdentity.current=guest;setGuestDurable(guest.durable);
+      guestIdentity.current=guest;if(pageHidden)guest.close();setGuestDurable(guest.durable);
       hydrate(guest.payload?JSON.stringify(guest.payload):null);
     }).catch(()=>{if(!controller.signal.aborted){setGuestDurable(false);hydrate(null);}});
-    return()=>{controller.abort();close();guestIdentity.current=null;window.removeEventListener('pagehide',close);};
+    return()=>{controller.abort();close();guestIdentity.current=null;window.removeEventListener('pagehide',close);window.removeEventListener('pageshow',reopen);};
   }, [isPublic, variableStrikesAvailable, cloudEnabled, durableGuestDraft]);
 
   useLayoutEffect(() => {

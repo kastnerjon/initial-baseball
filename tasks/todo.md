@@ -1,5 +1,7 @@
 # Initial Baseball — Current Work
 
+- [ ] #840: verify corrective delta after independent review 6490402212 (13a8b8a). Exact tab-local adoption intent for unchanged contender, stale/bound/live rejection, no-lock safe fallback, BFCache lease resume and browser regression. Full CI/Preview and independent review on new head; protected QA transfer and mobile acceptance before explicit production authorization. No new implementation PR.
+
 - [ ] #840: resolve hosted guest-copy UX defect (#477 8018367353) in existing PR. Exact final independent review/full CI/Preview, protected transfer and focused hosted browser/mobile acceptance; confirm repeated refresh/reopen retains one logical guest draft and genuine concurrent edits preserved, explicit/implicit import and stale owner fences. Reuse unchanged migration's rollback and actual transaction races; separate production authorization before merge/activation. Preserve already-issued receipts on rollback.
 - [ ] Observe genuine Dec24 signed Daily rollover and results/population/latency (#477 8013208625); #836 already activated. No cutoff reset or secondary competition.
 - [ ] After #840: one account+exact lineup+ruleset active attempt contract, contextual auth/guest adoption, shared bounded Discover/Continue Playing and universal history subject to eligibility. No per-hint requests, no new infrastructure. Creator analytics/public publishing later. Plan #477 8015096867.

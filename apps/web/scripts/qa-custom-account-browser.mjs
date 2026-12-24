@@ -321,6 +321,21 @@ try {
   await ownerPage.getByLabel('Lineup name').fill(testName+' edit');
   await ownerPage.getByLabel('Lineup name').fill(testName);
   assert.deepEqual(await guestRecords(ownerPage),firstGuestRecords,'Sequential editing must retain the original guest draft');
+  // Returning from account navigation may restore a frozen page rather than
+  // remount it. Either path must preserve the same logical guest draft.
+  await ownerPage.goto(new URL('/account',base).href);
+  await ownerPage.goBack();
+  await assertRestoredDraft(ownerPage);
+  await ownerPage.getByLabel('Lineup name').fill(testName+' return');
+  await ownerPage.getByLabel('Lineup name').fill(testName);
+  assert.deepEqual(await guestRecords(ownerPage),firstGuestRecords,'History return must retain the original guest draft');
+  // A simultaneous unchanged editor is a selection, not a new browser copy.
+  // Sign in from that editor after the original closes to prove exact adoption.
+  const contender=await owner.newPage();
+  await contender.goto(new URL('/create',base).href);
+  await assertRestoredDraft(contender);
+  assert.deepEqual(await guestRecords(contender),firstGuestRecords,'Unchanged contending editor must not copy');
+  await ownerPage.close();ownerPage=contender;
   await ownerPage.route(createUrl,route=>route.continue({headers:{...route.request().headers(),'x-forwarded-for':ip,'x-vercel-forwarded-for':ip}}));
 
   const rejected=ownerPage.waitForResponse(response=>response.url()===createUrl);
