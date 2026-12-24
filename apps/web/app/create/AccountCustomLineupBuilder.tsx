@@ -47,6 +47,13 @@ async function load(accountId:string|null,signal:AbortSignal):Promise<State>{
 function SyncedBuilder({state,visible,...props}:Props&{state:Extract<Loaded,{kind:'account'}>;visible:boolean}):JSX.Element{
   const {accountId,id}=state;
   const [version,setVersion]=useState(0);
+  const [editorInitial,setEditorInitial]=useState(state.recovery.current);
+  const [editorGeneration,setEditorGeneration]=useState(0);
+  const [refreshing,setRefreshing]=useState(false);
+  const refreshGeneration=useRef(0);
+  const wasHidden=useRef(false);
+  const issuedLocally=useRef(false);
+  const [leaving,setLeaving]=useState(false);
   const [conflict,setConflict]=useState(state.conflict);
   const [auto,setAuto]=useState(true);
   const [status,setStatus]=useState<'idle'|'saving'|'saved'|'unavailable'|'limit'|'changed'>('idle');
@@ -61,8 +68,8 @@ function SyncedBuilder({state,visible,...props}:Props&{state:Extract<Loaded,{kin
       persistDraftRecovery(accountId,id,recovery);
       setVersion(n=>n+1);
     }));
-  const save=useCallback(async()=>{
-    if(!visible||conflict||copyAttempt.current)return false;
+  const save=useCallback(async(whileHiding=false)=>{
+    if((!visible&&!whileHiding)||conflict||copyAttempt.current||issuedLocally.current)return false;
     setStatus('saving');
     try{
       const result=await queue.flush();
@@ -91,6 +98,41 @@ function SyncedBuilder({state,visible,...props}:Props&{state:Extract<Loaded,{kin
     const timer=setTimeout(()=>{void save();},350);
     return()=>clearTimeout(timer);
   },[version,visible,auto,conflict,status,queue,save]);
+  // The latest confirmed clean revision is refreshed on return to the editor.
+  // A dirty editor keeps its exact pending revision and CAS-protected changes.
+  useEffect(()=>{
+    if(!visible){wasHidden.current=true;setRefreshing(false);return;}
+    if(!wasHidden.current||issuedLocally.current||queue.dirty()||conflict||queue.snapshot().revision===0)return;
+    wasHidden.current=false;
+    const controller=new AbortController(),generation=++refreshGeneration.current;
+    setRefreshing(true);
+    void (async()=>{
+      try{
+        const stored=await readBrowserAccountDraft(accountId,id,controller.signal);
+        if(controller.signal.aborted||generation!==refreshGeneration.current||issuedLocally.current||queue.dirty())return;
+        if(stored?.kind==='issued'){clearDraftRecovery(accountId,id);setIssued(stored.puzzleId);}
+        else if(!stored)setConflict(true);
+        else if(queue.adoptClean(stored)){
+          setEditorInitial(stored.payload);setEditorGeneration(n=>n+1);setStatus('saved');
+        }
+      }catch(error){
+        if(!controller.signal.aborted){
+          if(error instanceof AccountDraftBrowserError&&error.kind==='account_changed')setStatus('changed');
+          else setStatus('unavailable');
+        }
+      }finally{if(!controller.signal.aborted&&generation===refreshGeneration.current)setRefreshing(false);}
+    })();
+    return()=>controller.abort();
+  },[visible,accountId,id,queue,conflict]);
+  // Start the same bounded, idempotent save on hide instead of waiting for debounce.
+  useEffect(()=>{
+    function flushHidden(){if(visible&&queue.dirty()&&!conflict&&!issuedLocally.current)void save(true);}
+    function visibility(){if(document.visibilityState==='hidden')flushHidden();}
+    function online(){if(visible&&queue.dirty()&&!conflict){setAuto(true);void save();}}
+    document.addEventListener('visibilitychange',visibility);
+    window.addEventListener('pagehide',flushHidden);window.addEventListener('online',online);
+    return()=>{document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pagehide',flushHidden);window.removeEventListener('online',online);};
+  },[visible,queue,conflict,save]);
   const onChange=useCallback((payload:CustomLineupDraft)=>{
     const parsed=parseCustomLineupDraft(payload);
     if(!parsed||JSON.stringify(queue.snapshot().current)===JSON.stringify(parsed))return;
@@ -125,11 +167,20 @@ function SyncedBuilder({state,visible,...props}:Props&{state:Extract<Loaded,{kin
       : status==='limit'?<p>Your account has reached the 100-draft limit. Discard or issue a saved draft before creating another.</p>
       : status==='unavailable'?<><p>Could not confirm the save. Your unsaved changes remain in this tab.</p><button type="button" onClick={()=>{setAuto(true);void save();}}>Retry save</button></>
       : <p>{status==='saving'?'Saving draft…':queue.dirty()?'Unsaved changes':queue.snapshot().revision>0?'Draft saved to your account':'Drafts autosave to your account.'}</p>}
-    <a href="/account/creations">My Creations</a>
+    <a href="/account/creations" onClick={event=>{
+      if(!queue.dirty())return;
+      event.preventDefault();
+      if(leaving)return;
+      setLeaving(true);
+      void save().then(saved=>{
+        if(saved&&!queue.dirty()){intentionalNavigation.current=true;navigate('/account/creations');}
+      }).finally(()=>setLeaving(false));
+    }}>{leaving?'Saving before leaving…':'My Creations'}</a>
+    {refreshing&&<p>Checking for newer draft edits…</p>}
   </div>;
-  const binding:CloudDraftBinding={initial:state.recovery.current,onChange,prepareIssue,onIssued:()=>clearDraftRecovery(accountId,id),
-    readOnly:copying||copyAttempt.current!==null||status==='changed',notice};
-  return <CustomNineCreatorView mode="v2" audience="public" gameplayAvailable={props.gameplayAvailable}
+  const binding:CloudDraftBinding={initial:editorInitial,onChange,prepareIssue,onIssued:()=>{issuedLocally.current=true;clearDraftRecovery(accountId,id);},
+    readOnly:refreshing||leaving||copying||copyAttempt.current!==null||status==='changed',notice};
+  return <CustomNineCreatorView key={editorGeneration} mode="v2" audience="public" gameplayAvailable={props.gameplayAvailable}
     variableStrikesAvailable={props.variableStrikesAvailable} cloudDraft={binding}/>;
 }
 

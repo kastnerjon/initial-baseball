@@ -1,5 +1,5 @@
 import {describe,expect,it,vi} from 'vitest';
-import {createAccountDraftSaveQueue,reconcileDraftRecovery,type DraftRecovery} from './accountCustomDraftBrowser';
+import {createAccountDraftSaveQueue,reconcileDraftRecovery,withAccountDraftDeadline,type DraftRecovery} from './accountCustomDraftBrowser';
 import type {SavedAccountDraft} from './accountCustomDraft';
 const id='123e4567-e89b-42d3-a456-426614174000';
 const p=(title:string)=>({title,slots:[null,null,null],strikeLimit:3 as const});
@@ -30,4 +30,27 @@ describe('account draft save queue',()=>{
     expect(reconcileDraftRecovery(saved(3,'Other device'),conflict!.recovery)?.conflict).toBe(true);
     expect(reconcileDraftRecovery({kind:'issued',puzzleId:'custom-lineup-v2-'+id},local)).toBeNull();
   });
+});
+
+it('aborts a stalled operation, including a pending response body, and permits another request',async()=>{
+  vi.useFakeTimers();
+  try{
+    let received:AbortSignal|undefined;
+    const pending=withAccountDraftDeadline(signal=>new Promise<string>((_,reject)=>{
+      received=signal;signal.addEventListener('abort',()=>reject(new Error('aborted')),{once:true});
+    }),undefined,25);
+    const check=expect(pending).rejects.toThrow('aborted');
+    await vi.advanceTimersByTimeAsync(25);await check;
+    expect(received?.aborted).toBe(true);
+    expect(await withAccountDraftDeadline(async()=> 'ok',undefined,25)).toBe('ok');
+    expect(vi.getTimerCount()).toBe(0);
+  }finally{vi.useRealTimers();}
+});
+it('adopts only a newer clean server version and never silently replaces pending edits',()=>{
+  const q=createAccountDraftSaveQueue({revision:1,base:p('Old'),current:p('Old'),pending:null},vi.fn(),()=>{});
+  expect(q.adoptClean(saved(2,'Other device'))).toBe(true);
+  expect(q.snapshot().current).toEqual(p('Other device'));
+  q.update(p('Unsaved local'));
+  expect(q.adoptClean(saved(3,'Newer remote'))).toBe(false);
+  expect(q.snapshot().current).toEqual(p('Unsaved local'));
 });

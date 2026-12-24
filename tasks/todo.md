@@ -1,5 +1,8 @@
 # Initial Baseball — Current Work
 
+- [ ] Finish #840 account hub/synced drafts first. Audit #477 8014821310: bounded requests, clean remote refresh, navigation flush, persistent unsynced recovery/guest tab-close protection, exact CI/review/Preview and actual isolated DB/browser/mobile acceptance. Consolidate overlapping #839 after retaining unique tests. Do not ship partially verified candidate.
+- [ ] Next primary release: account-level active-game continuity, safe guest adoption and contextual auth return; one exact lineup/ruleset identity, canonical resume across devices and paths, bounded batch Play/Resume/Results + Continue Playing, universal history/statistics parity without eligibility expansion. Creator analytics/public publishing follow. Keep instant hints, immutable scoring and explicit release gates.
+
 - [ ] #840 compact account + synced multiple drafts: exact new full CI/Preview, independent review, installed isolated migration + real overlapping CAS/issue/discard races, authenticated guest import/cross-device autosave and conflict/recovery/lost-issue retry, mobile visual checks, explicit production approval. Rollback-only SQL fixture passed. Preserve #836 prospective cutoff and no secondary activation. Creator analytics next after this slice.
 
 - [ ] Observe genuine Dec24 signed Daily rollover and results/population/latency (#477 8013208625); #836 already activated. Do not reset cutoff or expand secondary competition.

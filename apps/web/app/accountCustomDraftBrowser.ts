@@ -1,4 +1,4 @@
-import { decodeAccountDraft, isAccountDraftId, isAccountDraftRevision, type AccountDraft } from './accountCustomDraft';
+import { decodeAccountDraft, isAccountDraftId, isAccountDraftRevision, type AccountDraft, type SavedAccountDraft } from './accountCustomDraft';
 import { CUSTOM_LINEUP_DRAFT_KEY, parseCustomLineupDraft, type CustomLineupDraft } from './admin/custom-nine/customLineupDraftSession';
 
 type StoragePort = { getItem(key:string):string|null; setItem(key:string,value:string):void; removeItem(key:string):void };
@@ -13,13 +13,30 @@ export class AccountDraftBrowserError extends Error {
   constructor(readonly kind:'unavailable'|'conflict'|'account_changed'|'not_found'|'limit'|'invalid'){super(kind);}
 }
 function same(a:CustomLineupDraft,b:CustomLineupDraft):boolean{return JSON.stringify(a)===JSON.stringify(b);}
+export const ACCOUNT_DRAFT_REQUEST_TIMEOUT_MS=15000;
+/** Keep the native abort active until the response body has also been consumed. */
+export async function withAccountDraftDeadline<T>(operation:(signal:AbortSignal)=>Promise<T>,external?:AbortSignal,timeout=ACCOUNT_DRAFT_REQUEST_TIMEOUT_MS):Promise<T>{
+  const controller=new AbortController();
+  const abort=()=>controller.abort();
+  if(external?.aborted)abort();
+  else external?.addEventListener('abort',abort,{once:true});
+  const timer=setTimeout(abort,timeout);
+  try{
+    if(controller.signal.aborted)throw new AccountDraftBrowserError('unavailable');
+    return await operation(controller.signal);
+  }finally{
+    clearTimeout(timer);external?.removeEventListener('abort',abort);
+  }
+}
 export async function verifyDraftSession(signal?:AbortSignal):Promise<string|null>{
-  const response=await fetch('/api/account/session?view=identity',{credentials:'same-origin',cache:'no-store',...(signal?{signal}:{})});
-  if(!response.ok)throw new AccountDraftBrowserError('unavailable');
-  const value=await response.json() as {accountId?:unknown};
-  if(value.accountId===null)return null;
-  if(typeof value.accountId!=='string'||!value.accountId)throw new AccountDraftBrowserError('unavailable');
-  return value.accountId;
+  return withAccountDraftDeadline(async deadline=>{
+    const response=await fetch('/api/account/session?view=identity',{credentials:'same-origin',cache:'no-store',signal:deadline});
+    if(!response.ok)throw new AccountDraftBrowserError('unavailable');
+    const value=await response.json() as {accountId?:unknown};
+    if(value.accountId===null)return null;
+    if(typeof value.accountId!=='string'||!value.accountId)throw new AccountDraftBrowserError('unavailable');
+    return value.accountId;
+  },signal);
 }
 async function decodeResponse(response:Response,id:string):Promise<AccountDraft>{
   if(!response.ok){
@@ -37,16 +54,20 @@ async function decodeResponse(response:Response,id:string):Promise<AccountDraft>
   return draft;
 }
 export async function readBrowserAccountDraft(accountId:string,id:string,signal?:AbortSignal):Promise<AccountDraft|null>{
-  const response=await fetch('/api/account/drafts?id='+encodeURIComponent(id),{credentials:'same-origin',cache:'no-store',
-    headers:{'x-expected-account-id':accountId},...(signal?{signal}:{})});
-  if(response.status===404)return null;
-  return decodeResponse(response,id);
+  return withAccountDraftDeadline(async deadline=>{
+    const response=await fetch('/api/account/drafts?id='+encodeURIComponent(id),{credentials:'same-origin',cache:'no-store',
+      headers:{'x-expected-account-id':accountId},signal:deadline});
+    if(response.status===404)return null;
+    return await decodeResponse(response,id);
+  },signal);
 }
 export async function writeBrowserAccountDraft(accountId:string,id:string,revision:number,payload:CustomLineupDraft,signal?:AbortSignal):Promise<AccountDraft>{
-  const response=await fetch('/api/account/drafts',{method:'POST',credentials:'same-origin',cache:'no-store',
-    headers:{'content-type':'application/json','x-expected-account-id':accountId},
-    body:JSON.stringify({id,revision,payload}),...(signal?{signal}:{})});
-  return decodeResponse(response,id);
+  return withAccountDraftDeadline(async deadline=>{
+    const response=await fetch('/api/account/drafts',{method:'POST',credentials:'same-origin',cache:'no-store',keepalive:true,
+      headers:{'content-type':'application/json','x-expected-account-id':accountId},
+      body:JSON.stringify({id,revision,payload}),signal:deadline});
+    return await decodeResponse(response,id);
+  },signal);
 }
 
 const IMPORT_KEY=CUSTOM_LINEUP_DRAFT_KEY+':account-import-v1';
@@ -143,6 +164,13 @@ export function createAccountDraftSaveQueue(initial:DraftRecovery,write:(revisio
   }
   return {
     snapshot:()=>state,dirty,
+    /** A remote revision may replace only an idle, clean editor. */
+    adoptClean(saved:SavedAccountDraft):boolean{
+      if(active||dirty()||issued||saved.revision<state.revision)return false;
+      if(saved.revision===state.revision&&!same(saved.payload,state.base))throw new AccountDraftBrowserError('conflict');
+      if(saved.revision===state.revision)return false;
+      state={revision:saved.revision,base:saved.payload,current:saved.payload,pending:null};changed();return true;
+    },
     update(payload:CustomLineupDraft){
       if(issued||same(state.current,payload))return;
       state={...state,current:payload};changed();

@@ -150,13 +150,14 @@ try {
         await context.route('**/*', route => {
           const url = new URL(route.request().url());
           if (url.origin !== base) return route.abort();
-          if (url.pathname === '/api/account/session') return route.fulfill({ json: { accountId: signedIn ? 'synthetic' : null } });
+          if (url.pathname === '/api/account/session') return route.fulfill({ json: { accountId: signedIn ? 'synthetic' : null, ...(url.searchParams.get('view')==='identity'?{email:signedIn?'synthetic@example.test':null}:{}) } });
           return route.continue();
         });
         const page = await context.newPage();
         await page.goto(base + (state === 'email-otp' ? '/account#email-otp' : state === 'social' ? '/account#social' : '/account'));
         if (signedIn) {
-          await page.getByRole('link', { name: 'My Creations', exact: true }).waitFor();
+          await page.getByRole('link', { name: /My Creations/ }).waitFor();
+          await page.getByText('synthetic@example.test',{exact:true}).waitFor();
           assert.equal(await page.getByRole('link', { name: 'My Creations' }).getAttribute('href'), '/account/creations');
           assert.equal(await page.getByRole('link', { name: 'My Results (this device)' }).getAttribute('href'), '/results');
           assert.equal(await page.locator('form').getAttribute('action'), '/api/account/auth/signout');
