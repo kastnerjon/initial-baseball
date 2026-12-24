@@ -9,7 +9,7 @@ import type { CustomNineAttemptState } from './customNineAttemptRowCodec';
 import type { DailyProgressionClaims } from './dailyProgressionToken';
 import { createCustomLineupV2AttemptBrowserCredential } from './customNineAttemptBrowserCredential';
 import { createCustomLineupV2CreatorBrowserMarker } from './customNineCreatorBrowser';
-import { selectCanonicalCustomAttempt } from './serverCanonicalCustomAttempt';
+import { selectCanonicalCustomAttempt, readCanonicalCustomAttempt } from './serverCanonicalCustomAttempt';
 import { getDailyProgressionSecret } from './dailyProgressionSecret';
 import { CUSTOM_NINE_SESSION_DATE } from './serverCustomNineBootstrap';
 import {
@@ -32,6 +32,7 @@ type Dependencies = {
   getSecret: (env: Record<string, string | undefined>) => string;
   resolveName: (id: string) => string | null;
   selectCanonical?: typeof selectCanonicalCustomAttempt;
+  readCanonical?: typeof readCanonicalCustomAttempt;
 };
 const DEFAULT: Dependencies = {
   opening: (id, env) => createServerCustomLineupV2BootstrapService({ environment: env }).bootstrap(id),
@@ -49,7 +50,7 @@ export type CustomLineupV2AttemptProgress = Readonly<{
   completedAtBats: readonly DailyCompletedAtBat[];
 }>;
 type Result =
-  | { kind: 'not_found' | 'invalid_credential' | 'ambiguous' | 'conflict' }
+  | { kind: 'not_found' | 'invalid_credential' | 'ambiguous' | 'conflict' | 'paused' }
   | { kind: 'completed'; atBats: Opening['atBats']; strikeLimit: Opening['strikeLimit'];
       completedAtBats: readonly DailyCompletedAtBat[]; revision: number; completedAt: string;
       resolvedAnswers?: DailyScorecardAnswers }
@@ -63,9 +64,9 @@ type Result =
  * result admission or competition activation; creators never reserve attempts.
  */
 export function createServerCustomLineupV2AttemptBootstrap({
-  environment = process.env, dependencies = DEFAULT, accountScope, canonicalAccountAttempt = false,
+  environment = process.env, dependencies = DEFAULT, accountScope, canonicalAccountAttempt = false, canonicalAdmissionsPaused = false,
 }: { environment?: Record<string, string | undefined>; dependencies?: Dependencies;
-  accountScope?: CustomResultAccountScope; canonicalAccountAttempt?: boolean } = {}) {
+  accountScope?: CustomResultAccountScope; canonicalAccountAttempt?: boolean; canonicalAdmissionsPaused?: boolean } = {}) {
   return {
     async bootstrap(puzzleId: unknown, cookieHeader: string | null, requestUrl: string,
       verifiedOwner = false, localHints = false): Promise<Result> {
@@ -108,8 +109,14 @@ export function createServerCustomLineupV2AttemptBootstrap({
       let selected: Awaited<ReturnType<typeof selectCanonicalCustomAttempt>> | null = null;
       if (canonicalAccountAttempt) {
         if (typeof accountScope !== 'string') return { kind: 'invalid_credential' };
-        selected = await (dependencies.selectCanonical ?? selectCanonicalCustomAttempt)(
-          accountScope,puzzleId,opening.progressionToken,cookieHeader);
+        if (canonicalAdmissionsPaused) {
+          const access = await (dependencies.readCanonical ?? readCanonicalCustomAttempt)(accountScope,puzzleId,cookieHeader);
+          if (!access) return { kind: 'paused' };
+          selected = {kind:'ready',access};
+        } else {
+          selected = await (dependencies.selectCanonical ?? selectCanonicalCustomAttempt)(
+            accountScope,puzzleId,opening.progressionToken,cookieHeader);
+        }
         if (selected.kind === 'creator') return { kind: 'preview', bootstrap: redacted };
         if (selected.kind !== 'ready') return { kind: selected.kind };
       }

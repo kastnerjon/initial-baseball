@@ -90,3 +90,20 @@ describe('verified canonical Custom HTTP',()=>{
    .rejects.toMatchObject({kind:'account_attempt_conflict'});
  });
 });
+
+it('keeps existing Custom actions available during pause and refuses a new uncredentialed start',async()=>{
+  vi.stubEnv('ACCOUNT_ACTIVE_GAME_ADMISSIONS_PAUSED','true');
+  m.boot.mockResolvedValueOnce({kind:'paused'});
+  const blocked=await req('bootstrap');
+  expect(blocked.status).toBe(503);
+  expect(await blocked.json()).toEqual({error:'account_admissions_paused'});
+  expect(m.bootFactory).toHaveBeenCalledWith({accountScope:account,canonicalAccountAttempt:true,canonicalAdmissionsPaused:true});
+  expect((await req('resolve',{progressionToken:'signed-start',giveUp:true})).status).toBe(200);
+  expect(m.resolve).toHaveBeenCalledWith(id,canonical,{progressionToken:'signed-start',giveUp:true},false);
+  expect((await req('submit')).status).toBe(200);
+  expect(m.submit).toHaveBeenCalledWith(id,canonical);
+  m.boot.mockResolvedValueOnce({kind:'paused'}).mockResolvedValueOnce(ready);
+  m.selectCookie.mockResolvedValue({kind:'ready',cookie:'verified-legacy',finish:(r:Response)=>r});
+  expect((await req('bootstrap')).status).toBe(200);
+  expect(m.permits).toHaveBeenCalledWith(id,'verified-legacy',account,true);
+});

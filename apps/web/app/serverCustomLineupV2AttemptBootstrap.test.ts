@@ -369,3 +369,18 @@ describe('canonical account Custom bootstrap',()=>{
     expect(s.repo.getOrCreate).not.toHaveBeenCalled();
   });
 });
+
+it('pauses new canonical Custom selection but restores a selected existing row without a cookie',async()=>{
+  const s=setup(5),account='123e4567-e89b-42d3-a456-426614174099',digest='a'.repeat(64);
+  const state={...saved(digest),resultAccount:{bound:true,id:account,verifiedRevision:0}};
+  s.map.set(digest,state);
+  const access={kind:'account' as const,accountId:account,challengeId:ID,attemptId:state.attemptId,browserKeyDigest:digest,cookieHeader:null};
+  const readCanonical=vi.fn().mockResolvedValueOnce(null).mockResolvedValueOnce(access);
+  const selectCanonical=vi.fn();
+  const service=createServerCustomLineupV2AttemptBootstrap({dependencies:{...s.deps,readCanonical,selectCanonical},
+    accountScope:account,canonicalAccountAttempt:true,canonicalAdmissionsPaused:true});
+  expect(await service.bootstrap(ID,null,URL)).toEqual({kind:'paused'});
+  expect(await service.bootstrap(ID,null,URL)).toMatchObject({kind:'ready',setCookie:null,bootstrap:{progressionToken:OPEN}});
+  expect(selectCanonical).not.toHaveBeenCalled();
+  expect(s.repo.getOrCreate).not.toHaveBeenCalled();
+});

@@ -14,6 +14,7 @@ import { expectedCustomAccountMatches, scopedCustomAttemptsEnabled, selectCustom
 import { permitsCustomAttemptRead } from './serverCustomAttemptOwnerRead';
 import { canonicalCustomAttemptsEnabled, readCanonicalCustomAttempt, type CustomAttemptAccess } from './serverCanonicalCustomAttempt';
 import type { CustomResultAccountScope } from './supabaseCustomLineupV2ReservationRepository';
+import { accountActiveGameAdmissionsPaused } from './accountActiveGameAdmissions';
 
 const HEADERS = { 'cache-control': 'private, no-store', 'vary': 'Cookie' } as const;
 type Action = 'bootstrap' | 'hint' | 'resolve' | 'submit' | 'comparison';
@@ -63,13 +64,14 @@ async function dispatchCustomLineupV2Action(
       if (await hasUnexpectedCustomNinePostBody(request)) return response('invalid_request', 400);
       if (typeof cookie==='object' && cookie!==null) return response('invalid_credential',403);
       let result = await createServerCustomLineupV2AttemptBootstrap(canonicalBootstrap
-        ? {...scopeOptions,canonicalAccountAttempt:true}:scopeOptions)
+        ? {...scopeOptions,canonicalAccountAttempt:true,...(accountActiveGameAdmissionsPaused()?{canonicalAdmissionsPaused:true}:{})}:scopeOptions)
         .bootstrap(puzzleId, cookie, request.url, verifiedOwner, localHints);
       let finishBootstrap=(r:Response)=>r;
-      if (result.kind==='ambiguous' && typeof accountScope==='string') {
+      if ((result.kind==='ambiguous' || result.kind==='paused') && typeof accountScope==='string') {
+        const paused=result.kind==='paused';
         const selected=await selectCustomAttemptCookie(request,puzzleId,accountScope,true);
         if (selected.kind==='invalid' || !await permitsCustomAttemptRead(puzzleId,selected.cookie,accountScope,true))
-          return response('account_attempt_conflict',409);
+          return paused ? response('account_admissions_paused',503) : response('account_attempt_conflict',409);
         // Preserve an explicitly credentialed historical device attempt, but
         // never create a third row or choose a winner for a fresh device.
         result=await createServerCustomLineupV2AttemptBootstrap(scopeOptions)
@@ -81,6 +83,7 @@ async function dispatchCustomLineupV2Action(
         case 'conflict':
         case 'invalid_credential': return serviceError(result.kind);
         case 'ambiguous': return response('account_attempt_conflict',409);
+        case 'paused': return response('account_admissions_paused',503);
         case 'preview': return Response.json({
           ...result.bootstrap, attemptMode: 'creator_preview',
         }, { headers: HEADERS });

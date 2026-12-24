@@ -16,6 +16,7 @@ import { ACCOUNT_ID } from './accountGameResultsContract';
 import { isPrimarySignedCohort, primarySignedCutover } from './primarySignedCohort';
 import { createPrimaryDailyAccountCheckpointService, primaryDailyAccountCheckpointsEnabled } from './primaryDailyAccountCheckpointService';
 import { createSupabasePrimaryDailyAccountCheckpointStore } from './supabasePrimaryDailyAccountCheckpointStore';
+import { accountActiveGameAdmissionsPaused } from './accountActiveGameAdmissions';
 
 type Action = 'resolve' | 'hints' | 'hint' | 'complete';
 const PREFIX = 'primary-daily-signed-attempt-v1.';
@@ -130,7 +131,9 @@ export async function handlePrimarySignedGameRequest(
         const checkpoints = createPrimaryDailyAccountCheckpointService(secret,
           createSupabasePrimaryDailyAccountCheckpointStore(createServerSupabaseClient()));
         const resolved = await checkpoints.resolve({ verifiedAccountId: accountId,
-          puzzleId: claims.puzzleId, purpose: proof?.purpose ?? 'ranked' }, browser.browserDigest, input, runtime);
+          puzzleId: claims.puzzleId, purpose: proof?.purpose ?? 'ranked' }, browser.browserDigest, input, runtime,
+          accountActiveGameAdmissionsPaused());
+        if (resolved.kind === 'paused') return response({ error: 'account_admissions_paused' }, 503);
         if (resolved.kind === 'committed') result = resolved.result;
         else if (resolved.kind === 'legacy' && proof?.checkpointed !== true) result = await runtime.resolveAtBat(input);
         else return response({ error: 'game_conflict' }, 409);

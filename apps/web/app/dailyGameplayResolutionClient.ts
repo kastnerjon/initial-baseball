@@ -60,6 +60,7 @@ export function createDailyGameplayResolutionClient(
       onError: error => {
         const code = error instanceof Error ? error.message : '';
         callbacks.onErrorChange(code === 'reload_required' ? 'Refresh the page to continue with the updated game.'
+          : code === 'account_admissions_paused' ? 'New account games are temporarily paused. Your saved games are still available.'
           : code === 'game_conflict' ? 'This game has saved progress on another device. Refresh to resume it.'
           : code === 'account_changed' ? 'Sign back into the original account to continue this game.'
           : code === 'browser_update_required' ? 'Update your browser or open this game in an up-to-date Safari, Chrome or Firefox to play.'

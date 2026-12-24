@@ -102,13 +102,14 @@ export function createPrimaryDailyAccountCheckpointService(
         attemptId: saved.row.key.attemptId, revision: saved.row.revision };
     },
     async resolve(scope: PrimaryAccountScope, browserDigest: string, input: DailyResolutionRequest,
-      runtime: Runtime) {
+      runtime: Runtime, admissionsPaused = false) {
       const signed = input.progressionToken.startsWith('primary-daily-signed-attempt-v1.');
       const saved = await load(scope);
       if (saved?.claims.completed) return { kind: 'completed' as const };
       if (!saved && signed) return { kind: proofs.verify(input.progressionToken).checkpointed === true
         ? 'conflict' as const : 'legacy' as const };
       if (saved && !signed) return { kind: 'conflict' as const };
+      if (!saved && admissionsPaused) return { kind: 'paused' as const };
       if (saved) {
         try {
           codec.assertCanAdvance(saved.row.progressionToken, input.progressionToken, saved.row.key, browserDigest);

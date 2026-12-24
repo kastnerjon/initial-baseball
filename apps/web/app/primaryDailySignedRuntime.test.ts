@@ -394,6 +394,22 @@ describe('durable Primary account checkpoint coordinator (unmounted)', () => {
     expect(await service.readTerminalForCompletion({ ...scope, verifiedAccountId: OTHER })).toBeNull();
     expect((await service.resolve(scope, BROWSER, { progressionToken: await initialToken(), giveUp: true }, first)).kind).toBe('completed');
   });
+  it('pauses new admission without losing an existing checkpoint or legacy game',async()=>{
+    const {service,saved}=setup();
+    const runtime=rig({currentVerifiedAccount:ACCOUNT});
+    const input={progressionToken:await initialToken(),giveUp:true as const};
+    expect(await service.resolve(scope,BROWSER,input,runtime,true)).toEqual({kind:'paused'});
+    expect(saved()).toBeNull();
+    const legacy=(await start()).progressionToken;
+    expect(await service.resolve(scope,BROWSER,{progressionToken:legacy,giveUp:true},runtime,true)).toEqual({kind:'legacy'});
+    expect((await service.resolve(scope,BROWSER,input,runtime)).kind).toBe('committed');
+    const second=rig({browserDigest:secondBrowser,currentVerifiedAccount:ACCOUNT});
+    const resumed=await service.resume(scope,secondBrowser,second);
+    if(resumed.kind!=='active')throw new Error('Expected canonical resume');
+    expect((await service.resolve(scope,secondBrowser,{progressionToken:resumed.progressionToken,giveUp:true},second,true)).kind).toBe('committed');
+    expect(saved()?.revision).toBe(2);
+    expect(await service.resolve(scope,BROWSER,input,runtime,true)).toEqual({kind:'conflict'});
+  });
   it('never adopts uncheckpointed legacy progress or treats a database failure as a missing game', async () => {
     const { service } = setup();
     const runtime = rig({ currentVerifiedAccount: ACCOUNT });

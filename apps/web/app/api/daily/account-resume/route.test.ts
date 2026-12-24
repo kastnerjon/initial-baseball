@@ -78,3 +78,12 @@ describe('verified Primary account resume HTTP boundary',()=>{
     expect((await POST(req())).status).toBe(503);
   });
 });
+
+it('retains active resume and terminal recovery when new account admissions are paused',async()=>{
+  vi.stubEnv('ACCOUNT_ACTIVE_GAME_ADMISSIONS_PAUSED','true');
+  expect((await POST(req())).status).toBe(200);
+  expect(mocks.resume).toHaveBeenCalledTimes(1);
+  mocks.status.mockResolvedValue({kind:'terminal',attemptId,revision:9});
+  expect(await (await POST(req())).json()).toEqual({kind:'completed',lineupId});
+  expect(mocks.submit).toHaveBeenCalledWith('private-terminal-token',owner);
+});

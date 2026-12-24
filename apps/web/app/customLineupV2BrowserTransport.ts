@@ -30,7 +30,7 @@ export type CustomLineupV2BrowserResolution =
 
 export type CustomLineupV2TransportErrorKind =
   | 'not_found' | 'invalid_credential' | 'invalid_request' | 'conflict'
-  | 'completed' | 'unavailable' | 'invalid_response' | 'unsupported_browser' | 'account_attempt_conflict';
+  | 'completed' | 'unavailable' | 'invalid_response' | 'unsupported_browser' | 'account_attempt_conflict' | 'account_admissions_paused';
 export class CustomLineupV2TransportError extends Error {
   constructor(readonly kind: CustomLineupV2TransportErrorKind) {
     super('Custom Lineup ' + kind.replaceAll('_', ' ') + '.');
@@ -82,7 +82,8 @@ export function createCustomLineupV2BrowserTransport(
     catch { invalid(signal?.aborted || !reply.ok ? 'unavailable' : 'invalid_response'); }
     if (!reply.ok) {
       const label = record(data) ? data.error : null;
-      invalid(reply.status === 404 ? 'not_found'
+      invalid(reply.status === 503 && label === 'account_admissions_paused' ? 'account_admissions_paused'
+        : reply.status === 404 ? 'not_found'
         : reply.status === 403 ? 'invalid_credential'
           : reply.status === 409
             ? label === 'completed' ? 'completed' : label === 'account_attempt_conflict' ? 'account_attempt_conflict' : 'conflict'

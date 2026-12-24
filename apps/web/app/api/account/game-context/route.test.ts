@@ -99,6 +99,7 @@ describe('verified exact lineup open', () => {
 
 it('returns only canonical checkpoint metadata to the verified owner and never queries it for guests or Custom',async()=>{
   vi.stubEnv('PRIMARY_DAILY_ACCOUNT_CHECKPOINTS_ENABLED','true');
+  vi.stubEnv('ACCOUNT_ACTIVE_GAME_ADMISSIONS_PAUSED','true');
   const checkpoint={kind:'active',attemptId:other,revision:3};
   checkpointStatus.mockResolvedValue(checkpoint);
   const a=await (await GET(req(daily,'sb-qa-auth-token=value'))).json();

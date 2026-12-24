@@ -128,7 +128,7 @@ it('routes only verified account resolutions through canonical CAS and never dow
   const first=(await handlePrimarySignedGameRequest(req(auth),'resolve',{progressionToken:initial,giveUp:true}))!;
   expect(await first.json()).toEqual({result:'canonical'});
   expect(mocks.checkpoint).toHaveBeenCalledWith({verifiedAccountId:owner,puzzleId:id,purpose:'ranked'},expect.any(String),
-    {progressionToken:initial,giveUp:true},expect.anything());
+    {progressionToken:initial,giveUp:true},expect.anything(),false);
   expect(mocks.admit).not.toHaveBeenCalled();
   const browser=browserFrom(first);
   const token=tokenFor(browser,owner,true);
@@ -141,5 +141,19 @@ it('routes only verified account resolutions through canonical CAS and never dow
   vi.stubEnv('PRIMARY_DAILY_ACCOUNT_CHECKPOINTS_ENABLED','true');
   const guest=(await handlePrimarySignedGameRequest(req(),'resolve',{progressionToken:initial,giveUp:true}))!;
   expect(guest.status).toBe(200);
+  expect(mocks.admit).toHaveBeenCalledWith({progressionToken:initial,giveUp:true},{purpose:'ranked',verifiedAccountId:null});
+});
+
+it('pauses new account starts without routing them to browser-only admission',async()=>{
+  vi.stubEnv('PRIMARY_DAILY_ACCOUNT_CHECKPOINTS_ENABLED','true');
+  vi.stubEnv('ACCOUNT_ACTIVE_GAME_ADMISSIONS_PAUSED','true');
+  mocks.checkpoint.mockResolvedValue({kind:'paused'});
+  const blocked=(await handlePrimarySignedGameRequest(req(auth),'resolve',{progressionToken:initial,giveUp:true}))!;
+  expect(blocked.status).toBe(503);
+  expect(await blocked.json()).toEqual({error:'account_admissions_paused'});
+  expect(mocks.checkpoint).toHaveBeenCalledWith({verifiedAccountId:owner,puzzleId:id,purpose:'ranked'},expect.any(String),
+    {progressionToken:initial,giveUp:true},expect.anything(),true);
+  expect(mocks.admit).not.toHaveBeenCalled();
+  expect((await handlePrimarySignedGameRequest(req(),'resolve',{progressionToken:initial,giveUp:true}))?.status).toBe(200);
   expect(mocks.admit).toHaveBeenCalledWith({progressionToken:initial,giveUp:true},{purpose:'ranked',verifiedAccountId:null});
 });
