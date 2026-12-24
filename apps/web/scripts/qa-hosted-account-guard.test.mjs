@@ -29,4 +29,6 @@ test('workflow retains trusted main owner and credential boundaries',()=>{
   for(const required of ["github.ref == 'refs/heads/main'","github.actor_id == '39913552'","github.event.issue.number == 477","github.event.comment.author_association == 'OWNER'","environment: qa-custom-account","persist-credentials: false","group: isolated-qa-custom-account","id-token: write","secrets.QA_CUSTOM_ACCOUNT_SUPABASE_SERVICE_ROLE_KEY"]) assert.ok(w.includes(required),required);
   assert.doesNotMatch(w,/pull_request_target|\n  push:|protection-bypass|dwreeiydvwikpamlokji/);
   assert.equal(w.match(/secrets\./g)?.length,1);
+  assert.doesNotMatch(w,/^concurrency:/m,'Skipped issue comments must not contend for QA lock');
+  assert.match(w,/^    concurrency:\n      group: isolated-qa-custom-account/m);
 });

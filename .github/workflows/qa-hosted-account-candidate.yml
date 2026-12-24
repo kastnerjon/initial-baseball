@@ -12,10 +12,6 @@ on:
 
 permissions: {}
 
-concurrency:
-  group: isolated-qa-custom-account
-  cancel-in-progress: false
-
 jobs:
   hosted-account:
     # Default-branch trusted code only. A comment is a bounded request, never code.
@@ -31,6 +27,9 @@ jobs:
       github.event.comment.author_association == 'OWNER' &&
       startsWith(github.event.comment.body, '/qa-account-candidate ')))
     environment: qa-custom-account
+    concurrency:
+      group: isolated-qa-custom-account
+      cancel-in-progress: false
     permissions:
       contents: read
       statuses: read

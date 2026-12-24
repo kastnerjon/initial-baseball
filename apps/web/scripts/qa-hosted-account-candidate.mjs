@@ -54,7 +54,9 @@ async function forward(route){
 }
 async function context(){
   const c=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
-  await c.route('**/*',forward);
+  await c.route('**/*',async route=>{
+    try{await forward(route);}catch{await route.abort().catch(()=>{});}
+  });
   return c;
 }
 async function call(c,path,account,opts={}){
@@ -128,13 +130,14 @@ try{
   await field(stale).waitFor({timeout:25000});
   assert.equal(await field(stale).inputValue(),title+' current');
   assert.equal((await draft(a,id,d)).payload.title,title+' current');
-  assert.equal((await rows(stale)).length,0);
+  await wait(async()=> (await rows(stale)).length===0);
   console.log('PASS explicit recovery imports selected latest payload once');
   stage='second browser and foreign owner';
   const b=await context();assert.equal(await login(b,ownerEmail),id);
   const p2=await b.newPage();await open(p2,'/create?draft='+d);
   assert.equal(await field(p2).inputValue(),title+' current');
   await field(p2).fill(title+' edited');
+  await wait(async()=> (await draft(b,id,d)).payload.title===title+' edited');
   await p2.getByText('Draft saved to your account',{exact:true}).waitFor({timeout:25000});
   await stale.reload({waitUntil:'domcontentloaded'});await field(stale).waitFor({timeout:25000});
   assert.equal(await field(stale).inputValue(),title+' edited');
@@ -142,6 +145,8 @@ try{
   assert.ok(!(await list(c,other)).some(x=>x.id===d));
   await json(c,'/api/account/drafts?id='+d,other,404);
   await json(c,'/api/account/drafts?id='+d,id,409);
+  const foreign=await c.newPage();await navigate(foreign,'/create?draft='+d);
+  await foreign.getByText('This draft is unavailable for your account.',{exact:true}).waitFor({timeout:25000});
   console.log('PASS second browser sync and foreign-owner/fence denial');
   stage='exact immutable issue and lost reply';
   await p2.getByLabel('Number of players').selectOption('3');
@@ -150,15 +155,19 @@ try{
     await p2.getByRole('list',{name:'Matching players'}).getByText(name,{exact:true}).click({timeout:20000});
   }
   await p2.getByText('Draft saved to your account',{exact:true}).waitFor({timeout:25000});
-  const saved=await draft(b,id,d);assert.equal(saved.payload.slots.filter(Boolean).length,3);
+  await wait(async()=>{const value=await draft(b,id,d);return value.payload.slots.length===3&&value.payload.slots.filter(Boolean).length===3;});
+  const saved=await draft(b,id,d);assert.equal(saved.payload.title,title+' edited');
   let committed=false;
   await p2.route(ORIGIN+'/api/custom-lineup/create',async route=>{
-    const response=await route.fetch({headers:await headers(route.request().headers()),maxRedirects:0,timeout:20000});
     try{
-      assert.equal(response.status(),201);
-      const result=await response.json();assert.equal(result.puzzleId,'custom-lineup-v2-'+d);
-      committed=true;await route.abort();
-    }finally{await response.dispose();}
+      const response=await route.fetch({headers:await headers(route.request().headers()),maxRedirects:0,timeout:20000});
+      try{
+        assert.equal(response.status(),201);
+        const result=await response.json();assert.equal(result.puzzleId,'custom-lineup-v2-'+d);
+        committed=true;
+      }finally{await response.dispose();}
+    }catch{/* Stage-level check below fails without leaking request details. */}
+    await route.abort().catch(()=>{});
   },{times:1});
   await p2.getByRole('button',{name:'Save & share'}).click();
   await p2.getByText('Could not confirm issuance. Retry safely; this draft can only be issued once.',{exact:true}).waitFor({timeout:25000});
@@ -173,7 +182,7 @@ try{
   await navigate(q,'/account');assert.equal(await login(e,ownerEmail,q),id);
   await wait(async()=>(await list(e,id)).some(x=>x.id===d2));
   const imported=await draft(e,id,d2);assert.equal(imported.payload.title,title+' implicit');
-  assert.equal((await rows(q)).length,0);
+  await wait(async()=> (await rows(q)).length===0);
   await json(e,'/api/account/drafts',id,200,{method:'POST',data:{action:'discard',id:d2,revision:imported.revision}});
   console.log('PASS ordinary implicit adoption and synthetic draft discard');
   stage='postflight';await binding();

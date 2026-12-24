@@ -164,6 +164,8 @@ jobs:
         run: |
           node --check apps/web/scripts/qa-custom-account-browser.mjs
           node --test apps/web/scripts/qa-custom-account-safety.test.mjs
+          node --check apps/web/scripts/qa-hosted-account-candidate.mjs
+          node --test apps/web/scripts/qa-hosted-account-guard.test.mjs
       - name: Verify credential isolation and syntax of default-OFF browser smoke
         run: |
           node --check apps/web/scripts/qa-default-off-browser.mjs
