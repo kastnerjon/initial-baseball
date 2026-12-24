@@ -1,5 +1,9 @@
 # Initial Baseball — Current Work
 
+## December 24 — Daily and Custom active-game integration WIP
+- [x] Source-integrated Daily and Custom account gameplay; 230/230 focused tests/typecheck/file-size guard on `0c86882d692cdb2e033cfc584a6194513c6940a1`; isolated SQL rollback fixtures passed. #477 8046126925.
+- [ ] Compatible rollback: pause new canonical admissions without losing existing canonical resume/action/terminal recovery; verify focus/reentry and stale-state recovery. Generate reviewed migration, test actual independent database races and hosted/device latency, then independent final-head review, full CI/Preview and production approval. Keep sole release stream and preserve guest/history/secondary gates.
+
 ## December 24 — player resume UI WIP
 - [x] Primary account gate + gameplay restore source integration and 54 focused tests/typecheck/file guard on 688c5419. Prior SQL draft rollback passed. No release.
 - [x] Custom canonical ledger selection draft and rollback fixture: one existing row or single reservation; ambiguous prior rows left intact; guest, creator, tombstone and older writer fences.
