@@ -78,3 +78,8 @@
 .creator-account-tabs button:focus-visible { outline-offset: -4px; }
 .creator-account-creation-visibility { color: var(--ink-soft); font-size: 12px; }
 .creator-account-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.custom-lineup-draft-status { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px; margin:0 auto 12px; padding:8px 14px; max-width:640px; font-size:13px; color:var(--ink-soft); }
+.custom-lineup-draft-status p { margin:0; }
+.custom-lineup-draft-status a,.custom-lineup-draft-status button { min-height:44px; display:inline-flex; align-items:center; color:var(--clubhouse-deep); font-weight:700; }
+.custom-lineup-draft-status button { background:var(--paper-light); border:1px solid var(--line); border-radius:7px; padding:6px 10px; cursor:pointer; }

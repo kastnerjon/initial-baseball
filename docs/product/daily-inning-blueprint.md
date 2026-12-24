@@ -1,5 +1,8 @@
 # Daily Inning end-to-end blueprint
 
+## December 23 — account-synced multiple drafts (owner-approved refinement)
+My Creations is the single library for saved unlisted lineups and multiple private account drafts. Guest drafting remains possible; normal verified sign-in imports the existing nonempty tab draft with a stable idempotency key. Signed-in edits autosave to the account and follow the user across devices; show saved/unsaved/conflict status, allow explicit copy or reload on conflict, and never silently overwrite another device. New lineup is independent of existing drafts. Draft discard clears editable content, never issued lineups/scores. Sharing freezes the exact verified draft revision through the existing canonical issuer and consumes the draft atomically; retry returns the same immutable issued lineup. No public discovery or scoring changes. Supersedes the tab-local-only limitation below.
+
 ## December 23 — owner-approved account hub and creation library
 Combine display name and verified private email. Normal first sign-in requires a display name before account menu access; legacy blank/anonymous accounts are prompted without rewriting historical facts. No selectable account Anonymous setting; guests retain optional naming. My Account contains Results & Stats, My Creations and Sign out. My Creations contains saved unlisted lineups and the existing tab-local draft, title search, no pictures, sharing controls. Durable multiple account drafts and global enforcement outside normal account onboarding are follow-ups, not implemented in this candidate.
 

@@ -75,6 +75,7 @@ async function start() {
       CREATOR_AUTH_ENABLED:'true', CREATOR_AUTH_SITE_URL:base.origin,
       CREATOR_AUTH_EMAIL_OTP_ENABLED:'true',
       ACCOUNT_PROFILE_ENABLED:'true',
+      CUSTOM_LINEUP_ACCOUNT_DRAFTS_ENABLED:'true',
       CUSTOM_RESULT_ACCOUNT_LINKS_ENABLED:'true',
       CUSTOM_LINEUP_V2_GAMEPLAY_TRANSPORT_ENABLED:'true',
       CUSTOM_LINEUP_PUBLIC_CREATION_ENABLED:'true',
@@ -314,20 +315,58 @@ try {
   assert.equal((await guest.request.get(profileUrl,{headers:{'x-expected-account-id':ownerId}})).status(),401);
   await assertProfile(browser,owner,ownerPage,base,ownerId);
   await ownerPage.getByRole('link',{name:/My Creations/}).click();
-  await ownerPage.getByRole('button',{name:'Drafts (1)',exact:true}).click();
-  await ownerPage.getByRole('link',{name:'Resume draft'}).click();
+  await ownerPage.getByRole('button',{name:/^Drafts/}).click();
+  await ownerPage.getByRole('listitem').filter({has:ownerPage.getByText(testName,{exact:true})}).getByRole('link',{name:'Resume draft'}).click();
   await assertRestoredDraft(ownerPage);
+  const draftId=new URL(ownerPage.url()).searchParams.get('draft');
+  assert.match(draftId??'',/^[a-f0-9-]{36}$/);
+  const draftEndpoint=new URL('/api/account/drafts',base);
+  const draftHeaders={'x-expected-account-id':ownerId,origin:base.origin};
+  const otherDraftDevice=await browser.newContext({serviceWorkers:'block'});
+  try{
+    assert.equal(await login(otherDraftDevice,base,fixtureEmails.owner),ownerId);
+    const draftPage=await otherDraftDevice.newPage();
+    await draftPage.goto(new URL('/create?draft='+draftId,base).href);
+    await assertRestoredDraft(draftPage);
+    await draftPage.getByLabel('Lineup name').fill(testName+' revised');
+    await draftPage.getByText('Draft saved to your account',{exact:true}).waitFor();
+    await ownerPage.reload();
+    await ownerPage.getByLabel('Lineup name').waitFor();
+    assert.equal(await ownerPage.getByLabel('Lineup name').inputValue(),testName+' revised');
+    await ownerPage.getByLabel('Lineup name').fill(testName);
+    await ownerPage.getByText('Draft saved to your account',{exact:true}).waitFor();
+    await draftPage.goto(new URL('/create?new=1',base).href);
+    await draftPage.getByLabel('Lineup name').fill(testName+' second');
+    await draftPage.getByText('Draft saved to your account',{exact:true}).waitFor();
+    await draftPage.goto(new URL('/account/creations',base).href);
+    await draftPage.getByRole('button',{name:/^Drafts/}).click();
+    const secondRow=draftPage.getByRole('listitem').filter({has:draftPage.getByText(testName+' second',{exact:true})});
+    await secondRow.getByRole('button',{name:'Discard draft'}).click();
+    await secondRow.getByRole('button',{name:'Confirm discard'}).click();
+    await secondRow.waitFor({state:'hidden'});
+    const list=await jsonResponse(await owner.request.get(draftEndpoint.href,{headers:draftHeaders}),200);
+    assert.ok(list.drafts.some(d=>d.id===draftId));
+    assert.ok(!list.drafts.some(d=>d.title===testName+' second'));
+  }finally{await otherDraftDevice.close();}
+  await ownerPage.getByLabel('Lineup name').waitFor();
+  const savedDraft=await jsonResponse(await owner.request.get(draftEndpoint.href+'?id='+draftId,{headers:draftHeaders}),200);
+  assert.deepEqual(savedDraft.payload.slots.map(slot=>slot.playerId),battingIds);
+  assert.deepEqual(savedDraft.payload.hintTypes,recipe);
 
   const issuedResponse=ownerPage.waitForResponse(response=>response.url()===createUrl);
   await ownerPage.getByRole('button',{name:'Save & share'}).click();
   const creation=await issuedResponse;
-  assert.deepEqual(creation.request().postDataJSON(),{
-    title:testName,canonicalPlayerIds:battingIds,hintTypes:recipe,
-  },'Browser issuance did not preserve the exact selected recipe');
+  assert.deepEqual(creation.request().postDataJSON(),{draftId,draftRevision:savedDraft.revision},
+    'Issuance must select the exact stored revision without client roster overrides');
   const issued=await jsonResponse(creation,201);
   assert.deepEqual(Object.keys(issued),['puzzleId'],
     'Creation must not leak owner secret or hidden player IDs');
   const id=issued.puzzleId;
+  assert.equal(id,'custom-lineup-v2-'+draftId);
+  const replay=await jsonResponse(await owner.request.post(createUrl,{headers:draftHeaders,data:{draftId,draftRevision:savedDraft.revision}}),201);
+  assert.equal(replay.puzzleId,id,'Issuance retry must return the same immutable lineup');
+  const remainingDrafts=await jsonResponse(await owner.request.get(draftEndpoint.href,{headers:draftHeaders}),200);
+  assert.ok(!remainingDrafts.drafts.some(d=>d.id===draftId));
   assert.match(id,/^custom-lineup-v2-[0-9a-f-]{36}$/);
   await ownerPage.getByText('Challenge issued.').waitFor();
   await owner.grantPermissions(['clipboard-read','clipboard-write'],{origin:base.origin});

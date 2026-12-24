@@ -4,6 +4,7 @@ import { CustomNineCreatorView } from '../admin/custom-nine/CustomNineCreatorVie
 import { isCustomLineupV2GameplayTransportEnabled } from '../serverCustomLineupV2GameplayHttp';
 import '../admin/custom-nine/custom-nine-creator.css';
 import { isCustomBuilderVisualPreview } from '../customBuilderVisualPreview';
+import AccountCustomLineupBuilder from './AccountCustomLineupBuilder';
 
 export const dynamic = 'force-dynamic';
 
@@ -13,6 +14,7 @@ export default function CreateLineupPage(): JSX.Element {
   const enabled = process.env.CUSTOM_LINEUP_PUBLIC_CREATION_ENABLED === 'true'
     && isCustomLineupV2GameplayTransportEnabled();
   if (!enabled && !visualOnly) notFound();
+  if (enabled && process.env.CUSTOM_LINEUP_ACCOUNT_DRAFTS_ENABLED === 'true') return <AccountCustomLineupBuilder gameplayAvailable={true} variableStrikesAvailable={process.env.CUSTOM_LINEUP_VARIABLE_STRIKES_ENABLED === 'true'}/>;
   return <CustomNineCreatorView mode="v2" audience="public" gameplayAvailable={enabled} visualOnly={visualOnly}
     variableStrikesAvailable={enabled && process.env.CUSTOM_LINEUP_VARIABLE_STRIKES_ENABLED === 'true'} />;
 }

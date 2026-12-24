@@ -1,6 +1,7 @@
 'use client';
 import React, { useEffect, useState, type JSX } from 'react';
 import AccountProfileEditor from './AccountProfileEditor';
+import { importGuestAccountDraft } from '../accountCustomDraftBrowser';
 type AccountIdentity = { accountId: string; email: string | null };
 function parseIdentity(value: unknown): AccountIdentity | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid session');
@@ -23,11 +24,12 @@ const PROVIDER_LABELS = {
   'custom:yahoo': 'Continue with Yahoo',
 } as const;
 
-export default function AccountClient({ status, emailOtpEnabled = false, oauthProviders = ['google'], profileEnabled = false, accountResultsEnabled = false }: {
+export default function AccountClient({ status, emailOtpEnabled = false, oauthProviders = ['google'], profileEnabled = false, accountResultsEnabled = false, cloudDraftsEnabled = false }: {
   status?: string | undefined;
   emailOtpEnabled?: boolean;
   profileEnabled?: boolean;
   accountResultsEnabled?: boolean;
+  cloudDraftsEnabled?: boolean;
   oauthProviders?: ReadonlyArray<keyof typeof PROVIDER_LABELS>;
 }): JSX.Element {
   const [identity, setIdentity] = useState<AccountIdentity | null>(null);
@@ -35,6 +37,7 @@ export default function AccountClient({ status, emailOtpEnabled = false, oauthPr
   const [checking, setChecking] = useState(true);
   const [unavailable, setUnavailable] = useState(false);
   const [retry, setRetry] = useState(0);
+  const [importError,setImportError]=useState(false);
   useEffect(() => {
     let active: AbortController | undefined;
     function refresh() {
@@ -76,6 +79,13 @@ export default function AccountClient({ status, emailOtpEnabled = false, oauthPr
       window.removeEventListener('focus', focus);
     };
   }, [retry]);
+  const verifiedId=identity?.accountId??null;
+  useEffect(()=>{
+    if(!cloudDraftsEnabled||checking||verifiedId===null)return;
+    const c=new AbortController();setImportError(false);
+    void importGuestAccountDraft(verifiedId,c.signal).catch(()=>{if(!c.signal.aborted)setImportError(true);});
+    return()=>c.abort();
+  },[cloudDraftsEnabled,checking,verifiedId]);
   return <main className="creator-account-page">
     <header className="creator-account-masthead"><h1>My Account</h1></header>
     <div className="creator-account-content">
@@ -87,6 +97,7 @@ export default function AccountClient({ status, emailOtpEnabled = false, oauthPr
       {identity ? <div className="creator-account-dashboard" hidden={checking} inert={checking}>
         {profileEnabled ? <AccountProfileEditor key={identity.accountId} accountId={identity.accountId} email={identity.email} onNamed={setNamedAccount} />
           : <section className="creator-account-identity-card"><strong>Signed in as</strong><p>{identity.email ?? 'Email unavailable'}</p></section>}
+        {importError&&<p role="alert">Your draft could not be synced. It remains in this browser tab; My Creations can retry.</p>}
         <div className="creator-account-menu">
           {(!profileEnabled || namedAccount === identity.accountId) && <>
             <a className="creator-account-menu-row" href="/results"><AccountActionIcon kind="results"/><span>{accountResultsEnabled ? 'My Results & Stats' : 'My Results (this device)'}</span><span aria-hidden="true">›</span></a>

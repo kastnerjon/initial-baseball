@@ -1,5 +1,8 @@
 # Architecture and launch-scale plan
 
+## Account Custom drafts (candidate, December 23)
+One private draft store and shared browser payload parser. Maintain existing immutable issue service and challenge table; draft-aware issue commits through a service-only transactional adapter, not a parallel gameplay model. Browser queue serializes CAS saves, retains exact unacknowledged payload plus latest edits, and scopes tab recovery to verified account+draft. Stable guest import binds before delivery. Multiple editable drafts separate from issued facts; no gameplay/leaderboard network path or answer surface added. New rollout remains off until reviewed migration, isolated QA and explicit production approval.
+
 ## Candidate account-aware lineup opening (#836; performance gate)
 
 A verified exact-lineup completion read is needed on a different device before offering another competitive play. The common owner projection filters by exact immutable lineup and prefers the existing admitted result. Candidate client gate skips an initial network request for cookieless guest SSR, but adds a single fresh Auth + exact DB GET for signed-in opening. Revalidate on visibility/focus, keep prior account UI hidden/inert until scope is verified, use separate local save namespaces and fail closed on stale expected-account header. This is a measurable change to signed-in first-open cost, not a change to ordinary guess/hint cost or an authorization to exceed the prior latency budget. If p95 first-open regression exceeds target, integrate the read into existing page/bootstrap instead; no production activation before acceptance. No mandatory start reservation, no per-guess attempt DB calls.

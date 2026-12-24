@@ -13,9 +13,11 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { materializeCustomLineupV2IssuedClueSnapshot } from './materializePermanentDailyIssuedClueSnapshot';
 import { createServerSupabaseClient } from './serverSupabaseClient';
 import { createSupabaseCustomLineupV2IssuedWriter } from './supabaseCustomLineupV2IssuedWriter';
+import { commitAccountCustomDraft } from './serverAccountCustomDrafts';
+import type { SavedAccountDraft } from './accountCustomDraft';
 
 export type ServerCustomLineupV2CreationErrorKind =
-  'invalid_selection' | 'unsupported_players' | 'immutable_conflict';
+  'invalid_selection' | 'unsupported_players' | 'immutable_conflict' | 'draft_conflict' | 'draft_not_found';
 
 export class ServerCustomLineupV2CreationError extends Error {
   constructor(readonly kind: ServerCustomLineupV2CreationErrorKind) {
@@ -55,7 +57,7 @@ export function createServerCustomLineupV2CreationService({
 } = {}) {
   async function issueInternal(
     payload: unknown, displayTitle: string | undefined,
-    ownerMode: 'none' | 'capability' | 'account', creatorAccountId?: string,
+    ownerMode: 'none' | 'capability' | 'account', creatorAccountId?: string, draft?: SavedAccountDraft,
   ): Promise<{ puzzleId: string; ownerCapability: string | null }> {
       if (ownerMode === 'account' && (!creatorAccountId
         || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(creatorAccountId))) {
@@ -75,11 +77,21 @@ export function createServerCustomLineupV2CreationService({
       if ((ownerMode !== 'none' && !parsedTitle?.ok) || (parsedTitle !== null && !parsedTitle.ok)) {
         throw new ServerCustomLineupV2CreationError('invalid_selection');
       }
+      if(draft){
+        const frozenTitle=parseCustomLineupTitle(draft.payload.title);
+        const frozenHints=readCustomLineupHints(draft.payload);
+        if(ownerMode!=='account'||!frozenTitle.ok||!parsedTitle?.ok||frozenTitle.title!==parsedTitle.title
+          ||draft.payload.slots.some(slot=>slot===null)
+          ||JSON.stringify(ids)!==JSON.stringify(draft.payload.slots.map(slot=>slot!.playerId))
+          ||draft.payload.strikeLimit!==strikeLimit||JSON.stringify(frozenHints)!==JSON.stringify(hints)){
+          throw new ServerCustomLineupV2CreationError('invalid_selection');
+        }
+      }
       let requested: CustomLineupIssuedChallenge;
       try {
         const clueSnapshot = dependencies.materializeClues(ids, hints);
         requested = createCustomLineupIssuedChallenge({
-          puzzleId: `custom-lineup-v2-${dependencies.mintUuid()}`,
+          puzzleId: `custom-lineup-v2-${draft?.id ?? dependencies.mintUuid()}`,
           canonicalPlayerIds: ids,
           strikeLimit,
           clueSnapshot,
@@ -99,8 +111,17 @@ export function createServerCustomLineupV2CreationService({
       }
       const ownerDigest = ownerCapability === null ? undefined
         : createHash('sha256').update(ownerCapability, 'utf8').digest('hex');
-      const repository = dependencies.createRepository(dependencies.createSupabaseClient(environment));
+      const client = dependencies.createSupabaseClient(environment);
       const normalizedTitle = parsedTitle?.ok ? parsedTitle.title : undefined;
+      if (draft) {
+        if (ownerMode !== 'account' || !creatorAccountId || !normalizedTitle) throw new ServerCustomLineupV2CreationError('invalid_selection');
+        const committed = await commitAccountCustomDraft(client, creatorAccountId, draft, requested, normalizedTitle);
+        if (committed.kind === 'not_found') throw new ServerCustomLineupV2CreationError('draft_not_found');
+        if (committed.kind === 'conflict') throw new ServerCustomLineupV2CreationError('draft_conflict');
+        if (committed.kind !== 'issued' || committed.puzzleId !== requested.puzzleId) throw new Error('Draft issuance unavailable');
+        return { puzzleId: committed.puzzleId, ownerCapability: null };
+      }
+      const repository = dependencies.createRepository(client);
       const result = ownerMode === 'account'
         ? await repository.insertIfAbsent(requested, normalizedTitle, undefined, creatorAccountId)
         : ownerDigest === undefined
@@ -122,9 +143,9 @@ export function createServerCustomLineupV2CreationService({
      * Internal trusted service. HTTP callers MUST obtain creatorAccountId from
      * verifiedCreatorAccount(getUser()), never from submitted payload or email.
      */
-    async issueForAccount(payload: unknown, displayTitle: string, creatorAccountId: string):
+    async issueForAccount(payload: unknown, displayTitle: string, creatorAccountId: string, draft?: SavedAccountDraft):
       Promise<{ puzzleId: string }> {
-      const result = await issueInternal(payload, displayTitle, 'account', creatorAccountId);
+      const result = await issueInternal(payload, displayTitle, 'account', creatorAccountId, draft);
       return { puzzleId: result.puzzleId };
     },
     async issueAnonymous(payload: unknown, displayTitle: string): Promise<{

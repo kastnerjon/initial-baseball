@@ -68,8 +68,7 @@ export async function listVerifiedCreatorCreations(
   try {
     let query = client.from(TABLE).select(PROJECTION)
       .eq('creator_account_id', verifiedAccountId).eq('schema_version', 2);
-    if (search !== null) query = query.ilike('display_title', '%' + search.replace(/[\\%_]/g, '\\      .eq('creator_account_id', verifiedAccountId).eq('schema_version', 2);
-    if (cursor !== null)') + '%');
+    if (search !== null) query = query.ilike('display_title', '%' + search.replace(/[\\%_]/g, match => '\\' + match) + '%');
     if (cursor !== null) {
       const [issuedAt, puzzleId] = cursor.split('|');
       // Cursor validation excludes PostgREST filter metacharacters.

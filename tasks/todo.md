@@ -1,5 +1,7 @@
 # Initial Baseball — Current Work
 
+- [ ] #840 compact account + synced multiple drafts: exact new full CI/Preview, independent review, installed isolated migration + real overlapping CAS/issue/discard races, authenticated guest import/cross-device autosave and conflict/recovery/lost-issue retry, mobile visual checks, explicit production approval. Rollback-only SQL fixture passed. Preserve #836 prospective cutoff and no secondary activation. Creator analytics next after this slice.
+
 - [ ] Observe genuine Dec24 signed Daily rollover and results/population/latency (#477 8013208625); #836 already activated. Do not reset cutoff or expand secondary competition.
 - [ ] Integrate compact My Account and searchable image-free My Creations: full CI, independent review, Preview, isolated authenticated and mobile QA, production authorization. Current single draft is tab-local; durable multi-draft account storage and universal name enforcement outside Account UI follow separately. Creator analytics next. Older #836 HOLD items below are historical.
 

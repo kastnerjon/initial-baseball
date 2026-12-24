@@ -1,6 +1,8 @@
 'use client';
 import React, { useEffect, useRef, useState, type JSX } from 'react';
 import { parseCustomLineupTitle } from '@initial-baseball/shared';
+import { parseAccountDraftSummaries, type AccountDraftSummary } from '../../accountCustomDraft';
+import { importGuestAccountDraft, verifyDraftSession } from '../../accountCustomDraftBrowser';
 import { CUSTOM_LINEUP_DRAFT_KEY, readCustomLineupDraftSummary } from '../../admin/custom-nine/customLineupDraftSession';
 import { CreatorAttributionEditor } from './CreatorAttributionEditor';
 import { creationShareUrl } from '../../customLineupShareUrl';
@@ -68,13 +70,20 @@ export function CreationRow({ creation, copyStatus, onCopy, attributionEnabled =
   </li>;
 }
 
-export default function MyCreationsClient({attributionEnabled=false}:{attributionEnabled?:boolean}={}): JSX.Element {
+export default function MyCreationsClient({attributionEnabled=false,cloudDraftsEnabled=false}:{attributionEnabled?:boolean;cloudDraftsEnabled?:boolean}={}): JSX.Element {
   const [creations, setCreations] = useState<readonly Creation[] | null>(null);
   const [tab, setTab] = useState<'saved' | 'drafts'>('saved');
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [searchError, setSearchError] = useState(false);
   const [draft, setDraft] = useState<ReturnType<typeof readCustomLineupDraftSummary>>(null);
+  const [accountDrafts,setAccountDrafts]=useState<AccountDraftSummary[]>([]);
+  const [draftOwner,setDraftOwner]=useState<string|null>(null);
+  const [discardConfirm,setDiscardConfirm]=useState<string|null>(null);
+  const [discardBusy,setDiscardBusy]=useState(false);
+  const [discardError,setDiscardError]=useState(false);
+  const discardController=useRef<AbortController|null>(null);
+  const [importError,setImportError]=useState(false);
   const [checking, setChecking] = useState(true);
   const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [error, setError] = useState<'sign-in' | 'unavailable' | 'account-changed' | null>(null);
@@ -105,9 +114,9 @@ export default function MyCreationsClient({attributionEnabled=false}:{attributio
   useEffect(() => {
     let active: AbortController | null = null;
     function hide() {
-      active?.abort(); olderController.current?.abort();
+      active?.abort(); olderController.current?.abort(); discardController.current?.abort();
       setChecking(true); setLoadingMore(false); setOlderError(false); setCopyStatus(null);
-      setCreations(null); setAccountScope(null); setNextCursor(null); setError(null); setDraft(null);
+      setCreations(null); setAccountScope(null); setNextCursor(null); setError(null); setDraft(null);setAccountDrafts([]);setImportError(false);setDraftOwner(null);setDiscardConfirm(null);setDiscardBusy(false);setDiscardError(false);
     }
     function refresh() {
       hide();
@@ -116,23 +125,43 @@ export default function MyCreationsClient({attributionEnabled=false}:{attributio
       active = controller;
       const params = new URLSearchParams();
       if (search) params.set('q', search);
-      void fetch('/api/account/creations' + (search ? '?' + params.toString() : ''), { credentials: 'same-origin', cache: 'no-store', signal: controller.signal })
-        .then(async response => {
-          if (controller.signal.aborted) return;
-          if (response.status === 401) { setError('sign-in'); setChecking(false); return; }
-          if (!response.ok) throw new Error('unavailable');
-          const page = parseCreationsPage(await response.json());
-          if (!page) throw new Error('invalid response');
-          if (!controller.signal.aborted) {
-            try {
-              const storage = (globalThis as unknown as { sessionStorage?: { getItem(key: string): string | null } }).sessionStorage;
-              setDraft(readCustomLineupDraftSummary(storage?.getItem(CUSTOM_LINEUP_DRAFT_KEY) ?? null));
-            } catch { /* Browser storage is optional. */ }
-            setCreations(page.creations); setAccountScope(page.accountScope); setNextCursor(page.nextCursor); setChecking(false);
+      void (async()=>{
+        try{
+          let expectedAccount:string|null=null;
+          if(cloudDraftsEnabled){
+            expectedAccount=await verifyDraftSession(controller.signal);
+            if(controller.signal.aborted)return;
+            if(expectedAccount===null){setError('sign-in');setChecking(false);return;}
+            try{await importGuestAccountDraft(expectedAccount,controller.signal);}
+            catch{if(!controller.signal.aborted)setImportError(true);}
+            if(controller.signal.aborted)return;
           }
-        }).catch(() => {
-          if (!controller.signal.aborted) { setError('unavailable'); setChecking(false); }
-        });
+          const response=await fetch('/api/account/creations'+(search?'?'+params.toString():''),{credentials:'same-origin',cache:'no-store',signal:controller.signal});
+          if(controller.signal.aborted)return;
+          if(response.status===401){setError('sign-in');setChecking(false);return;}
+          if(!response.ok)throw new Error('unavailable');
+          const page=parseCreationsPage(await response.json());
+          if(!page)throw new Error('invalid response');
+          if(cloudDraftsEnabled&&expectedAccount){
+            const draftResponse=await fetch('/api/account/drafts',{credentials:'same-origin',cache:'no-store',signal:controller.signal,
+              headers:{'x-expected-account-id':expectedAccount}});
+            if(controller.signal.aborted)return;
+            if(draftResponse.status===401||draftResponse.status===409){setError('account-changed');setChecking(false);return;}
+            if(!draftResponse.ok)throw new Error('draft unavailable');
+            const drafts=parseAccountDraftSummaries(await draftResponse.json());
+            if(!drafts)throw new Error('invalid draft response');
+            if(drafts.accountScope!==page.accountScope){if(!controller.signal.aborted){setError('account-changed');setChecking(false);}return;}
+            if(!controller.signal.aborted){setAccountDrafts(drafts.drafts);setDraftOwner(expectedAccount);}
+          }
+          if(!controller.signal.aborted){
+            if(!cloudDraftsEnabled)try{
+              const storage=(globalThis as unknown as {sessionStorage?:{getItem(key:string):string|null}}).sessionStorage;
+              setDraft(readCustomLineupDraftSummary(storage?.getItem(CUSTOM_LINEUP_DRAFT_KEY)??null));
+            }catch{/* Browser storage is optional. */}
+            setCreations(page.creations);setAccountScope(page.accountScope);setNextCursor(page.nextCursor);setChecking(false);
+          }
+        }catch{if(!controller.signal.aborted){setError('unavailable');setChecking(false);}}
+      })();
     }
     function visible() { if (document.visibilityState === 'visible') refresh(); else hide(); }
     function restored(event: PageTransitionEvent) { if (event.persisted) refresh(); }
@@ -143,13 +172,13 @@ export default function MyCreationsClient({attributionEnabled=false}:{attributio
     window.addEventListener('pagehide', hide);
     window.addEventListener('pageshow', restored);
     return () => {
-      active?.abort(); olderController.current?.abort();
+      active?.abort(); olderController.current?.abort(); discardController.current?.abort();
       document.removeEventListener('visibilitychange', visible);
       window.removeEventListener('focus', focus);
       window.removeEventListener('pagehide', hide);
       window.removeEventListener('pageshow', restored);
     };
-  }, [search]);
+  }, [search,cloudDraftsEnabled]);
 
   async function loadOlder(): Promise<void> {
     if (checking || !nextCursor || !creations || loadingMore) return;
@@ -195,18 +224,38 @@ export default function MyCreationsClient({attributionEnabled=false}:{attributio
     }
   }
 
+  async function discard(item:AccountDraftSummary){
+    if(!draftOwner||checking||discardBusy||discardConfirm!==item.id)return;
+    const c=new AbortController();discardController.current?.abort();discardController.current=c;
+    setDiscardBusy(true);setDiscardError(false);
+    try{
+      const response=await fetch('/api/account/drafts',{method:'POST',credentials:'same-origin',cache:'no-store',signal:c.signal,
+        headers:{'content-type':'application/json','x-expected-account-id':draftOwner},
+        body:JSON.stringify({action:'discard',id:item.id,revision:item.revision})});
+      if(c.signal.aborted)return;
+      if(!response.ok){const failure=await response.json() as {error?:unknown};
+        if(c.signal.aborted)return;
+        if(response.status===401||failure.error==='account_changed'){setError('account-changed');setAccountDrafts([]);setDraftOwner(null);return;}
+        throw new Error('Discard unavailable');}
+      const result=await response.json() as {kind?:unknown};
+      if(result.kind!=='discarded')throw new Error('Discard unavailable');
+      if(!c.signal.aborted){setAccountDrafts(items=>items.filter(d=>d.id!==item.id));setDiscardConfirm(null);}
+    }catch{if(!c.signal.aborted)setDiscardError(true);}
+    finally{if(!c.signal.aborted)setDiscardBusy(false);}
+  }
   const visibleDraft = draft && (!search || draft.title.toLowerCase().includes(search.toLowerCase())) ? draft : null;
+  const visibleAccountDrafts=accountDrafts.filter(item=>!search||item.title.toLowerCase().includes(search.toLowerCase()));
   function submitSearch(value: string) {
     const next = value.trim();
     if (next.length > 120 || Array.from(next).length > 60 || /[\u0000-\u001f\u007f*]/u.test(next)) { setSearchError(true); return; }
     setSearchError(false);
     if (next === search) return;
-    olderController.current?.abort(); setChecking(true); setCreations(null); setCopyStatus(null); setNextCursor(null); setError(null); setSearch(next);
+    olderController.current?.abort(); discardController.current?.abort(); setChecking(true); setCreations(null); setCopyStatus(null); setNextCursor(null); setError(null); setSearch(next);
   }
   return <main className="creator-account-page creator-account-creations-page">
     <header className="creator-account-masthead"><h1>My Creations</h1></header>
     <div className="creator-account-content creator-account-library">
-      <div className="creator-account-library-heading"><a href="/account">‹ My Account</a><a className="creator-account-secondary" href="/create">Open builder</a></div>
+      <div className="creator-account-library-heading"><a href="/account">‹ My Account</a><a className="creator-account-secondary" href={cloudDraftsEnabled?"/create?new=1":"/create"}>{cloudDraftsEnabled?"New lineup":"Open builder"}</a></div>
       <form className="creator-account-search" role="search" onSubmit={event => { event.preventDefault(); submitSearch(searchInput); }}>
         <label><span className="creator-account-sr-only">Search lineups</span><input type="search" value={searchInput} maxLength={60} placeholder="Search lineups" onChange={event => { setSearchInput(event.target.value); setSearchError(false); if (!event.target.value.trim()) submitSearch(''); }}/></label>
         <button type="submit" className="creator-account-secondary">Search</button>
@@ -214,12 +263,30 @@ export default function MyCreationsClient({attributionEnabled=false}:{attributio
       {searchError && <p role="alert">Use a title search without asterisks or control characters.</p>}
       <div className="creator-account-tabs" role="group" aria-label="Lineup status">
         <button type="button" aria-pressed={tab === 'saved'} onClick={() => setTab('saved')}>Saved lineups</button>
-        <button type="button" aria-pressed={tab === 'drafts'} onClick={() => setTab('drafts')}>Drafts{!checking && error === null && draft ? ' (1)' : ''}</button>
+        <button type="button" aria-pressed={tab === 'drafts'} onClick={() => setTab('drafts')}>Drafts{!checking&&error===null?(cloudDraftsEnabled&&accountDrafts.length?' ('+accountDrafts.length+')':draft?' (1)':''):''}</button>
       </div>
       {checking ? <p role="status">Loading creations…</p> : error === 'sign-in' ? <p role="alert">Sign in to view your creations. <a href="/account">Sign in</a></p>
         : error === 'account-changed' ? <p role="alert">Your account changed. <a href="/account/creations">Reload your creations</a>.</p>
         : error === 'unavailable' ? <p role="alert">Your creations are temporarily unavailable. Try again later.</p>
-        : tab === 'drafts' ? <>
+        : tab==='drafts'&&cloudDraftsEnabled?<>
+          {importError&&<p role="alert">Your local draft could not be imported. It remains in this tab. <a href="/create">Resume or retry import</a>.</p>}
+          <p className="creator-account-library-note">Drafts are private and saved to your account.</p>
+          {visibleAccountDrafts.length?<ol className="creator-account-creation-list">{visibleAccountDrafts.map(item=><li key={item.id} className="creator-account-creation">
+            <div className="creator-account-creation-heading"><strong>{item.title}</strong><time dateTime={item.updatedAt}>{new Date(item.updatedAt).toLocaleDateString()}</time><small className="creator-account-creation-visibility">Draft</small></div>
+            <p className="creator-account-library-note">{item.selected} of {item.slots} players selected</p>
+            <div className="creator-account-creation-actions">
+              <a className="creator-account-primary" href={'/create?draft='+encodeURIComponent(item.id)}>Resume draft</a>
+              <button className="creator-account-secondary" type="button" disabled={discardBusy} onClick={()=>{setDiscardConfirm(item.id);setDiscardError(false);}}>Discard draft</button>
+            </div>
+            {discardConfirm===item.id&&<div><p>Discard this draft? This does not delete any issued lineup or score.</p>
+              <div className="creator-account-creation-actions">
+                <button className="creator-account-secondary" disabled={discardBusy} type="button" onClick={()=>setDiscardConfirm(null)}>Cancel</button>
+                <button className="creator-account-primary" disabled={discardBusy} type="button" onClick={()=>void discard(item)}>{discardBusy?'Discarding…':'Confirm discard'}</button>
+              </div>
+              {discardError&&<p role="alert">Could not confirm discard. Retry or reload to check the latest version.</p>}
+            </div>}
+          </li>)}</ol>:<p>{search?'No matching drafts.':'No saved drafts yet.'}</p>}
+        </>: tab === 'drafts' ? <>
           <p className="creator-account-library-note">Your current draft is saved in this browser tab.</p>
           {visibleDraft ? <ol className="creator-account-creation-list"><li className="creator-account-creation">
             <div className="creator-account-creation-heading"><strong>{visibleDraft.title}</strong><small className="creator-account-creation-visibility">Draft</small></div>

@@ -1,5 +1,8 @@
 # Web visual system
 
+## Synced creation library refinement
+Image-free account library tabs show saved unlisted lineups and private account drafts with title search, date, selected player count, Resume/Discard, and New lineup. Keep 44px controls, clear autosave/pending/conflict/retry feedback and explicit discard confirmation. Guest drafting remains browser-local before sign-in; never label unsaved/offline state as saved to account.
+
 ## December 23 — compact account and creation library candidate
 Use one lightly outlined cream profile card with a forest name, private verified email, sage avatar and compact Edit name affordance; expand only on demand or required onboarding. No account Anonymous toggle. Three menu actions: My Results & Stats, My Creations, Sign out. My Creations uses the same serif masthead, bounded title search, Saved lineups/Drafts selector, image-free compact rows and existing friend-link/attribution actions. Saved lineups are unlisted. Current draft is tab-local. Verify 44px controls, narrow wrapping, keyboard focus and private data hidden during verification.
 
