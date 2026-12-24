@@ -280,7 +280,7 @@ const base=running.base;
 try {
   browser=await chromium.launch({headless:true});
   const owner=await browser.newContext({serviceWorkers:'block'});
-  const ownerPage=await owner.newPage();
+  let ownerPage=await owner.newPage();
   await ownerPage.goto(new URL('/create',base).href);
   const guest=await browser.newContext({serviceWorkers:'block'});
   assert.deepEqual(await jsonResponse(
@@ -305,6 +305,13 @@ try {
   await ownerPage.getByLabel('Hint 1',{exact:true}).selectOption('debut_year');
   await assertRestoredDraft(ownerPage);
 
+  // Close the guest tab, then open a fresh tab in the same browser context.
+  await ownerPage.close();
+  ownerPage=await owner.newPage();
+  await ownerPage.goto(new URL('/create',base).href);
+  await assertRestoredDraft(ownerPage);
+  await ownerPage.route(createUrl,route=>route.continue({headers:{...route.request().headers(),'x-forwarded-for':ip,'x-vercel-forwarded-for':ip}}));
+
   const rejected=ownerPage.waitForResponse(response=>response.url()===createUrl);
   await ownerPage.getByRole('button',{name:'Save & share'}).click();
   assert.equal((await rejected).status(),401,'Unsigned creator must not issue a challenge');
@@ -328,6 +335,27 @@ try {
     const draftPage=await otherDraftDevice.newPage();
     await draftPage.goto(new URL('/create?draft='+draftId,base).href);
     await assertRestoredDraft(draftPage);
+    // A failed save on a newly created draft must be recoverable from My Creations
+    // even after the editing tab disappears, without presenting it as synced.
+    const interrupted=await otherDraftDevice.newPage();
+    await interrupted.route('**/api/account/drafts',route=>route.request().method()==='POST'?route.abort():route.continue());
+    await interrupted.goto(new URL('/create?new=1',base).href);
+    await interrupted.getByLabel('Lineup name').fill(testName+' recover');
+    await interrupted.getByText('Could not confirm the save. Your changes are not yet synced.',{exact:true}).waitFor();
+    await interrupted.close();
+    const recoveryPage=await otherDraftDevice.newPage();
+    await recoveryPage.goto(new URL('/account/creations',base).href);
+    await recoveryPage.getByRole('button',{name:/^Drafts/}).click();
+    const pendingRow=recoveryPage.getByRole('listitem').filter({has:recoveryPage.getByText(testName+' recover',{exact:true})});
+    await pendingRow.getByRole('link',{name:'Recover changes'}).click();
+    await recoveryPage.getByText('Draft saved to your account',{exact:true}).waitFor();
+    await recoveryPage.goto(new URL('/account/creations',base).href);
+    await recoveryPage.getByRole('button',{name:/^Drafts/}).click();
+    const recoveredRow=recoveryPage.getByRole('listitem').filter({has:recoveryPage.getByText(testName+' recover',{exact:true})});
+    await recoveredRow.getByRole('button',{name:'Discard draft'}).click();
+    await recoveredRow.getByRole('button',{name:'Confirm discard'}).click();
+    await recoveredRow.waitFor({state:'hidden'});
+    await recoveryPage.close();
     await draftPage.getByLabel('Lineup name').fill(testName+' revised');
     await draftPage.getByText('Draft saved to your account',{exact:true}).waitFor();
     await ownerPage.reload();

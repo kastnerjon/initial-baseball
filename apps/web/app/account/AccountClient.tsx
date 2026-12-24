@@ -97,7 +97,7 @@ export default function AccountClient({ status, emailOtpEnabled = false, oauthPr
       {identity ? <div className="creator-account-dashboard" hidden={checking} inert={checking}>
         {profileEnabled ? <AccountProfileEditor key={identity.accountId} accountId={identity.accountId} email={identity.email} onNamed={setNamedAccount} />
           : <section className="creator-account-identity-card"><strong>Signed in as</strong><p>{identity.email ?? 'Email unavailable'}</p></section>}
-        {importError&&<p role="alert">Your draft could not be synced. It remains in this browser tab; My Creations can retry.</p>}
+        {importError&&<p role="alert">Your draft could not be synced. My Creations can retry the browser's saved draft.</p>}
         <div className="creator-account-menu">
           {(!profileEnabled || namedAccount === identity.accountId) && <>
             <a className="creator-account-menu-row" href="/results"><AccountActionIcon kind="results"/><span>{accountResultsEnabled ? 'My Results & Stats' : 'My Results (this device)'}</span><span aria-hidden="true">›</span></a>

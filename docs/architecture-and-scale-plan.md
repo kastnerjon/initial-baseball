@@ -1,5 +1,8 @@
 # Architecture and launch-scale plan
 
+## December 23 — unified experience implementation sequence
+See #477 8015096867 for detailed dependency-ordered plan. Use one account+exact lineup/ruleset canonical ordinary attempt, reuse Custom ledger and minimal validated Primary checkpoint, retain immutable result facts and existing scoring/eligibility. Versioned device resume and explicit conflict resolution; no per-hint server calls or full interaction event log. Next after #840: active gameplay continuity; contextual return/auth and safe guest adoption; shared bounded status projection across all entry routes; personal history parity; whole-product acceptance. Avoid speculative distributed services, device fingerprinting and sophisticated anti-cheat; preserve account privacy, signed facts, basic duplicate prevention, instant hints, #656/#657 gates and separate production approval. Draft recovery is a best-effort browser journal per verified owner/draft/editor; guest import has a stable bound identity. Server CAS remains authoritative.
+
 ## Account Custom drafts (candidate, December 23)
 One private draft store and shared browser payload parser. Maintain existing immutable issue service and challenge table; draft-aware issue commits through a service-only transactional adapter, not a parallel gameplay model. Browser queue serializes CAS saves, retains exact unacknowledged payload plus latest edits, and scopes tab recovery to verified account+draft. Stable guest import binds before delivery. Multiple editable drafts separate from issued facts; no gameplay/leaderboard network path or answer surface added. New rollout remains off until reviewed migration, isolated QA and explicit production approval.
 

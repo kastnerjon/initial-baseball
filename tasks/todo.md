@@ -1,5 +1,8 @@
 # Initial Baseball — Current Work
 
+- [ ] #840 finish exact current recovery candidate: previous full run runtime/package/test passed, docs formatting corrected. Durable guest/local unsynced journal, recovery list and issued/new draft path implemented in candidate; verify new CI, independent review, Preview, isolated real transaction races, actual closure/recovery/cross-device/privacy acceptance, production authorization. Plan #477 8015096867. No production change.
+- [ ] Implement unified active-game contract after #840. Then contextual auth/guest adoption, bounded personalized discovery and Continue Playing, universal personal history/scorecards, journey QA. No new infra or speculative anti-cheat; protect existing signed scoring/eligibility and instant hints. Creator analytics/public publishing follow.
+
 - [ ] Finish #840 account hub/synced drafts first. Audit #477 8014821310: bounded requests, clean remote refresh, navigation flush, persistent unsynced recovery/guest tab-close protection, exact CI/review/Preview and actual isolated DB/browser/mobile acceptance. Consolidate overlapping #839 after retaining unique tests. Do not ship partially verified candidate.
 - [ ] Next primary release: account-level active-game continuity, safe guest adoption and contextual auth return; one exact lineup/ruleset identity, canonical resume across devices and paths, bounded batch Play/Resume/Results + Continue Playing, universal history/statistics parity without eligibility expansion. Creator analytics/public publishing follow. Keep instant hints, immutable scoring and explicit release gates.
 

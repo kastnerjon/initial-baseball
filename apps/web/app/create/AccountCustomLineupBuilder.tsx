@@ -7,45 +7,58 @@ import {AccountDraftBrowserError,clearDraftRecovery,createAccountDraftSaveQueue,
 
 type Props={gameplayAvailable:boolean;variableStrikesAvailable:boolean};
 type Loaded={kind:'guest';accountId:null}|{kind:'issued';accountId:string;puzzleId:string}|
-  {kind:'account';accountId:string;id:string;recovery:DraftRecovery;conflict:boolean};
+  {kind:'account';accountId:string;id:string;editorId:string;recovery:DraftRecovery;conflict:boolean};
 type State=Loaded|{kind:'blocked';message:string};
 function initialBlank():CustomLineupDraft{return {title:'',slots:Array.from({length:9},()=>null),strikeLimit:3};}
 function currentUrl():URL {
   return new URL((globalThis as unknown as {location:{href:string}}).location.href);
 }
-function draftUrl(id:string){return '/create?draft='+encodeURIComponent(id);}
-function setDraftUrl(id:string){
+function draftUrl(id:string,editorId?:string){return '/create?draft='+encodeURIComponent(id)+(editorId?'&recovery='+encodeURIComponent(editorId):'');}
+function setDraftUrl(id:string,editorId:string){
   const browser=globalThis as unknown as {location:{href:string};history:{state:unknown;replaceState(state:unknown,title:string,url:string):void}};
-  try{if(currentUrl().searchParams.get('draft')!==id)browser.history.replaceState(browser.history.state,'',draftUrl(id));}catch{/* The account save remains authoritative. */}
+  try{if(currentUrl().searchParams.get('draft')!==id||currentUrl().searchParams.get('recovery')!==editorId)browser.history.replaceState(browser.history.state,'',draftUrl(id,editorId));}catch{/* The account save remains authoritative. */}
 }
 function navigate(url:string){(globalThis as unknown as {location:{assign(url:string):void}}).location.assign(url);}
 async function load(accountId:string|null,signal:AbortSignal):Promise<State>{
-  const url=currentUrl(),id=url.searchParams.get('draft'),fresh=url.searchParams.get('new')==='1';
+  const url=currentUrl(),id=url.searchParams.get('draft'),recoveryId=url.searchParams.get('recovery'),fresh=url.searchParams.get('new')==='1';
+  if(recoveryId!==null&&(!isAccountDraftId(recoveryId)||id===null))return {kind:'blocked',message:'This recovery link is invalid.'};
   if((id!==null&&!isAccountDraftId(id))||(id!==null&&fresh))return {kind:'blocked',message:'This draft link is invalid.'};
   if(accountId===null)return id!==null||hasBoundGuestDraft()
     ? {kind:'blocked',message:'Sign in to resume this account draft.'} : {kind:'guest',accountId:null};
   if(id!==null){
     const stored=await readBrowserAccountDraft(accountId,id,signal);
-    if(stored?.kind==='issued'){clearDraftRecovery(accountId,id);return {kind:'issued',accountId,puzzleId:stored.puzzleId};}
-    const recovered=reconcileDraftRecovery(stored,loadDraftRecovery(accountId,id));
+    if(signal.aborted)throw new Error('Cancelled');
+    const local=recoveryId?loadDraftRecovery(accountId,id,recoveryId):null;
+    if(stored?.kind==='issued'&&!local)return {kind:'issued',accountId,puzzleId:stored.puzzleId};
+    const recovered=reconcileDraftRecovery(stored,local);
     if(!recovered)return {kind:'blocked',message:'This draft is unavailable for your account.'};
-    return {kind:'account',accountId,id,...recovered};
+    // Distinct editor journals prevent normal simultaneous tabs from clobbering
+    // each other's unacknowledged edits. Transfer only after successful storage.
+    let editorId=newAccountDraftId();
+    if(local&&recoveryId){
+      if(persistDraftRecovery(accountId,id,editorId,recovered.recovery)){
+        const current=loadDraftRecovery(accountId,id,recoveryId);
+        if(JSON.stringify(current)===JSON.stringify(local))clearDraftRecovery(accountId,id,recoveryId);
+      }else editorId=recoveryId;
+    }
+    return {kind:'account',accountId,id,editorId,...recovered};
   }
   if(!fresh){
     const imported=await importGuestAccountDraft(accountId,signal);
     if(imported?.kind==='issued')return {kind:'issued',accountId,puzzleId:imported.puzzleId};
     if(imported?.kind==='saved'){
-      return {kind:'account',accountId,id:imported.id,conflict:false,
+      return {kind:'account',accountId,id:imported.id,editorId:newAccountDraftId(),conflict:false,
         recovery:{revision:imported.revision,base:imported.payload,current:imported.payload,pending:null}};
     }
   }
   const blank=initialBlank();
-  return {kind:'account',accountId,id:newAccountDraftId(),conflict:false,
+  return {kind:'account',accountId,id:newAccountDraftId(),editorId:newAccountDraftId(),conflict:false,
     recovery:{revision:0,base:blank,current:blank,pending:null}};
 }
 
 function SyncedBuilder({state,visible,...props}:Props&{state:Extract<Loaded,{kind:'account'}>;visible:boolean}):JSX.Element{
-  const {accountId,id}=state;
+  const {accountId,id,editorId}=state;
+  const [localDurable,setLocalDurable]=useState(true);
   const [version,setVersion]=useState(0);
   const [editorInitial,setEditorInitial]=useState(state.recovery.current);
   const [editorGeneration,setEditorGeneration]=useState(0);
@@ -60,12 +73,12 @@ function SyncedBuilder({state,visible,...props}:Props&{state:Extract<Loaded,{kin
   const [issued,setIssued]=useState<string|null>(null);
   const [copying,setCopying]=useState(false);
   const [copyError,setCopyError]=useState(false);
-  const copyAttempt=useRef<{id:string;payload:CustomLineupDraft}|null>(null);
+  const copyAttempt=useRef<{id:string;editorId:string;payload:CustomLineupDraft}|null>(null);
   const intentionalNavigation=useRef(false);
   const [queue]=useState(()=>createAccountDraftSaveQueue(state.recovery,
     (revision,payload)=>writeBrowserAccountDraft(accountId,id,revision,payload),
     recovery=>{
-      persistDraftRecovery(accountId,id,recovery);
+      setLocalDurable(persistDraftRecovery(accountId,id,editorId,recovery));
       setVersion(n=>n+1);
     }));
   const save=useCallback(async(whileHiding=false)=>{
@@ -73,7 +86,7 @@ function SyncedBuilder({state,visible,...props}:Props&{state:Extract<Loaded,{kin
     setStatus('saving');
     try{
       const result=await queue.flush();
-      if(result?.kind==='issued'){clearDraftRecovery(accountId,id);setIssued(result.puzzleId);return false;}
+      if(result?.kind==='issued'){clearDraftRecovery(accountId,id,editorId);setIssued(result.puzzleId);return false;}
       setStatus(queue.snapshot().revision>0?'saved':'idle');
       return true;
     }catch(error){
@@ -85,14 +98,14 @@ function SyncedBuilder({state,visible,...props}:Props&{state:Extract<Loaded,{kin
       }
       setStatus('unavailable');return false;
     }
-  },[accountId,id,queue,visible,conflict]);
+  },[accountId,id,editorId,queue,visible,conflict]);
   useEffect(()=>{
-    if(state.recovery.revision>0||queue.dirty())setDraftUrl(id);
-    persistDraftRecovery(accountId,id,queue.snapshot());
+    if(state.recovery.revision>0||queue.dirty())setDraftUrl(id,editorId);
+    setLocalDurable(persistDraftRecovery(accountId,id,editorId,queue.snapshot()));
     const unload=(event:Event)=>{if(queue.dirty()&&!intentionalNavigation.current){event.preventDefault();(event as unknown as {returnValue:string}).returnValue='';}};
     window.addEventListener('beforeunload',unload);
     return()=>window.removeEventListener('beforeunload',unload);
-  },[accountId,id,queue,state.recovery.revision]);
+  },[accountId,id,editorId,queue,state.recovery.revision]);
   useEffect(()=>{
     if(!visible||!auto||conflict||status==='saving'||!queue.dirty())return;
     const timer=setTimeout(()=>{void save();},350);
@@ -110,7 +123,7 @@ function SyncedBuilder({state,visible,...props}:Props&{state:Extract<Loaded,{kin
       try{
         const stored=await readBrowserAccountDraft(accountId,id,controller.signal);
         if(controller.signal.aborted||generation!==refreshGeneration.current||issuedLocally.current||queue.dirty())return;
-        if(stored?.kind==='issued'){clearDraftRecovery(accountId,id);setIssued(stored.puzzleId);}
+        if(stored?.kind==='issued'){clearDraftRecovery(accountId,id,editorId);setIssued(stored.puzzleId);}
         else if(!stored)setConflict(true);
         else if(queue.adoptClean(stored)){
           setEditorInitial(stored.payload);setEditorGeneration(n=>n+1);setStatus('saved');
@@ -123,7 +136,7 @@ function SyncedBuilder({state,visible,...props}:Props&{state:Extract<Loaded,{kin
       }finally{if(!controller.signal.aborted&&generation===refreshGeneration.current)setRefreshing(false);}
     })();
     return()=>controller.abort();
-  },[visible,accountId,id,queue,conflict]);
+  },[visible,accountId,id,editorId,queue,conflict]);
   // Start the same bounded, idempotent save on hide instead of waiting for debounce.
   useEffect(()=>{
     function flushHidden(){if(visible&&queue.dirty()&&!conflict&&!issuedLocally.current)void save(true);}
@@ -136,23 +149,26 @@ function SyncedBuilder({state,visible,...props}:Props&{state:Extract<Loaded,{kin
   const onChange=useCallback((payload:CustomLineupDraft)=>{
     const parsed=parseCustomLineupDraft(payload);
     if(!parsed||JSON.stringify(queue.snapshot().current)===JSON.stringify(parsed))return;
-    setDraftUrl(id);queue.update(parsed);
+    setDraftUrl(id,editorId);queue.update(parsed);
     if(!conflict)setAuto(true);
-  },[id,queue,conflict]);
+  },[id,editorId,queue,conflict]);
   async function prepareIssue(payload:CustomLineupDraft){
     onChange(payload);
-    if(!await save()||queue.snapshot().revision===0||queue.dirty())throw new Error('Draft not confirmed');
+    if(refreshing||!await save()||queue.snapshot().revision===0||queue.dirty())throw new Error('Draft not confirmed');
     return {accountId,draftId:id,draftRevision:queue.snapshot().revision};
   }
   async function copy(){
     if(copying||!visible)return;
-    const attempt=copyAttempt.current??{id:newAccountDraftId(),payload:queue.snapshot().current};
+    const attempt=copyAttempt.current??{id:newAccountDraftId(),editorId:newAccountDraftId(),payload:queue.snapshot().current};
     copyAttempt.current=attempt;
+    // Persist the new stable identity before a request can be ambiguously committed.
+    persistDraftRecovery(accountId,attempt.id,attempt.editorId,{revision:0,base:initialBlank(),current:attempt.payload,pending:{revision:0,payload:attempt.payload}});
     setCopying(true);setCopyError(false);
     try{
       const result=await writeBrowserAccountDraft(accountId,attempt.id,0,attempt.payload);
       if(result.kind!=='saved'||JSON.stringify(result.payload)!==JSON.stringify(attempt.payload))throw new Error('Copy unavailable');
-      clearDraftRecovery(accountId,id);
+      clearDraftRecovery(accountId,attempt.id,attempt.editorId);
+      clearDraftRecovery(accountId,id,editorId);
       intentionalNavigation.current=true;navigate(draftUrl(attempt.id));
     }catch{setCopyError(true);setCopying(false);}
   }
@@ -161,11 +177,11 @@ function SyncedBuilder({state,visible,...props}:Props&{state:Extract<Loaded,{kin
   const notice=<div className="custom-lineup-draft-status" role="status">
     {conflict?<><p>A newer version of this draft exists. Your changes have not overwritten it.</p>
       <button type="button" onClick={()=>void copy()} disabled={copying}>{copyError?'Retry saving copy':'Save a copy'}</button>
-      {!copyAttempt.current&&<button type="button" onClick={()=>{clearDraftRecovery(accountId,id);intentionalNavigation.current=true;navigate(draftUrl(id));}}>Discard unsaved edits and reload</button>}
+      {!copyAttempt.current&&<button type="button" onClick={()=>{clearDraftRecovery(accountId,id,editorId);intentionalNavigation.current=true;navigate(draftUrl(id));}}>Discard unsaved edits and reload</button>}
       {copyError&&<p>Could not confirm the copy. Retry safely.</p>}</>
       : status==='changed'?<p>Your account changed. Reload before editing or saving.</p>
       : status==='limit'?<p>Your account has reached the 100-draft limit. Discard or issue a saved draft before creating another.</p>
-      : status==='unavailable'?<><p>Could not confirm the save. Your unsaved changes remain in this tab.</p><button type="button" onClick={()=>{setAuto(true);void save();}}>Retry save</button></>
+      : status==='unavailable'?<><p>Could not confirm the save. Your changes are not yet synced.</p><button type="button" onClick={()=>{setAuto(true);void save();}}>Retry save</button></>
       : <p>{status==='saving'?'Saving draft…':queue.dirty()?'Unsaved changes':queue.snapshot().revision>0?'Draft saved to your account':'Drafts autosave to your account.'}</p>}
     <a href="/account/creations" onClick={event=>{
       if(!queue.dirty())return;
@@ -177,8 +193,9 @@ function SyncedBuilder({state,visible,...props}:Props&{state:Extract<Loaded,{kin
       }).finally(()=>setLeaving(false));
     }}>{leaving?'Saving before leaving…':'My Creations'}</a>
     {refreshing&&<p>Checking for newer draft edits…</p>}
+    {queue.dirty()&&!localDurable&&<p role="alert">Browser recovery storage is unavailable. Keep this page open until the draft is saved to your account.</p>}
   </div>;
-  const binding:CloudDraftBinding={initial:editorInitial,onChange,prepareIssue,onIssued:()=>{issuedLocally.current=true;clearDraftRecovery(accountId,id);},
+  const binding:CloudDraftBinding={initial:editorInitial,onChange,prepareIssue,onIssued:()=>{issuedLocally.current=true;clearDraftRecovery(accountId,id,editorId);},onStartAnother:()=>{intentionalNavigation.current=true;navigate('/create?new=1');},
     readOnly:refreshing||leaving||copying||copyAttempt.current!==null||status==='changed',notice};
   return <CustomNineCreatorView key={editorGeneration} mode="v2" audience="public" gameplayAvailable={props.gameplayAvailable}
     variableStrikesAvailable={props.variableStrikesAvailable} cloudDraft={binding}/>;
@@ -230,8 +247,8 @@ export default function AccountCustomLineupBuilder(props:Props):JSX.Element{
     {checking&&<main className="creator-account-page"><header className="creator-account-masthead"><h1>Create a Lineup</h1></header>
       <div className="creator-account-content">{unavailable?<><p role="alert">Could not verify your draft. Retry before continuing.</p><button className="creator-account-secondary" type="button" onClick={()=>setRetry(n=>n+1)}>Try again</button></>:<p role="status">Checking draft…</p>}</div></main>}
     {state&&<div hidden={checking} inert={checking}>
-      {state.kind==='guest'?<CustomNineCreatorView mode="v2" audience="public" gameplayAvailable={props.gameplayAvailable} variableStrikesAvailable={props.variableStrikesAvailable}/>
-        :state.kind==='account'?<SyncedBuilder key={state.accountId+':'+state.id} state={state} visible={!checking} {...props}/>
+      {state.kind==='guest'?<CustomNineCreatorView mode="v2" audience="public" durableGuestDraft gameplayAvailable={props.gameplayAvailable} variableStrikesAvailable={props.variableStrikesAvailable}/>
+        :state.kind==='account'?<SyncedBuilder key={state.accountId+':'+state.id+':'+state.editorId} state={state} visible={!checking} {...props}/>
         :<main className="creator-account-page"><header className="creator-account-masthead"><h1>Create a Lineup</h1></header><div className="creator-account-content">
           {state.kind==='issued'?<><p>This draft has already been issued.</p><a className="creator-account-primary" href={'/custom/'+state.puzzleId}>Open lineup</a></>:<p role="alert">{state.message}</p>}
           <a href="/account">My Account</a><a href="/account/creations">My Creations</a>

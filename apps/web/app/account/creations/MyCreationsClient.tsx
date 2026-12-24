@@ -2,7 +2,7 @@
 import React, { useEffect, useRef, useState, type JSX } from 'react';
 import { parseCustomLineupTitle } from '@initial-baseball/shared';
 import { parseAccountDraftSummaries, type AccountDraftSummary } from '../../accountCustomDraft';
-import { importGuestAccountDraft, verifyDraftSession } from '../../accountCustomDraftBrowser';
+import { importGuestAccountDraft, verifyDraftSession, listDraftRecoveries, type DraftRecoverySummary } from '../../accountCustomDraftBrowser';
 import { CUSTOM_LINEUP_DRAFT_KEY, readCustomLineupDraftSummary } from '../../admin/custom-nine/customLineupDraftSession';
 import { CreatorAttributionEditor } from './CreatorAttributionEditor';
 import { creationShareUrl } from '../../customLineupShareUrl';
@@ -78,6 +78,7 @@ export default function MyCreationsClient({attributionEnabled=false,cloudDraftsE
   const [searchError, setSearchError] = useState(false);
   const [draft, setDraft] = useState<ReturnType<typeof readCustomLineupDraftSummary>>(null);
   const [accountDrafts,setAccountDrafts]=useState<AccountDraftSummary[]>([]);
+  const [localRecoveries,setLocalRecoveries]=useState<DraftRecoverySummary[]>([]);
   const [draftOwner,setDraftOwner]=useState<string|null>(null);
   const [discardConfirm,setDiscardConfirm]=useState<string|null>(null);
   const [discardBusy,setDiscardBusy]=useState(false);
@@ -116,7 +117,7 @@ export default function MyCreationsClient({attributionEnabled=false,cloudDraftsE
     function hide() {
       active?.abort(); olderController.current?.abort(); discardController.current?.abort();
       setChecking(true); setLoadingMore(false); setOlderError(false); setCopyStatus(null);
-      setCreations(null); setAccountScope(null); setNextCursor(null); setError(null); setDraft(null);setAccountDrafts([]);setImportError(false);setDraftOwner(null);setDiscardConfirm(null);setDiscardBusy(false);setDiscardError(false);
+      setCreations(null); setAccountScope(null); setNextCursor(null); setError(null); setDraft(null);setAccountDrafts([]);setLocalRecoveries([]);setImportError(false);setDraftOwner(null);setDiscardConfirm(null);setDiscardBusy(false);setDiscardError(false);
     }
     function refresh() {
       hide();
@@ -151,7 +152,7 @@ export default function MyCreationsClient({attributionEnabled=false,cloudDraftsE
             const drafts=parseAccountDraftSummaries(await draftResponse.json());
             if(!drafts)throw new Error('invalid draft response');
             if(drafts.accountScope!==page.accountScope){if(!controller.signal.aborted){setError('account-changed');setChecking(false);}return;}
-            if(!controller.signal.aborted){setAccountDrafts(drafts.drafts);setDraftOwner(expectedAccount);}
+            if(!controller.signal.aborted){setAccountDrafts(drafts.drafts);setDraftOwner(expectedAccount);setLocalRecoveries(listDraftRecoveries(expectedAccount));}
           }
           if(!controller.signal.aborted){
             if(!cloudDraftsEnabled)try{
@@ -245,6 +246,7 @@ export default function MyCreationsClient({attributionEnabled=false,cloudDraftsE
   }
   const visibleDraft = draft && (!search || draft.title.toLowerCase().includes(search.toLowerCase())) ? draft : null;
   const visibleAccountDrafts=accountDrafts.filter(item=>!search||item.title.toLowerCase().includes(search.toLowerCase()));
+  const visibleRecoveries=localRecoveries.filter(item=>!search||item.title.toLowerCase().includes(search.toLowerCase()));
   function submitSearch(value: string) {
     const next = value.trim();
     if (next.length > 120 || Array.from(next).length > 60 || /[\u0000-\u001f\u007f*]/u.test(next)) { setSearchError(true); return; }
@@ -269,7 +271,13 @@ export default function MyCreationsClient({attributionEnabled=false,cloudDraftsE
         : error === 'account-changed' ? <p role="alert">Your account changed. <a href="/account/creations">Reload your creations</a>.</p>
         : error === 'unavailable' ? <p role="alert">Your creations are temporarily unavailable. Try again later.</p>
         : tab==='drafts'&&cloudDraftsEnabled?<>
-          {importError&&<p role="alert">Your local draft could not be imported. It remains in this tab. <a href="/create">Resume or retry import</a>.</p>}
+          {importError&&<p role="alert">Your local draft could not be imported. It remains in browser recovery storage if available. <a href="/create">Resume or retry import</a>.</p>}
+          {visibleRecoveries.length>0&&<><h2>Unsynced changes on this browser</h2>
+            <p className="creator-account-library-note">These edits are not confirmed on your account yet. Resume to recover or save a copy.</p>
+            <ol className="creator-account-creation-list">{visibleRecoveries.map(item=><li key={item.editorId} className="creator-account-creation">
+              <strong>{item.title}</strong><p>{item.selected} of {item.slots} players selected</p>
+              <a className="creator-account-primary" href={'/create?draft='+encodeURIComponent(item.id)+'&recovery='+encodeURIComponent(item.editorId)}>Recover changes</a>
+            </li>)}</ol></>}
           <p className="creator-account-library-note">Drafts are private and saved to your account.</p>
           {visibleAccountDrafts.length?<ol className="creator-account-creation-list">{visibleAccountDrafts.map(item=><li key={item.id} className="creator-account-creation">
             <div className="creator-account-creation-heading"><strong>{item.title}</strong><time dateTime={item.updatedAt}>{new Date(item.updatedAt).toLocaleDateString()}</time><small className="creator-account-creation-visibility">Draft</small></div>
