@@ -21,3 +21,10 @@ export function decodeAccountProfile(value: unknown): AccountProfile | null {
   const parsed = parseAccountProfile(value);
   return parsed && parsed.alias === (value as Record<string, unknown>).alias ? parsed : null;
 }
+
+/** Legacy profiles remain readable. New writes require a nonanonymous display name. */
+export function parseNamedAccountProfile(value: unknown): AccountProfile | null {
+  const profile = parseAccountProfile(value);
+  return profile && profile.alias !== null && !profile.showAnonymous
+    && profile.alias.toLowerCase() !== 'anonymous' ? profile : null;
+}

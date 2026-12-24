@@ -1,8 +1,8 @@
 # Initial Baseball — Current Work
 
-- [ ] #836: finish deletion-race correction (20261223190349), independent exact-head review and full CI/Preview, protected QA additive migration/transfer, remaining hosted account/Custom acceptance and terminal reveal latency release gate. Actual deletion ordering and integrated rollback regression passed locally/isolated; guard not installed persistently. See current START-HERE and #477. Production unchanged.
-
-- [ ] #836/#837: resolve independent review 6482133046 Custom recovery deadline; verify final exact CI/Preview and independent source/transfer review, fresh #788 OIDC readiness, isolated migration/hosted races and mobile latency, compatible rollback, production approval. No new implementation stream.
+- [ ] #840: verify candidate correction for exact-head review 6489593373 and failed CI 51482602526; complete final-head independent review, exact full CI/Preview, isolated rollback and actual transaction races against revised exact-revision issuance migration, protected QA transfer, authenticated browser/tab closure/cross-device/privacy/mobile acceptance and explicit production approval. No production changes. Preserve already-issued receipts on rollback.
+- [ ] Observe genuine Dec24 signed Daily rollover and results/population/latency (#477 8013208625); #836 already activated. No cutoff reset or secondary competition.
+- [ ] After #840: one account+exact lineup+ruleset active attempt contract, contextual auth/guest adoption, shared bounded Discover/Continue Playing and universal history subject to eligibility. No per-hint requests, no new infrastructure. Creator analytics/public publishing later. Plan #477 8015096867.
 
 ## December 23 ET — Actual concurrency and first-admission recovery
 
