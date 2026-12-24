@@ -260,6 +260,7 @@ async function assertRestoredDraft(page) {
   for (const [index,hint] of recipe.entries()) {
     assert.equal(await page.getByLabel('Hint '+(index+1),{exact:true}).inputValue(),hint);
   }
+  await page.waitForFunction(()=>Array.from(document.querySelectorAll('button')).some(button=>button.textContent?.trim()==='Save & share'&&!button.disabled));
   assert.equal(await page.getByRole('button',{name:'Save & share'}).isEnabled(),true);
 }
 

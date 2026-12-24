@@ -267,6 +267,9 @@ it('reacquires a restored editor lease without copying, but preserves divergent 
     const another=await beginDurableGuestDraft();another.save(p('Other edit'));another.close();await Promise.resolve();
     vi.stubGlobal('sessionStorage',first);
     await editor.resume();editor.save(p('Restored'));
+    const write=vi.fn();vi.stubGlobal('fetch',write);
+    await expect(importGuestAccountDraft('owner')).rejects.toThrow('conflict');
+    expect(write).not.toHaveBeenCalled();
     expect(listDurableGuestDrafts()).toEqual([{id,title:'Other edit'}]);
     editor.save(p('Divergent edit'));
     expect(listDurableGuestDrafts().map(d=>d.title).sort()).toEqual(['Divergent edit','Other edit']);

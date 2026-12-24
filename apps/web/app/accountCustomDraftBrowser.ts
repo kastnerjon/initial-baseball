@@ -226,7 +226,15 @@ export async function beginDurableGuestDraft(requestedId?:string,signal?:AbortSi
       editor.stored=result.stored;editor.durable=result.durable;
       if(result.stored)baseline=payload;
     },
-    close(){lifecycle++;closed=true;lease?.();lease=null;},
+    close(){
+      lifecycle++;closed=true;
+      // A normally owned draft can also change after navigation releases its
+      // lease. Keep the exact last displayed selection for subsequent adoption.
+      const tab=storage('sessionStorage');
+      if(editor.stored&&baseline&&get(tab,GUEST_TAB_KEY)===editor.id)
+        put(tab,GUEST_INTENT_KEY,JSON.stringify({id:editor.id,accountId:null,payload:baseline}));
+      lease?.();lease=null;
+    },
     async resume(){
       if(!closed)return;
       const attempt=++lifecycle,originalId=editor.id;
@@ -313,7 +321,11 @@ export async function importGuestAccountDraft(accountId:string,signal?:AbortSign
   try{
     const result=await writeBrowserAccountDraft(accountId,draft.id,0,draft.payload,signal);
     if((result.kind==='saved'&&(result.revision!==1||!same(result.payload,draft.payload)))||(result.kind==='issued'&&result.revision!==1))throw new AccountDraftBrowserError('conflict');
-    if(!signal?.aborted)clearExact();
+    if(!signal?.aborted){
+      clearExact();
+      // An explicit library choice supersedes an earlier stale tab selection.
+      if(requestedId)clearGuestSelection();
+    }
     return result;
   }catch(error){
     // Never overwrite or silently reassign a bound draft. A rejected exact
