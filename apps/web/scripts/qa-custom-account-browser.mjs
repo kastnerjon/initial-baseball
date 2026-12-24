@@ -260,6 +260,7 @@ async function assertRestoredDraft(page) {
   for (const [index,hint] of recipe.entries()) {
     assert.equal(await page.getByLabel('Hint '+(index+1),{exact:true}).inputValue(),hint);
   }
+  await page.waitForFunction(()=>Array.from(document.querySelectorAll('button')).some(button=>button.textContent?.trim()==='Save & share'&&!button.disabled));
   assert.equal(await page.getByRole('button',{name:'Save & share'}).isEnabled(),true);
 }
 
@@ -304,12 +305,38 @@ try {
   await ownerPage.getByLabel('Move player in slot 3').selectOption('0');
   await ownerPage.getByLabel('Hint 1',{exact:true}).selectOption('debut_year');
   await assertRestoredDraft(ownerPage);
+  const guestRecords=page=>page.evaluate(()=>Object.keys(localStorage).filter(key=>key.startsWith('initial-baseball-custom-creator-draft-v1:guest-v3:')).sort());
+  const firstGuestRecords=await guestRecords(ownerPage);
+  assert.equal(firstGuestRecords.length,1,'Exactly one original guest draft');
+  for(let i=0;i<3;i++){
+    await ownerPage.reload();await assertRestoredDraft(ownerPage);
+    assert.deepEqual(await guestRecords(ownerPage),firstGuestRecords,'Reload must not create a guest copy');
+  }
 
   // Close the guest tab, then open a fresh tab in the same browser context.
   await ownerPage.close();
   ownerPage=await owner.newPage();
   await ownerPage.goto(new URL('/create',base).href);
   await assertRestoredDraft(ownerPage);
+  assert.deepEqual(await guestRecords(ownerPage),firstGuestRecords,'Reopen must retain the original guest draft');
+  await ownerPage.getByLabel('Lineup name').fill(testName+' edit');
+  await ownerPage.getByLabel('Lineup name').fill(testName);
+  assert.deepEqual(await guestRecords(ownerPage),firstGuestRecords,'Sequential editing must retain the original guest draft');
+  // Returning from account navigation may restore a frozen page rather than
+  // remount it. Either path must preserve the same logical guest draft.
+  await ownerPage.goto(new URL('/account',base).href);
+  await ownerPage.goBack();
+  await assertRestoredDraft(ownerPage);
+  await ownerPage.getByLabel('Lineup name').fill(testName+' return');
+  await ownerPage.getByLabel('Lineup name').fill(testName);
+  assert.deepEqual(await guestRecords(ownerPage),firstGuestRecords,'History return must retain the original guest draft');
+  // A simultaneous unchanged editor is a selection, not a new browser copy.
+  // Sign in from that editor after the original closes to prove exact adoption.
+  const contender=await owner.newPage();
+  await contender.goto(new URL('/create',base).href);
+  await assertRestoredDraft(contender);
+  assert.deepEqual(await guestRecords(contender),firstGuestRecords,'Unchanged contending editor must not copy');
+  await ownerPage.close();ownerPage=contender;
   await ownerPage.route(createUrl,route=>route.continue({headers:{...route.request().headers(),'x-forwarded-for':ip,'x-vercel-forwarded-for':ip}}));
 
   const rejected=ownerPage.waitForResponse(response=>response.url()===createUrl);
