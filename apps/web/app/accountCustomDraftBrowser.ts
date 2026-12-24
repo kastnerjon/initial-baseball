@@ -79,6 +79,7 @@ export async function writeBrowserAccountDraft(accountId:string,id:string,revisi
 }
 
 const GUEST_KEY=CUSTOM_LINEUP_DRAFT_KEY+':durable-v2';
+const boundGuestKey=(accountId:string)=>GUEST_KEY+':owner:'+accountId;
 const LEGACY_IMPORT_KEY=CUSTOM_LINEUP_DRAFT_KEY+':account-import-v1';
 type GuestDraft={id:string;accountId:string|null;payload:CustomLineupDraft};
 function parseGuestDraft(raw:string|null):GuestDraft|null{
@@ -133,20 +134,51 @@ export function clearDurableGuestDraft(id:string){
   const draft=getGuestDraft();
   if(draft?.id===id&&draft.accountId===null)durableRemove(GUEST_KEY);
 }
-/** Store the stable owner-bound import before delivery; retries keep the ID,
- * and the same UUID cannot create two account-owned draft rows. */
-export async function importGuestAccountDraft(accountId:string,signal?:AbortSignal):Promise<AccountDraft|null>{
-  const draft=getGuestDraft();
-  if(!draft||!nonempty(draft.payload))return null;
-  if(draft.accountId!==null&&draft.accountId!==accountId)throw new AccountDraftBrowserError('account_changed');
-  const bound={...draft,accountId};
+/** Bind before delivery, then move the pending import into the verified
+ * owner's partition so a different account or a new guest can draft normally.
+ * The global marker is retained if durable owner storage cannot be confirmed. */
+function claimGuestImport(accountId:string):GuestDraft|null{
+  const key=boundGuestKey(accountId);
+  const pending=parseGuestDraft(durableGet(key));
+  if(pending?.accountId===accountId)return pending;
+  const guest=getGuestDraft();
+  if(!guest||!nonempty(guest.payload)||(guest.accountId!==null&&guest.accountId!==accountId))return null;
+  const bound={...guest,accountId};
   const marker=JSON.stringify(bound);
   durablePut(GUEST_KEY,marker);
   if(durableGet(GUEST_KEY)!==marker)throw new AccountDraftBrowserError('unavailable');
-  const result=await writeBrowserAccountDraft(accountId,draft.id,0,draft.payload,signal);
-  if(result.kind==='saved'&&!same(result.payload,draft.payload))throw new AccountDraftBrowserError('conflict');
-  if(!signal?.aborted&&durableGet(GUEST_KEY)===marker)durableRemove(GUEST_KEY);
-  return result;
+  if(durablePut(key,marker)&&durableGet(key)===marker&&durableGet(GUEST_KEY)===marker)
+    durableRemove(GUEST_KEY);
+  return bound;
+}
+export async function importGuestAccountDraft(accountId:string,signal?:AbortSignal):Promise<AccountDraft|null>{
+  if(signal?.aborted)throw new AccountDraftBrowserError('unavailable');
+  // Serialize only the storage claim, not the network request.
+  const locks=(globalThis as unknown as {navigator?:{locks?:{request<T>(name:string,options:{signal?:AbortSignal},callback:()=>T):Promise<T>}}}).navigator?.locks;
+  const draft=locks
+    ? await locks.request('ib:custom-guest-import',{...(signal?{signal}:{})},()=>claimGuestImport(accountId))
+    : claimGuestImport(accountId);
+  if(!draft)return null;
+  if(signal?.aborted)throw new AccountDraftBrowserError('unavailable');
+  const key=boundGuestKey(accountId),marker=JSON.stringify(draft);
+  function clearExact(){
+    if(durableGet(key)===marker)durableRemove(key);
+    if(durableGet(GUEST_KEY)===marker)durableRemove(GUEST_KEY);
+  }
+  try{
+    const result=await writeBrowserAccountDraft(accountId,draft.id,0,draft.payload,signal);
+    if(result.kind==='saved'&&!same(result.payload,draft.payload))throw new AccountDraftBrowserError('conflict');
+    if(!signal?.aborted)clearExact();
+    return result;
+  }catch(error){
+    // A conflict (unlike generic not_found) proves this owner has the draft.
+    // Preserve the original payload as explicit unsynced recovery.
+    if(!signal?.aborted&&error instanceof AccountDraftBrowserError&&error.kind==='conflict'){
+      const blank:CustomLineupDraft={title:'',slots:draft.payload.slots.map(()=>null),strikeLimit:3};
+      if(persistDraftRecovery(accountId,draft.id,draft.id,{revision:0,base:blank,current:draft.payload,pending:{revision:0,payload:draft.payload}}))clearExact();
+    }
+    throw error;
+  }
 }
 
 export type DraftRecovery = { revision:number; base:CustomLineupDraft; current:CustomLineupDraft; pending:{revision:number;payload:CustomLineupDraft}|null };

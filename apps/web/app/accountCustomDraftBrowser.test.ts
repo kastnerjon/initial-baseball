@@ -92,8 +92,8 @@ it('restores a guest after closing a tab, binds import before the network and re
     vi.stubGlobal('sessionStorage',memoryStorage());
     expect(loadDurableGuestDraft()).toEqual({id,payload:p('Guest')});
     await expect(importGuestAccountDraft('owner')).rejects.toThrow('lost reply');
-    expect(hasBoundGuestDraft()).toBe(true);expect(loadDurableGuestDraft()).toBeNull();
-    await expect(importGuestAccountDraft('other')).rejects.toThrow('account_changed');
+    expect(hasBoundGuestDraft()).toBe(false);expect(loadDurableGuestDraft()).toBeNull();
+    await expect(importGuestAccountDraft('other')).resolves.toBeNull();
     expect(write).toHaveBeenCalledTimes(1);
     await expect(importGuestAccountDraft('owner')).resolves.toEqual(saved(1,'Guest'));
     expect(write.mock.calls.map(c=>JSON.parse(c[1].body))).toEqual([{id,revision:0,payload:p('Guest')},{id,revision:0,payload:p('Guest')}]);
@@ -101,6 +101,24 @@ it('restores a guest after closing a tab, binds import before the network and re
     expect(loadDurableGuestDraft()).toBeNull();
     expect(saveDurableGuestDraft(id,p('Stale guest edit'),true).durable).toBe(false);
     expect(loadDurableGuestDraft()).toBeNull();
+  }finally{vi.unstubAllGlobals();}
+});
+it('keeps a failed import owner-scoped while a new guest can draft, and converts a remote revision conflict to recovery',async()=>{
+  vi.stubGlobal('localStorage',memoryStorage());vi.stubGlobal('sessionStorage',memoryStorage());
+  const write=vi.fn().mockRejectedValueOnce(new Error('lost reply')).mockResolvedValueOnce(Response.json({error:'conflict'},{status:409}));
+  vi.stubGlobal('fetch',write);
+  try{
+    expect(saveDurableGuestDraft(id,p('First guest'),false).durable).toBe(true);
+    await expect(importGuestAccountDraft('owner')).rejects.toThrow('lost reply');
+    expect(loadDurableGuestDraft()).toBeNull();
+    await expect(importGuestAccountDraft('other')).resolves.toBeNull();
+    expect(saveDurableGuestDraft(editor2,p('New guest'),false).durable).toBe(true);
+    await expect(importGuestAccountDraft('owner')).rejects.toThrow('conflict');
+    expect(loadDurableGuestDraft()).toEqual({id:editor2,payload:p('New guest')});
+    expect(listDraftRecoveries('owner').map(d=>d.title)).toEqual(['First guest']);
+    expect(listDraftRecoveries('other')).toEqual([]);
+    expect(reconcileDraftRecovery(saved(3,'Remote version'),loadDraftRecovery('owner',id,id))?.conflict).toBe(true);
+    expect(write).toHaveBeenCalledTimes(2);
   }finally{vi.unstubAllGlobals();}
 });
 it('does not discard pending local changes when another device has issued the draft',async()=>{

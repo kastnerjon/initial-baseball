@@ -48,6 +48,10 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   const auth = creatorAuthClient(request, config);
   const account = await verifiedCreatorAccount(auth.client);
   if (!account) return auth.finish(fail('authentication_required', 401));
+  // Reject a stale guest editor after another tab signs in. Legacy callers
+  // may omit this fence; draft issuance still requires the exact account.
+  const expectedAccount=request.headers.get('x-expected-account-id');
+  if(expectedAccount!==null&&expectedAccount!==account.id)return auth.finish(fail('account_changed',409));
 
   const body = await readDailyResultJsonBody(request, MAX_BODY_BYTES);
   if (!body.ok) {

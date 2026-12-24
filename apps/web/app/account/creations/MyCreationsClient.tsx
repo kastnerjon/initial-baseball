@@ -2,7 +2,7 @@
 import React, { useEffect, useRef, useState, type JSX } from 'react';
 import { parseCustomLineupTitle } from '@initial-baseball/shared';
 import { parseAccountDraftSummaries, type AccountDraftSummary } from '../../accountCustomDraft';
-import { importGuestAccountDraft, verifyDraftSession, listDraftRecoveries, type DraftRecoverySummary } from '../../accountCustomDraftBrowser';
+import { importGuestAccountDraft, verifyDraftSession, listDraftRecoveries, withAccountDraftDeadline, type DraftRecoverySummary } from '../../accountCustomDraftBrowser';
 import { CUSTOM_LINEUP_DRAFT_KEY, readCustomLineupDraftSummary } from '../../admin/custom-nine/customLineupDraftSession';
 import { CreatorAttributionEditor } from './CreatorAttributionEditor';
 import { creationShareUrl } from '../../customLineupShareUrl';
@@ -137,19 +137,27 @@ export default function MyCreationsClient({attributionEnabled=false,cloudDraftsE
             catch{if(!controller.signal.aborted)setImportError(true);}
             if(controller.signal.aborted)return;
           }
-          const response=await fetch('/api/account/creations'+(search?'?'+params.toString():''),{credentials:'same-origin',cache:'no-store',signal:controller.signal});
+          const pageResult=await withAccountDraftDeadline(async signal=>{
+            const response=await fetch('/api/account/creations'+(search?'?'+params.toString():''),{credentials:'same-origin',cache:'no-store',signal});
+            if(response.status===401)return null;
+            if(!response.ok)throw new Error('unavailable');
+            return {page:parseCreationsPage(await response.json())};
+          },controller.signal);
           if(controller.signal.aborted)return;
-          if(response.status===401){setError('sign-in');setChecking(false);return;}
-          if(!response.ok)throw new Error('unavailable');
-          const page=parseCreationsPage(await response.json());
+          if(!pageResult){setError('sign-in');setChecking(false);return;}
+          const page=pageResult.page;
           if(!page)throw new Error('invalid response');
           if(cloudDraftsEnabled&&expectedAccount){
-            const draftResponse=await fetch('/api/account/drafts',{credentials:'same-origin',cache:'no-store',signal:controller.signal,
-              headers:{'x-expected-account-id':expectedAccount}});
+            const draftResult=await withAccountDraftDeadline(async signal=>{
+              const draftResponse=await fetch('/api/account/drafts',{credentials:'same-origin',cache:'no-store',signal,
+                headers:{'x-expected-account-id':expectedAccount!}});
+              if(draftResponse.status===401||draftResponse.status===409)return null;
+              if(!draftResponse.ok)throw new Error('draft unavailable');
+              return {drafts:parseAccountDraftSummaries(await draftResponse.json())};
+            },controller.signal);
             if(controller.signal.aborted)return;
-            if(draftResponse.status===401||draftResponse.status===409){setError('account-changed');setChecking(false);return;}
-            if(!draftResponse.ok)throw new Error('draft unavailable');
-            const drafts=parseAccountDraftSummaries(await draftResponse.json());
+            if(!draftResult){setError('account-changed');setChecking(false);return;}
+            const drafts=draftResult.drafts;
             if(!drafts)throw new Error('invalid draft response');
             if(drafts.accountScope!==page.accountScope){if(!controller.signal.aborted){setError('account-changed');setChecking(false);}return;}
             if(!controller.signal.aborted){setAccountDrafts(drafts.drafts);setDraftOwner(expectedAccount);setLocalRecoveries(listDraftRecoveries(expectedAccount));}
@@ -230,15 +238,17 @@ export default function MyCreationsClient({attributionEnabled=false,cloudDraftsE
     const c=new AbortController();discardController.current?.abort();discardController.current=c;
     setDiscardBusy(true);setDiscardError(false);
     try{
-      const response=await fetch('/api/account/drafts',{method:'POST',credentials:'same-origin',cache:'no-store',signal:c.signal,
-        headers:{'content-type':'application/json','x-expected-account-id':draftOwner},
-        body:JSON.stringify({action:'discard',id:item.id,revision:item.revision})});
+      const result=await withAccountDraftDeadline(async signal=>{
+        const response=await fetch('/api/account/drafts',{method:'POST',credentials:'same-origin',cache:'no-store',signal,
+          headers:{'content-type':'application/json','x-expected-account-id':draftOwner},
+          body:JSON.stringify({action:'discard',id:item.id,revision:item.revision})});
+        if(!response.ok){const failure=await response.json() as {error?:unknown};
+          if(response.status===401||failure.error==='account_changed')return null;
+          throw new Error('Discard unavailable');}
+        return await response.json() as {kind?:unknown};
+      },c.signal);
       if(c.signal.aborted)return;
-      if(!response.ok){const failure=await response.json() as {error?:unknown};
-        if(c.signal.aborted)return;
-        if(response.status===401||failure.error==='account_changed'){setError('account-changed');setAccountDrafts([]);setDraftOwner(null);return;}
-        throw new Error('Discard unavailable');}
-      const result=await response.json() as {kind?:unknown};
+      if(!result){setError('account-changed');setAccountDrafts([]);setDraftOwner(null);return;}
       if(result.kind!=='discarded')throw new Error('Discard unavailable');
       if(!c.signal.aborted){setAccountDrafts(items=>items.filter(d=>d.id!==item.id));setDiscardConfirm(null);}
     }catch{if(!c.signal.aborted)setDiscardError(true);}

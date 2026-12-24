@@ -1,7 +1,7 @@
 'use client';
 import React, { useEffect, useState, type JSX } from 'react';
 import AccountProfileEditor from './AccountProfileEditor';
-import { importGuestAccountDraft } from '../accountCustomDraftBrowser';
+import { importGuestAccountDraft, withAccountDraftDeadline } from '../accountCustomDraftBrowser';
 type AccountIdentity = { accountId: string; email: string | null };
 function parseIdentity(value: unknown): AccountIdentity | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('Invalid session');
@@ -46,8 +46,11 @@ export default function AccountClient({ status, emailOtpEnabled = false, oauthPr
       active = controller;
       // Hide private UI until verification; preserve the draft only for the same account.
       setChecking(true); setUnavailable(false);
-      void fetch('/api/account/session?view=identity', { credentials: 'same-origin', cache: 'no-store', signal: controller.signal })
-        .then(response => { if (!response.ok) throw new Error('Unavailable'); return response.json(); })
+      void withAccountDraftDeadline(async signal=>{
+        const response=await fetch('/api/account/session?view=identity', { credentials: 'same-origin', cache: 'no-store', signal });
+        if(!response.ok)throw new Error('Unavailable');
+        return await response.json();
+      },controller.signal)
         .then(value => {
           const verified = parseIdentity(value);
           if (!controller.signal.aborted) {

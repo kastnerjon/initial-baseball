@@ -168,6 +168,15 @@ describe('default-disabled, account-gated Custom v2 creation', () => {
     expect(response.headers.has('set-cookie')).toBe(false);
   });
 
+  it('rejects stale guest and other-account legacy submissions before quota or issuance',async()=>{
+    for(const expected of ['guest','other-account']){
+      const response=await POST(request(undefined,{'x-expected-account-id':expected}));
+      expect(response.status).toBe(409);
+      expect(await response.json()).toEqual({error:'account_changed'});
+    }
+    expect(reserve).not.toHaveBeenCalled();
+    expect(issue).not.toHaveBeenCalled();
+  });
   it('rejects caller-supplied creator IDs instead of authorizing from JSON', async () => {
     const response = await POST(new NextRequest(request(), {
       body: JSON.stringify({ canonicalPlayerIds: ['ibp_00000000000000000001','ibp_00000000000000000002','ibp_00000000000000000003'],

@@ -1,5 +1,6 @@
 'use client';
 import React, { useEffect, useRef, useState, type JSX } from 'react';
+import { withAccountDraftDeadline } from '../accountCustomDraftBrowser';
 import { decodeAccountProfile, parseNamedAccountProfile, type AccountProfile } from '../accountProfile';
 
 type Status = 'loading' | 'ready' | 'saving' | 'unavailable' | 'changed';
@@ -21,14 +22,17 @@ export default function AccountProfileEditor({ accountId, email, onNamed }: { ac
     setStatus('loading'); setAlias(''); setMessage('');
     void (async () => {
       try {
-        const response = await fetch('/api/account/profile', {
-          credentials: 'same-origin', cache: 'no-store', signal: controller.signal,
-          headers: { 'x-expected-account-id': accountId },
-        });
-        if (controller.signal.aborted) return;
-        if (response.status === 409 || response.status === 401) { onNamed(null); setSavedProfile(null); setStatus('changed'); return; }
-        if (!response.ok) throw new Error();
-        const value = decodeAccountProfile(await response.json());
+        const result=await withAccountDraftDeadline(async signal=>{
+          const response=await fetch('/api/account/profile',{
+            credentials:'same-origin',cache:'no-store',signal,headers:{'x-expected-account-id':accountId},
+          });
+          if(response.status===409||response.status===401)return null;
+          if(!response.ok)throw new Error();
+          return {value:decodeAccountProfile(await response.json())};
+        },controller.signal);
+        if(controller.signal.aborted)return;
+        if(!result){onNamed(null);setSavedProfile(null);setStatus('changed');return;}
+        const value=result.value;
         if (!value) throw new Error();
         if (!controller.signal.aborted) {
           const named = parseNamedAccountProfile(value) !== null;
@@ -53,17 +57,18 @@ export default function AccountProfileEditor({ accountId, email, onNamed }: { ac
     active.current = controller;
     setStatus('saving'); setMessage('');
     try {
-      const response = await fetch('/api/account/profile', {
-        method: 'POST', credentials: 'same-origin', cache: 'no-store', signal: controller.signal,
-        headers: { 'content-type': 'application/json', 'x-expected-account-id': accountId },
-        body: JSON.stringify(draft),
-      });
-      if (controller.signal.aborted) return;
-      if (response.status === 409 || response.status === 401) {
-        setAlias(''); setSavedProfile(null); onNamed(null); setStatus('changed'); return;
-      }
-      if (!response.ok) throw new Error();
-      const saved = decodeAccountProfile(await response.json());
+      const result=await withAccountDraftDeadline(async signal=>{
+        const response=await fetch('/api/account/profile',{
+          method:'POST',credentials:'same-origin',cache:'no-store',signal,
+          headers:{'content-type':'application/json','x-expected-account-id':accountId},body:JSON.stringify(draft),
+        });
+        if(response.status===409||response.status===401)return null;
+        if(!response.ok)throw new Error();
+        return {saved:decodeAccountProfile(await response.json())};
+      },controller.signal);
+      if(controller.signal.aborted)return;
+      if(!result){setAlias('');setSavedProfile(null);onNamed(null);setStatus('changed');return;}
+      const saved=result.saved;
       if (!saved || saved.alias !== draft.alias || saved.showAnonymous !== draft.showAnonymous) throw new Error();
       if (!controller.signal.aborted) {
         setAlias(saved.alias ?? ''); setSavedProfile(saved);

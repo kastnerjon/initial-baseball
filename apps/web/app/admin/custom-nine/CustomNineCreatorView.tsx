@@ -211,7 +211,7 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
           ...(signal?{signal}:{}),
           method: 'POST',
           credentials: 'same-origin',
-          headers: { 'content-type': 'application/json', ...(draftRequest?{'x-expected-account-id':draftRequest.accountId}:{}) },
+          headers: { 'content-type': 'application/json', ...(draftRequest?{'x-expected-account-id':draftRequest.accountId}:durableGuestDraft?{'x-expected-account-id':'guest'}:{}) },
           body: JSON.stringify(draftRequest?{draftId:draftRequest.draftId,draftRevision:draftRequest.draftRevision}:{
             canonicalPlayerIds: isV2 ? slots.map(player => player!.playerId) : players.map(player => player.playerId),
             ...(isPublic ? { title: parseCustomLineupTitle(title).ok ? title : '' } : {}),
@@ -219,9 +219,9 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
             ...(isPublic && variableStrikesAvailable ? { strikeLimit } : {}),
           }),
         });
-        if (isPublic && response.status === 401) {
+        if (isPublic && (response.status === 401 || (durableGuestDraft && response.status === 409))) {
           setNeedsSignIn(true);
-          setIssueError('Sign in to save and share this lineup. Your unsaved draft stays on this device.');
+          setIssueError(response.status === 409 ? 'Your sign-in changed. Open My Account to resume your draft before sharing.' : 'Sign in to save and share this lineup. Your unsaved draft stays on this device.');
           return false;
         }
         if (!isPublic && response.status === 401) {
@@ -248,6 +248,7 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
             : /^custom-nine-v1-[a-f0-9-]{36}$/.test(value.puzzleId))) {
           throw new Error('Invalid issue response');
         }
+        if(draftRequest&&value.puzzleId!=='custom-lineup-v2-'+draftRequest.draftId)throw new Error('Unexpected draft receipt');
         if (isPublic && ('ownerCapability' in value || 'creatorAccountId' in value)) {
           throw new Error('Unexpected private ownership data in public issue response');
         }
@@ -256,7 +257,7 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
         setCreatedId(value.puzzleId);
         return true;
         };
-        return cloudDraft?await withAccountDraftDeadline(submit):await submit();
+        return cloudDraft||durableGuestDraft?await withAccountDraftDeadline(submit):await submit();
       } catch {
         setIssueError(isPublic
           ? cloudDraft ? 'Could not confirm issuance. Retry safely; this draft can only be issued once.' : AMBIGUOUS_PUBLIC_CREATION

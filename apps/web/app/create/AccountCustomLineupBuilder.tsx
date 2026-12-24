@@ -245,7 +245,7 @@ export default function AccountCustomLineupBuilder(props:Props):JSX.Element{
   },[retry]);
   return <>
     {checking&&<main className="creator-account-page"><header className="creator-account-masthead"><h1>Create a Lineup</h1></header>
-      <div className="creator-account-content">{unavailable?<><p role="alert">Could not verify your draft. Retry before continuing.</p><button className="creator-account-secondary" type="button" onClick={()=>setRetry(n=>n+1)}>Try again</button></>:<p role="status">Checking draft…</p>}</div></main>}
+      <div className="creator-account-content">{unavailable?<><p role="alert">Could not verify your draft. Retry before continuing.</p><button className="creator-account-secondary" type="button" onClick={()=>setRetry(n=>n+1)}>Try again</button> <a href="/account/creations">My Creations and recovery</a> <a href="/create?new=1">Start another draft</a></>:<p role="status">Checking draft…</p>}</div></main>}
     {state&&<div hidden={checking} inert={checking}>
       {state.kind==='guest'?<CustomNineCreatorView mode="v2" audience="public" durableGuestDraft gameplayAvailable={props.gameplayAvailable} variableStrikesAvailable={props.variableStrikesAvailable}/>
         :state.kind==='account'?<SyncedBuilder key={state.accountId+':'+state.id+':'+state.editorId} state={state} visible={!checking} {...props}/>

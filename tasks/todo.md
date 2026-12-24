@@ -1,5 +1,7 @@
 # Initial Baseball — Current Work
 
+- [ ] #840 exact d7c2a30 independent review 6489349886 CHANGES REQUIRED. Full CI/Preview and prior database races passed; corrected stale guest issuance and owner-bound import recovery, bounded account/draft requests staged. New exact CI/Preview and independent review, isolated migration/protected hosted QA, mobile verification and explicit production authorization outstanding. No new gameplay stream.
+
 - [ ] #840 finish exact current recovery candidate: previous full run runtime/package/test passed, docs formatting corrected. Durable guest/local unsynced journal, recovery list and issued/new draft path implemented in candidate; verify new CI, independent review, Preview, isolated real transaction races, actual closure/recovery/cross-device/privacy acceptance, production authorization. Plan #477 8015096867. No production change.
 - [ ] Implement unified active-game contract after #840. Then contextual auth/guest adoption, bounded personalized discovery and Continue Playing, universal personal history/scorecards, journey QA. No new infra or speculative anti-cheat; protect existing signed scoring/eligibility and instant hints. Creator analytics/public publishing follow.
 
