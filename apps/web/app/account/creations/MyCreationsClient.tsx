@@ -292,7 +292,7 @@ export default function MyCreationsClient({attributionEnabled=false,cloudDraftsE
         : error === 'unavailable' ? <p role="alert">Your creations are temporarily unavailable. Try again later.</p>
         : tab==='drafts'&&cloudDraftsEnabled?<>
           {draftUnavailable&&<p role="alert">Account drafts are temporarily unavailable. Saved lineups are still available.</p>}
-          {importError&&<p role="alert">Your local draft could not be imported. It remains in browser recovery storage if available. <a href="/create">Resume or retry import</a>.</p>}
+          {importError&&<p role="alert">Your local draft could not be imported. Close other editing tabs, then retry, or choose the browser copy you want to import. <a href="/create">Resume or retry import</a>.</p>}
           {visibleRecoveries.length>0&&<><h2>Unsynced changes on this browser</h2>
             <p className="creator-account-library-note">These edits are not confirmed on your account yet. Resume to recover or save a copy.</p>
             <ol className="creator-account-creation-list">{visibleRecoveries.map(item=><li key={item.editorId} className="creator-account-creation">
