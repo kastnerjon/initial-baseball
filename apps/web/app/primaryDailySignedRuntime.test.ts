@@ -5,6 +5,7 @@ import type { DailyRuntimePuzzle } from './dailyRuntimeContracts';
 import { createDailyProgressionTokenCodec } from './dailyProgressionToken';
 import { createPrimaryDailyProofCodec } from './primaryDailyAttemptProof';
 import { createPrimaryDailyAccountCheckpointCodec } from './primaryDailyAccountCheckpoint';
+import { createPrimaryDailyAccountCheckpointService, type PrimaryAccountCheckpoint, type PrimaryAccountCheckpointStore } from './primaryDailyAccountCheckpointService';
 import { createPrimaryDailySignedRuntime } from './primaryDailySignedRuntime';
 import { createOfficialDailyCompetitiveProofCodec } from './officialDailyCompetitiveProof';
 import { gzipSync } from 'node:zlib';
@@ -306,5 +307,98 @@ describe('canonical Primary account checkpoint adapter (unmounted)', () => {
     const rotatedProofs = createPrimaryDailyProofCodec(rotatedSecret, [SECRET]);
     expect(rotatedProofs.verifyProgression(newProof, secondBrowser, ACCOUNT).attemptId).toBe(identity.attemptId);
     expect(() => rotated.assertCanAdvance(active, newProof, identity, secondBrowser)).not.toThrow();
+  });
+});
+
+
+describe('durable Primary account checkpoint coordinator (unmounted)', () => {
+  const scope = { verifiedAccountId: ACCOUNT, puzzleId: ID, purpose: 'ranked' as const };
+  const secondBrowser = 'b'.repeat(64);
+  function setup() {
+    let row: PrimaryAccountCheckpoint | null = null;
+    const store: PrimaryAccountCheckpointStore = {
+      async read(requested) {
+        return row && requested.verifiedAccountId === row.key.verifiedAccountId
+          && requested.puzzleId === row.key.puzzleId && requested.purpose === row.key.purpose ? row : null;
+      },
+      async advance(write) {
+        if ((row?.revision ?? 0) !== write.expectedRevision
+          || (row?.progressionToken ?? null) !== write.expectedToken
+          || (row && row.key.attemptId !== write.key.attemptId)
+          || row?.terminalBrowserDigest) return { kind: 'conflict' };
+        const revision = write.expectedRevision + 1;
+        row = { key: write.key, startedAt: write.startedAt, revision,
+          progressionToken: write.nextToken,
+          terminalAtBats: write.terminalAtBats?.map(fact => Object.fromEntries(
+            Object.entries(fact).reverse())) ?? null, // PostgreSQL jsonb key order
+          terminalBrowserDigest: write.terminalBrowserDigest };
+        return { kind: 'committed', revision };
+      },
+    };
+    return { store, service: createPrimaryDailyAccountCheckpointService(SECRET, store),
+      saved: () => row };
+  }
+  async function initialToken() {
+    return proofs.verify((await start()).progressionToken).progressionToken;
+  }
+  it('returns only the winning response for simultaneous first admission and competing device guesses', async () => {
+    const { service, saved } = setup();
+    const first = rig({ currentVerifiedAccount: ACCOUNT });
+    const second = rig({ browserDigest: secondBrowser, currentVerifiedAccount: ACCOUNT });
+    const initial = await initialToken();
+    const starts = await Promise.all([
+      service.resolve(scope, BROWSER, { progressionToken: initial, giveUp: true }, first),
+      service.resolve(scope, secondBrowser, { progressionToken: initial, submittedPlayerId: ANSWER }, second),
+    ]);
+    expect(starts.map(x => x.kind).sort()).toEqual(['committed','conflict']);
+    expect(saved()?.revision).toBe(1);
+    const a = await service.resume(scope, BROWSER, first);
+    const b = await service.resume(scope, secondBrowser, second);
+    if (a.kind !== 'active' || b.kind !== 'active') throw new Error('Missing active attempt');
+    expect(a.attemptId).toBe(b.attemptId);
+    expect(a.completedAtBats).toEqual(b.completedAtBats);
+    expect(a.hintBundle.pitchNumber).toBe(2);
+    const deeper = b.hintBundle.checkpoints[1]!.progressionToken;
+    const branches = await Promise.all([
+      service.resolve(scope, BROWSER, { progressionToken: a.progressionToken, giveUp: true }, first),
+      service.resolve(scope, secondBrowser, { progressionToken: deeper, submittedPlayerId: ANSWER }, second),
+    ]);
+    expect(branches.map(x => x.kind).sort()).toEqual(['committed','conflict']);
+    expect(saved()?.revision).toBe(2);
+    expect((await service.resolve(scope, BROWSER, { progressionToken: a.progressionToken, giveUp: true }, first)).kind).toBe('conflict');
+    expect((await service.resolve(scope, BROWSER, { progressionToken: initial, giveUp: true }, first)).kind).toBe('conflict');
+    expect((await service.resume({ ...scope, verifiedAccountId: OTHER }, secondBrowser, second)).kind).toBe('missing');
+  });
+  it('retains exact terminal proof for private receipt recovery after a lost response or device switch', async () => {
+    const { service, saved } = setup();
+    const first = rig({ currentVerifiedAccount: ACCOUNT });
+    const second = rig({ browserDigest: secondBrowser, currentVerifiedAccount: ACCOUNT });
+    let next = await service.resolve(scope, BROWSER, { progressionToken: await initialToken(), giveUp: true }, first);
+    expect(next.kind).toBe('committed');
+    for (let i=1;i<9;i++) {
+      const resumed = await service.resume(scope, secondBrowser, second);
+      if (resumed.kind !== 'active') throw new Error('Missing active attempt');
+      next = await service.resolve(scope, secondBrowser, { progressionToken: resumed.progressionToken, giveUp: true }, second);
+      expect(next.kind).toBe('committed');
+    }
+    expect(saved()?.revision).toBe(9);
+    expect(await service.resume(scope, BROWSER, first)).toEqual({ kind: 'terminal' });
+    const terminal = await service.readTerminalForCompletion(scope);
+    expect(terminal?.browserDigest).toBe(secondBrowser);
+    expect(terminal?.attemptId).toBe(saved()?.key.attemptId);
+    expect(second.verifyCompleted(terminal!.progressionToken, ACCOUNT).proof.atBats).toHaveLength(9);
+    expect(await service.readTerminalForCompletion({ ...scope, verifiedAccountId: OTHER })).toBeNull();
+    expect((await service.resolve(scope, BROWSER, { progressionToken: await initialToken(), giveUp: true }, first)).kind).toBe('completed');
+  });
+  it('never adopts uncheckpointed legacy progress or treats a database failure as a missing game', async () => {
+    const { service } = setup();
+    const runtime = rig({ currentVerifiedAccount: ACCOUNT });
+    const old = await start();
+    expect(await service.resolve(scope, BROWSER, { progressionToken: old.progressionToken, giveUp: true }, runtime))
+      .toEqual({ kind: 'legacy' });
+    const unavailable = createPrimaryDailyAccountCheckpointService(SECRET, {
+      read: async () => { throw new Error('db unavailable'); }, advance: vi.fn(),
+    });
+    await expect(unavailable.resolve(scope, BROWSER, { progressionToken: await initialToken(), giveUp: true }, runtime)).rejects.toThrow('db unavailable');
   });
 });

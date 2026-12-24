@@ -27,6 +27,7 @@ export function createPrimaryDailyAccountCheckpointCodec(secret: string, legacyS
   }
 
   return {
+    inspect,
     /** Fresh verified Auth and exact checkpoint lookup precede this call.
      * No other browser's nonce or raw account ID is emitted. Terminal
      * checkpoints require separate receipt recovery, not gameplay rebind. */

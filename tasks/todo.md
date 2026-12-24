@@ -1,5 +1,9 @@
 # Initial Baseball — Current Work
 
+## December 24 — Primary canonical checkpoint persistence WIP
+- [x] Rollback-only isolated SQL draft/fixture: checkpoint permissions, scope CAS, exact terminal receipt fence, legacy receipt continuity and account deletion tombstone. No applied migration.
+- [ ] Test new server coordinator and repository, then mount verified Primary resume/resolution/terminal recovery with flag and conflict UX; assess legacy browser-only collision explicitly, preserve local hint taps and bounded same-account identity. Custom canonical ledger selection remains next in same primary stream. Final independent review, full CI/Preview, real separate-session transaction races, protected QA device and latency acceptance, separate production authorization.
+
 ## December 24 — #840 completed; canonical active-game stream
 - [x] #840 production release, CI/alias/guest security smoke, genuine owner cross-device draft sync confirmed and DB aggregate corroborated. See #477 8044206324.
 - [ ] Canonical active game: source-only Primary exact owner/attempt checkpoint rebind and branch guard in WIP; validate tests, implement authoritative persisted CAS + terminal fence/recovery, verified browser resume and UI, and Custom existing-ledger canonical selection (ambiguous historical keys must not be silently merged). Preserve old browser-owned play and completed receipts. No per-hint HTTP, secondary scoring, or premature production change. Full review/CI/Preview, isolated concurrent transaction and device acceptance before separate production authorization.
