@@ -24,6 +24,15 @@ export type PrimaryDailyProof = {
   atBats: DailyCompletedAtBat[];
 };
 
+/** Server-selected canonical checkpoint identity. Never constructed from a
+ * caller's requested account or attempt ID without authoritative lookup. */
+export type PrimaryAccountCheckpointKey = Readonly<{
+  verifiedAccountId: string;
+  attemptId: string;
+  puzzleId: string;
+  purpose: PrimaryDailyAdmission;
+}>;
+
 export class PrimaryDailyProofError extends Error {}
 const invalid = () => new PrimaryDailyProofError('Invalid Primary Daily attempt proof.');
 function record(value: unknown): value is Record<string, unknown> {
@@ -107,7 +116,24 @@ export function createPrimaryDailyProofCodec(secret: string, legacySecrets: read
     try { return parse(JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')) as unknown); }
     catch { throw invalid(); }
   }
+  // A stored account checkpoint may be resumed on a different browser, but
+  // only for the exact verified owner, immutable lineup and canonical attempt.
+  // This deliberately does not replace verifyProgression on client requests.
+  function verifyAccountCheckpoint(token: string, key: PrimaryAccountCheckpointKey) {
+    const proof = verify(token);
+    if (!ACCOUNT_UUID.test(key.verifiedAccountId) || proof.owner.kind !== 'account'
+      || proof.attemptId !== key.attemptId || proof.puzzleId !== key.puzzleId
+      || proof.purpose !== key.purpose
+      || !matchesTag('account', proof, key.verifiedAccountId, proof.owner.tag)) throw invalid();
+    return proof;
+  }
   return {
+    verifyAccountCheckpoint,
+    rebindActiveAccountCheckpoint(token: string, key: PrimaryAccountCheckpointKey, browserDigest: string) {
+      const proof = verifyAccountCheckpoint(token, key);
+      if (!DIGEST.test(browserDigest) || proof.atBats.length >= 9) throw invalid();
+      return sign({ ...proof, browserTag: tag('browser', proof, browserDigest, secret).toString('hex') });
+    },
     mint(input: { puzzleId: string; puzzleDate: string; purpose: PrimaryDailyAdmission;
       startedAt: number; progressionToken: string; browserDigest: string; verifiedAccountId: string | null }): PrimaryDailyProof {
       if (!DIGEST.test(input.browserDigest) || (input.verifiedAccountId !== null && !ACCOUNT_UUID.test(input.verifiedAccountId))) throw invalid();

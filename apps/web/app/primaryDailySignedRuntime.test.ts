@@ -4,6 +4,7 @@ import { DEFAULT_DAILY_HINT_CONFIG, DEFAULT_DAILY_STATS_HINT_CONFIG } from '@ini
 import type { DailyRuntimePuzzle } from './dailyRuntimeContracts';
 import { createDailyProgressionTokenCodec } from './dailyProgressionToken';
 import { createPrimaryDailyProofCodec } from './primaryDailyAttemptProof';
+import { createPrimaryDailyAccountCheckpointCodec } from './primaryDailyAccountCheckpoint';
 import { createPrimaryDailySignedRuntime } from './primaryDailySignedRuntime';
 import { createOfficialDailyCompetitiveProofCodec } from './officialDailyCompetitiveProof';
 import { gzipSync } from 'node:zlib';
@@ -233,4 +234,77 @@ it('freezes the eight-point terminal give-up before Results and recovers interru
     expect(sends).toBe(2);
     expect(commit).toHaveBeenCalledTimes(1);
   } finally { vi.unstubAllGlobals(); }
+});
+
+
+describe('canonical Primary account checkpoint adapter (unmounted)', () => {
+  const codec = createPrimaryDailyAccountCheckpointCodec(SECRET);
+  const secondBrowser = 'b'.repeat(64);
+  function key(token: string) {
+    const proof = proofs.verify(token);
+    return { verifiedAccountId: ACCOUNT, attemptId: proof.attemptId,
+      puzzleId: proof.puzzleId, purpose: proof.purpose };
+  }
+  it('resumes the same exact account attempt on another browser with its actual saved facts', async () => {
+    const boot = await start();
+    const first = await rig().resolveAtBat({ progressionToken: boot.hintBundle.checkpoints[1]!.progressionToken,
+      submittedPlayerId: ANSWER });
+    const identity = key(first.progressionToken);
+    const resumed = codec.resume(first.progressionToken, identity, secondBrowser);
+    expect(proofs.verify(resumed)).toEqual({ ...proofs.verify(first.progressionToken),
+      browserTag: proofs.verify(resumed).browserTag });
+    expect(proofs.verify(resumed).browserTag).not.toBe(proofs.verify(first.progressionToken).browserTag);
+    expect(() => proofs.verifyProgression(resumed, BROWSER, ACCOUNT)).toThrow();
+    const second = rig({ browserDigest: secondBrowser, currentVerifiedAccount: ACCOUNT });
+    const bundle = await second.getHintBundle(resumed);
+    expect(bundle.hintBundle.pitchNumber).toBe(2);
+    expect(bundle.hintBundle.hints).toHaveLength(4);
+    const localHint = bundle.hintBundle.checkpoints[1]!.progressionToken;
+    expect(() => codec.assertCanAdvance(first.progressionToken, localHint, identity, secondBrowser)).not.toThrow();
+    const next = await second.resolveAtBat({ progressionToken: localHint, submittedPlayerId: WRONG });
+    expect(proofs.verify(next.progressionToken).atBats).toEqual(proofs.verify(first.progressionToken).atBats);
+    expect(() => codec.assertCanAdvance(next.progressionToken, resumed, identity, secondBrowser)).toThrow();
+    expect(() => codec.assertCanAdvance(next.progressionToken, first.progressionToken, identity, BROWSER)).toThrow();
+  });
+  it('rejects another account, another exact puzzle, attempt, purpose, guest, and terminal rebind', async () => {
+    const active = (await start()).progressionToken;
+    const identity = key(active);
+    const otherAttempt = (await start()).progressionToken;
+    for (const changed of [
+      { ...identity, verifiedAccountId: OTHER },
+      { ...identity, puzzleId: ID.replace('abcdef01', 'abcdef02') },
+      { ...identity, attemptId: proofs.verify(otherAttempt).attemptId },
+      { ...identity, purpose: 'practice' as const },
+    ]) expect(() => codec.resume(active, changed, secondBrowser)).toThrow();
+    const guest = (await start(null)).progressionToken;
+    expect(() => codec.resume(guest, key(guest), secondBrowser)).toThrow();
+    const terminal = await complete();
+    expect(() => codec.resume(terminal, key(terminal), secondBrowser)).toThrow();
+    expect(() => codec.assertCanAdvance(terminal, terminal, key(terminal), BROWSER)).toThrow();
+    expect(() => codec.resume(active + 'x', identity, secondBrowser)).toThrow();
+    expect(() => codec.resume(active, identity, 'invalid')).toThrow();
+  });
+  it('rejects valid alternative signed histories and lowering acknowledged hint depth', async () => {
+    const boot = await start();
+    const identity = key(boot.progressionToken);
+    const [left, right] = await Promise.all([
+      rig().resolveAtBat({ progressionToken: boot.progressionToken, submittedPlayerId: ANSWER }),
+      rig().resolveAtBat({ progressionToken: boot.hintBundle.checkpoints[1]!.progressionToken, submittedPlayerId: ANSWER }),
+    ]);
+    expect(() => codec.assertCanAdvance(left.progressionToken, right.progressionToken, identity, BROWSER)).toThrow();
+    const deeper = left.hintBundle!.checkpoints[1]!.progressionToken;
+    expect(() => codec.assertCanAdvance(deeper, left.progressionToken, identity, BROWSER)).toThrow();
+    expect(() => codec.assertCanAdvance(left.progressionToken, deeper, identity, BROWSER)).not.toThrow();
+    expect(() => codec.assertCanAdvance(left.progressionToken, deeper, identity, secondBrowser)).toThrow();
+  });
+  it('verifies retained signing keys while rebinding only the stored account checkpoint', async () => {
+    const active = (await start()).progressionToken;
+    const identity = key(active);
+    const rotatedSecret = 'replacement-signing-secret-0123456789';
+    const rotated = createPrimaryDailyAccountCheckpointCodec(rotatedSecret, [SECRET]);
+    const newProof = rotated.resume(active, identity, secondBrowser);
+    const rotatedProofs = createPrimaryDailyProofCodec(rotatedSecret, [SECRET]);
+    expect(rotatedProofs.verifyProgression(newProof, secondBrowser, ACCOUNT).attemptId).toBe(identity.attemptId);
+    expect(() => rotated.assertCanAdvance(active, newProof, identity, secondBrowser)).not.toThrow();
+  });
 });

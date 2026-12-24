@@ -1,5 +1,10 @@
 # Initial Baseball — Current Work
 
+## December 24 — #840 completed; canonical active-game stream
+- [x] #840 production release, CI/alias/guest security smoke, genuine owner cross-device draft sync confirmed and DB aggregate corroborated. See #477 8044206324.
+- [ ] Canonical active game: source-only Primary exact owner/attempt checkpoint rebind and branch guard in WIP; validate tests, implement authoritative persisted CAS + terminal fence/recovery, verified browser resume and UI, and Custom existing-ledger canonical selection (ambiguous historical keys must not be silently merged). Preserve old browser-owned play and completed receipts. No per-hint HTTP, secondary scoring, or premature production change. Full review/CI/Preview, isolated concurrent transaction and device acceptance before separate production authorization.
+- [ ] Observe genuine signed Daily rollover, exact result population and latency separately. No historical rewrite.
+
 - [ ] #840: exact final review and full CI after review 6490502904; verify every guest selection is pinned before abrupt termination and explicit choice supersedes stale intent, recheck under lock, and confirm unchanged 500-line guard. Protected QA and production authorization still required.
 
 - [ ] #840: verify corrective delta after independent review 6490402212 (13a8b8a). Exact tab-local adoption intent for unchanged contender, stale/bound/live rejection, no-lock safe fallback, BFCache lease resume and browser regression. Full CI/Preview and independent review on new head; protected QA transfer and mobile acceptance before explicit production authorization. No new implementation PR.
