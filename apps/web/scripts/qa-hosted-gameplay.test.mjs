@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {runReadiness,gameplayStageReporter} from './qa-hosted-gameplay.mjs';
+import {runReadiness,gameplayStageReporter,dismissFirstDailyTutorial} from './qa-hosted-gameplay.mjs';
 import {ORIGIN} from './qa-hosted-account-guard.mjs';
 
 test('readiness uses exact protected GET, refuses generic HTML and requires real main markers',async t=>{
@@ -40,4 +40,21 @@ test('gameplay diagnostic reporter emits only fixed stage labels and leaves fail
   const report=gameplayStageReporter(x=>stages.push(x),x=>logs.push(x));
   for(const label of ['Daily first device active scorecard and controls','Daily local hint button','Daily local hint rendering','Daily first confirmed give up and reveal'])report(label);
   assert.equal(stages.length,4);assert.deepEqual(logs,stages.map(x=>'HOSTED gameplay step: '+x));
+});
+
+test('fresh Daily tutorial is dismissed through the real accessible control and must close',async()=>{
+  const actions=[];
+  const dialog={
+    waitFor:async opts=>actions.push(['wait',opts]),
+    getByRole:(role,opts)=>{actions.push(['role',role,opts]);return {click:async options=>actions.push(['click',options])};}
+  };
+  await dismissFirstDailyTutorial({locator:selector=>{actions.push(['locator',selector]);return dialog;}});
+  assert.deepEqual(actions,[
+    ['locator','dialog.daily-how-to-dialog[open]'],
+    ['wait',{state:'visible',timeout:15000}],
+    ['role','button',{name:'Got it',exact:true}],
+    ['click',{timeout:12000}],
+    ['wait',{state:'hidden',timeout:12000}],
+  ]);
+  await assert.rejects(dismissFirstDailyTutorial({locator:()=>({...dialog,waitFor:async opts=>{if(opts.state==='hidden')throw Error('still open');}})}));
 });
