@@ -1,5 +1,10 @@
 # Initial Baseball — Current Work
 
+## December 25 — #844 account gameplay continuity
+- [x] Verify hosted Chromium, WebKit, interruption recovery, canonical pause and isolated deployment restoration. Evidence in #477 comment 8057779444.
+- [ ] Verify matched Chromium latency, verified legacy-save pause and physical Safari. Reconcile exact final source review, full CI, database race CI and Preview.
+- [ ] Obtain explicit production authorization, perform separately approved release steps, and verify the activated Daily and Custom paths.
+
 ## December 24 — Active game continuity, PR #844
 - [x] Corrected lifecycle/ownership-lock findings and automatic stale-device recovery. Exact reviewed source a7c941a passed full CI, ten actual database races and matching Preview; protected QA transfer #846 merged exact tree. Installed isolated migration, RLS/grants/rollback fixtures passed; QA-only flags enabled.
 - [x] Protected Daily and Custom hosted desktop/mobile-emulated gameplay 51723263304 SUCCESS: cross-device resume, automatic stale-action recovery, instant local hints, foreign account/creator/guest isolation, Daily lost terminal acknowledgement with exact population, Custom shared result. Both prior test-harness failures fixed by actual first-visit tutorial dismissal (#847/#848); no product changes. Daily n=8 p50 309 ms/p95 512 ms; Custom n=3 p50 411 ms/p95 438 ms, OIDC-proxied.
