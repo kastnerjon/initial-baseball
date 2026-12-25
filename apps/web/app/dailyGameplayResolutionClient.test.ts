@@ -89,11 +89,19 @@ describe('daily gameplay resolution client', () => {
       onPendingActionChange: pending, onErrorChange: error,
     }, async () => { throw new Error('browser_update_required'); });
     await client.resolveAtBat({ progressionToken: 'initial', action: { giveUp: true }, onSuccess: success });
-    expect(error).toHaveBeenLastCalledWith('Update your browser or open this game in an up-to-date Safari, Chrome or Firefox to play.');
+    expect(error).toHaveBeenLastCalledWith('Update your browser or open this game in an up-to-date Safari, Chrome or Firefox to play.', 'browser_update_required');
     expect(pending).toHaveBeenLastCalledWith(null);
     expect(success).not.toHaveBeenCalled();
   });
 
+  it('reports a typed conflict only for the current failed action, never a local success',async()=>{
+    const error=vi.fn(),success=vi.fn(),pending=vi.fn();
+    const client=createDailyGameplayResolutionClient({onPendingActionChange:pending,onErrorChange:error},
+      async()=>{throw new Error('game_conflict');});
+    await client.resolveAtBat({progressionToken:'old',action:{giveUp:true},onSuccess:success});
+    expect(error).toHaveBeenLastCalledWith('This game has saved progress on another device. Refresh to resume it.','game_conflict');
+    expect(success).not.toHaveBeenCalled();expect(pending).toHaveBeenLastCalledWith(null);
+  });
   it('clears pending UI on invalidation and keeps the stale request inert beside a replacement', async () => {
     const first = deferred<DailyResolutionResponse>();
     const second = deferred<DailyResolutionResponse>();

@@ -1,11 +1,14 @@
 'use client';
-import React, { createContext, useContext, useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
+import React, { createContext, useContext, useCallback, useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
 import { decodeAccountLineupContext, GUEST_LINEUP_CONTEXT, type AccountLineupContext } from '../accountGameResultsContract';
 import { DailyNineLeaderboard } from './DailyNineLeaderboard';
 import { AccountResultCard } from '../results/AccountGameResultsView';
+import { fetchPrimaryAccountResume } from '../primaryAccountResume';
 
 const LineupContext = createContext<AccountLineupContext | null>(null);
 export function useAccountLineupContext() { return useContext(LineupContext); }
+const RefreshContext = createContext<(() => void) | null>(null);
+export function useAccountLineupRefresh() { return useContext(RefreshContext); }
 
 /** Account-bound data is never rendered for an unverified new session. The
  * completed view contains verified score facts, not a fabricated game token.
@@ -18,6 +21,8 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
   const [checking, setChecking] = useState(!initiallyGuest);
   const [unavailable, setUnavailable] = useState(false);
   const [retry, setRetry] = useState(0);
+  const [verifiedRetry, setVerifiedRetry] = useState(0);
+  const requestRefresh = useCallback(() => setRetry(value => value + 1), []);
   useEffect(() => {
     let active: AbortController | null = null;
     function hide() {
@@ -35,15 +40,28 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
       active = controller;
       void (async () => {
         try {
-          const response = await fetch('/api/account/game-context?lineupId=' + encodeURIComponent(lineupId), {
-            cache: 'no-store', credentials: 'same-origin', signal: controller.signal,
-          });
-          if (!response.ok) throw new Error('Unavailable');
-          const result = decodeAccountLineupContext(await response.json(), lineupId);
-          if (!result) throw new Error('Invalid context');
+          const readContext = async () => {
+            const response = await fetch('/api/account/game-context?lineupId=' + encodeURIComponent(lineupId), {
+              cache: 'no-store', credentials: 'same-origin', signal: controller.signal,
+            });
+            if (!response.ok) throw new Error('Unavailable');
+            const result = decodeAccountLineupContext(await response.json(), lineupId);
+            if (!result) throw new Error('Invalid context');
+            return result;
+          };
+          const observed = await readContext();
+          let result: AccountLineupContext = observed;
+          if (observed.primaryCheckpoint?.kind === 'terminal') {
+            const resumed = await fetchPrimaryAccountResume(observed,lineupId,controller.signal);
+            if (resumed.kind === 'completed') {
+              const recovered = await readContext();
+              if (recovered.accountId !== observed.accountId || !recovered.result) throw new Error('Result unavailable');
+              result = recovered;
+            } else throw new Error('Checkpoint unavailable');
+          }
           if (!controller.signal.aborted) {
             verifiedContext.current = result;
-            setContext(result); setChecking(false);
+            setContext(result); setVerifiedRetry(retry); setChecking(false);
           }
         } catch {
           if (!controller.signal.aborted) {
@@ -78,6 +96,8 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
   }, [lineupId, initiallyGuest, retry]);
 
   const waiting = checking || context === null;
+  const checkpoint = context?.primaryCheckpoint ?? context?.customCheckpoint;
+  const gameKey = (context?.saveScope ?? '') + (checkpoint ? ':' + checkpoint.attemptId + ':' + checkpoint.revision : '') + ':' + verifiedRetry;
   return <>
     {waiting && <div className="game-shell">
       <section className="at-bat-card">
@@ -87,7 +107,10 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
     </div>}
     {!waiting && unavailable && context?.saveScope === 'guest' && <p role="status">Account check unavailable. Your guest game is still available. <button type="button" className="button-secondary" onClick={() => setRetry(value => value + 1)}>Try again</button></p>}
     {context !== null && <div hidden={waiting} inert={waiting}>
-      {context.result !== null && !restoreCompleted ? <div className="game-shell">
+      {context.primaryCheckpoint?.kind === 'expired' ? <div className="game-shell"><section className="at-bat-card">
+        <h2>Game expired</h2><p>This Daily’s 30-day play window has ended. Your saved progress is preserved.</p>
+        <a className="button-secondary" href="/">Play today’s Daily</a>
+      </section></div> : context.result !== null && !restoreCompleted ? <div className="game-shell">
         <section className="at-bat-card">
           <h2>Already completed</h2>
           <p>This score is saved to your account.</p>
@@ -97,7 +120,7 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
               puzzleNumber: context.result.lineupNumber }} signedPrimary expectedAccountId={context.accountId} deliveryStatus={context.result.populationAdmitted ? "saved" : "private"} />}
           <a className="button-secondary" href="/results">My Results &amp; Stats</a>
         </section>
-      </div> : <LineupContext.Provider key={context.saveScope} value={context}>{children}</LineupContext.Provider>}
+      </div> : <RefreshContext.Provider value={requestRefresh}><LineupContext.Provider key={gameKey} value={context}>{children}</LineupContext.Provider></RefreshContext.Provider>}
     </div>}
   </>;
 }

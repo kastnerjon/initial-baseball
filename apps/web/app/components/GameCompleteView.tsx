@@ -119,10 +119,11 @@ export function GameCompleteView({
   );
 }
 
-export function DailyActiveHintsRecovery({ pending, error, onReset }: {
+export function DailyActiveHintsRecovery({ pending, error, onReset, retryLabel = 'Reset today’s game' }: {
   pending: boolean;
   error: string | null;
   onReset: () => void;
+  retryLabel?: string;
 }): JSX.Element {
   return (
     <div className="game-shell">
@@ -130,7 +131,7 @@ export function DailyActiveHintsRecovery({ pending, error, onReset }: {
         <p>{pending ? 'Restoring today’s at-bat…' : error ?? 'The saved at-bat could not be restored.'}</p>
         {!pending && (
           <button type="button" className="button-secondary" onClick={onReset}>
-            Reset today’s game
+            {retryLabel}
           </button>
         )}
       </section>

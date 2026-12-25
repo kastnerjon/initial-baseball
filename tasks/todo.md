@@ -1,17 +1,16 @@
 # Initial Baseball — Current Work
 
-## December 24 — protected gameplay QA operator prerequisite (#845)
-- [ ] Second hosted run 51717868437 verified exact account context HTTP 200 and active controls, then timed out clicking Hint. Source-confirmed fresh-browser How to Play modal is a likely obstruction: require normal Got it dismissal in both new Daily browsers, then actual hint click and existing assertions. No app change or forced click. First actual hosted gameplay run 51709958245 failed before first confirmed Daily action. Verified isolated checkpoint GETs HTTP 200, no CAS writes, no score. Narrow fixed stage and numeric HTTP diagnostics without logging DOM/payload/identity/credentials; preserve all acceptance assertions. Repeat only after independent exact-head review and full CI of trusted runner. #844 remains sole player-facing release.
-- [ ] Independently review and integrate the bounded trusted-main readiness/gameplay modes. Stale-device tests must submit through the UI, verify the 409 and automatic authoritative recovery without a test-initiated reload, then verify the exact ledger revision. #844 remains the sole player-facing release; its corrective conflict recovery must pass fresh review/CI before protected transfer.
-- [ ] Execute read-only exact QA readiness, then protected candidate migration/flag activation and hosted desktop/mobile gameplay, latency and pause acceptance. Separate production authorization; no production activation or credentials in the QA runner.
+## December 25 — #844 account gameplay continuity
+- [x] Verify hosted Chromium, WebKit, interruption recovery, canonical pause and isolated deployment restoration. Evidence in #477 comment 8057779444.
+- [ ] Verify matched Chromium latency, verified legacy-save pause and physical Safari. Reconcile exact final source review, full CI, database race CI and Preview.
+- [ ] Obtain explicit production authorization, perform separately approved release steps, and verify the activated Daily and Custom paths.
 
-- [ ] #840: exact final review and full CI after review 6490502904; verify every guest selection is pinned before abrupt termination and explicit choice supersedes stale intent, recheck under lock, and confirm unchanged 500-line guard. Protected QA and production authorization still required.
-
-- [ ] #840: verify corrective delta after independent review 6490402212 (13a8b8a). Exact tab-local adoption intent for unchanged contender, stale/bound/live rejection, no-lock safe fallback, BFCache lease resume and browser regression. Full CI/Preview and independent review on new head; protected QA transfer and mobile acceptance before explicit production authorization. No new implementation PR.
-
-- [ ] #840: resolve hosted guest-copy UX defect (#477 8018367353) in existing PR. Exact final independent review/full CI/Preview, protected transfer and focused hosted browser/mobile acceptance; confirm repeated refresh/reopen retains one logical guest draft and genuine concurrent edits preserved, explicit/implicit import and stale owner fences. Reuse unchanged migration's rollback and actual transaction races; separate production authorization before merge/activation. Preserve already-issued receipts on rollback.
-- [ ] Observe genuine Dec24 signed Daily rollover and results/population/latency (#477 8013208625); #836 already activated. No cutoff reset or secondary competition.
-- [ ] After #840: one account+exact lineup+ruleset active attempt contract, contextual auth/guest adoption, shared bounded Discover/Continue Playing and universal history subject to eligibility. No per-hint requests, no new infrastructure. Creator analytics/public publishing later. Plan #477 8015096867.
+## December 24 — Active game continuity, PR #844
+- [x] Corrected lifecycle/ownership-lock findings and automatic stale-device recovery. Exact reviewed source a7c941a passed full CI, ten actual database races and matching Preview; protected QA transfer #846 merged exact tree. Installed isolated migration, RLS/grants/rollback fixtures passed; QA-only flags enabled.
+- [x] Protected Daily and Custom hosted desktop/mobile-emulated gameplay 51723263304 SUCCESS: cross-device resume, automatic stale-action recovery, instant local hints, foreign account/creator/guest isolation, Daily lost terminal acknowledgement with exact population, Custom shared result. Both prior test-harness failures fixed by actual first-visit tutorial dismissal (#847/#848); no product changes. Daily n=8 p50 309 ms/p95 512 ms; Custom n=3 p50 411 ms/p95 438 ms, OIDC-proxied.
+- [ ] Verify reconciled exact current-base candidate independent review/full CI/DB races/Preview. Hosted operational pause acceptance, physical-device and representative latency comparison, then separate production authorization. No secondary scoring.
+- [ ] Observe genuine signed Daily rollover, result/population/latency. No historical rewrite.
+- [ ] After continuity release: contextual auth/guest adoption, shared Discover/Continue Playing and universal history, creator analytics/public publishing. Plan #477 8015096867.
 
 ## December 23 ET — Actual concurrency and first-admission recovery
 

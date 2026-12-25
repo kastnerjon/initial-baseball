@@ -11,8 +11,7 @@ import {
   DEFAULT_DAILY_BASE_STATE, DEFAULT_DAILY_SCORE_SUMMARY,
   type DailyPointsSummary, type DailyPublicPuzzle,
 } from '@initial-baseball/shared';
-import { createCustomLineupV2AttemptBrowserCredential } from './customNineAttemptBrowserCredential';
-import { createCustomLineupV2CreatorBrowserMarker } from './customNineCreatorBrowser';
+import { inspectCustomAttemptAccess, type CustomAttemptAccess } from './serverCanonicalCustomAttempt';
 import type { CustomNineAttemptState } from './customNineAttemptRowCodec';
 import { getDailyProgressionSecret } from './dailyProgressionSecret';
 import { createCustomLineupV2ProgressionTokens } from './serverCustomLineupV2Bootstrap';
@@ -72,7 +71,7 @@ export function createServerCustomLineupV2CompletedAdmissionService({
   environment = process.env, dependencies = DEFAULT, accountScope,
 }: { environment?: Environment; dependencies?: Dependencies; accountScope?: CustomResultAccountScope } = {}) {
   return {
-    async admit(puzzleId: unknown, cookieHeader: string | null):
+    async admit(puzzleId: unknown, cookieHeader: CustomAttemptAccess):
       Promise<CustomLineupV2CompletedAdmissionResult> {
       if (typeof puzzleId !== 'string') return { kind: 'not_found' };
       try { validateCustomLineupPuzzleId(puzzleId); }
@@ -86,8 +85,7 @@ export function createServerCustomLineupV2CompletedAdmissionService({
         || n < 1 || n > 10 || challenge.clueSnapshot.pitches.length !== n) invalidCompletion();
 
       const secret = dependencies.getSecret(environment);
-      const creator = createCustomLineupV2CreatorBrowserMarker(secret).inspect(cookieHeader, puzzleId);
-      const browser = createCustomLineupV2AttemptBrowserCredential(secret).inspect(cookieHeader, puzzleId);
+      const {creator,browser}=inspectCustomAttemptAccess(secret,cookieHeader,puzzleId,accountScope);
       if (creator !== 'unmarked' || browser.kind !== 'valid') {
         return { kind: 'invalid_credential' };
       }
@@ -102,7 +100,9 @@ export function createServerCustomLineupV2CompletedAdmissionService({
         || (state.resultAccount.bound && (state.resultAccount.id === null || state.resultAccount.id !== accountScope)))) {
         return { kind: 'invalid_credential' };
       }
-      if (state.creatorSeen === true) return { kind: 'invalid_credential' };
+      if (state.creatorSeen === true || (typeof cookieHeader==='object' && cookieHeader!==null
+        && (state.attemptId!==cookieHeader.attemptId || state.resultAccount?.id!==accountScope
+          || state.resultAccount?.verifiedRevision!==state.revision))) return { kind: 'invalid_credential' };
       if (state.status !== 'completed') return { kind: 'incomplete' };
       if (state.completedAt === null || state.terminalAtBats.length !== n) invalidCompletion();
 
