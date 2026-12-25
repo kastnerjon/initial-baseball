@@ -1,0 +1,72 @@
+name: Protected hosted account candidate QA
+
+on:
+  workflow_dispatch:
+    inputs:
+      command:
+        description: 'Exact /qa-account-candidate SHA dpl_ID [readiness|gameplay daily-ID] after verified QA binding'
+        required: true
+        type: string
+  issue_comment:
+    types: [created]
+
+permissions: {}
+
+jobs:
+  hosted-account:
+    # Default-branch trusted code only. A comment is a bounded request, never code.
+    if: >-
+      github.repository == 'kastnerjon/initial-baseball' &&
+      github.ref == 'refs/heads/main' &&
+      github.actor_id == '39913552' &&
+      github.triggering_actor == 'kastnerjon' &&
+      ((github.event_name == 'workflow_dispatch') ||
+      (github.event_name == 'issue_comment' &&
+      github.event.issue.number == 477 &&
+      !github.event.issue.pull_request &&
+      github.event.comment.user.id == 39913552 &&
+      github.event.comment.author_association == 'OWNER' &&
+      startsWith(github.event.comment.body, '/qa-account-candidate ')))
+    environment: qa-custom-account
+    concurrency:
+      group: isolated-qa-custom-account
+      cancel-in-progress: false
+      queue: max
+    permissions:
+      contents: read
+      statuses: read
+      id-token: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Test fixed target and request guard before service-role secret injection
+        run: node --test apps/web/scripts/qa-hosted-account-guard.test.mjs apps/web/scripts/qa-hosted-gameplay.test.mjs
+      - name: Install trusted main dependencies
+        run: |
+          corepack enable
+          corepack prepare pnpm@9.15.0 --activate
+          pnpm install --frozen-lockfile --ignore-scripts
+          npm install --ignore-scripts --no-audit --no-fund --prefix /tmp/ib-hosted-account playwright@1.56.1
+          /tmp/ib-hosted-account/node_modules/.bin/playwright install --with-deps chromium
+      - name: Run read-only exact replay probe (no QA admin credential)
+        if: contains(github.event.inputs.command || github.event.comment.body, ' readiness ')
+        env:
+          QA_REQUEST: ${{ github.event.inputs.command || github.event.comment.body }}
+          GH_TOKEN: ${{ github.token }}
+          QA_PLAYWRIGHT_MODULE: /tmp/ib-hosted-account/node_modules/playwright/index.mjs
+        run: node apps/web/scripts/qa-hosted-account-candidate.mjs
+      - name: Run trusted synthetic-account browser acceptance against protected QA
+        if: ${{ !contains(github.event.inputs.command || github.event.comment.body, ' readiness ') }}
+        env:
+          QA_REQUEST: ${{ github.event.inputs.command || github.event.comment.body }}
+          GH_TOKEN: ${{ github.token }}
+          QA_SERVICE_ROLE: ${{ secrets.QA_CUSTOM_ACCOUNT_SUPABASE_SERVICE_ROLE_KEY }}
+          QA_PLAYWRIGHT_MODULE: /tmp/ib-hosted-account/node_modules/playwright/index.mjs
+        run: node apps/web/scripts/qa-hosted-account-candidate.mjs

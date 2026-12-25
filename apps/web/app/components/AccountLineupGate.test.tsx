@@ -2,7 +2,7 @@
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
-import { AccountLineupGate, useAccountLineupContext } from './AccountLineupGate';
+import { AccountLineupGate, useAccountLineupContext, useAccountLineupRefresh } from './AccountLineupGate';
 import type { AccountGameResult } from '../accountGameResultsContract';
 const owner = '123e4567-e89b-42d3-a456-426614174099';
 const other = '123e4567-e89b-42d3-a456-426614174098';
@@ -90,4 +90,90 @@ describe('account-aware lineup gate',()=>{
     expect(host.textContent).toContain('Could not verify your saved game');
     expect(host.textContent).not.toContain('Guest game');
   });
+});
+
+describe('Primary canonical resume through the account gate',()=>{
+  const daily='daily-2026-12-24-editorial-abcdef01';
+  const metadata={accountId:owner,saveScope:'a'.repeat(64),result:null,primaryCheckpoint:{kind:'active',attemptId:attempt,revision:1}};
+  function Renderer(){const ctx=useAccountLineupContext();return <p>{ctx?.primaryCheckpoint?'Checkpoint revision '+ctx.primaryCheckpoint.revision:ctx?.result?'Completed score':'Fresh game'}</p>;}
+  function installLock(){
+    const request=vi.fn(async(_name:string,_options:unknown,callback:()=>Promise<unknown>)=>callback());
+    Object.defineProperty(navigator,'locks',{configurable:true,value:{request}});
+    return request;
+  }
+  afterEach(()=>{Reflect.deleteProperty(navigator,'locks');});
+  it('loads active metadata without fetching progression before the gameplay lock, and refreshes remote revisions',async()=>{
+    const lock=installLock();
+    mockFetch.mockResolvedValueOnce(Response.json(metadata));
+    await act(async()=>{root.render(<AccountLineupGate lineupId={daily} initiallyGuest={false}><Renderer/></AccountLineupGate>);});
+    expect(host.textContent).toContain('Checkpoint revision 1');
+    expect(lock).not.toHaveBeenCalled();
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    mockFetch.mockResolvedValueOnce(Response.json({...metadata,primaryCheckpoint:{...metadata.primaryCheckpoint,revision:2}}));
+    await act(async()=>{window.dispatchEvent(new Event('focus'));});
+    expect(host.textContent).toContain('Checkpoint revision 2');
+    mockFetch.mockResolvedValueOnce(Response.json({accountId:other,saveScope:'b'.repeat(64),result:null}));
+    await act(async()=>{window.dispatchEvent(new Event('focus'));});
+    expect(host.textContent).toContain('Fresh game');
+    expect(host.textContent).not.toContain('Checkpoint revision');
+  });
+  it('recovers a terminal receipt and re-reads exact verified result instead of restarting',async()=>{
+    installLock();
+    const completed={...result,resultKey:'primary_signed:primary-signed-'+attempt,lineupId:daily,lineupTitle:'Daily Nine',lineupNumber:242,
+      lineupDate:'2026-12-24',lineupLength:9,maximumPoints:36,points:36,
+      atBats:Array.from({length:9},(_,i)=>({...result.atBats[0],pitchNumber:i+1}))};
+    mockFetch.mockResolvedValueOnce(Response.json({...metadata,primaryCheckpoint:{kind:'terminal',attemptId:attempt,revision:9}}))
+      .mockResolvedValueOnce(Response.json({kind:'completed',lineupId:daily}))
+      .mockResolvedValueOnce(Response.json({accountId:owner,saveScope:'a'.repeat(64),result:completed}));
+    await act(async()=>{root.render(<AccountLineupGate lineupId={daily} initiallyGuest={false} restoreCompleted><Renderer/></AccountLineupGate>);});
+    expect(host.textContent).toContain('Completed score');
+    expect(host.textContent).not.toContain('Fresh game');
+  });
+  it('renders an explicit expired state without a bootstrap or a restart',async()=>{
+    mockFetch.mockResolvedValueOnce(Response.json({...metadata,primaryCheckpoint:{...metadata.primaryCheckpoint,kind:'expired'}}));
+    await act(async()=>{root.render(<AccountLineupGate lineupId={daily} initiallyGuest={false}><Renderer/></AccountLineupGate>);});
+    expect(host.textContent).toContain('Game expired');expect(host.textContent).not.toContain('Fresh game');
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
+  it('does not render an empty game when a known checkpoint cannot be restored',async()=>{
+    installLock();
+    mockFetch.mockResolvedValueOnce(Response.json({...metadata,primaryCheckpoint:{...metadata.primaryCheckpoint,kind:'terminal',revision:9}})).mockResolvedValueOnce(Response.json({kind:'missing',lineupId:daily}));
+    await act(async()=>{root.render(<AccountLineupGate lineupId={daily} initiallyGuest={false}><Renderer/></AccountLineupGate>);});
+    expect(host.textContent).toContain('Could not verify your saved game');
+    expect(host.textContent).not.toContain('Fresh game');
+  });
+});
+
+it('reopens Custom gameplay only when a verified canonical checkpoint changes on reentry',async()=>{
+  let mounts=0;
+  function Session(){React.useEffect(()=>{mounts++;},[]);return <p>Custom session</p>;}
+  const active={accountId:owner,saveScope:'a'.repeat(64),result:null,customCheckpoint:{attemptId:attempt,revision:1}};
+  mockFetch.mockResolvedValueOnce(Response.json(active));
+  await act(async()=>{root.render(<AccountLineupGate lineupId={id} initiallyGuest={false}><Session/></AccountLineupGate>);});
+  expect(mounts).toBe(1);
+  mockFetch.mockResolvedValueOnce(Response.json(active));
+  await act(async()=>{window.dispatchEvent(new Event('focus'));});
+  expect(mounts).toBe(1);
+  mockFetch.mockResolvedValueOnce(Response.json({...active,customCheckpoint:{attemptId:attempt,revision:2}}));
+  await act(async()=>{window.dispatchEvent(new Event('focus'));});
+  expect(mounts).toBe(2);
+  mockFetch.mockResolvedValueOnce(Response.json({...active,customCheckpoint:{attemptId:attempt,revision:3,browserKeyDigest:'private'}}));
+  await act(async()=>{window.dispatchEvent(new Event('focus'));});
+  expect(host.textContent).toContain('Could not verify your saved game');
+  expect(host.textContent).not.toContain('Custom session');
+});
+
+it('explicit recovery remounts only after the verified response, even for the same observed revision',async()=>{
+  let mounts=0;let refresh:(()=>void)|null=null;
+  function Session(){refresh=useAccountLineupRefresh();React.useEffect(()=>{mounts++;},[]);return <p>Recovered session</p>;}
+  const state={accountId:owner,saveScope:'a'.repeat(64),result:null,customCheckpoint:{attemptId:attempt,revision:1}};
+  mockFetch.mockResolvedValueOnce(Response.json(state));
+  await act(async()=>{root.render(<AccountLineupGate lineupId={id} initiallyGuest={false}><Session/></AccountLineupGate>);});
+  expect(mounts).toBe(1);
+  let finish!:(response:Response)=>void;
+  mockFetch.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));
+  await act(async()=>{refresh?.();});
+  expect(mounts).toBe(1);expect(host.querySelector('[inert]')).not.toBeNull();
+  await act(async()=>{finish(Response.json(state));});
+  expect(mounts).toBe(2);expect(host.querySelector('[inert]')).toBeNull();
 });

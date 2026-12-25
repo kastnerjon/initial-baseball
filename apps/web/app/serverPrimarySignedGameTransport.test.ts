@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextResponse } from 'next/server';
 vi.mock('server-only', () => ({}));
 const mocks = vi.hoisted(() => ({
-  auth: vi.fn(), runtime: vi.fn(), admit: vi.fn(), resolve: vi.fn(), hints: vi.fn(), submit: vi.fn(), db: vi.fn(),
+  auth: vi.fn(), runtime: vi.fn(), admit: vi.fn(), resolve: vi.fn(), hints: vi.fn(), submit: vi.fn(), db: vi.fn(), checkpoint:vi.fn(),
 }));
 vi.mock('./serverCreatorAccountAuth', async importOriginal => {
   const actual = await importOriginal<typeof import('./serverCreatorAccountAuth')>();
@@ -14,6 +14,11 @@ vi.mock('./serverCanonicalRuntime', () => ({ createServerPrimarySignedRuntime: m
 vi.mock('./primaryDailyCompletionService', () => ({ createPrimaryDailyCompletionService: () => ({ submit: mocks.submit }) }));
 vi.mock('./serverSupabaseClient', () => ({ createServerSupabaseClient: mocks.db }));
 vi.mock('./supabasePrimaryDailyCompletionStore', () => ({ createSupabasePrimaryDailyCompletionStore: () => ({}) }));
+vi.mock('./supabasePrimaryDailyAccountCheckpointStore',()=>({createSupabasePrimaryDailyAccountCheckpointStore:()=>({})}));
+vi.mock('./primaryDailyAccountCheckpointService',async importOriginal=>{
+  const actual=await importOriginal<typeof import('./primaryDailyAccountCheckpointService')>();
+  return {...actual,createPrimaryDailyAccountCheckpointService:()=>({resolve:mocks.checkpoint})};
+});
 import { handlePrimarySignedGameRequest } from './serverPrimarySignedGameTransport';
 import { createDailyProgressionTokenCodec } from './dailyProgressionToken';
 import { createPrimaryDailyProofCodec } from './primaryDailyAttemptProof';
@@ -42,13 +47,15 @@ function browserFrom(response: NextResponse) {
 function sessionFrom(response: NextResponse) {
   return response.headers.get('set-cookie')!.match(/ib-primary-game-session-v1=[^;,]+/)![0];
 }
-function tokenFor(browser: string, account: string | null) {
+function tokenFor(browser: string, account: string | null, checkpointed?: true) {
   return proofs.sign(proofs.mint({ puzzleId: id, puzzleDate: date, purpose: 'ranked', startedAt: Date.now(),
-    progressionToken: initial, browserDigest: credentials.browser(browser, url, false).browserDigest, verifiedAccountId: account }));
+    progressionToken: initial, browserDigest: credentials.browser(browser, url, false).browserDigest, verifiedAccountId: account, ...(checkpointed ? {checkpointed} : {}) }));
 }
 beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv('DAILY_PROGRESSION_SECRET', secret);
+  vi.stubEnv('PRIMARY_DAILY_ACCOUNT_CHECKPOINTS_ENABLED','false');
+  vi.stubEnv('ACCOUNT_GAME_RESULTS_ENABLED','true');
   vi.stubEnv('PRIMARY_DAILY_SIGNED_FROM', date);
   vi.stubEnv('DAILY_ANONYMOUS_LEADERBOARD_FROM', date);
   vi.stubEnv('DAILY_ANONYMOUS_LEADERBOARD_READ_ROLLBACK', 'false');
@@ -113,4 +120,40 @@ it('rejects an initial request rendered for a different account or guest before 
     'resolve', { progressionToken: initial, giveUp: true }))?.status).toBe(409);
   expect(mocks.admit).not.toHaveBeenCalled();
   expect(mocks.runtime).not.toHaveBeenCalled();
+});
+
+it('routes only verified account resolutions through canonical CAS and never downgrades marked proofs',async()=>{
+  vi.stubEnv('PRIMARY_DAILY_ACCOUNT_CHECKPOINTS_ENABLED','true');
+  mocks.checkpoint.mockResolvedValue({kind:'committed',revision:1,result:{result:'canonical'}});
+  const first=(await handlePrimarySignedGameRequest(req(auth),'resolve',{progressionToken:initial,giveUp:true}))!;
+  expect(await first.json()).toEqual({result:'canonical'});
+  expect(mocks.checkpoint).toHaveBeenCalledWith({verifiedAccountId:owner,puzzleId:id,purpose:'ranked'},expect.any(String),
+    {progressionToken:initial,giveUp:true},expect.anything(),false);
+  expect(mocks.admit).not.toHaveBeenCalled();
+  const browser=browserFrom(first);
+  const token=tokenFor(browser,owner,true);
+  vi.stubEnv('PRIMARY_DAILY_ACCOUNT_CHECKPOINTS_ENABLED','false');
+  mocks.checkpoint.mockResolvedValue({kind:'conflict'});
+  const conflict=(await handlePrimarySignedGameRequest(req([auth,browser].join('; ')),'resolve',{progressionToken:token,giveUp:true}))!;
+  expect(conflict.status).toBe(409);
+  expect(await conflict.json()).toEqual({error:'game_conflict'});
+  expect(mocks.resolve).not.toHaveBeenCalled();
+  vi.stubEnv('PRIMARY_DAILY_ACCOUNT_CHECKPOINTS_ENABLED','true');
+  const guest=(await handlePrimarySignedGameRequest(req(),'resolve',{progressionToken:initial,giveUp:true}))!;
+  expect(guest.status).toBe(200);
+  expect(mocks.admit).toHaveBeenCalledWith({progressionToken:initial,giveUp:true},{purpose:'ranked',verifiedAccountId:null});
+});
+
+it('pauses new account starts without routing them to browser-only admission',async()=>{
+  vi.stubEnv('PRIMARY_DAILY_ACCOUNT_CHECKPOINTS_ENABLED','true');
+  vi.stubEnv('ACCOUNT_ACTIVE_GAME_ADMISSIONS_PAUSED','true');
+  mocks.checkpoint.mockResolvedValue({kind:'paused'});
+  const blocked=(await handlePrimarySignedGameRequest(req(auth),'resolve',{progressionToken:initial,giveUp:true}))!;
+  expect(blocked.status).toBe(503);
+  expect(await blocked.json()).toEqual({error:'account_admissions_paused'});
+  expect(mocks.checkpoint).toHaveBeenCalledWith({verifiedAccountId:owner,puzzleId:id,purpose:'ranked'},expect.any(String),
+    {progressionToken:initial,giveUp:true},expect.anything(),true);
+  expect(mocks.admit).not.toHaveBeenCalled();
+  expect((await handlePrimarySignedGameRequest(req(),'resolve',{progressionToken:initial,giveUp:true}))?.status).toBe(200);
+  expect(mocks.admit).toHaveBeenCalledWith({progressionToken:initial,giveUp:true},{purpose:'ranked',verifiedAccountId:null});
 });

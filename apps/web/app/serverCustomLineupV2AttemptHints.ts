@@ -2,8 +2,7 @@ import 'server-only';
 import { cloneCustomLineupIssuedChallenge, validateCustomLineupPuzzleId, type CustomLineupIssuedChallenge } from '@initial-baseball/daily';
 import { normalizeDailyTerminalAtBat } from '@initial-baseball/engine';
 import type { DailyPublicPuzzle, Player } from '@initial-baseball/shared';
-import { createCustomLineupV2AttemptBrowserCredential } from './customNineAttemptBrowserCredential';
-import { createCustomLineupV2CreatorBrowserMarker } from './customNineCreatorBrowser';
+import { inspectCustomAttemptAccess, type CustomAttemptAccess } from './serverCanonicalCustomAttempt';
 import type { CustomNineAttemptState } from './customNineAttemptRowCodec';
 import { DailyProgressionTokenError, type DailyProgressionClaims } from './dailyProgressionToken';
 import { getDailyProgressionSecret } from './dailyProgressionSecret';
@@ -85,7 +84,7 @@ export function createServerCustomLineupV2AttemptHintService({
 }: { environment?: Record<string, string | undefined>; dependencies?: Dependencies;
   accountScope?: CustomResultAccountScope } = {}) {
   return {
-    async reveal(puzzleId: unknown, cookieHeader: string | null, expectedToken: unknown)
+    async reveal(puzzleId: unknown, cookieHeader: CustomAttemptAccess, expectedToken: unknown)
       : Promise<CustomLineupV2AttemptHintResult> {
       if (typeof puzzleId !== 'string') return { kind: 'not_found' };
       try { validateCustomLineupPuzzleId(puzzleId); }
@@ -100,8 +99,7 @@ export function createServerCustomLineupV2AttemptHintService({
       if (challenge.puzzleId !== puzzleId) throw new Error('Custom v2 hint challenge identity mismatch.');
       const n = challenge.canonicalPlayerIds.length;
       const secret = dependencies.getSecret(environment);
-      const creator = createCustomLineupV2CreatorBrowserMarker(secret).inspect(cookieHeader, puzzleId);
-      const browser = createCustomLineupV2AttemptBrowserCredential(secret).inspect(cookieHeader, puzzleId);
+      const {creator,browser}=inspectCustomAttemptAccess(secret,cookieHeader,puzzleId,accountScope);
       if (creator !== 'unmarked' || browser.kind !== 'valid') return { kind: 'invalid_credential' };
 
       const tokens = createCustomLineupV2ProgressionTokens(secret);
@@ -119,7 +117,9 @@ export function createServerCustomLineupV2AttemptHintService({
       const state = await repository.getByKey({
         challengeId: puzzleId, browserKeyDigest: browser.browserKeyDigest,
       });
-      if (state === null || state.creatorSeen === true) return { kind: 'invalid_credential' };
+      if (state === null || state.creatorSeen === true || (typeof cookieHeader==='object' && cookieHeader!==null
+        && (state.attemptId!==cookieHeader.attemptId || state.resultAccount?.id!==accountScope
+          || state.resultAccount?.verifiedRevision!==state.revision))) return { kind: 'invalid_credential' };
       if (state.status === 'completed') return { kind: 'completed' };
       if (state.currentProgressionToken !== expectedToken) return { kind: 'conflict' };
       if (!validCustomLineupV2SavedHistory(state, before, challenge)) return { kind: 'invalid_progression' };
