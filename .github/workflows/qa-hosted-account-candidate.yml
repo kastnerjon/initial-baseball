@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       command:
-        description: 'Exact /qa-account-candidate SHA dpl_ID [readiness|gameplay daily-ID] after verified QA binding'
+        description: 'Exact /qa-account-candidate SHA dpl_ID [readiness|gameplay|gameplay-webkit|gameplay-resilience|pause daily-ID] after verified QA binding'
         required: true
         type: string
   issue_comment:
@@ -35,9 +35,10 @@ jobs:
     permissions:
       contents: read
       statuses: read
+      issues: read
       id-token: write
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: ${{ contains(github.event.inputs.command || github.event.comment.body, ' pause ') && 25 || 15 }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
@@ -49,12 +50,18 @@ jobs:
       - name: Test fixed target and request guard before service-role secret injection
         run: node --test apps/web/scripts/qa-hosted-account-guard.test.mjs apps/web/scripts/qa-hosted-gameplay.test.mjs
       - name: Install trusted main dependencies
+        env:
+          INSTALL_WEBKIT: ${{ contains(github.event.inputs.command || github.event.comment.body, ' gameplay-webkit ') }}
         run: |
           corepack enable
           corepack prepare pnpm@9.15.0 --activate
           pnpm install --frozen-lockfile --ignore-scripts
           npm install --ignore-scripts --no-audit --no-fund --prefix /tmp/ib-hosted-account playwright@1.56.1
-          /tmp/ib-hosted-account/node_modules/.bin/playwright install --with-deps chromium
+          if [ "$INSTALL_WEBKIT" = true ]; then
+            /tmp/ib-hosted-account/node_modules/.bin/playwright install --with-deps webkit
+          else
+            /tmp/ib-hosted-account/node_modules/.bin/playwright install --with-deps chromium
+          fi
       - name: Run read-only exact replay probe (no QA admin credential)
         if: contains(github.event.inputs.command || github.event.comment.body, ' readiness ')
         env:

@@ -2,11 +2,14 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { runReadiness, runGameplay } from './qa-hosted-gameplay.mjs';
+import { awaitPausedDeployment, runAdmissionPause } from './qa-hosted-admission-pause.mjs';
 import { createClient } from '@supabase/supabase-js';
 import { setTimeout as delay } from 'node:timers/promises';
 import { REPO, BRANCH, ORIGIN, QA_DB, AUDIENCE, parseRequest, sameOrigin, assertIdentity, assertCandidate, assertProtection, assertQaRole, assertQaDay } from './qa-hosted-account-guard.mjs';
 
 const request=parseRequest(process.env.QA_REQUEST);
+let bindingTarget=request;
+const gameplayModes=['gameplay','gameplay-webkit','gameplay-resilience','pause'];
 const ownerEmail='qa-robot-owner-initial-baseball@example.com';
 const otherEmail='qa-robot-other-initial-baseball@example.com';
 const title='QA hosted draft '+Date.now().toString(36);
@@ -24,9 +27,14 @@ async function github(path){
   assert.equal(r.status,200,'GitHub binding read failed');
   return r.json();
 }
-async function binding(){
-  const [branch,status]=await Promise.all([github('/branches/'+encodeURIComponent(BRANCH)),github('/commits/'+request.sha+'/status')]);
-  assertCandidate(branch,status,request);
+async function binding(target=bindingTarget){
+  const [branch,status]=await Promise.all([github('/branches/'+encodeURIComponent(BRANCH)),github('/commits/'+target.sha+'/status')]);
+  assertCandidate(branch,status,target);
+}
+async function proveProtection(){
+  const response=await fetch(ORIGIN+'/account',{redirect:'manual',signal:AbortSignal.timeout(15000)});
+  assertProtection(response.status,response.headers.get('location'),response.headers.get('content-type'),
+    [401,403].includes(response.status)?await response.text():'');
 }
 // Actual stable alias -> deployment mapping is additionally attested by the operator
 // before dispatch and after completion. No reusable Vercel management token.
@@ -85,7 +93,7 @@ const intent=p=>p.evaluate(k=>JSON.parse(sessionStorage.getItem(k+':guest-intent
 const list=async(c,id)=>(await json(c,'/api/account/drafts',id)).drafts;
 const draft=(c,id,d)=>json(c,'/api/account/drafts?id='+encodeURIComponent(d),id);
 async function login(c,email,page){
-  assert.ok([ownerEmail,otherEmail,...(request.mode==='gameplay'?Object.values(gameEmails):[])].includes(email),'Only dedicated synthetic accounts');
+  assert.ok([ownerEmail,otherEmail,...(gameplayModes.includes(request.mode)?Object.values(gameEmails):[])].includes(email),'Only dedicated synthetic accounts');
   const {data,error}=await admin.auth.admin.generateLink({type:'magiclink',email});
   assert.ok(!error && /^\d{6}$/.test(data?.properties?.email_otp??''),'Synthetic OTP generation failed');
   const otp=data.properties.email_otp;
@@ -122,15 +130,18 @@ async function cleanup(){
 try{
   await binding();
   assertQaDay(request);
-  const unauth=await fetch(ORIGIN+'/account',{redirect:'manual',signal:AbortSignal.timeout(15000)});
-  assertProtection(unauth.status,unauth.headers.get('location'),unauth.headers.get('content-type'),
-    [401,403].includes(unauth.status)?await unauth.text():'');
-  const {chromium}=await import(process.env.QA_PLAYWRIGHT_MODULE);
-  browser=await chromium.launch({headless:true,env:browserEnv});
+  await proveProtection();
+  const {chromium,webkit}=await import(process.env.QA_PLAYWRIGHT_MODULE);
+  const engine=request.mode==='gameplay-webkit'?webkit:chromium;
+  browser=await engine.launch({headless:true,env:browserEnv});
   if(request.mode==='readiness') {
     stage='read-only exact original-primary admission';
     await runReadiness({request,browser,headers,binding});
-  } else if(request.mode==='gameplay') {
+  } else if(request.mode==='pause') {
+    await runAdmissionPause({request,context,login,gameEmails,json,navigate,binding,wait,open,admin,setStage:value=>{stage=value;},
+      awaitPausedDeployment:async()=>{bindingTarget=await awaitPausedDeployment({request,run:process.env.GITHUB_RUN_ID,
+        attempt:process.env.GITHUB_RUN_ATTEMPT,github,binding,proveProtection});}});
+  } else if(gameplayModes.includes(request.mode)) {
     stage='cross-device gameplay';
     await runGameplay({request,context,login,gameEmails,json,navigate,headers,binding,wait,open,admin,setStage:value=>{stage=value;}});
   } else {
@@ -279,7 +290,13 @@ try{
   console.log('PASS fresh-tab no implicit adoption, explicit recovery and cleanup');
   }
   stage='postflight';await binding();assertQaDay(request);
-  console.log('PASS hosted account candidate '+request.sha+' '+request.deployment+' '+(request.mode??'drafts')+'; operator must confirm unchanged Vercel alias and binding');
+  if(request.mode==='pause'){
+    console.log('PASS hosted pause behavior at protected QA origin; operator-acknowledged deployment '
+      +bindingTarget.deployment+'; requires independent Vercel alias verification');
+  }else{
+    console.log('PASS hosted account candidate '+request.sha+' '+request.deployment+' '+(request.mode??'drafts')
+      +'; operator must confirm final Vercel alias and binding');
+  }
 }catch{
   // Do not emit error objects, Playwright call logs, headers, cookies, OTPs or page HTML.
   console.error('FAIL hosted account candidate at '+stage);
