@@ -12,6 +12,7 @@ const MAX_TOKEN = 4096;
 export type PrimaryDailyAdmission = 'ranked' | 'practice';
 export type PrimaryDailyProof = {
   version: 1;
+  checkpointed?: true;
   purpose: PrimaryDailyAdmission;
   attemptId: string;
   puzzleId: string;
@@ -23,6 +24,15 @@ export type PrimaryDailyProof = {
   progressionToken: string;
   atBats: DailyCompletedAtBat[];
 };
+
+/** Server-selected canonical checkpoint identity. Never constructed from a
+ * caller's requested account or attempt ID without authoritative lookup. */
+export type PrimaryAccountCheckpointKey = Readonly<{
+  verifiedAccountId: string;
+  attemptId: string;
+  puzzleId: string;
+  purpose: PrimaryDailyAdmission;
+}>;
 
 export class PrimaryDailyProofError extends Error {}
 const invalid = () => new PrimaryDailyProofError('Invalid Primary Daily attempt proof.');
@@ -50,7 +60,7 @@ function parseAtBat(value: unknown, pitchNumber: number): DailyCompletedAtBat {
     wrongGuesses: value.wrongGuesses as number, resolution: value.resolution as DailyCompletedAtBat['resolution'] };
 }
 function parse(value: unknown): PrimaryDailyProof {
-  if (!record(value) || value.version !== 1 || (value.purpose !== 'ranked' && value.purpose !== 'practice')
+  if (!record(value) || value.version !== 1 || (value.checkpointed !== undefined && value.checkpointed !== true) || (value.purpose !== 'ranked' && value.purpose !== 'practice')
     || typeof value.attemptId !== 'string' || !UUID.test(value.attemptId)
     || typeof value.puzzleDate !== 'string' || !validDate(value.puzzleDate)
     || !isOriginalPrimaryPuzzleId(value.puzzleDate, value.puzzleId)
@@ -65,7 +75,8 @@ function parse(value: unknown): PrimaryDailyProof {
     if (typeof value.owner.tag !== 'string' || !DIGEST.test(value.owner.tag)) throw invalid();
     owner = { kind: 'account', tag: value.owner.tag };
   }
-  return { version: 1, purpose: value.purpose, attemptId: value.attemptId, puzzleId: value.puzzleId,
+  if (value.checkpointed === true && owner.kind !== 'account') throw invalid();
+  return { version: 1, ...(value.checkpointed === true ? { checkpointed: true as const } : {}), purpose: value.purpose, attemptId: value.attemptId, puzzleId: value.puzzleId,
     puzzleDate: value.puzzleDate, rulesetVersion: 'points-v4', startedAt: value.startedAt as number,
     browserTag: value.browserTag, owner, progressionToken: value.progressionToken,
     atBats: value.atBats.map((fact, i) => parseAtBat(fact, i + 1)) };
@@ -107,12 +118,29 @@ export function createPrimaryDailyProofCodec(secret: string, legacySecrets: read
     try { return parse(JSON.parse(Buffer.from(parts[1], 'base64url').toString('utf8')) as unknown); }
     catch { throw invalid(); }
   }
+  // A stored account checkpoint may be resumed on a different browser, but
+  // only for the exact verified owner, immutable lineup and canonical attempt.
+  // This deliberately does not replace verifyProgression on client requests.
+  function verifyAccountCheckpoint(token: string, key: PrimaryAccountCheckpointKey) {
+    const proof = verify(token);
+    if (!ACCOUNT_UUID.test(key.verifiedAccountId) || proof.owner.kind !== 'account'
+      || proof.attemptId !== key.attemptId || proof.puzzleId !== key.puzzleId
+      || proof.purpose !== key.purpose
+      || !matchesTag('account', proof, key.verifiedAccountId, proof.owner.tag)) throw invalid();
+    return proof;
+  }
   return {
-    mint(input: { puzzleId: string; puzzleDate: string; purpose: PrimaryDailyAdmission;
+    verifyAccountCheckpoint,
+    rebindActiveAccountCheckpoint(token: string, key: PrimaryAccountCheckpointKey, browserDigest: string) {
+      const proof = verifyAccountCheckpoint(token, key);
+      if (!DIGEST.test(browserDigest) || proof.atBats.length >= 9) throw invalid();
+      return sign({ ...proof, browserTag: tag('browser', proof, browserDigest, secret).toString('hex') });
+    },
+    mint(input: { puzzleId: string; puzzleDate: string; purpose: PrimaryDailyAdmission; checkpointed?: true;
       startedAt: number; progressionToken: string; browserDigest: string; verifiedAccountId: string | null }): PrimaryDailyProof {
       if (!DIGEST.test(input.browserDigest) || (input.verifiedAccountId !== null && !ACCOUNT_UUID.test(input.verifiedAccountId))) throw invalid();
       const scope = { attemptId: randomUUID(), puzzleId: input.puzzleId };
-      return parse({ ...scope, version: 1, purpose: input.purpose, puzzleDate: input.puzzleDate,
+      return parse({ ...scope, version: 1, ...(input.checkpointed ? { checkpointed: true } : {}), purpose: input.purpose, puzzleDate: input.puzzleDate,
         rulesetVersion: 'points-v4', startedAt: input.startedAt, progressionToken: input.progressionToken, atBats: [],
         browserTag: tag('browser', scope, input.browserDigest, secret).toString('hex'),
         owner: input.verifiedAccountId === null ? { kind: 'guest' } :

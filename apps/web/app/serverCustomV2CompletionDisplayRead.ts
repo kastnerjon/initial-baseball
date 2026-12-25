@@ -1,7 +1,6 @@
 import 'server-only';
 import { validateCustomLineupPuzzleId } from '@initial-baseball/daily';
-import { createCustomLineupV2AttemptBrowserCredential } from './customNineAttemptBrowserCredential';
-import { createCustomLineupV2CreatorBrowserMarker } from './customNineCreatorBrowser';
+import { inspectCustomAttemptAccess, type CustomAttemptAccess } from './serverCanonicalCustomAttempt';
 import { getDailyProgressionSecret } from './dailyProgressionSecret';
 import { createServerSupabaseClient } from './serverSupabaseClient';
 import {
@@ -30,10 +29,10 @@ export type CustomV2DisplayReadResult =
  * SQL RPC also proves that attempt's accepted score/creator status under lock.
  */
 export function createServerCustomV2CompletionDisplayReadService({
-  environment = process.env, dependencies = DEFAULT,
-}: { environment?: Environment; dependencies?: Dependencies } = {}) {
+  environment = process.env, dependencies = DEFAULT, accountScope,
+}: { environment?: Environment; dependencies?: Dependencies; accountScope?: string|null } = {}) {
   return {
-    async read(puzzleId: unknown, cookieHeader: string | null):
+    async read(puzzleId: unknown, cookieHeader: CustomAttemptAccess):
       Promise<CustomV2DisplayReadResult> {
       if (environment.CUSTOM_V2_COMPLETION_DISPLAY_ENABLED !== 'true') {
         return { kind: 'disabled' };
@@ -46,12 +45,7 @@ export function createServerCustomV2CompletionDisplayReadService({
       let digest: string;
       try {
         const secret = dependencies.getSecret(environment);
-        const creator = createCustomLineupV2CreatorBrowserMarker(secret).inspect(
-          cookieHeader, puzzleId,
-        );
-        const browser = createCustomLineupV2AttemptBrowserCredential(secret).inspect(
-          cookieHeader, puzzleId,
-        );
+        const {creator,browser}=inspectCustomAttemptAccess(secret,cookieHeader,puzzleId,accountScope);
         if (creator !== 'unmarked' || browser.kind !== 'valid') {
           return { kind: 'invalid_credential' };
         }

@@ -106,12 +106,23 @@ export function createPrimaryDailySignedRuntime(input: {
       const response = await base.getHintBundle(proof.progressionToken);
       return { hintBundle: bundle(response.hintBundle, proof) };
     },
+    /** Only prior terminal at-bats authorize names during a canonical resume. */
+    readResolvedNames(token: string): string[] {
+      const { proof, claims } = verify(token);
+      if (claims.completed || proof.checkpointed !== true) return fail();
+      return proof.atBats.map((fact, index) => {
+        const pitch = frozen.pitches[index];
+        const name = pitch?.player.displayName || pitch?.player.fullName;
+        if (!name || name.trim().length === 0 || name.length > 200 || pitch.pitchNumber !== fact.pitchNumber) return fail();
+        return name;
+      });
+    },
     /** First actual guess/give-up, using the original server-issued bootstrap
      * checkpoint. Caller must already have verified the browser, current Auth,
      * immutable publication and protected cohort. No prefetch ownership claim.
      */
     async admitAndResolve(request: DailyResolutionRequest,
-      admission: { purpose: PrimaryDailyAdmission; verifiedAccountId: string | null }) {
+      admission: { purpose: PrimaryDailyAdmission; verifiedAccountId: string | null; checkpointed?: true }) {
       const now = input.now();
       const claims = input.progressionTokens.verify(request.progressionToken);
       if (!Number.isFinite(now.getTime()) || date > getPacificDailyDateString(now)
@@ -122,6 +133,7 @@ export function createPrimaryDailySignedRuntime(input: {
         || claims.strikeCount !== 0 || claims.outCount !== 0 || claims.completed) return fail();
       const proof = proofs.mint({ puzzleId: puzzle.id, puzzleDate: date, purpose: admission.purpose,
         startedAt: now.getTime(), progressionToken: request.progressionToken, browserDigest: input.browserDigest,
+        ...(admission.checkpointed ? { checkpointed: true as const } : {}),
         verifiedAccountId: admission.verifiedAccountId });
       verifyTranscript(proof);
       return resolveAtBat({ ...request, progressionToken: proofs.sign(proof) });

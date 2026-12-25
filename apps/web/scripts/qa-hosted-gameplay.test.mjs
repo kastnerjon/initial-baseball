@@ -1,0 +1,35 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {runReadiness} from './qa-hosted-gameplay.mjs';
+import {ORIGIN} from './qa-hosted-account-guard.mjs';
+
+test('readiness uses exact protected GET, refuses generic HTML and requires real main markers',async t=>{
+  const request={mode:'readiness',date:'2026-12-10',lineupId:'daily-2026-12-10-editorial-abcdef01',sha:'a'.repeat(40),deployment:'dpl_test0123456789'};
+  const attrs={'data-featured-admission':'original-primary','data-featured-puzzle-id':request.lineupId,
+    'data-featured-puzzle-date':request.date,'data-featured-play-mode':'original'};
+  let status=200,type='text/html',matches=1,observed=attrs,closed=0,routes=0,bindingCalls=0;
+  const headers=async()=>({'x-vercel-trusted-oidc-idp-token':'fixture-not-a-real-credential'});
+  t.mock.method(globalThis,'fetch',async(url,init)=>{
+    assert.equal(url,ORIGIN+'/archive/original/'+request.date+'/'+request.lineupId);
+    assert.equal(init.redirect,'manual');assert.deepEqual(init.headers,await headers());
+    return {status,headers:new Headers({'content-type':type}),text:async()=>'<main></main>'};
+  });
+  const browser={newContext:async opts=>{
+    assert.equal(opts.javaScriptEnabled,false);assert.equal(opts.serviceWorkers,'block');
+    return {route:async(pattern,handler)=>{assert.equal(pattern,'**/*');await handler({abort:async()=>routes++});},
+      newPage:async()=>({setContent:async(html)=>assert.equal(html,'<main></main>'),
+        locator:selector=>{assert.equal(selector,'main');return {count:async()=>matches,getAttribute:async key=>observed[key]};}}),
+      close:async()=>closed++};
+  }};
+  const args={request,browser,headers,binding:async()=>bindingCalls++};
+  t.mock.method(console,'log',()=>{});
+  await runReadiness(args);
+  assert.equal(bindingCalls,2);assert.equal(closed,1);assert.equal(routes,1);
+  observed={...attrs,'data-featured-play-mode':'practice'};await assert.rejects(runReadiness(args));
+  observed=attrs;matches=0;await assert.rejects(runReadiness(args));
+  matches=2;await assert.rejects(runReadiness(args));
+  assert.equal(closed,4);
+  status=302;await assert.rejects(runReadiness(args));
+  status=200;type='application/json';await assert.rejects(runReadiness(args));
+  assert.equal(closed,4);
+});

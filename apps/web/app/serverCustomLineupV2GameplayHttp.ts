@@ -12,7 +12,9 @@ import { createServerCustomLineupV2CompetitiveRead, isCustomLineupV2CompetitiveR
 import { inspectCustomLineupV2AccountCreator } from './serverCustomLineupV2AccountCreatorExclusion';
 import { expectedCustomAccountMatches, scopedCustomAttemptsEnabled, selectCustomAttemptCookie } from './serverCustomScopedAttempt';
 import { permitsCustomAttemptRead } from './serverCustomAttemptOwnerRead';
+import { canonicalCustomAttemptsEnabled, readCanonicalCustomAttempt, type CustomAttemptAccess } from './serverCanonicalCustomAttempt';
 import type { CustomResultAccountScope } from './supabaseCustomLineupV2ReservationRepository';
+import { accountActiveGameAdmissionsPaused } from './accountActiveGameAdmissions';
 
 const HEADERS = { 'cache-control': 'private, no-store', 'vary': 'Cookie' } as const;
 type Action = 'bootstrap' | 'hint' | 'resolve' | 'submit' | 'comparison';
@@ -53,18 +55,35 @@ function serviceError(kind: string): Response {
 }
 
 async function dispatchCustomLineupV2Action(
-  request: Request, puzzleId: string, cookie: string | null,
-  action: Action, verifiedOwner: boolean, accountScope: CustomResultAccountScope,
+  request: Request, puzzleId: string, cookie: CustomAttemptAccess,
+  action: Action, verifiedOwner: boolean, accountScope: CustomResultAccountScope, canonicalBootstrap=false,
 ): Promise<Response> {
     const scopeOptions = accountScope === undefined ? undefined : { accountScope };
     const localHints = request.headers.get('x-ib-hints') === 'current-v1';
     if (action === 'bootstrap') {
       if (await hasUnexpectedCustomNinePostBody(request)) return response('invalid_request', 400);
-      const result = await createServerCustomLineupV2AttemptBootstrap(scopeOptions)
+      if (typeof cookie==='object' && cookie!==null) return response('invalid_credential',403);
+      let result = await createServerCustomLineupV2AttemptBootstrap(canonicalBootstrap
+        ? {...scopeOptions,canonicalAccountAttempt:true,...(accountActiveGameAdmissionsPaused()?{canonicalAdmissionsPaused:true}:{})}:scopeOptions)
         .bootstrap(puzzleId, cookie, request.url, verifiedOwner, localHints);
+      let finishBootstrap=(r:Response)=>r;
+      if ((result.kind==='ambiguous' || result.kind==='paused') && typeof accountScope==='string') {
+        const paused=result.kind==='paused';
+        const selected=await selectCustomAttemptCookie(request,puzzleId,accountScope,true);
+        if (selected.kind==='invalid' || !await permitsCustomAttemptRead(puzzleId,selected.cookie,accountScope,true))
+          return paused ? response('account_admissions_paused',503) : response('account_attempt_conflict',409);
+        // Preserve an explicitly credentialed historical device attempt, but
+        // never create a third row or choose a winner for a fresh device.
+        result=await createServerCustomLineupV2AttemptBootstrap(scopeOptions)
+          .bootstrap(puzzleId,selected.cookie,request.url,false,localHints);
+        finishBootstrap=selected.finish;
+      }
       switch (result.kind) {
         case 'not_found':
+        case 'conflict':
         case 'invalid_credential': return serviceError(result.kind);
+        case 'ambiguous': return response('account_attempt_conflict',409);
+        case 'paused': return response('account_admissions_paused',503);
         case 'preview': return Response.json({
           ...result.bootstrap, attemptMode: 'creator_preview',
         }, { headers: HEADERS });
@@ -75,20 +94,21 @@ async function dispatchCustomLineupV2Action(
             ...(localHints && result.resolvedAnswers ? { resolvedAnswers: result.resolvedAnswers } : {}),
           }, { headers: HEADERS });
           if (result.setCookie !== null) r.headers.set('set-cookie', result.setCookie);
-          return r;
+          return finishBootstrap(r);
         }
-        case 'completed': return Response.json({
+        case 'completed': return finishBootstrap(Response.json({
           attemptMode: 'completed', atBats: result.atBats,
           strikeLimit: result.strikeLimit, completedAtBats: result.completedAtBats,
           revision: result.revision, completedAt: result.completedAt,
           ...(localHints && result.resolvedAnswers ? { resolvedAnswers: result.resolvedAnswers } : {}),
-        }, { headers: HEADERS });
+        }, { headers: HEADERS }));
       }
     }
     if (action === 'comparison') {
       if (await hasUnexpectedCustomNinePostBody(request)) return response('invalid_request',400);
       if (accountScope !== undefined && !await permitsCustomAttemptRead(puzzleId,cookie,accountScope)) return response('invalid_credential',403);
-      const comparison = createServerCustomLineupV2CompetitiveRead();
+      const comparison = typeof cookie==='object' && cookie!==null
+        ? createServerCustomLineupV2CompetitiveRead({accountScope:accountScope??null}) : createServerCustomLineupV2CompetitiveRead();
       const result = request.headers.get('x-ib-comparison') === 'active-v1'
         ? await comparison.readActive(puzzleId, cookie)
         : await comparison.read(puzzleId, cookie);
@@ -176,8 +196,15 @@ export async function handleCustomLineupV2GameplayPost(
       if (scope === undefined) return finish(response('session_unavailable', 503));
       if (!expectedCustomAccountMatches(request, scope)) return finish(response('account_changed', 409));
       if (!access.owner) {
+        if (typeof scope==='string' && canonicalCustomAttemptsEnabled()) {
+          if (action==='bootstrap') return finish(await dispatchCustomLineupV2Action(request,puzzleId,cookie,action,false,scope,true));
+          const canonical=await readCanonicalCustomAttempt(scope,puzzleId,cookie);
+          if (canonical) return finish(await dispatchCustomLineupV2Action(request,puzzleId,canonical,action,false,scope));
+        }
         const selected = await selectCustomAttemptCookie(request, puzzleId, scope, action === 'bootstrap');
         if (selected.kind === 'invalid') return finish(response('invalid_credential', 403));
+        if (typeof scope==='string' && canonicalCustomAttemptsEnabled()
+          && !await permitsCustomAttemptRead(puzzleId,selected.cookie,scope,true)) return finish(response('invalid_credential',403));
         return finish(selected.finish(await dispatchCustomLineupV2Action(
           request, puzzleId, selected.cookie, action, false, scope,
         )));
