@@ -1,7 +1,7 @@
 # Initial Baseball — Current Work
 
 ## December 24 — Active game continuity, PR #844
-- [ ] Resolve CodeRabbit exact-head lifecycle and ownership-lock findings, then verify final independent review/full CI and matching Preview. Corrected source: expired active checkpoint remains reserved and visibly expired; exact accepted terminal checkpoint may recover its receipt after deadline; authoritative resume only after gameplay lock acquisition. No production activation.
+- [x] Corrected CodeRabbit lifecycle/ownership-lock findings and automatic stale-device recovery; prior head f321fad passed independent review, full CI and matching Preview. Protected QA operator #845 independently reviewed and merged to main 2d5bef9; verify new main CI and exact integrated candidate before protected transfer. Corrected source: expired active checkpoint remains reserved and visibly expired; exact accepted terminal checkpoint may recover its receipt after deadline; authoritative resume only after gameplay lock acquisition. No production activation.
 - [ ] Protected isolated QA: migration + exact binding, genuine Daily/Custom cross-device, stale action and lost ACK, guest/creator/account switch, mobile latency, pause behavior. Separate production authorization after acceptance. No secondary scoring.
 - [ ] Observe genuine signed Daily rollover, result/population/latency. No historical rewrite.
 - [ ] After continuity release: contextual auth/guest adoption, shared Discover/Continue Playing and universal history, creator analytics/public publishing. Plan #477 8015096867.
