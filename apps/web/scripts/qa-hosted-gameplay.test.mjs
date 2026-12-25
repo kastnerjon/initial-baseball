@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {runReadiness} from './qa-hosted-gameplay.mjs';
+import {runReadiness,gameplayStageReporter} from './qa-hosted-gameplay.mjs';
 import {ORIGIN} from './qa-hosted-account-guard.mjs';
 
 test('readiness uses exact protected GET, refuses generic HTML and requires real main markers',async t=>{
@@ -32,4 +32,12 @@ test('readiness uses exact protected GET, refuses generic HTML and requires real
   status=302;await assert.rejects(runReadiness(args));
   status=200;type='application/json';await assert.rejects(runReadiness(args));
   assert.equal(closed,4);
+});
+
+
+test('gameplay diagnostic reporter emits only fixed stage labels and leaves failure redaction intact',()=>{
+  const stages=[],logs=[];
+  const report=gameplayStageReporter(x=>stages.push(x),x=>logs.push(x));
+  for(const label of ['Daily first device active scorecard and controls','Daily local hint button','Daily local hint rendering','Daily first confirmed give up and reveal'])report(label);
+  assert.equal(stages.length,4);assert.deepEqual(logs,stages.map(x=>'HOSTED gameplay step: '+x));
 });

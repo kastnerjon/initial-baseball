@@ -1,6 +1,7 @@
 # Initial Baseball — Current Work
 
 ## December 24 — protected gameplay QA operator prerequisite (#845)
+- [ ] First actual hosted gameplay run 51709958245 failed before first confirmed Daily action. Verified isolated checkpoint GETs HTTP 200, no CAS writes, no score. Narrow fixed stage and numeric HTTP diagnostics without logging DOM/payload/identity/credentials; preserve all acceptance assertions. Repeat only after independent exact-head review and full CI of trusted runner. #844 remains sole player-facing release.
 - [ ] Independently review and integrate the bounded trusted-main readiness/gameplay modes. Stale-device tests must submit through the UI, verify the 409 and automatic authoritative recovery without a test-initiated reload, then verify the exact ledger revision. #844 remains the sole player-facing release; its corrective conflict recovery must pass fresh review/CI before protected transfer.
 - [ ] Execute read-only exact QA readiness, then protected candidate migration/flag activation and hosted desktop/mobile gameplay, latency and pause acceptance. Separate production authorization; no production activation or credentials in the QA runner.
 
