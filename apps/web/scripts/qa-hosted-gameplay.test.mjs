@@ -96,3 +96,10 @@ test('Custom lost acknowledgement is counted only after an upstream terminal com
     assert.deepEqual({forwards,disposals,aborts},{forwards:1,disposals:1,aborts:1});
   }
 });
+
+test('matched latency summaries preserve sample count and use nearest-rank percentiles',async()=>{
+  const {summarizeTimings}=await import('./qa-hosted-account-comparison.mjs');
+  assert.deepEqual(summarizeTimings([300,900,500,200,400]),{n:5,p50:400,p95:900});
+  assert.throws(()=>summarizeTimings([]));
+  assert.throws(()=>summarizeTimings([200,NaN]));
+});

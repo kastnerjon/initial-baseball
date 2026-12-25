@@ -3,18 +3,24 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { runReadiness, runGameplay } from './qa-hosted-gameplay.mjs';
 import { awaitPausedDeployment, runAdmissionPause } from './qa-hosted-admission-pause.mjs';
+import { awaitComparisonAlias, runAccountComparison } from './qa-hosted-account-comparison.mjs';
 import { createClient } from '@supabase/supabase-js';
 import { setTimeout as delay } from 'node:timers/promises';
-import { REPO, BRANCH, ORIGIN, QA_DB, AUDIENCE, parseRequest, sameOrigin, assertIdentity, assertCandidate, assertProtection, assertQaRole, assertQaDay } from './qa-hosted-account-guard.mjs';
+import { REPO, BRANCH, ORIGIN, QA_DB, AUDIENCE, parseRequest, sameOrigin, assertIdentity, assertCandidate, assertProtection, assertQaRole, assertQaDay, isComparisonFixture, COMPARISON_SHA } from './qa-hosted-account-guard.mjs';
 
 const request=parseRequest(process.env.QA_REQUEST);
+if(request.mode==='comparison')assert.ok(request.sha===COMPARISON_SHA&&!isComparisonFixture(request),'Comparison starts on the current candidate');
 let bindingTarget=request;
-const gameplayModes=['gameplay','gameplay-webkit','gameplay-resilience','pause'];
+const gameplayModes=['gameplay','gameplay-webkit','gameplay-resilience','pause','comparison'];
 const ownerEmail='qa-robot-owner-initial-baseball@example.com';
 const otherEmail='qa-robot-other-initial-baseball@example.com';
 const title='QA hosted draft '+Date.now().toString(36);
 const gameRun=randomUUID();
 const gameEmails={player:'qa-robot-game-player-'+gameRun+'@example.com',creator:'qa-robot-game-creator-'+gameRun+'@example.com',other:'qa-robot-game-other-'+gameRun+'@example.com'};
+const comparisonEmails=Array.from({length:3},(_,i)=>({
+  candidate:'qa-robot-game-candidate-'+gameRun+'-'+i+'@example.com',
+  baseline:'qa-robot-game-baseline-'+gameRun+'-'+i+'@example.com',
+}));
 const key='initial-baseball-custom-creator-draft-v1';
 let browser,stage='preflight',cachedToken,tokenPromise;
 const role=process.env.QA_SERVICE_ROLE;
@@ -28,8 +34,10 @@ async function github(path){
   return r.json();
 }
 async function binding(target=bindingTarget){
-  const [branch,status]=await Promise.all([github('/branches/'+encodeURIComponent(BRANCH)),github('/commits/'+target.sha+'/status')]);
-  assertCandidate(branch,status,target);
+  const history=isComparisonFixture(target);
+  const suffix=history?'/statuses?per_page=100':'/status';
+  const [branch,status]=await Promise.all([github('/branches/'+encodeURIComponent(BRANCH)),github('/commits/'+target.sha+suffix)]);
+  assertCandidate(branch,history?{sha:target.sha,statuses:status}:status,target);
 }
 async function proveProtection(){
   const response=await fetch(ORIGIN+'/account',{redirect:'manual',signal:AbortSignal.timeout(15000)});
@@ -93,7 +101,9 @@ const intent=p=>p.evaluate(k=>JSON.parse(sessionStorage.getItem(k+':guest-intent
 const list=async(c,id)=>(await json(c,'/api/account/drafts',id)).drafts;
 const draft=(c,id,d)=>json(c,'/api/account/drafts?id='+encodeURIComponent(d),id);
 async function login(c,email,page){
-  assert.ok([ownerEmail,otherEmail,...(gameplayModes.includes(request.mode)?Object.values(gameEmails):[])].includes(email),'Only dedicated synthetic accounts');
+  const allowed=[ownerEmail,otherEmail,...(gameplayModes.includes(request.mode)?Object.values(gameEmails):[])];
+  if(request.mode==='comparison')allowed.push(...comparisonEmails.flatMap(pair=>Object.values(pair)));
+  assert.ok(allowed.includes(email),'Only dedicated synthetic accounts');
   const {data,error}=await admin.auth.admin.generateLink({type:'magiclink',email});
   assert.ok(!error && /^\d{6}$/.test(data?.properties?.email_otp??''),'Synthetic OTP generation failed');
   const otp=data.properties.email_otp;
@@ -137,6 +147,11 @@ try{
   if(request.mode==='readiness') {
     stage='read-only exact original-primary admission';
     await runReadiness({request,browser,headers,binding});
+  } else if(request.mode==='comparison') {
+    await runAccountComparison({request,context,login,gameEmails,comparisonEmails,json,navigate,binding,wait,open,admin,
+      setStage:value=>{stage=value;},
+      switchAlias:async phase=>{bindingTarget=await awaitComparisonAlias({request,phase,run:process.env.GITHUB_RUN_ID,
+        attempt:process.env.GITHUB_RUN_ATTEMPT,github,binding,proveProtection});}});
   } else if(request.mode==='pause') {
     await runAdmissionPause({request,context,login,gameEmails,json,navigate,binding,wait,open,admin,setStage:value=>{stage=value;},
       awaitPausedDeployment:async()=>{bindingTarget=await awaitPausedDeployment({request,run:process.env.GITHUB_RUN_ID,
@@ -290,8 +305,8 @@ try{
   console.log('PASS fresh-tab no implicit adoption, explicit recovery and cleanup');
   }
   stage='postflight';await binding();assertQaDay(request);
-  if(request.mode==='pause'){
-    console.log('PASS hosted pause behavior at protected QA origin; operator-acknowledged deployment '
+  if(['pause','comparison'].includes(request.mode)){
+    console.log('PASS hosted '+request.mode+' behavior at protected QA origin; operator-acknowledged deployment '
       +bindingTarget.deployment+'; requires independent Vercel alias verification');
   }else{
     console.log('PASS hosted account candidate '+request.sha+' '+request.deployment+' '+(request.mode??'drafts')

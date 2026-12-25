@@ -8,7 +8,7 @@ export const AUDIENCE = 'https://initial-baseball-web-git-qa-officia-2a5bf9-kast
 export const WORKFLOW = REPO + '/.github/workflows/qa-hosted-account-candidate.yml@refs/heads/main';
 
 export function parseRequest(value) {
-  const m = typeof value === 'string' && value.match(/^\/qa-account-candidate ([0-9a-f]{40}) (dpl_[A-Za-z0-9]{10,64})(?: (readiness|gameplay|gameplay-webkit|gameplay-resilience|pause) (daily-\d{4}-\d{2}-\d{2}-editorial-[a-f0-9]{8}))?$/);
+  const m = typeof value === 'string' && value.match(/^\/qa-account-candidate ([0-9a-f]{40}) (dpl_[A-Za-z0-9]{10,64})(?: (readiness|gameplay|gameplay-webkit|gameplay-resilience|pause|comparison) (daily-\d{4}-\d{2}-\d{2}-editorial-[a-f0-9]{8}))?$/);
   assert.ok(m && m[0] === value, 'Invalid exact QA command');
   const request = {sha:m[1],deployment:m[2]};
   if (!m[3]) return request;
@@ -22,7 +22,7 @@ export function assertQaDay(request,now=new Date()){
     year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now).map(p=>[p.type,p.value]));
   const today=parts.year+'-'+parts.month+'-'+parts.day;
   if(request.mode==='readiness') assert.ok(request.date<today,'Readiness requires an exact past replay');
-  if(['gameplay','gameplay-webkit','gameplay-resilience','pause'].includes(request.mode)) assert.equal(request.date,today,'Gameplay requires today’s exact prepared QA puzzle');
+  if(['gameplay','gameplay-webkit','gameplay-resilience','pause','comparison'].includes(request.mode)) assert.equal(request.date,today,'Gameplay requires today’s exact prepared QA puzzle');
 }
 
 // The operator confirms the live alias externally before posting this
@@ -35,6 +35,26 @@ export function pauseAcknowledgement(comment, request, run, attempt, since) {
   if (!parts || parts[0] !== comment.body || parts[1] !== run || parts[2] !== attempt
     || parts[3] !== request.sha || parts[4] === request.deployment) return null;
   return {...request, deployment:parts[4]};
+}
+
+// These immutable QA-only builds share the reviewed runtime tree. Historical
+// Vercel status is acceptable only for these two comparison fixtures.
+export const COMPARISON_SHA='a356d18dcadb99860f45bd1287da154b0abd40d3';
+export const COMPARISON_TARGETS=Object.freeze({
+  baseline:'dpl_67xxu9erLASUD5RwFiwdqhMTSUox',
+  paused:'dpl_FWASnSzXvhnuVMkY25j4pYr8jWuU',
+});
+export function isComparisonFixture(request){
+  return request.mode==='comparison'&&request.sha===COMPARISON_SHA
+    && Object.values(COMPARISON_TARGETS).includes(request.deployment);
+}
+export function comparisonAcknowledgement(comment,request,run,attempt,since,phase){
+  const deployment=COMPARISON_TARGETS[phase];
+  if (!deployment||request.mode!=='comparison'||request.sha!==COMPARISON_SHA
+    || comment.user?.id!==39913552||comment.author_association!=='OWNER'
+    || comment.created_at!==comment.updated_at||!(Date.parse(comment.created_at)>=since)) return null;
+  const command='/qa-account-comparison-alias '+run+' '+attempt+' '+request.sha+' '+deployment+' '+phase;
+  return comment.body===command?{...request,deployment}:null;
 }
 
 export function sameOrigin(value) {

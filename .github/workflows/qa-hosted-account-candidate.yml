@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       command:
-        description: 'Exact /qa-account-candidate SHA dpl_ID [readiness|gameplay|gameplay-webkit|gameplay-resilience|pause daily-ID] after verified QA binding'
+        description: 'Exact /qa-account-candidate SHA dpl_ID [readiness|gameplay|gameplay-webkit|gameplay-resilience|pause|comparison daily-ID] after verified QA binding'
         required: true
         type: string
   issue_comment:
@@ -38,7 +38,7 @@ jobs:
       issues: read
       id-token: write
     runs-on: ubuntu-24.04
-    timeout-minutes: ${{ contains(github.event.inputs.command || github.event.comment.body, ' pause ') && 25 || 15 }}
+    timeout-minutes: ${{ contains(github.event.inputs.command || github.event.comment.body, ' comparison ') && 30 || contains(github.event.inputs.command || github.event.comment.body, ' pause ') && 25 || 15 }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
