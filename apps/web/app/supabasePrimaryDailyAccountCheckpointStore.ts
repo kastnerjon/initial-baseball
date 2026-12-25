@@ -71,7 +71,7 @@ export function createSupabasePrimaryDailyAccountCheckpointStore(
         p_terminal_browser_digest: write.terminalBrowserDigest,
       });
       if (error || !record(data)) throw fail();
-      if (data.status === 'conflict' || data.status === 'completed') return { kind: data.status };
+      if (data.status === 'conflict' || data.status === 'completed' || data.status === 'expired') return { kind: data.status };
       if (data.status !== 'committed' || data.revision !== write.expectedRevision+1) throw fail();
       return { kind: 'committed', revision: write.expectedRevision+1 };
     },

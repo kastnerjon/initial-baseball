@@ -95,33 +95,27 @@ describe('account-aware lineup gate',()=>{
 describe('Primary canonical resume through the account gate',()=>{
   const daily='daily-2026-12-24-editorial-abcdef01';
   const metadata={accountId:owner,saveScope:'a'.repeat(64),result:null,primaryCheckpoint:{kind:'active',attemptId:attempt,revision:1}};
-  const token=(x:string)=>'primary-daily-signed-attempt-v1.'+x+'.signature';
-  const resume={kind:'active',lineupId:daily,attemptId:attempt,revision:1,progressionToken:token('base'),completedAtBats:[],
-    resolvedNames:[],strikeCount:1,hintBundle:{pitchNumber:1,revealedCount:0,hints:['main_decade','teams','position','stats'].map((hintType,i)=>({
-      slot:i+1,hintType,hintLabel:'Hint '+(i+1),hintValue:'Active clue'})),checkpoints:Array.from({length:4},(_,i)=>({revealedCount:i+1,progressionToken:token('hint'+(i+1))}))}};
-  function Renderer(){const ctx=useAccountLineupContext();return <p>{ctx?.primaryResume?'Resumed revision '+ctx.primaryResume.revision:ctx?.result?'Completed score':'Fresh game'}</p>;}
+  function Renderer(){const ctx=useAccountLineupContext();return <p>{ctx?.primaryCheckpoint?'Checkpoint revision '+ctx.primaryCheckpoint.revision:ctx?.result?'Completed score':'Fresh game'}</p>;}
   function installLock(){
     const request=vi.fn(async(_name:string,_options:unknown,callback:()=>Promise<unknown>)=>callback());
     Object.defineProperty(navigator,'locks',{configurable:true,value:{request}});
     return request;
   }
   afterEach(()=>{Reflect.deleteProperty(navigator,'locks');});
-  it('waits for verified resume, holds the shared cookie lock, and refreshes remote revisions',async()=>{
+  it('loads active metadata without fetching progression before the gameplay lock, and refreshes remote revisions',async()=>{
     const lock=installLock();
-    mockFetch.mockResolvedValueOnce(Response.json(metadata)).mockResolvedValueOnce(Response.json(resume));
+    mockFetch.mockResolvedValueOnce(Response.json(metadata));
     await act(async()=>{root.render(<AccountLineupGate lineupId={daily} initiallyGuest={false}><Renderer/></AccountLineupGate>);});
-    expect(host.textContent).toContain('Resumed revision 1');
-    expect(lock).toHaveBeenCalledWith('initial-baseball:primary-game-browser:v1',{mode:'exclusive'},expect.any(Function));
-    expect(mockFetch.mock.calls[1]?.[0]).toBe('/api/daily/account-resume');
-    expect(mockFetch.mock.calls[1]?.[1]?.headers).toMatchObject({'x-expected-account-id':owner});
-    mockFetch.mockResolvedValueOnce(Response.json({...metadata,primaryCheckpoint:{...metadata.primaryCheckpoint,revision:2}}))
-      .mockResolvedValueOnce(Response.json({...resume,revision:2}));
+    expect(host.textContent).toContain('Checkpoint revision 1');
+    expect(lock).not.toHaveBeenCalled();
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+    mockFetch.mockResolvedValueOnce(Response.json({...metadata,primaryCheckpoint:{...metadata.primaryCheckpoint,revision:2}}));
     await act(async()=>{window.dispatchEvent(new Event('focus'));});
-    expect(host.textContent).toContain('Resumed revision 2');
+    expect(host.textContent).toContain('Checkpoint revision 2');
     mockFetch.mockResolvedValueOnce(Response.json({accountId:other,saveScope:'b'.repeat(64),result:null}));
     await act(async()=>{window.dispatchEvent(new Event('focus'));});
     expect(host.textContent).toContain('Fresh game');
-    expect(host.textContent).not.toContain('Resumed revision');
+    expect(host.textContent).not.toContain('Checkpoint revision');
   });
   it('recovers a terminal receipt and re-reads exact verified result instead of restarting',async()=>{
     installLock();
@@ -135,9 +129,15 @@ describe('Primary canonical resume through the account gate',()=>{
     expect(host.textContent).toContain('Completed score');
     expect(host.textContent).not.toContain('Fresh game');
   });
+  it('renders an explicit expired state without a bootstrap or a restart',async()=>{
+    mockFetch.mockResolvedValueOnce(Response.json({...metadata,primaryCheckpoint:{...metadata.primaryCheckpoint,kind:'expired'}}));
+    await act(async()=>{root.render(<AccountLineupGate lineupId={daily} initiallyGuest={false}><Renderer/></AccountLineupGate>);});
+    expect(host.textContent).toContain('Game expired');expect(host.textContent).not.toContain('Fresh game');
+    expect(mockFetch).toHaveBeenCalledTimes(1);
+  });
   it('does not render an empty game when a known checkpoint cannot be restored',async()=>{
     installLock();
-    mockFetch.mockResolvedValueOnce(Response.json(metadata)).mockResolvedValueOnce(Response.json({kind:'missing',lineupId:daily}));
+    mockFetch.mockResolvedValueOnce(Response.json({...metadata,primaryCheckpoint:{...metadata.primaryCheckpoint,kind:'terminal',revision:9}})).mockResolvedValueOnce(Response.json({kind:'missing',lineupId:daily}));
     await act(async()=>{root.render(<AccountLineupGate lineupId={daily} initiallyGuest={false}><Renderer/></AccountLineupGate>);});
     expect(host.textContent).toContain('Could not verify your saved game');
     expect(host.textContent).not.toContain('Fresh game');

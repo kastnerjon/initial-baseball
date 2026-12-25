@@ -30,7 +30,7 @@ export type PrimaryAccountCheckpointWrite = Readonly<{
 export type PrimaryAccountCheckpointStore = {
   read(scope: PrimaryAccountScope): Promise<PrimaryAccountCheckpoint | null>;
   advance(write: PrimaryAccountCheckpointWrite): Promise<
-    { kind: 'committed'; revision: number } | { kind: 'conflict' | 'completed' }>;
+    { kind: 'committed'; revision: number } | { kind: 'conflict' | 'completed' | 'expired' }>;
 };
 type Runtime = Pick<ReturnType<typeof createPrimaryDailySignedRuntime>,
   'admitAndResolve' | 'resolveAtBat' | 'getHintBundle' | 'readResolvedNames'>;
@@ -48,13 +48,15 @@ function sameFacts(raw: unknown, facts: DailyCompletedAtBat[]): boolean {
   });
 }
 
-/** Private coordinator, not yet mounted. A verified session supplies scope;
+const PRIMARY_PLAY_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** Private coordinator. A verified session supplies scope;
  * the trusted runtime resolves an actual action using the exact frozen puzzle.
  * Only the CAS winner's response may reach the browser. Read failures throw;
  * never restart or silently fall back when canonical ownership is unknown.
  * No network request on Reveal Hint. */
 export function createPrimaryDailyAccountCheckpointService(
-  secret: string, store: PrimaryAccountCheckpointStore, legacySecrets: readonly string[] = [],
+  secret: string, store: PrimaryAccountCheckpointStore, legacySecrets: readonly string[] = [], now: () => number = Date.now,
 ) {
   const codec = createPrimaryDailyAccountCheckpointCodec(secret, legacySecrets);
   const proofs = createPrimaryDailyProofCodec(secret, legacySecrets);
@@ -73,10 +75,11 @@ export function createPrimaryDailyAccountCheckpointService(
     } else if (row.terminalAtBats !== null || row.terminalBrowserDigest !== null) throw invalid();
     return { row, ...state };
   }
+  const expired = (startedAt: number) => startedAt < now() - PRIMARY_PLAY_WINDOW_MS;
   return {
     async status(scope: PrimaryAccountScope) {
       const saved = await load(scope);
-      return saved ? { kind: saved.claims.completed ? 'terminal' as const : 'active' as const,
+      return saved ? { kind: saved.claims.completed ? 'terminal' as const : expired(saved.row.startedAt) ? 'expired' as const : 'active' as const,
         attemptId: saved.row.key.attemptId, revision: saved.row.revision } : null;
     },
     /** Resume only the server-selected canonical attempt, without taking
@@ -85,6 +88,7 @@ export function createPrimaryDailyAccountCheckpointService(
       const saved = await load(scope);
       if (!saved) return { kind: 'missing' as const };
       if (saved.claims.completed) return { kind: 'terminal' as const };
+      if (expired(saved.row.startedAt)) return { kind: 'expired' as const };
       const token = codec.resume(saved.row.progressionToken, saved.row.key, browserDigest);
       const { hintBundle } = await runtime.getHintBundle(token);
       return { kind: 'active' as const, attemptId: saved.row.key.attemptId,
@@ -106,6 +110,7 @@ export function createPrimaryDailyAccountCheckpointService(
       const signed = input.progressionToken.startsWith('primary-daily-signed-attempt-v1.');
       const saved = await load(scope);
       if (saved?.claims.completed) return { kind: 'completed' as const };
+      if (saved && expired(saved.row.startedAt)) return { kind: 'expired' as const };
       if (!saved && signed) return { kind: proofs.verify(input.progressionToken).checkpointed === true
         ? 'conflict' as const : 'legacy' as const };
       if (saved && !signed) return { kind: 'conflict' as const };

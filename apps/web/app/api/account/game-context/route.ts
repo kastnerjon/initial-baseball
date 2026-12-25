@@ -48,7 +48,8 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const db = createServerSupabaseClient();
     const result = await readVerifiedAccountLineupResult(db, observed.id, lineupId);
     const completedDetails = result === null ? undefined : await readAccountCompletedDetails(db, observed.id, result);
-    const primaryCheckpoint = result === null && lineupId.startsWith('daily-') && primaryDailyAccountCheckpointsEnabled()
+    const primaryContinuityEnabled = lineupId.startsWith('daily-') && primaryDailyAccountCheckpointsEnabled();
+    const primaryCheckpoint = result === null && primaryContinuityEnabled
       ? await createPrimaryDailyAccountCheckpointService(getDailyProgressionSecret(),createSupabasePrimaryDailyAccountCheckpointStore(db))
         .status({ verifiedAccountId:observed.id,puzzleId:lineupId,purpose:'ranked' })
       : null;
@@ -57,6 +58,6 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const customCheckpoint = custom === null ? null : {attemptId:custom.attemptId,revision:custom.revision};
     const saveScope = createHmac('sha256', getDailyProgressionSecret())
       .update(JSON.stringify(['initial-baseball:account-local-save:v1', config.origin, observed.id])).digest('hex');
-    return finish(respond({ accountId: observed.id, saveScope, result, ...(completedDetails === undefined ? {} : { completedDetails }), ...(primaryCheckpoint === null ? {} : { primaryCheckpoint }), ...(customCheckpoint === null ? {} : {customCheckpoint}) }));
+    return finish(respond({ accountId: observed.id, saveScope, result, ...(completedDetails === undefined ? {} : { completedDetails }), ...(primaryContinuityEnabled ? {primaryContinuityEnabled:true} : {}), ...(primaryCheckpoint === null ? {} : { primaryCheckpoint }), ...(customCheckpoint === null ? {} : {customCheckpoint}) }));
   } catch { return finish(respond({ error: 'results_unavailable' }, 503)); }
 }

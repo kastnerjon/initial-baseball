@@ -1,11 +1,11 @@
 'use client';
 import React, { createContext, useContext, useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
-import { decodeAccountLineupContext, GUEST_LINEUP_CONTEXT } from '../accountGameResultsContract';
+import { decodeAccountLineupContext, GUEST_LINEUP_CONTEXT, type AccountLineupContext } from '../accountGameResultsContract';
 import { DailyNineLeaderboard } from './DailyNineLeaderboard';
 import { AccountResultCard } from '../results/AccountGameResultsView';
-import { fetchPrimaryAccountResume, type ResumedAccountLineupContext } from '../primaryAccountResume';
+import { fetchPrimaryAccountResume } from '../primaryAccountResume';
 
-const LineupContext = createContext<ResumedAccountLineupContext | null>(null);
+const LineupContext = createContext<AccountLineupContext | null>(null);
 export function useAccountLineupContext() { return useContext(LineupContext); }
 
 /** Account-bound data is never rendered for an unverified new session. The
@@ -14,7 +14,7 @@ export function useAccountLineupContext() { return useContext(LineupContext); }
 export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreCompleted = false }: {
   lineupId: string; initiallyGuest: boolean; children: ReactNode; restoreCompleted?: boolean;
 }): JSX.Element {
-  const [context, setContext] = useState<ResumedAccountLineupContext | null>(initiallyGuest ? GUEST_LINEUP_CONTEXT : null);
+  const [context, setContext] = useState<AccountLineupContext | null>(initiallyGuest ? GUEST_LINEUP_CONTEXT : null);
   const verifiedContext = useRef(context);
   const [checking, setChecking] = useState(!initiallyGuest);
   const [unavailable, setUnavailable] = useState(false);
@@ -46,16 +46,14 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
             return result;
           };
           const observed = await readContext();
-          let result: ResumedAccountLineupContext = observed;
-          if (observed.primaryCheckpoint) {
+          let result: AccountLineupContext = observed;
+          if (observed.primaryCheckpoint?.kind === 'terminal') {
             const resumed = await fetchPrimaryAccountResume(observed,lineupId,controller.signal);
             if (resumed.kind === 'completed') {
               const recovered = await readContext();
               if (recovered.accountId !== observed.accountId || !recovered.result) throw new Error('Result unavailable');
               result = recovered;
-            } else {
-              result = {...observed,primaryResume:resumed};
-            }
+            } else throw new Error('Checkpoint unavailable');
           }
           if (!controller.signal.aborted) {
             verifiedContext.current = result;
@@ -94,7 +92,7 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
   }, [lineupId, initiallyGuest, retry]);
 
   const waiting = checking || context === null;
-  const checkpoint = context?.primaryResume ?? context?.customCheckpoint;
+  const checkpoint = context?.primaryCheckpoint ?? context?.customCheckpoint;
   const gameKey = (context?.saveScope ?? '') + (checkpoint ? ':' + checkpoint.attemptId + ':' + checkpoint.revision : '');
   return <>
     {waiting && <div className="game-shell">
@@ -105,7 +103,10 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
     </div>}
     {!waiting && unavailable && context?.saveScope === 'guest' && <p role="status">Account check unavailable. Your guest game is still available. <button type="button" className="button-secondary" onClick={() => setRetry(value => value + 1)}>Try again</button></p>}
     {context !== null && <div hidden={waiting} inert={waiting}>
-      {context.result !== null && !restoreCompleted ? <div className="game-shell">
+      {context.primaryCheckpoint?.kind === 'expired' ? <div className="game-shell"><section className="at-bat-card">
+        <h2>Game expired</h2><p>This Daily’s 30-day play window has ended. Your saved progress is preserved.</p>
+        <a className="button-secondary" href="/">Play today’s Daily</a>
+      </section></div> : context.result !== null && !restoreCompleted ? <div className="game-shell">
         <section className="at-bat-card">
           <h2>Already completed</h2>
           <p>This score is saved to your account.</p>

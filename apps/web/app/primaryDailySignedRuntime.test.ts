@@ -315,6 +315,7 @@ describe('durable Primary account checkpoint coordinator (unmounted)', () => {
   const scope = { verifiedAccountId: ACCOUNT, puzzleId: ID, purpose: 'ranked' as const };
   const secondBrowser = 'b'.repeat(64);
   function setup() {
+    let clock=NOW.getTime();
     let row: PrimaryAccountCheckpoint | null = null;
     const store: PrimaryAccountCheckpointStore = {
       async read(requested) {
@@ -335,8 +336,8 @@ describe('durable Primary account checkpoint coordinator (unmounted)', () => {
         return { kind: 'committed', revision };
       },
     };
-    return { store, service: createPrimaryDailyAccountCheckpointService(SECRET, store),
-      saved: () => row };
+    return { store, service: createPrimaryDailyAccountCheckpointService(SECRET, store, [],()=>clock),
+      saved: () => row, setClock:(value:number)=>{clock=value;} };
   }
   async function initialToken() {
     return proofs.verify((await start()).progressionToken).progressionToken;
@@ -393,6 +394,25 @@ describe('durable Primary account checkpoint coordinator (unmounted)', () => {
     expect(second.verifyCompleted(terminal!.progressionToken, ACCOUNT).proof.atBats).toHaveLength(9);
     expect(await service.readTerminalForCompletion({ ...scope, verifiedAccountId: OTHER })).toBeNull();
     expect((await service.resolve(scope, BROWSER, { progressionToken: await initialToken(), giveUp: true }, first)).kind).toBe('completed');
+  });
+  it('keeps expired active state reserved without promising play, and retains terminal receipt recovery',async()=>{
+    const {service,saved,setClock}=setup();const runtime=rig({currentVerifiedAccount:ACCOUNT});
+    const initial=await initialToken();
+    expect((await service.resolve(scope,BROWSER,{progressionToken:initial,giveUp:true},runtime)).kind).toBe('committed');
+    setClock(NOW.getTime()+30*86400000);
+    expect((await service.status(scope))?.kind).toBe('active');
+    setClock(NOW.getTime()+30*86400000+1);
+    expect((await service.status(scope))?.kind).toBe('expired');
+    expect(await service.resume(scope,BROWSER,runtime)).toEqual({kind:'expired'});
+    expect(await service.resolve(scope,BROWSER,{progressionToken:saved()!.progressionToken,giveUp:true},runtime)).toEqual({kind:'expired'});
+    expect(await service.resolve(scope,BROWSER,{progressionToken:initial,giveUp:true},runtime)).toEqual({kind:'expired'});
+    expect(saved()?.revision).toBe(1);
+    setClock(NOW.getTime());
+    for(let i=1;i<9;i++) expect((await service.resolve(scope,BROWSER,{progressionToken:saved()!.progressionToken,giveUp:true},runtime)).kind).toBe('committed');
+    setClock(NOW.getTime()+31*86400000);
+    expect((await service.status(scope))?.kind).toBe('terminal');
+    expect(await service.resume(scope,BROWSER,runtime)).toEqual({kind:'terminal'});
+    expect((await service.readTerminalForCompletion(scope))?.progressionToken).toBe(saved()!.progressionToken);
   });
   it('pauses new admission without losing an existing checkpoint or legacy game',async()=>{
     const {service,saved}=setup();

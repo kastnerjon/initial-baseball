@@ -133,6 +133,7 @@ export async function handlePrimarySignedGameRequest(
         const resolved = await checkpoints.resolve({ verifiedAccountId: accountId,
           puzzleId: claims.puzzleId, purpose: proof?.purpose ?? 'ranked' }, browser.browserDigest, input, runtime,
           accountActiveGameAdmissionsPaused());
+        if (resolved.kind === 'expired') return response({ error: 'game_expired' }, 410);
         if (resolved.kind === 'paused') return response({ error: 'account_admissions_paused' }, 503);
         if (resolved.kind === 'committed') result = resolved.result;
         else if (resolved.kind === 'legacy' && proof?.checkpointed !== true) result = await runtime.resolveAtBat(input);

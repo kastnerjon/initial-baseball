@@ -1,7 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_DAILY_HINT_CONFIG, DEFAULT_DAILY_STATS_HINT_CONFIG, type DailyPublicPuzzle } from '@initial-baseball/shared';
 import { decodePrimaryAccountResume } from './primaryAccountResume';
-import { restorePrimaryAccountGame } from './restorePrimaryAccountGame';
+import { restorePrimaryAccountGame, restorePrimaryAccountGameOnOwnership } from './restorePrimaryAccountGame';
 import { createInitialDailyGameState, createInitialAtBatUiState } from './dailyClientState';
 import { resolveDailyTerminalAtBat } from './dailyAtBatResolution';
 import type { LoadedSavedDailyGame, SavedDailyGame } from './dailyLocalStorage';
@@ -69,5 +69,50 @@ describe('verified Primary resume display',()=>{
     ]) expect(()=>decodePrimaryAccountResume(value,id,status)).toThrow();
     expect(()=>restorePrimaryAccountGame({...puzzle,pitches:puzzle.pitches.map(p=>({...p,initials:'ZZ'}))},active(),null)).toThrow();
     expect(decodePrimaryAccountResume({kind:'completed',lineupId:id},id,status)).toEqual({kind:'completed',lineupId:id});
+  });
+});
+
+describe('restore only under gameplay ownership',()=>{
+  const accountId='123e4567-e89b-42d3-a456-426614174099';
+  const observed={accountId,saveScope:'a'.repeat(64),result:null,primaryCheckpoint:status,primaryContinuityEnabled:true as const};
+  afterEach(()=>vi.unstubAllGlobals());
+  function setup(value:unknown) {
+    const fetcher=vi.fn(async()=>Response.json(value));
+    const request=vi.fn(async(_name:string,_options:unknown,callback:()=>Promise<unknown>)=>callback());
+    vi.stubGlobal('fetch',fetcher);vi.stubGlobal('navigator',{locks:{request}});
+    return {fetcher,request};
+  }
+  it('requests a fresh authoritative snapshot after waiting, not captured metadata or newer local scores',async()=>{
+    const old=restorePrimaryAccountGame(puzzle,active(),null);
+    const second={...fact,pitchNumber:2};
+    const next={...raw,revision:2,completedAtBats:[fact,second],resolvedNames:['A Batter','Second Batter'],
+      progressionToken:token('new'),hintBundle:{...raw.hintBundle,pitchNumber:3}};
+    const {fetcher,request}=setup(next);
+    const resumed=await restorePrimaryAccountGameOnOwnership(observed,puzzle,loaded(old),new AbortController().signal,vi.fn());
+    expect(resumed?.savedGame.currentPitchIndex).toBe(2);
+    expect(resumed?.savedGame.gameState.points.points).toBe(8);
+    expect(resumed?.savedGame.progressionToken).toBe(token('new'));
+    expect(request).toHaveBeenCalledWith('initial-baseball:primary-game-browser:v1',{mode:'exclusive'},expect.any(Function));
+    expect(fetcher).toHaveBeenCalledWith('/api/daily/account-resume',expect.objectContaining({headers:expect.objectContaining({'x-expected-account-id':accountId})}));
+  });
+  it('accepts first admission during the wait, refuses a vanished known checkpoint, and preserves a genuine missing scope',async()=>{
+    const noCheckpoint={...observed,primaryCheckpoint:undefined};
+    const {fetcher}=setup(raw);
+    expect((await restorePrimaryAccountGameOnOwnership(noCheckpoint,puzzle,null,new AbortController().signal,vi.fn()))?.savedGame.currentPitchIndex).toBe(1);
+    fetcher.mockResolvedValueOnce(Response.json({kind:'missing',lineupId:id}));
+    await expect(restorePrimaryAccountGameOnOwnership(observed,puzzle,null,new AbortController().signal,vi.fn())).rejects.toThrow();
+    fetcher.mockResolvedValueOnce(Response.json({kind:'missing',lineupId:id}));
+    expect(await restorePrimaryAccountGameOnOwnership(noCheckpoint,puzzle,null,new AbortController().signal,vi.fn())).toBeNull();
+  });
+  it('blocks gameplay on expired/terminal state and cancellation',async()=>{
+    const {fetcher}=setup({kind:'expired',lineupId:id});const reload=vi.fn();
+    await expect(restorePrimaryAccountGameOnOwnership(observed,puzzle,null,new AbortController().signal,reload)).rejects.toThrow('Game lifecycle changed');
+    expect(reload).toHaveBeenCalledTimes(1);
+    fetcher.mockResolvedValueOnce(Response.json({kind:'completed',lineupId:id}));
+    await expect(restorePrimaryAccountGameOnOwnership(observed,puzzle,null,new AbortController().signal,reload)).rejects.toThrow('Game lifecycle changed');
+    expect(reload).toHaveBeenCalledTimes(2);
+    const aborted=new AbortController();aborted.abort();
+    await expect(restorePrimaryAccountGameOnOwnership(observed,puzzle,null,aborted.signal,reload)).rejects.toThrow();
+    expect(fetcher).toHaveBeenCalledTimes(2);
   });
 });

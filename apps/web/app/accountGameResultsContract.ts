@@ -133,13 +133,14 @@ export function isAccountResultLineupId(value: unknown): value is string {
 export type AccountCompletedDetails = Readonly<{ resolvedNames: readonly string[] | null; customSnapshot: CustomCompetitiveSnapshot | null }>;
 
 export type PrimaryAccountCheckpointStatus = Readonly<{
-  kind: 'active' | 'terminal'; attemptId: string; revision: number;
+  kind: 'active' | 'terminal' | 'expired'; attemptId: string; revision: number;
 }>;
 export type AccountLineupContext = Readonly<{
   accountId: string | null;
   saveScope: string;
   result: AccountGameResult | null;
   completedDetails?: AccountCompletedDetails;
+  primaryContinuityEnabled?: true;
   primaryCheckpoint?: PrimaryAccountCheckpointStatus;
   customCheckpoint?: Readonly<{attemptId:string;revision:number}>;
 }>;
@@ -147,7 +148,7 @@ export const GUEST_LINEUP_CONTEXT: AccountLineupContext = { accountId: null, sav
 
 export function decodeAccountLineupContext(value: unknown, lineupId: string): AccountLineupContext | null {
   if (!resultRecord(value) || !isAccountResultLineupId(lineupId)) return null;
-  if (value.accountId === null) return value.saveScope === 'guest' && value.result === null && value.completedDetails === undefined && value.primaryCheckpoint === undefined && value.customCheckpoint === undefined ? GUEST_LINEUP_CONTEXT : null;
+  if (value.accountId === null) return value.saveScope === 'guest' && value.result === null && value.completedDetails === undefined && value.primaryCheckpoint === undefined && value.primaryContinuityEnabled === undefined && value.customCheckpoint === undefined ? GUEST_LINEUP_CONTEXT : null;
   if (typeof value.accountId !== 'string' || !ACCOUNT_ID.test(value.accountId)
     || typeof value.saveScope !== 'string' || !/^[a-f0-9]{64}$/.test(value.saveScope)) return null;
   const result = value.result === null ? null : decodeAccountGameResult(value.result);
@@ -165,11 +166,12 @@ export function decodeAccountLineupContext(value: unknown, lineupId: string): Ac
       completedDetails = { resolvedNames: details.resolvedNames as readonly string[] | null, customSnapshot };
     } catch { return null; }
   }
+  if (value.primaryContinuityEnabled !== undefined && (value.primaryContinuityEnabled !== true || !lineupId.startsWith('daily-'))) return null;
   let primaryCheckpoint: PrimaryAccountCheckpointStatus | undefined;
   if (value.primaryCheckpoint !== undefined) {
     const p = value.primaryCheckpoint;
     if (result !== null || !lineupId.startsWith('daily-') || !resultRecord(p)
-      || Object.keys(p).length !== 3 || (p.kind !== 'active' && p.kind !== 'terminal')
+      || Object.keys(p).length !== 3 || (p.kind !== 'active' && p.kind !== 'terminal' && p.kind !== 'expired')
       || typeof p.attemptId !== 'string' || !ATTEMPT.test(p.attemptId)
       || !integer(p.revision,p.kind === 'terminal' ? 9 : 1,27)) return null;
     primaryCheckpoint = { kind:p.kind,attemptId:p.attemptId,revision:p.revision };
@@ -183,5 +185,5 @@ export function decodeAccountLineupContext(value: unknown, lineupId: string): Ac
     customCheckpoint={attemptId:c.attemptId,revision:c.revision};
   }
   return { accountId: value.accountId, saveScope: value.saveScope, result, ...(completedDetails === undefined ? {} : { completedDetails }),
-    ...(primaryCheckpoint === undefined ? {} : { primaryCheckpoint }), ...(customCheckpoint === undefined ? {} : {customCheckpoint}) };
+    ...(value.primaryContinuityEnabled === true ? {primaryContinuityEnabled:true as const} : {}), ...(primaryCheckpoint === undefined ? {} : { primaryCheckpoint }), ...(customCheckpoint === undefined ? {} : {customCheckpoint}) };
 }

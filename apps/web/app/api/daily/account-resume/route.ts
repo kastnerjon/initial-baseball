@@ -49,11 +49,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const status = await service.status(scope);
     if (!status) return respond({kind:'missing',lineupId:puzzleId});
     if (status.kind === 'terminal') return await recover();
+    if (status.kind === 'expired') return respond({kind:'expired',lineupId:puzzleId});
     const credentials = createPrimaryGameRequestCredentials(secret);
     const browser = credentials.browser(cookies,request.url,true);
     const runtime = await createServerPrimarySignedRuntime(puzzleId,puzzleDate,browser.browserDigest,session.id);
     const active = await service.resume(scope,browser.browserDigest,runtime);
     if (active.kind === 'terminal') return await recover(); // final action won while opening
+    if (active.kind === 'expired') return respond({kind:'expired',lineupId:puzzleId});
     if (active.kind !== 'active') return respond({error:'game_conflict'},409);
     const response = respond({...active,lineupId:puzzleId});
     if (browser.setCookie) response.headers.append('set-cookie',browser.setCookie);

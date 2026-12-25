@@ -3,7 +3,8 @@ import { POINTS_V4_DAILY_RULESET_VERSION, type DailyCompletedAtBat, type DailyGa
 import { createInitialAtBatUiState, createInitialDailyGameState } from './dailyClientState';
 import type { LoadedSavedDailyGame, SavedDailyGame } from './dailyLocalStorage';
 import { DAILY_STORAGE_SCHEMA_VERSION } from './dailySavedGameCodec';
-import { assertPrimaryResumePuzzle, type PrimaryAccountResume } from './primaryAccountResume';
+import { assertPrimaryResumePuzzle, fetchPrimaryAccountResume, type PrimaryAccountResume } from './primaryAccountResume';
+import type { AccountLineupContext } from './accountGameResultsContract';
 import type { PendingAtBatAdvance } from './dailyAtBatResolution';
 
 function replay(puzzle:DailyPublicPuzzle,facts:DailyCompletedAtBat[]):DailyGameState {
@@ -61,4 +62,18 @@ export function restorePrimaryAccountGame(puzzle:DailyPublicPuzzle,resume:Primar
         strikeCount:last.wrongGuesses}};
   }
   return base;
+}
+
+/** Called only while holding the gameplay ownership lock. The preceding
+ * account gate supplies metadata, never an active progression snapshot. */
+export async function restorePrimaryAccountGameOnOwnership(context:AccountLineupContext,puzzle:DailyPublicPuzzle,
+  loaded:LoadedSavedDailyGame|null,signal:AbortSignal|undefined,onLifecycleChanged:()=>void) {
+  if (!signal || signal.aborted) throw new Error('Game ownership unavailable');
+  const resumed=await fetchPrimaryAccountResume(context,puzzle.id,signal);
+  if (signal.aborted) throw new Error('Game ownership cancelled');
+  if (resumed.kind==='completed' || resumed.kind==='expired') {
+    onLifecycleChanged();
+    throw new Error('Game lifecycle changed');
+  }
+  return resumed.kind==='active' ? {savedGame:restorePrimaryAccountGame(puzzle,resumed,loaded),hintBundle:resumed.hintBundle} : null;
 }

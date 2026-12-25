@@ -87,3 +87,11 @@ it('retains active resume and terminal recovery when new account admissions are 
   expect(await (await POST(req())).json()).toEqual({kind:'completed',lineupId});
   expect(mocks.submit).toHaveBeenCalledWith('private-terminal-token',owner);
 });
+
+it('returns only expired status without a proof, credentials, or completion attempt',async()=>{
+  mocks.status.mockResolvedValue({kind:'expired',attemptId,revision:2});
+  const response=await POST(req());
+  expect(await response.json()).toEqual({kind:'expired',lineupId});
+  expect(response.headers.get('set-cookie')).toBeNull();
+  expect(mocks.resume).not.toHaveBeenCalled();expect(mocks.submit).not.toHaveBeenCalled();
+});
