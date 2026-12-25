@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseRequest, pauseAcknowledgement, assertQaDay, sameOrigin, assertIdentity, assertCandidate, assertProtection, assertQaRole, ORIGIN, REPO, AUDIENCE, WORKFLOW } from './qa-hosted-account-guard.mjs';
+import { parseRequest, pauseAcknowledgement, comparisonAcknowledgement, isComparisonFixture, COMPARISON_SHA, COMPARISON_TARGETS, assertQaDay, sameOrigin, assertIdentity, assertCandidate, assertProtection, assertQaRole, ORIGIN, REPO, AUDIENCE, WORKFLOW } from './qa-hosted-account-guard.mjs';
 
 const sha='a'.repeat(40),deployment='dpl_1234567890abcdefgh',cmd='/qa-account-candidate '+sha+' '+deployment;
 test('accept only exact bounded command; never caller-supplied URLs or shell fragments',()=>{
@@ -60,7 +60,7 @@ test('serialize both QA workflows without replacing pending requests',()=>{
 test('allow only explicit bounded readiness and gameplay commands with valid exact puzzle dates',()=>{
   const id='daily-2026-12-24-editorial-abcdef01';
   assert.deepEqual(parseRequest(cmd+' readiness '+id),{sha,deployment,mode:'readiness',lineupId:id,date:'2026-12-24'});
-  for(const mode of ['gameplay','gameplay-webkit','gameplay-resilience','pause']){
+  for(const mode of ['gameplay','gameplay-webkit','gameplay-resilience','pause','comparison']){
     assert.deepEqual(parseRequest(cmd+' '+mode+' '+id),{sha,deployment,mode,lineupId:id,date:'2026-12-24'});
   }
   for(const suffix of [' readiness',' gameplay',' readiness https://example.test',' gameplay '+id+' extra',
@@ -86,4 +86,27 @@ test('accept a fresh owner-only paused alias acknowledgement for this run, attem
     ...[body.replace('123 2','123 1'),body.replace('123 2','124 2'),body.replace(sha,'b'.repeat(40)),
       body.replace(next,deployment),body+'\n',body+' https://example.test'].map(body=>({body})),
   ]) assert.equal(check({...comment,...changed}),null);
+});
+
+test('only the two approved same-tree fixtures can use comparison status history',()=>{
+  const exact={mode:'comparison',sha:COMPARISON_SHA,deployment:COMPARISON_TARGETS.baseline};
+  assert.equal(isComparisonFixture(exact),true);
+  assert.equal(isComparisonFixture({...exact,deployment:COMPARISON_TARGETS.paused}),true);
+  assert.equal(isComparisonFixture({...exact,deployment}),false);
+  assert.equal(isComparisonFixture({...exact,sha}),false);
+  assert.equal(isComparisonFixture({...exact,mode:'pause'}),false);
+});
+
+test('comparison alias acknowledgement is bound to owner, run, attempt and pinned phase',()=>{
+  const request={mode:'comparison',sha:COMPARISON_SHA,deployment};
+  const at='2026-12-25T03:00:00Z';
+  const body='/qa-account-comparison-alias 123 2 '+COMPARISON_SHA+' '+COMPARISON_TARGETS.baseline+' baseline';
+  const comment={body,user:{id:39913552},author_association:'OWNER',created_at:at,updated_at:at};
+  const check=(entry,phase='baseline')=>comparisonAcknowledgement(entry,request,'123','2',Date.parse(at),phase);
+  assert.deepEqual(check(comment),{...request,deployment:COMPARISON_TARGETS.baseline});
+  assert.equal(check(comment,'paused'),null);
+  for(const altered of [{user:{id:1}},{updated_at:'2026-12-25T03:00:01Z'},
+    {body:body.replace('123 2','123 1')},{body:body.replace(COMPARISON_TARGETS.baseline,deployment)},{body:body+'\n'}]){
+    assert.equal(check({...comment,...altered}),null);
+  }
 });
