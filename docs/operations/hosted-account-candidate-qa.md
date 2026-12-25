@@ -46,3 +46,9 @@ After independent review and full CI for the timing probe, verify the protected 
 Read Vercel runtime logs for the exact deployment as soon as the run completes. Filter on `qa-daily-guess-timing` and the run window. Separate first and later actions, and fresh and cached Auth. Compare handler totals with the same run's browser click-to-reveal samples. The puzzle fetch and checkpoint read overlap, so phase times cannot be added to recover the handler total. Browser and log samples can cover different calls, including recovery retries. Compare only matched samples when reporting a difference. Treat missing timing records as missing evidence and check the deployment identity and log window.
 
 Remove the probe from the protected QA branch after collecting the evidence. Production release code does not include the probe.
+
+### Paired read experiment
+
+Apply `supabase/drafts/qa_daily_guess_context.sql` to the isolated QA project only after review and full CI. Check that only `service_role` can execute the reader. Use `QA_COMBINE_DAILY_GUESS_READS=true` on the protected Preview branch to build the comparison candidate. The existing OIDC gameplay request runs the same Daily fixture for both configurations. Collect separate first and later browser samples and compare the common server phases. The candidate's `combined_read` measurement includes transport for both inputs. Its puzzle measurement includes the wait for that same response, so those two durations overlap.
+
+Restore the protected alias to the verified baseline deployment and clear the branch-specific setting after sampling. Remove the temporary function after verifying the restored build. Keep publication validation, account proof checks, the guarded write and existing browser recovery in each configuration.

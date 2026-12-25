@@ -14,12 +14,12 @@ import { createServerSupabaseClient } from './serverSupabaseClient';
 import { automaticDailyLeaderboardCutover } from './dailyAnonymousLeaderboardPolicy';
 import { ACCOUNT_ID } from './accountGameResultsContract';
 import { isPrimarySignedCohort, primarySignedCutover } from './primarySignedCohort';
-import { createPrimaryDailyAccountCheckpointService, primaryDailyAccountCheckpointsEnabled } from './primaryDailyAccountCheckpointService';
-import { createSupabasePrimaryDailyAccountCheckpointStore } from './supabasePrimaryDailyAccountCheckpointStore';
+import { createPrimaryDailyAccountCheckpointService, primaryDailyAccountCheckpointsEnabled, type PrimaryAccountScope } from './primaryDailyAccountCheckpointService';
+import { createSupabasePrimaryDailyAccountCheckpointStore, readQADailyGuessContext } from './supabasePrimaryDailyAccountCheckpointStore';
 import { accountActiveGameAdmissionsPaused } from './accountActiveGameAdmissions';
 
 type Action = 'resolve' | 'hints' | 'hint' | 'complete';
-type DailyPhase = 'auth_fresh' | 'puzzle' | 'checkpoint_read' | 'resolve' | 'checkpoint_write';
+type DailyPhase = 'auth_fresh' | 'puzzle' | 'checkpoint_read' | 'combined_read' | 'resolve' | 'checkpoint_write';
 
 function createQADailyTiming(request: Request, action: Action) {
   // Emit fixed phase names and durations only, on the protected QA alias.
@@ -146,7 +146,8 @@ export async function handlePrimarySignedGameRequest(
         return response({ error: 'account_changed' }, 409);
       }
     }
-    const loadRuntime = () => createServerPrimarySignedRuntime(claims.puzzleId, claims.puzzleDate, browser.browserDigest, accountId);
+    const loadRuntime = (publication?: () => Promise<unknown>) =>
+      createServerPrimarySignedRuntime(claims.puzzleId, claims.puzzleDate, browser.browserDigest, accountId, publication);
     let result: unknown;
     if (action === 'complete') {
       const service = createPrimaryDailyCompletionService(await loadRuntime(),
@@ -156,19 +157,25 @@ export async function handlePrimarySignedGameRequest(
       if (accountId !== null && (proof?.checkpointed === true || primaryDailyAccountCheckpointsEnabled())) {
         // A marked token never silently falls back, even if new admissions
         // are disabled. Existing canonical rows and the receipt guard survive rollback.
-        const store = createSupabasePrimaryDailyAccountCheckpointStore(createServerSupabaseClient());
+        const scope: PrimaryAccountScope = { verifiedAccountId: accountId,
+          puzzleId: claims.puzzleId, purpose: proof?.purpose ?? 'ranked' };
+        const client = createServerSupabaseClient();
+        const store = createSupabasePrimaryDailyAccountCheckpointStore(client);
+        // Keep the experiment inside the protected QA branch and origin gate.
+        const context = timing && process.env.QA_COMBINE_DAILY_GUESS_READS === 'true'
+          ? timing.measure('combined_read', () => readQADailyGuessContext(client, scope)) : null;
         const checkpoints = createPrimaryDailyAccountCheckpointService(secret, timing ? {
-          read: scope => timing.measure('checkpoint_read', () => store.read(scope)),
+          read: scopeToRead => context && scopeToRead === scope ? context.then(value => value.checkpoint)
+            : timing.measure('checkpoint_read', () => store.read(scopeToRead)),
           advance: write => timing.measure('checkpoint_write', () => store.advance(write)),
         } : store);
-        const runtime = timing ? timing.measure('puzzle', loadRuntime).then(ready => ({
+        const runtime = timing ? timing.measure('puzzle', () => loadRuntime(context ? () => context.then(value => value.publication) : undefined)).then(ready => ({
           ...ready,
           resolveAtBat: (input: DailyResolutionRequest) => timing.measure('resolve', () => ready.resolveAtBat(input)),
           admitAndResolve: (...args: Parameters<typeof ready.admitAndResolve>) =>
             timing.measure('resolve', () => ready.admitAndResolve(...args)),
         })) : loadRuntime();
-        const resolved = await checkpoints.resolve({ verifiedAccountId: accountId,
-          puzzleId: claims.puzzleId, purpose: proof?.purpose ?? 'ranked' }, browser.browserDigest, input, runtime,
+        const resolved = await checkpoints.resolve(scope, browser.browserDigest, input, runtime,
           accountActiveGameAdmissionsPaused());
         if (resolved.kind === 'expired') return response({ error: 'game_expired' }, 410);
         if (resolved.kind === 'paused') return response({ error: 'account_admissions_paused' }, 503);
