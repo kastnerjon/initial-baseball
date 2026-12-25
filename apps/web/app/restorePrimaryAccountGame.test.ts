@@ -96,7 +96,7 @@ describe('restore only under gameplay ownership',()=>{
     expect(fetcher).toHaveBeenCalledWith('/api/daily/account-resume',expect.objectContaining({headers:expect.objectContaining({'x-expected-account-id':accountId})}));
   });
   it('accepts first admission during the wait, refuses a vanished known checkpoint, and preserves a genuine missing scope',async()=>{
-    const noCheckpoint={...observed,primaryCheckpoint:undefined};
+    const noCheckpoint={accountId,saveScope:observed.saveScope,result:null,primaryContinuityEnabled:true as const};
     const {fetcher}=setup(raw);
     expect((await restorePrimaryAccountGameOnOwnership(noCheckpoint,puzzle,null,new AbortController().signal,vi.fn()))?.savedGame.currentPitchIndex).toBe(1);
     fetcher.mockResolvedValueOnce(Response.json({kind:'missing',lineupId:id}));
