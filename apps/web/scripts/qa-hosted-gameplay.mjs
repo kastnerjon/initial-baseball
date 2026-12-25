@@ -3,6 +3,7 @@
 // browser cookies, auth material, response bodies, answers, tokens, or player IDs.
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
+import { abortBeforeAdmission, dropCustomTerminalResponse } from './qa-hosted-gameplay-interruption.mjs';
 import { ORIGIN, assertQaDay } from './qa-hosted-account-guard.mjs';
 
 export async function runReadiness({request,browser,headers,binding}){
@@ -131,8 +132,9 @@ export async function issueGameplayFixture({creator,issuer,open,admin}){
 }
 
 export async function runGameplay({request,context,login,gameEmails,json,navigate,headers,binding,wait,open,admin,setStage}){
-  assert.ok(['gameplay','gameplay-webkit'].includes(request.mode));assertQaDay(request);await binding();
+  assert.ok(['gameplay','gameplay-webkit','gameplay-resilience'].includes(request.mode));assertQaDay(request);await binding();
   const stage=gameplayStageReporter(setStage);
+  const resilience=request.mode==='gameplay-resilience';
   const daily=request.lineupId,samples={daily:[],custom:[]};
   const a=await context(true),b=await context(),foreign=await context(),creator=await context(true);
   const owner=await login(a,gameEmails.player),mobileOwner=await login(b,gameEmails.player);
@@ -157,6 +159,15 @@ export async function runGameplay({request,context,login,gameEmails,json,navigat
   stage('Daily first desktop tutorial dismissal');
   await dismissFirstDailyTutorial(p);
   await localHint(p,'/api/daily/',stage,'Daily');
+  if(resilience){
+    stage('Daily precommit network interruption and reopen');
+    await abortBeforeAdmission(p,wait);
+    const uncommitted=await read(a,owner,daily);
+    assert.equal(uncommitted.result,null);
+    assert.equal(uncommitted.primaryCheckpoint,undefined);
+    await p.reload({waitUntil:'domcontentloaded'});
+    await active(p,1,9,wait);
+  }
   stage('Daily first confirmed give up and reveal');
   assert.equal(terminalResult(await resolved(p,RESOLVE,samples.daily)).outcome,'K');
   stage('Daily first next batter');
@@ -258,24 +269,36 @@ export async function runGameplay({request,context,login,gameEmails,json,navigat
   const guest=await context();const guestBoot=await json(guest,boot,'guest',200,{method:'POST',localHints:true});
   assert.equal(guestBoot.attemptMode,'reserved');
   const guestResult=await read(guest,null,id);assert.equal(guestResult.accountId,null);assert.equal(guestResult.customCheckpoint,undefined);
-  await active(y,3,3,wait);assert.equal(terminalResult(await resolved(y,resolve,samples.custom)).outcome,'K');
-  await next(y).click();await wait(async()=>!!(await read(b,owner,id)).result);
+  await active(y,3,3,wait);
+  if(resilience){
+    stage('Custom terminal acknowledgement loss and stale-browser receipt recovery');
+    await dropCustomTerminalResponse(y,resolve,headers,wait);
+    await y.close();
+    await x.reload({waitUntil:'domcontentloaded'});
+  }else{
+    assert.equal(terminalResult(await resolved(y,resolve,samples.custom)).outcome,'K');
+    await next(y).click();
+  }
+  await wait(async()=>!!(await read(b,owner,id)).result);
   const customResult=(await read(b,owner,id)).result;
   assert.equal(customResult.atBats.length,3);assert.equal(customResult.points,3);
   await x.reload({waitUntil:'domcontentloaded'});await wait(async()=>!!(await read(a,owner,id)).result);
   assert.deepEqual((await read(a,owner,id)).result,customResult);
   await x.getByRole('region',{name:'Summary',exact:true}).waitFor({timeout:25000});
-  await y.getByRole('region',{name:'Summary',exact:true}).waitFor({timeout:25000});
+  const otherCompleted=resilience?await b.newPage():y;
+  if(resilience)await navigate(otherCompleted,path);
+  await otherCompleted.getByRole('region',{name:'Summary',exact:true}).waitFor({timeout:25000});
   const ledger=await admin.from('custom_nine_attempt_states').select('attempt_id,status,revision,creator_seen,canonical_account_attempt')
     .eq('challenge_id',id).eq('result_account_id',owner);
   assert.ok(!ledger.error);assert.equal(ledger.data.length,1);
   assert.equal(ledger.data[0].attempt_id,customFirst.attemptId);assert.equal(ledger.data[0].status,'completed');
   assert.equal(ledger.data[0].creator_seen,false);assert.equal(ledger.data[0].canonical_account_attempt,true);
   console.log('PASS Custom same-account resume, correct guess, stale fence, creator and guest isolation, shared completion');
-  for(const [mode,values] of Object.entries(samples)){
+  if(!resilience)for(const [mode,values] of Object.entries(samples)){
     assert.ok(values.length>=3);console.log(JSON.stringify({kind:'hosted-action-latency-ms',mode,count:values.length,
       p50:percentile(values,.5),p95:percentile(values,.95),scope:'OIDC-proxied browser click to rendered reveal'}));
   }
+  if(resilience)console.log('PASS Daily precommit interruption and Custom terminal ACK recovery');
   // Retain only these run-scoped isolated synthetic users and immutable results.
   // Do not delete/rewrite any history, share links, or mutate production.
   await binding();assertQaDay(request);

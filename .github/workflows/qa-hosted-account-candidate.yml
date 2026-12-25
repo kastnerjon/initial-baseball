@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       command:
-        description: 'Exact /qa-account-candidate SHA dpl_ID [readiness|gameplay|gameplay-webkit|pause daily-ID] after verified QA binding'
+        description: 'Exact /qa-account-candidate SHA dpl_ID [readiness|gameplay|gameplay-webkit|gameplay-resilience|pause daily-ID] after verified QA binding'
         required: true
         type: string
   issue_comment:

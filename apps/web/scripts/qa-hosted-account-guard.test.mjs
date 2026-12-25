@@ -60,7 +60,7 @@ test('serialize both QA workflows without replacing pending requests',()=>{
 test('allow only explicit bounded readiness and gameplay commands with valid exact puzzle dates',()=>{
   const id='daily-2026-12-24-editorial-abcdef01';
   assert.deepEqual(parseRequest(cmd+' readiness '+id),{sha,deployment,mode:'readiness',lineupId:id,date:'2026-12-24'});
-  for(const mode of ['gameplay','gameplay-webkit','pause']){
+  for(const mode of ['gameplay','gameplay-webkit','gameplay-resilience','pause']){
     assert.deepEqual(parseRequest(cmd+' '+mode+' '+id),{sha,deployment,mode,lineupId:id,date:'2026-12-24'});
   }
   for(const suffix of [' readiness',' gameplay',' readiness https://example.test',' gameplay '+id+' extra',

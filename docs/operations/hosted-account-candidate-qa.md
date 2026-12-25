@@ -23,7 +23,7 @@ The existing main-only QA Environment secret is used solely by the trusted Node 
 
 ## Account gameplay and admission pause
 
-Use `gameplay` or `gameplay-webkit` followed by today's exact Pacific Daily lineup ID for the full Chromium or WebKit journey. The WebKit job uses the hosted engine on Linux. Physical Safari requires its own acceptance. Before either run, verify the exact prepared lineup and the branch and alias binding.
+Use `gameplay` or `gameplay-webkit` followed by today's exact Pacific Daily lineup ID for the full Chromium or WebKit journey. The WebKit job uses the hosted engine on Linux. Physical Safari requires its own acceptance. Use `gameplay-resilience` for the separate Chromium run that drops the first Daily action before it reaches the server and the terminal Custom response after it commits. That run reports recovery assertions without pooling timings with normal gameplay. Before either run, verify the exact prepared lineup and the branch and alias binding.
 
 For a pause drill, use `/qa-account-candidate <QA_SHA> <UNPAUSED_DPL> pause <DAILY_ID>`. Keep the same isolated project, protected alias, reviewed source SHA and both continuity readers throughout. Record the original Preview environment and the alias target before dispatch. The browser creates disposable verified account checkpoints for Daily and Custom. When the job prints the ready stage, verify that the unpaused seed phase remained bound to the original deployment.
 

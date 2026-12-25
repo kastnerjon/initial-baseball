@@ -9,7 +9,7 @@ import { REPO, BRANCH, ORIGIN, QA_DB, AUDIENCE, parseRequest, sameOrigin, assert
 
 const request=parseRequest(process.env.QA_REQUEST);
 let serving=request;
-const gameplayModes=['gameplay','gameplay-webkit','pause'];
+const gameplayModes=['gameplay','gameplay-webkit','gameplay-resilience','pause'];
 const ownerEmail='qa-robot-owner-initial-baseball@example.com';
 const otherEmail='qa-robot-other-initial-baseball@example.com';
 const title='QA hosted draft '+Date.now().toString(36);
