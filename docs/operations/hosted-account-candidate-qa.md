@@ -38,3 +38,11 @@ The `comparison` mode is scoped to continuity release #844. Start against the cu
 After candidate sampling the operator checks and temporarily maps the QA alias to the exact same-tree pre-continuity baseline `dpl_67xxu9erLASUD5RwFiwdqhMTSUox`. Post `/qa-account-comparison-alias <RUN_ID> <RUN_ATTEMPT> <QA_SHA> dpl_67xxu9erLASUD5RwFiwdqhMTSUox baseline` on #477. The legacy sessions stay live after baseline sampling. After the job signals the next phase, map to the exact same-tree paused build `dpl_FWASnSzXvhnuVMkY25j4pYr8jWuU`, verify it, then post the corresponding acknowledgement ending in that deployment and `paused`. The job reopens and completes the same verified legacy games. Only these two fixtures may use archived GitHub Vercel statuses during this run.
 
 Verify the protected alias at every stage and at job exit. Restore the original unpaused alias on success, failure or timeout. The immutable builds already contain their own configuration, so this workflow requires no Preview environment edit. Verify current successful Vercel status, branch-only settings and fresh OIDC readiness after restoring. Physical Safari requires a separate device check.
+
+## Daily guess phase timings
+
+After independent review and full CI for the timing probe, verify the protected branch SHA, READY deployment and isolated Supabase binding as for any gameplay run. Use the current published Daily ID and the existing `gameplay` request on #477. The probe logs only committed signed-in Daily actions served on the protected Preview alias. It records fixed phase labels and integer durations. It adds no browser response fields.
+
+Read Vercel runtime logs for the exact deployment as soon as the run completes. Filter on `qa-daily-guess-timing` and the run window. Separate first and later actions, and fresh and cached Auth. Compare handler totals with the same run's browser click-to-reveal samples. The puzzle fetch and checkpoint read overlap, so phase times cannot be added to recover the handler total. Browser and log samples can cover different calls, including recovery retries. Compare only matched samples when reporting a difference. Treat missing timing records as missing evidence and check the deployment identity and log window.
+
+Remove the probe from the protected QA branch after collecting the evidence. Production release code does not include the probe.
