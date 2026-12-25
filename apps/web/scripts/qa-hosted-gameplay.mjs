@@ -39,6 +39,15 @@ export function gameplayStageReporter(setStage,log=console.log){
   return label=>{setStage(label);log('HOSTED gameplay step: '+label);};
 }
 const next=page=>page.locator('.button-next-at-bat');
+// A fresh browser shows the native modal tutorial on first Daily entry.
+// Dismiss through the actual player-facing control; no forced click,
+// injected storage, disabled dialog, or removal of a real UI obstruction.
+export async function dismissFirstDailyTutorial(page){
+  const dialog=page.locator('dialog.daily-how-to-dialog[open]');
+  await dialog.waitFor({state:'visible',timeout:15000});
+  await dialog.getByRole('button',{name:'Got it',exact:true}).click({timeout:12000});
+  await dialog.waitFor({state:'hidden',timeout:12000});
+}
 const active=async(page,pitch,total,wait)=>{
   await wait(async()=>await give(page).isVisible() && await give(page).isEnabled());
   const refined=page.getByRole('button',{name:new RegExp('^Scorecard, '+(pitch-1)+' of '+total+' completed, At bat '+pitch+' of '+total+',')});
@@ -123,6 +132,8 @@ export async function runGameplay({request,context,login,gameEmails,json,navigat
   assert.equal(opened.result,null);assert.equal(opened.primaryCheckpoint,undefined);
   stage('Daily first device active scorecard and controls');
   await active(p,1,9,wait);
+  stage('Daily first desktop tutorial dismissal');
+  await dismissFirstDailyTutorial(p);
   await localHint(p,'/api/daily/',stage,'Daily');
   stage('Daily first confirmed give up and reveal');
   assert.equal(terminalResult(await resolved(p,RESOLVE,samples.daily)).outcome,'K');
@@ -137,6 +148,8 @@ export async function runGameplay({request,context,login,gameEmails,json,navigat
   assert.equal(second.kind,'active');sameAttempt(first,second,1);
   assert.equal(second.completedAtBats.length,1);assert.equal(second.completedAtBats[0].outcome,'K');
   await active(q,2,9,wait);
+  stage('Daily first mobile tutorial dismissal');
+  await dismissFirstDailyTutorial(q);
   // Device A commits while B holds its old authorized token. The server must
   // reject B's stale action without allowing a second resolution.
   assert.equal(terminalResult(await resolved(p,RESOLVE,samples.daily)).outcome,'K');
