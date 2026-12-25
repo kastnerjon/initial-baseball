@@ -8,7 +8,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { REPO, BRANCH, ORIGIN, QA_DB, AUDIENCE, parseRequest, sameOrigin, assertIdentity, assertCandidate, assertProtection, assertQaRole, assertQaDay } from './qa-hosted-account-guard.mjs';
 
 const request=parseRequest(process.env.QA_REQUEST);
-let serving=request;
+let bindingTarget=request;
 const gameplayModes=['gameplay','gameplay-webkit','gameplay-resilience','pause'];
 const ownerEmail='qa-robot-owner-initial-baseball@example.com';
 const otherEmail='qa-robot-other-initial-baseball@example.com';
@@ -27,7 +27,7 @@ async function github(path){
   assert.equal(r.status,200,'GitHub binding read failed');
   return r.json();
 }
-async function binding(target=serving){
+async function binding(target=bindingTarget){
   const [branch,status]=await Promise.all([github('/branches/'+encodeURIComponent(BRANCH)),github('/commits/'+target.sha+'/status')]);
   assertCandidate(branch,status,target);
 }
@@ -139,7 +139,7 @@ try{
     await runReadiness({request,browser,headers,binding});
   } else if(request.mode==='pause') {
     await runAdmissionPause({request,context,login,gameEmails,json,navigate,binding,wait,open,admin,setStage:value=>{stage=value;},
-      awaitPausedDeployment:async()=>{serving=await awaitPausedDeployment({request,run:process.env.GITHUB_RUN_ID,
+      awaitPausedDeployment:async()=>{bindingTarget=await awaitPausedDeployment({request,run:process.env.GITHUB_RUN_ID,
         attempt:process.env.GITHUB_RUN_ATTEMPT,github,binding,proveProtection});}});
   } else if(gameplayModes.includes(request.mode)) {
     stage='cross-device gameplay';
@@ -290,7 +290,13 @@ try{
   console.log('PASS fresh-tab no implicit adoption, explicit recovery and cleanup');
   }
   stage='postflight';await binding();assertQaDay(request);
-  console.log('PASS hosted account candidate '+serving.sha+' '+serving.deployment+' '+(request.mode??'drafts')+'; operator must confirm final Vercel alias and binding');
+  if(request.mode==='pause'){
+    console.log('PASS hosted pause behavior at protected QA origin; operator-acknowledged deployment '
+      +bindingTarget.deployment+'; requires independent Vercel alias verification');
+  }else{
+    console.log('PASS hosted account candidate '+request.sha+' '+request.deployment+' '+(request.mode??'drafts')
+      +'; operator must confirm final Vercel alias and binding');
+  }
 }catch{
   // Do not emit error objects, Playwright call logs, headers, cookies, OTPs or page HTML.
   console.error('FAIL hosted account candidate at '+stage);
