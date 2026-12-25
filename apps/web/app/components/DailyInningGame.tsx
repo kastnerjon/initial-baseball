@@ -1,7 +1,7 @@
 'use client';
 import { AccountCompletedDailyGame } from './AccountCompletedDailyGame';
 import { restorePrimaryAccountGameOnOwnership } from '../restorePrimaryAccountGame';
-import { useAccountLineupContext } from './AccountLineupGate';
+import { useAccountLineupContext, useAccountLineupRefresh } from './AccountLineupGate';
 import { signedGameResultId } from '../signedGameCompletionOutbox';
 import { useSignedGameCompletion, signedGameResolutionTransport } from '../useSignedGameCompletion';
 import { useCompletedEditionHistory } from '../useCompletedEditionHistory';
@@ -80,6 +80,7 @@ function DailyInningGameSession({
   editionTitle, officialEditionPractice = false, competitiveCard, onCompetitiveActionFailure,
 }: DailyInningGameProps): JSX.Element {
   const accountContext = useAccountLineupContext();
+  const refreshAccountGame = useAccountLineupRefresh();
   const archive = isArchiveDailyPuzzleId(puzzle.id);
   const editionPractice = officialEditionPractice && isSecondaryOfficialDailyEditionId(puzzle.id);
   const competitive = competitiveCard !== undefined;
@@ -107,8 +108,9 @@ function DailyInningGameSession({
   const [hasLoadedSavedState, setHasLoadedSavedState] = useState(competitive);
   const [bundlePending, setBundlePending] = useState(false);
   const [requestError, setRequestError] = useState<string | null>(null);
-  const resolutionRequests = useDailyGameplayResolutionRequests(message => {
+  const resolutionRequests = useDailyGameplayResolutionRequests((message, code) => {
     setRequestError(message);
+    if (code === 'game_conflict' && signedCompletion && accountContext?.accountId && refreshAccountGame) refreshAccountGame();
     if (message !== null && competitive) onCompetitiveActionFailure?.();
   }, editionResolution ?? (signedCompletion ? signedGameResolutionTransport(accountContext?.accountId ?? null, { puzzleId: puzzle.id, puzzleDate: puzzle.puzzleDate, puzzleNumber: puzzle.puzzleNumber }) : undefined));
   const [savedGameRestoreController] = useState(() => createDailySavedGameRestoreController(

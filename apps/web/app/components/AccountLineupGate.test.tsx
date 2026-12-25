@@ -2,7 +2,7 @@
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
-import { AccountLineupGate, useAccountLineupContext } from './AccountLineupGate';
+import { AccountLineupGate, useAccountLineupContext, useAccountLineupRefresh } from './AccountLineupGate';
 import type { AccountGameResult } from '../accountGameResultsContract';
 const owner = '123e4567-e89b-42d3-a456-426614174099';
 const other = '123e4567-e89b-42d3-a456-426614174098';
@@ -161,4 +161,19 @@ it('reopens Custom gameplay only when a verified canonical checkpoint changes on
   await act(async()=>{window.dispatchEvent(new Event('focus'));});
   expect(host.textContent).toContain('Could not verify your saved game');
   expect(host.textContent).not.toContain('Custom session');
+});
+
+it('explicit recovery remounts only after the verified response, even for the same observed revision',async()=>{
+  let mounts=0;let refresh:(()=>void)|null=null;
+  function Session(){refresh=useAccountLineupRefresh();React.useEffect(()=>{mounts++;},[]);return <p>Recovered session</p>;}
+  const state={accountId:owner,saveScope:'a'.repeat(64),result:null,customCheckpoint:{attemptId:attempt,revision:1}};
+  mockFetch.mockResolvedValueOnce(Response.json(state));
+  await act(async()=>{root.render(<AccountLineupGate lineupId={id} initiallyGuest={false}><Session/></AccountLineupGate>);});
+  expect(mounts).toBe(1);
+  let finish!:(response:Response)=>void;
+  mockFetch.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));
+  await act(async()=>{refresh?.();});
+  expect(mounts).toBe(1);expect(host.querySelector('[inert]')).not.toBeNull();
+  await act(async()=>{finish(Response.json(state));});
+  expect(mounts).toBe(2);expect(host.querySelector('[inert]')).toBeNull();
 });

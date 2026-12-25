@@ -1,5 +1,5 @@
 'use client';
-import React, { createContext, useContext, useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
+import React, { createContext, useContext, useCallback, useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
 import { decodeAccountLineupContext, GUEST_LINEUP_CONTEXT, type AccountLineupContext } from '../accountGameResultsContract';
 import { DailyNineLeaderboard } from './DailyNineLeaderboard';
 import { AccountResultCard } from '../results/AccountGameResultsView';
@@ -7,6 +7,8 @@ import { fetchPrimaryAccountResume } from '../primaryAccountResume';
 
 const LineupContext = createContext<AccountLineupContext | null>(null);
 export function useAccountLineupContext() { return useContext(LineupContext); }
+const RefreshContext = createContext<(() => void) | null>(null);
+export function useAccountLineupRefresh() { return useContext(RefreshContext); }
 
 /** Account-bound data is never rendered for an unverified new session. The
  * completed view contains verified score facts, not a fabricated game token.
@@ -19,6 +21,8 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
   const [checking, setChecking] = useState(!initiallyGuest);
   const [unavailable, setUnavailable] = useState(false);
   const [retry, setRetry] = useState(0);
+  const [verifiedRetry, setVerifiedRetry] = useState(0);
+  const requestRefresh = useCallback(() => setRetry(value => value + 1), []);
   useEffect(() => {
     let active: AbortController | null = null;
     function hide() {
@@ -57,7 +61,7 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
           }
           if (!controller.signal.aborted) {
             verifiedContext.current = result;
-            setContext(result); setChecking(false);
+            setContext(result); setVerifiedRetry(retry); setChecking(false);
           }
         } catch {
           if (!controller.signal.aborted) {
@@ -93,7 +97,7 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
 
   const waiting = checking || context === null;
   const checkpoint = context?.primaryCheckpoint ?? context?.customCheckpoint;
-  const gameKey = (context?.saveScope ?? '') + (checkpoint ? ':' + checkpoint.attemptId + ':' + checkpoint.revision : '');
+  const gameKey = (context?.saveScope ?? '') + (checkpoint ? ':' + checkpoint.attemptId + ':' + checkpoint.revision : '') + ':' + verifiedRetry;
   return <>
     {waiting && <div className="game-shell">
       <section className="at-bat-card">
@@ -116,7 +120,7 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
               puzzleNumber: context.result.lineupNumber }} signedPrimary expectedAccountId={context.accountId} deliveryStatus={context.result.populationAdmitted ? "saved" : "private"} />}
           <a className="button-secondary" href="/results">My Results &amp; Stats</a>
         </section>
-      </div> : <LineupContext.Provider key={gameKey} value={context}>{children}</LineupContext.Provider>}
+      </div> : <RefreshContext.Provider value={requestRefresh}><LineupContext.Provider key={gameKey} value={context}>{children}</LineupContext.Provider></RefreshContext.Provider>}
     </div>}
   </>;
 }
