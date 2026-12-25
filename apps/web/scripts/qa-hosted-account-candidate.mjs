@@ -1,18 +1,22 @@
 // Trusted-main runner. Never execute candidate checkout or pass the QA admin key to a browser.
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { runReadiness, runGameplay } from './qa-hosted-gameplay.mjs';
 import { createClient } from '@supabase/supabase-js';
 import { setTimeout as delay } from 'node:timers/promises';
-import { REPO, BRANCH, ORIGIN, QA_DB, AUDIENCE, parseRequest, sameOrigin, assertIdentity, assertCandidate, assertProtection, assertQaRole } from './qa-hosted-account-guard.mjs';
+import { REPO, BRANCH, ORIGIN, QA_DB, AUDIENCE, parseRequest, sameOrigin, assertIdentity, assertCandidate, assertProtection, assertQaRole, assertQaDay } from './qa-hosted-account-guard.mjs';
 
 const request=parseRequest(process.env.QA_REQUEST);
 const ownerEmail='qa-robot-owner-initial-baseball@example.com';
 const otherEmail='qa-robot-other-initial-baseball@example.com';
 const title='QA hosted draft '+Date.now().toString(36);
+const gameRun=randomUUID();
+const gameEmails={player:'qa-robot-game-player-'+gameRun+'@example.com',creator:'qa-robot-game-creator-'+gameRun+'@example.com',other:'qa-robot-game-other-'+gameRun+'@example.com'};
 const key='initial-baseball-custom-creator-draft-v1';
 let browser,stage='preflight',cachedToken,tokenPromise;
 const role=process.env.QA_SERVICE_ROLE;
-assertQaRole(role);
-const admin=createClient(QA_DB,role,{auth:{persistSession:false,autoRefreshToken:false}});
+if(request.mode!=='readiness') assertQaRole(role);
+const admin=request.mode==='readiness'?null:createClient(QA_DB,role,{auth:{persistSession:false,autoRefreshToken:false}});
 const browserEnv={PATH:process.env.PATH,HOME:process.env.HOME,LANG:'C.UTF-8'};
 
 async function github(path){
@@ -52,8 +56,8 @@ async function forward(route){
     await route.fulfill({response});
   }finally{await response.dispose();}
 }
-async function context(){
-  const c=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,serviceWorkers:'block'});
+async function context(desktop=false){
+  const c=await browser.newContext({viewport:desktop?{width:1280,height:900}:{width:390,height:844},isMobile:!desktop,hasTouch:!desktop,serviceWorkers:'block'});
   await c.route('**/*',async route=>{
     try{await forward(route);}catch{await route.abort().catch(()=>{});}
   });
@@ -61,9 +65,10 @@ async function context(){
 }
 async function call(c,path,account,opts={}){
   const url=new URL(path,ORIGIN);assert.ok(sameOrigin(url.href));
-  const {method='GET',data,form}=opts;
+  const {method='GET',data,form,signed=false,localHints=false}=opts;
   return c.request.fetch(url.href,{method,...(data?{data}:{}),...(form?{form}:{}),
-    headers:await headers({...account&&{'x-expected-account-id':account},...method==='POST'&&{origin:ORIGIN}}),maxRedirects:0,timeout:20000});
+    headers:await headers({...account&&{'x-expected-account-id':account},...method==='POST'&&{origin:ORIGIN},
+      ...signed&&{'x-ib-game-protocol':'signed-v1'},...localHints&&{'x-ib-hints':'current-v1'}}),maxRedirects:0,timeout:20000});
 }
 async function json(c,path,account,status=200,opts={}){
   const r=await call(c,path,account,opts);try{assert.equal(r.status(),status,'Unexpected HTTP status');return await r.json();}finally{await r.dispose();}
@@ -80,7 +85,7 @@ const intent=p=>p.evaluate(k=>JSON.parse(sessionStorage.getItem(k+':guest-intent
 const list=async(c,id)=>(await json(c,'/api/account/drafts',id)).drafts;
 const draft=(c,id,d)=>json(c,'/api/account/drafts?id='+encodeURIComponent(d),id);
 async function login(c,email,page){
-  assert.ok([ownerEmail,otherEmail].includes(email),'Only dedicated synthetic accounts');
+  assert.ok([ownerEmail,otherEmail,...(request.mode==='gameplay'?Object.values(gameEmails):[])].includes(email),'Only dedicated synthetic accounts');
   const {data,error}=await admin.auth.admin.generateLink({type:'magiclink',email});
   assert.ok(!error && /^\d{6}$/.test(data?.properties?.email_otp??''),'Synthetic OTP generation failed');
   const otp=data.properties.email_otp;
@@ -116,11 +121,19 @@ async function cleanup(){
 
 try{
   await binding();
+  assertQaDay(request);
   const unauth=await fetch(ORIGIN+'/account',{redirect:'manual',signal:AbortSignal.timeout(15000)});
   assertProtection(unauth.status,unauth.headers.get('location'),unauth.headers.get('content-type'),
     [401,403].includes(unauth.status)?await unauth.text():'');
   const {chromium}=await import(process.env.QA_PLAYWRIGHT_MODULE);
   browser=await chromium.launch({headless:true,env:browserEnv});
+  if(request.mode==='readiness') {
+    stage='read-only exact original-primary admission';
+    await runReadiness({request,browser,headers,binding});
+  } else if(request.mode==='gameplay') {
+    stage='cross-device gameplay';
+    await runGameplay({request,context,login,gameEmails,json,navigate,headers,binding,wait,open,admin,setStage:value=>{stage=value;}});
+  } else {
   stage='stale guest and browser sign-in';
   const a=await context(),p=await a.newPage();await open(p);
   await field(p).fill(title+' old');await wait(async()=>await intent(p)===title+' old');
@@ -264,8 +277,9 @@ try{
   await json(f,'/api/account/drafts',id,200,{method:'POST',data:{action:'discard',id:d3,revision:chosen.revision}});
   fixtures.delete(d3);
   console.log('PASS fresh-tab no implicit adoption, explicit recovery and cleanup');
-  stage='postflight';await binding();
-  console.log('PASS hosted account candidate '+request.sha+' '+request.deployment+'; operator must confirm unchanged Vercel alias and binding');
+  }
+  stage='postflight';await binding();assertQaDay(request);
+  console.log('PASS hosted account candidate '+request.sha+' '+request.deployment+' '+(request.mode??'drafts')+'; operator must confirm unchanged Vercel alias and binding');
 }catch{
   // Do not emit error objects, Playwright call logs, headers, cookies, OTPs or page HTML.
   console.error('FAIL hosted account candidate at '+stage);

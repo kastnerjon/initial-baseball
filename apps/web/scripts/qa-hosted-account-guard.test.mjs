@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { parseRequest, sameOrigin, assertIdentity, assertCandidate, assertProtection, assertQaRole, ORIGIN, REPO, AUDIENCE, WORKFLOW } from './qa-hosted-account-guard.mjs';
+import { parseRequest, assertQaDay, sameOrigin, assertIdentity, assertCandidate, assertProtection, assertQaRole, ORIGIN, REPO, AUDIENCE, WORKFLOW } from './qa-hosted-account-guard.mjs';
 
 const sha='a'.repeat(40),deployment='dpl_1234567890abcdefgh',cmd='/qa-account-candidate '+sha+' '+deployment;
 test('accept only exact bounded command; never caller-supplied URLs or shell fragments',()=>{
@@ -55,4 +55,18 @@ test('serialize both QA workflows without replacing pending requests',()=>{
     const workflow=readFileSync(new URL('../../../.github/workflows/'+file,import.meta.url),'utf8');
     assert.match(workflow,/group: isolated-qa-custom-account\s+cancel-in-progress: false\s+queue: max/);
   }
+});
+
+test('allow only explicit bounded readiness and gameplay commands with valid exact puzzle dates',()=>{
+  const id='daily-2026-12-24-editorial-abcdef01';
+  assert.deepEqual(parseRequest(cmd+' readiness '+id),{sha,deployment,mode:'readiness',lineupId:id,date:'2026-12-24'});
+  assert.deepEqual(parseRequest(cmd+' gameplay '+id),{sha,deployment,mode:'gameplay',lineupId:id,date:'2026-12-24'});
+  for(const suffix of [' readiness',' gameplay',' readiness https://example.test',' gameplay '+id+' extra',
+    ' readiness daily-2026-02-30-editorial-abcdef01',' readiness '+id+'/../../account',' readiness '+id+'?foo=bar',' arbitrary '+id])
+    assert.throws(()=>parseRequest(cmd+suffix));
+  const now=new Date('2026-12-25T03:00:00Z'); // still Dec24 Pacific
+  assert.doesNotThrow(()=>assertQaDay(parseRequest(cmd+' gameplay '+id),now));
+  assert.throws(()=>assertQaDay(parseRequest(cmd+' readiness '+id),now));
+  assert.doesNotThrow(()=>assertQaDay(parseRequest(cmd+' readiness '+id.replace('12-24','12-23')),now));
+  assert.throws(()=>assertQaDay(parseRequest(cmd+' gameplay '+id.replace('12-24','12-23')),now));
 });
