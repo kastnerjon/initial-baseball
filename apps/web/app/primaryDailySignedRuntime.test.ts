@@ -342,6 +342,26 @@ describe('durable Primary account checkpoint coordinator (unmounted)', () => {
   async function initialToken() {
     return proofs.verify((await start()).progressionToken).progressionToken;
   }
+  it('starts reading the verified checkpoint while the frozen puzzle is loading', async () => {
+    const { store, saved } = setup();
+    const initial = await initialToken();
+    let readStarted = false;
+    const service = createPrimaryDailyAccountCheckpointService(SECRET, {
+      ...store,
+      read(scope) {
+        readStarted = true;
+        return store.read(scope);
+      },
+    }, [], () => NOW.getTime());
+    let finishLoad!: (value: ReturnType<typeof rig>) => void;
+    const runtime = new Promise<ReturnType<typeof rig>>(resolve => { finishLoad = resolve; });
+    const action = service.resolve(scope, BROWSER, { progressionToken: initial, giveUp: true }, runtime);
+    expect(readStarted).toBe(true);
+    expect(saved()).toBeNull();
+    finishLoad(rig({ currentVerifiedAccount: ACCOUNT }));
+    expect((await action).kind).toBe('committed');
+    expect(saved()?.revision).toBe(1);
+  });
   it('returns only the winning response for simultaneous first admission and competing device guesses', async () => {
     const { service, saved } = setup();
     const first = rig({ currentVerifiedAccount: ACCOUNT });

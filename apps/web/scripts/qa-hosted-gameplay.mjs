@@ -3,6 +3,7 @@
 // browser cookies, auth material, response bodies, answers, tokens, or player IDs.
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
+import { abortBeforeAdmission, dropCustomTerminalResponse } from './qa-hosted-gameplay-interruption.mjs';
 import { ORIGIN, assertQaDay } from './qa-hosted-account-guard.mjs';
 
 export async function runReadiness({request,browser,headers,binding}){
@@ -26,27 +27,41 @@ export async function runReadiness({request,browser,headers,binding}){
   } finally {await c.close();}
 }
 
-const RESOLVE='/api/daily/resolve', RESUME='/api/daily/account-resume';
-const statePath=id=>'/api/account/game-context?lineupId='+encodeURIComponent(id);
-const customPath=id=>'/custom/'+id;
-const attempt=(id,action)=>'/api/custom-lineup/challenges/'+id+'/attempt/'+action;
-const gameResponse=(page,path)=>page.waitForResponse(r=>new URL(r.url()).origin===ORIGIN
+export const RESOLVE='/api/daily/resolve', RESUME='/api/daily/account-resume';
+export const statePath=id=>'/api/account/game-context?lineupId='+encodeURIComponent(id);
+export const customPath=id=>'/custom/'+id;
+export const attempt=(id,action)=>'/api/custom-lineup/challenges/'+id+'/attempt/'+action;
+export const gameResponse=(page,path)=>page.waitForResponse(r=>new URL(r.url()).origin===ORIGIN
   && new URL(r.url()).pathname===path && r.request().method()==='POST',{timeout:25000});
-const give=page=>page.getByRole('button',{name:'Give up',exact:true});
-const next=page=>page.locator('.button-next-at-bat');
-const active=async(page,pitch,total,wait)=>{
+export const give=page=>page.getByRole('button',{name:'Give up',exact:true});
+// Only fixed stage labels and allowlisted numeric/status facts may be logged.
+// Do not log Playwright error text, request/response payloads, DOM text, or cookies.
+export function gameplayStageReporter(setStage,log=console.log){
+  return label=>{setStage(label);log('HOSTED gameplay step: '+label);};
+}
+export const next=page=>page.locator('.button-next-at-bat');
+// A fresh browser shows the native modal tutorial on first Daily entry.
+// Dismiss through the actual player-facing control; no forced click,
+// injected storage, disabled dialog, or removal of a real UI obstruction.
+export async function dismissFirstDailyTutorial(page){
+  const dialog=page.locator('dialog.daily-how-to-dialog[open]');
+  await dialog.waitFor({state:'visible',timeout:15000});
+  await dialog.getByRole('button',{name:'Got it',exact:true}).click({timeout:12000});
+  await dialog.waitFor({state:'hidden',timeout:12000});
+}
+export const active=async(page,pitch,total,wait)=>{
   await wait(async()=>await give(page).isVisible() && await give(page).isEnabled());
   const refined=page.getByRole('button',{name:new RegExp('^Scorecard, '+(pitch-1)+' of '+total+' completed, At bat '+pitch+' of '+total+',')});
   const legacy=page.locator('[aria-label="At-bat '+pitch+': current"]');
   await wait(async()=>await refined.isVisible()||await legacy.isVisible());
 };
-function snapshot(value,account,key){
+export function snapshot(value,account,key){
   assert.equal(value.accountId,account);assert.equal(value.result,null);
   const checkpoint=value[key];assert.ok(checkpoint&&typeof checkpoint.attemptId==='string'&&Number.isSafeInteger(checkpoint.revision));
   if(key==='primaryCheckpoint')assert.equal(checkpoint.kind,'active');
   return checkpoint;
 }
-function sameAttempt(a,b,revision){
+export function sameAttempt(a,b,revision){
   assert.equal(b.attemptId,a.attemptId);assert.equal(b.revision,revision);
 }
 // Drive the actual stale button and verify the application's automatic
@@ -62,7 +77,7 @@ async function rejectStale(page,path,recoveryPath,expectedErrors){
   assert.equal(fresh.status(),200,'Automatic recovery failed');
   return fresh.json();
 }
-async function resolved(page,path,samples,guess=false){
+export async function resolved(page,path,samples,guess=false){
   if(!guess) await give(page).click();
   const start=performance.now(),pending=gameResponse(page,path);
   await (guess?page.getByRole('button',{name:'Submit Guess',exact:true}):page.getByRole('button',{name:'Yes, give up',exact:true})).click();
@@ -70,29 +85,56 @@ async function resolved(page,path,samples,guess=false){
   const result=await response.json();await next(page).waitFor({timeout:25000});
   samples.push(Math.round(performance.now()-start));return result;
 }
-function terminalResult(raw){
+export function terminalResult(raw){
   assert.ok(raw?.result && raw.result.kind!=='incorrect','Expected terminal at-bat');
   return raw.result;
 }
 function percentile(samples,p){
   const sorted=[...samples].sort((a,b)=>a-b);return sorted[Math.ceil(sorted.length*p)-1];
 }
-async function localHint(page,path){
+async function localHint(page,path,stage,mode){
   const requests=[];
   const listen=r=>{if(r.method()==='POST'&&new URL(r.url()).pathname.startsWith(path))requests.push(1);};
   page.on('request',listen);
   try{
     const hint=page.locator('.button-hint');
     const before=await page.locator('.hint-value,.hint-stat-grid:not(.hint-stat-placeholders)').count();
-    await hint.click();
-    await page.waitForFunction(n=>document.querySelectorAll('.hint-value,.hint-stat-grid:not(.hint-stat-placeholders)').length>n,before);
+    stage(mode+' local hint button');
+    await hint.click({timeout:12000});
+    stage(mode+' local hint rendering');
+    await page.waitForFunction(n=>document.querySelectorAll('.hint-value,.hint-stat-grid:not(.hint-stat-placeholders)').length>n,before,{timeout:12000});
     // Drain the browser's actual event turn. No server call is needed for reveal.
+    stage(mode+' local hint network isolation');
     await page.waitForTimeout(150);assert.equal(requests.length,0,'Hint tap made gameplay HTTP request');
   }finally{page.off('request',listen);}
 }
 
+export async function issueGameplayFixture({creator,issuer,open,admin}){
+  const cp=await creator.newPage();await open(cp);
+  const title='QA gameplay '+Date.now().toString(36);
+  await cp.getByLabel('Lineup name',{exact:true}).fill(title);
+  await cp.getByLabel('Number of players').selectOption('3');
+  for(const name of ['Derek Jeter','Albert Pujols','Ichiro Suzuki']){
+    await cp.getByRole('searchbox',{name:'Find a player'}).fill(name);
+    await cp.getByRole('list',{name:'Matching players'}).getByText(name,{exact:true}).click({timeout:20000});
+  }
+  await cp.getByText('Draft saved to your account',{exact:true}).waitFor({timeout:25000});
+  const issue=gameResponse(cp,'/api/custom-lineup/create');
+  await cp.getByRole('button',{name:'Save & share'}).click();
+  const issued=await issue;assert.equal(issued.status(),201);
+  const id=(await issued.json()).puzzleId;
+  assert.match(id,/^custom-lineup-v2-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  // The service-side fixture owner must be the separately verified creator.
+  const issuedRow=await admin.from('custom_nine_issued_challenges').select('creator_account_id,display_title').eq('puzzle_id',id).single();
+  assert.ok(!issuedRow.error&&issuedRow.data.creator_account_id===issuer&&issuedRow.data.display_title===title);
+  await cp.close();
+  return id;
+}
+
 export async function runGameplay({request,context,login,gameEmails,json,navigate,headers,binding,wait,open,admin,setStage}){
-  assert.equal(request.mode,'gameplay');assertQaDay(request);await binding();
+  assert.ok(['gameplay','gameplay-webkit','gameplay-resilience'].includes(request.mode));assertQaDay(request);await binding();
+  const stage=gameplayStageReporter(setStage);
+  const resilience=request.mode==='gameplay-resilience';
   const daily=request.lineupId,samples={daily:[],custom:[]};
   const a=await context(true),b=await context(),foreign=await context(),creator=await context(true);
   const owner=await login(a,gameEmails.player),mobileOwner=await login(b,gameEmails.player);
@@ -101,25 +143,46 @@ export async function runGameplay({request,context,login,gameEmails,json,navigat
   assert.equal(new Set([owner,other,issuer]).size,3);
   const read=(c,id,lineup)=>json(c,statePath(lineup),id);
   const p=await a.newPage();
-  setStage('Daily first device and local hint');
+  stage('Daily first device navigation and exact account context');
   // Capture actual identity, not just a requested lineup that might not be open.
-  const opening=p.waitForResponse(r=>new URL(r.url()).pathname==='/api/account/game-context'&&
-    new URL(r.url()).searchParams.get('lineupId')===daily&&r.status()===200);
-  await navigate(p,'/');const opened=await (await opening).json();
+  const opening=p.waitForResponse(r=>new URL(r.url()).origin===ORIGIN&&new URL(r.url()).pathname==='/api/account/game-context'&&
+    new URL(r.url()).searchParams.get('lineupId')===daily,{timeout:25000});
+  await navigate(p,'/');const openingResponse=await opening;
+  console.log('HOSTED Daily initial exact account-context HTTP '+openingResponse.status());
+  assert.equal(openingResponse.status(),200);
+  const opened=await openingResponse.json();
+  stage('Daily verified owner and enabled continuity');
   assert.equal(opened.accountId,owner);assert.equal(opened.primaryContinuityEnabled,true);
   assert.equal(opened.result,null);assert.equal(opened.primaryCheckpoint,undefined);
+  stage('Daily first device active scorecard and controls');
   await active(p,1,9,wait);
-  await localHint(p,'/api/daily/');
+  stage('Daily first desktop tutorial dismissal');
+  await dismissFirstDailyTutorial(p);
+  await localHint(p,'/api/daily/',stage,'Daily');
+  if(resilience){
+    stage('Daily precommit network interruption and reopen');
+    await abortBeforeAdmission(p,wait);
+    const uncommitted=await read(a,owner,daily);
+    assert.equal(uncommitted.result,null);
+    assert.equal(uncommitted.primaryCheckpoint,undefined);
+    await p.reload({waitUntil:'domcontentloaded'});
+    await active(p,1,9,wait);
+  }
+  stage('Daily first confirmed give up and reveal');
   assert.equal(terminalResult(await resolved(p,RESOLVE,samples.daily)).outcome,'K');
+  stage('Daily first next batter');
   await next(p).click();await active(p,2,9,wait);
+  stage('Daily first authoritative checkpoint');
   const first=snapshot(await read(a,owner,daily),owner,'primaryCheckpoint');assert.equal(first.revision,1);
 
-  setStage('Daily fresh mobile browser and stale action');
+  stage('Daily fresh mobile browser and stale action');
   const q=await b.newPage();const resume=gameResponse(q,RESUME);
   await navigate(q,'/');const second=await (await resume).json();
   assert.equal(second.kind,'active');sameAttempt(first,second,1);
   assert.equal(second.completedAtBats.length,1);assert.equal(second.completedAtBats[0].outcome,'K');
   await active(q,2,9,wait);
+  stage('Daily first mobile tutorial dismissal');
+  await dismissFirstDailyTutorial(q);
   // Device A commits while B holds its old authorized token. The server must
   // reject B's stale action without allowing a second resolution.
   assert.equal(terminalResult(await resolved(p,RESOLVE,samples.daily)).outcome,'K');
@@ -138,7 +201,7 @@ export async function runGameplay({request,context,login,gameEmails,json,navigat
     await next(q).click();await active(q,pitch+1,9,wait);
   }
 
-  setStage('Daily final action lost acknowledgement and fresh-device receipt');
+  stage('Daily final action lost acknowledgement and fresh-device receipt');
   let committed=false;
   await q.route(ORIGIN+RESOLVE,async route=>{
     try{
@@ -170,30 +233,16 @@ export async function runGameplay({request,context,login,gameEmails,json,navigat
   await mobileDone.close();await p.close();
   console.log('PASS Daily desktop/mobile confirmed progress, stale fence, foreign owner, local hint, lost terminal ACK, exact population');
 
-  setStage('Issue isolated three-player Custom fixture');
+  stage('Issue isolated three-player Custom fixture');
   await binding();assertQaDay(request);
-  const cp=await creator.newPage();await open(cp);
-  const title='QA gameplay '+Date.now().toString(36);
-  await cp.getByLabel('Lineup name',{exact:true}).fill(title);
-  await cp.getByLabel('Number of players').selectOption('3');
-  for(const name of ['Derek Jeter','Albert Pujols','Ichiro Suzuki']){
-    await cp.getByRole('searchbox',{name:'Find a player'}).fill(name);
-    await cp.getByRole('list',{name:'Matching players'}).getByText(name,{exact:true}).click({timeout:20000});
-  }
-  await cp.getByText('Draft saved to your account',{exact:true}).waitFor({timeout:25000});
-  const issue=gameResponse(cp,'/api/custom-lineup/create');
-  await cp.getByRole('button',{name:'Save & share'}).click();
-  const issued=await issue;assert.equal(issued.status(),201);
-  const id=(await issued.json()).puzzleId;
-  assert.match(id,/^custom-lineup-v2-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
-  // The service-side fixture owner must be the separately verified creator.
-  const issuedRow=await admin.from('custom_nine_issued_challenges').select('creator_account_id,display_title').eq('puzzle_id',id).single();
-  assert.ok(!issuedRow.error&&issuedRow.data.creator_account_id===issuer&&issuedRow.data.display_title===title);
+  const id=await issueGameplayFixture({creator,issuer,open,admin});
   const path=customPath(id),boot=attempt(id,'bootstrap'),resolve=attempt(id,'resolve');
   const x=await a.newPage(),openingCustom=gameResponse(x,boot);
   await navigate(x,path);const start=await (await openingCustom).json();
   assert.equal(start.attemptMode,'reserved');assert.equal(start.attemptProgress.completedAtBats.length,0);
-  await active(x,1,3,wait);await localHint(x,attempt(id,''));
+  stage('Custom first active scorecard and controls');
+  await active(x,1,3,wait);await localHint(x,attempt(id,''),stage,'Custom');
+  stage('Custom first confirmed correct guess');
   // Correct actual search selection from the issued synthetic lineup.
   await x.getByLabel('Guess the player',{exact:true}).fill('Derek Jeter');
   await x.getByRole('list',{name:'Matching players'}).getByText('Derek Jeter',{exact:true}).click({timeout:20000});
@@ -206,7 +255,7 @@ export async function runGameplay({request,context,login,gameEmails,json,navigat
   assert.equal(resumed.attemptProgress.completedAtBats[0].resolution,'correct');
   sameAttempt(customFirst,snapshot(await read(b,owner,id),owner,'customCheckpoint'),customFirst.revision);
   await active(y,2,3,wait);
-  setStage('Custom stale device, foreign owner, creator and guest');
+  stage('Custom stale device, foreign owner, creator and guest');
   assert.equal(terminalResult(await resolved(x,resolve,samples.custom)).outcome,'K');
   await next(x).click();await active(x,3,3,wait);
   const recoveredCustom=await rejectStale(y,resolve,boot,['conflict','game_conflict']);
@@ -220,24 +269,36 @@ export async function runGameplay({request,context,login,gameEmails,json,navigat
   const guest=await context();const guestBoot=await json(guest,boot,'guest',200,{method:'POST',localHints:true});
   assert.equal(guestBoot.attemptMode,'reserved');
   const guestResult=await read(guest,null,id);assert.equal(guestResult.accountId,null);assert.equal(guestResult.customCheckpoint,undefined);
-  await active(y,3,3,wait);assert.equal(terminalResult(await resolved(y,resolve,samples.custom)).outcome,'K');
-  await next(y).click();await wait(async()=>!!(await read(b,owner,id)).result);
+  await active(y,3,3,wait);
+  if(resilience){
+    stage('Custom terminal acknowledgement loss and stale-browser receipt recovery');
+    await dropCustomTerminalResponse(y,resolve,headers,wait);
+    await y.close();
+    await x.reload({waitUntil:'domcontentloaded'});
+  }else{
+    assert.equal(terminalResult(await resolved(y,resolve,samples.custom)).outcome,'K');
+    await next(y).click();
+  }
+  await wait(async()=>!!(await read(b,owner,id)).result);
   const customResult=(await read(b,owner,id)).result;
   assert.equal(customResult.atBats.length,3);assert.equal(customResult.points,3);
   await x.reload({waitUntil:'domcontentloaded'});await wait(async()=>!!(await read(a,owner,id)).result);
   assert.deepEqual((await read(a,owner,id)).result,customResult);
   await x.getByRole('region',{name:'Summary',exact:true}).waitFor({timeout:25000});
-  await y.getByRole('region',{name:'Summary',exact:true}).waitFor({timeout:25000});
+  const otherCompleted=resilience?await b.newPage():y;
+  if(resilience)await navigate(otherCompleted,path);
+  await otherCompleted.getByRole('region',{name:'Summary',exact:true}).waitFor({timeout:25000});
   const ledger=await admin.from('custom_nine_attempt_states').select('attempt_id,status,revision,creator_seen,canonical_account_attempt')
     .eq('challenge_id',id).eq('result_account_id',owner);
   assert.ok(!ledger.error);assert.equal(ledger.data.length,1);
   assert.equal(ledger.data[0].attempt_id,customFirst.attemptId);assert.equal(ledger.data[0].status,'completed');
   assert.equal(ledger.data[0].creator_seen,false);assert.equal(ledger.data[0].canonical_account_attempt,true);
   console.log('PASS Custom same-account resume, correct guess, stale fence, creator and guest isolation, shared completion');
-  for(const [mode,values] of Object.entries(samples)){
+  if(!resilience)for(const [mode,values] of Object.entries(samples)){
     assert.ok(values.length>=3);console.log(JSON.stringify({kind:'hosted-action-latency-ms',mode,count:values.length,
       p50:percentile(values,.5),p95:percentile(values,.95),scope:'OIDC-proxied browser click to rendered reveal'}));
   }
+  if(resilience)console.log('PASS Daily precommit interruption and Custom terminal ACK recovery');
   // Retain only these run-scoped isolated synthetic users and immutable results.
   // Do not delete/rewrite any history, share links, or mutate production.
   await binding();assertQaDay(request);

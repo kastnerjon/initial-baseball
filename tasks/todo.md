@@ -1,8 +1,14 @@
 # Initial Baseball — Current Work
 
+## December 25 — #844 account gameplay continuity
+- [x] Verify hosted Chromium, WebKit, interruption recovery, canonical pause and isolated deployment restoration. Evidence in #477 comment 8057779444.
+- [ ] Verify matched Chromium latency, verified legacy-save pause and physical Safari. Reconcile exact final source review, full CI, database race CI and Preview.
+- [ ] Obtain explicit production authorization, perform separately approved release steps, and verify the activated Daily and Custom paths.
+
 ## December 24 — Active game continuity, PR #844
-- [x] Corrected CodeRabbit lifecycle/ownership-lock findings and automatic stale-device recovery; prior head f321fad passed independent review, full CI and matching Preview. Protected QA operator #845 independently reviewed and merged to main 2d5bef9; verify new main CI and exact integrated candidate before protected transfer. Corrected source: expired active checkpoint remains reserved and visibly expired; exact accepted terminal checkpoint may recover its receipt after deadline; authoritative resume only after gameplay lock acquisition. No production activation.
-- [ ] Protected isolated QA: migration + exact binding, genuine Daily/Custom cross-device, stale action and lost ACK, guest/creator/account switch, mobile latency, pause behavior. Separate production authorization after acceptance. No secondary scoring.
+- [x] Corrected lifecycle/ownership-lock findings and automatic stale-device recovery. Exact reviewed source a7c941a passed full CI, ten actual database races and matching Preview; protected QA transfer #846 merged exact tree. Installed isolated migration, RLS/grants/rollback fixtures passed; QA-only flags enabled.
+- [x] Protected Daily and Custom hosted desktop/mobile-emulated gameplay 51723263304 SUCCESS: cross-device resume, automatic stale-action recovery, instant local hints, foreign account/creator/guest isolation, Daily lost terminal acknowledgement with exact population, Custom shared result. Both prior test-harness failures fixed by actual first-visit tutorial dismissal (#847/#848); no product changes. Daily n=8 p50 309 ms/p95 512 ms; Custom n=3 p50 411 ms/p95 438 ms, OIDC-proxied.
+- [ ] Verify reconciled exact current-base candidate independent review/full CI/DB races/Preview. Hosted operational pause acceptance, physical-device and representative latency comparison, then separate production authorization. No secondary scoring.
 - [ ] Observe genuine signed Daily rollover, result/population/latency. No historical rewrite.
 - [ ] After continuity release: contextual auth/guest adoption, shared Discover/Continue Playing and universal history, creator analytics/public publishing. Plan #477 8015096867.
 

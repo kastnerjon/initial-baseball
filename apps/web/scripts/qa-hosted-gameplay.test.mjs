@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {runReadiness} from './qa-hosted-gameplay.mjs';
+import {runReadiness,gameplayStageReporter,dismissFirstDailyTutorial} from './qa-hosted-gameplay.mjs';
 import {ORIGIN} from './qa-hosted-account-guard.mjs';
 
 test('readiness uses exact protected GET, refuses generic HTML and requires real main markers',async t=>{
@@ -32,4 +32,74 @@ test('readiness uses exact protected GET, refuses generic HTML and requires real
   status=302;await assert.rejects(runReadiness(args));
   status=200;type='application/json';await assert.rejects(runReadiness(args));
   assert.equal(closed,4);
+});
+
+
+test('gameplay diagnostic reporter emits only fixed stage labels and leaves failure redaction intact',()=>{
+  const stages=[],logs=[];
+  const report=gameplayStageReporter(x=>stages.push(x),x=>logs.push(x));
+  for(const label of ['Daily first device active scorecard and controls','Daily local hint button','Daily local hint rendering','Daily first confirmed give up and reveal'])report(label);
+  assert.equal(stages.length,4);assert.deepEqual(logs,stages.map(x=>'HOSTED gameplay step: '+x));
+});
+
+test('fresh Daily tutorial is dismissed through the real accessible control and must close',async()=>{
+  const actions=[];
+  const dialog={
+    waitFor:async opts=>actions.push(['wait',opts]),
+    getByRole:(role,opts)=>{actions.push(['role',role,opts]);return {click:async options=>actions.push(['click',options])};}
+  };
+  await dismissFirstDailyTutorial({locator:selector=>{actions.push(['locator',selector]);return dialog;}});
+  assert.deepEqual(actions,[
+    ['locator','dialog.daily-how-to-dialog[open]'],
+    ['wait',{state:'visible',timeout:15000}],
+    ['role','button',{name:'Got it',exact:true}],
+    ['click',{timeout:12000}],
+    ['wait',{state:'hidden',timeout:12000}],
+  ]);
+  await assert.rejects(dismissFirstDailyTutorial({locator:()=>({...dialog,waitFor:async opts=>{if(opts.state==='hidden')throw Error('still open');}})}));
+});
+
+test('precommit interruption aborts without sending the Daily action upstream',async()=>{
+  const {abortBeforeAdmission}=await import('./qa-hosted-gameplay-interruption.mjs');
+  let handler,aborts=0;
+  const page={
+    route:async (url,fn,options)=>{assert.equal(url,ORIGIN+'/api/daily/resolve');assert.deepEqual(options,{times:1});handler=fn;},
+    getByRole:(_role,{name})=>({click:async()=>{
+      if(name==='Yes, give up')await handler({abort:async()=>{aborts++;}});
+    }}),
+  };
+  await abortBeforeAdmission(page,check=>assert.equal(check(),true));
+  assert.equal(aborts,1);
+});
+
+test('Custom lost acknowledgement is counted only after an upstream terminal commit',async()=>{
+  const {dropCustomTerminalResponse}=await import('./qa-hosted-gameplay-interruption.mjs');
+  const path='/api/custom-lineup/challenges/test/attempt/resolve';
+  for(const completed of [true,false]){
+    let handler,aborts=0,forwards=0,disposals=0;
+    const page={
+      route:async (url,fn,options)=>{assert.equal(url,ORIGIN+path);assert.deepEqual(options,{times:1});handler=fn;},
+      getByRole:(_role,{name})=>({click:async()=>{
+        if(name==='Yes, give up')await handler({
+          request:()=>({headers:()=>({origin:ORIGIN})}),
+          fetch:async options=>{
+            assert.equal(options.maxRedirects,0);
+            assert.deepEqual(options.headers,{origin:ORIGIN,'oidc-placeholder':'test'});
+            forwards++;
+            return {status:()=>200,json:async()=>({kind:'terminal',completed,hintBundle:null}),dispose:async()=>{disposals++;}};
+          },
+          abort:async()=>{aborts++;},
+        });
+      }}),
+    };
+    await dropCustomTerminalResponse(page,path,async headers=>({...headers,'oidc-placeholder':'test'}),check=>assert.equal(check(),completed));
+    assert.deepEqual({forwards,disposals,aborts},{forwards:1,disposals:1,aborts:1});
+  }
+});
+
+test('matched latency summaries preserve sample count and use nearest-rank percentiles',async()=>{
+  const {summarizeTimings}=await import('./qa-hosted-account-comparison.mjs');
+  assert.deepEqual(summarizeTimings([300,900,500,200,400]),{n:5,p50:400,p95:900});
+  assert.throws(()=>summarizeTimings([]));
+  assert.throws(()=>summarizeTimings([200,NaN]));
 });
