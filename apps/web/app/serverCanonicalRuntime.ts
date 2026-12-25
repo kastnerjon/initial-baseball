@@ -18,7 +18,7 @@ import {
   resolveCanonicalPlayerId,
 } from './serverCanonicalData';
 
-type MaterializedPublicDailyPuzzleSource = (date: string) => Promise<DailyRuntimePuzzle>;
+type MaterializedPublicDailyPuzzleSource = (date: string, publication?: () => Promise<unknown>) => Promise<DailyRuntimePuzzle>;
 
 let materializedPublicDailyPuzzleSourcePromise: Promise<MaterializedPublicDailyPuzzleSource> | null = null;
 
@@ -57,9 +57,9 @@ export function getAuthoritativeDailyResultPuzzle(puzzleId: string, puzzleDate: 
   return runtime.getPublicPuzzle(puzzleDate);
 }
 
-async function materializePublicDailyPuzzle(date: string): Promise<DailyRuntimePuzzle> {
+async function materializePublicDailyPuzzle(date: string, publication?: () => Promise<unknown>): Promise<DailyRuntimePuzzle> {
   const source = await getMaterializedPublicDailyPuzzleSource();
-  return source(date);
+  return source(date, publication);
 }
 
 function getMaterializedPublicDailyPuzzleSource(): Promise<MaterializedPublicDailyPuzzleSource> {
@@ -103,9 +103,10 @@ async function createOptionalPublicDailyRepository() {
 /** One authoritative frozen publication load, reused for all work in this request. */
 export async function createServerPrimarySignedRuntime(
   puzzleId: string, puzzleDate: string, browserDigest: string, currentVerifiedAccount: string | null,
+  publication?: () => Promise<unknown>,
 ) {
   if (!authoritativePrimaryRead) throw new Error('Signed Primary publication unavailable.');
-  const frozenPuzzle = await createPuzzle(puzzleDate);
+  const frozenPuzzle = await materializePublicDailyPuzzle(puzzleDate, publication);
   if (frozenPuzzle.id !== puzzleId) throw new Error('Signed Primary publication unavailable.');
   return createPrimaryDailySignedRuntime({
     frozenPuzzle, browserDigest, currentVerifiedAccount, progressionTokens,

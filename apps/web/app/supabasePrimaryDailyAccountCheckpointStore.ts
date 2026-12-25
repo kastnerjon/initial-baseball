@@ -39,6 +39,22 @@ function decode(value: unknown, scope: PrimaryAccountScope): PrimaryAccountCheck
     terminalAtBats: value.terminal_at_bats, terminalBrowserDigest: digest as string | null };
 }
 
+/** Read both server-side inputs for one verified account action. */
+export async function readQADailyGuessContext(
+  client: Pick<SupabaseClient, 'rpc'>, scope: PrimaryAccountScope,
+) {
+  if (!validScope(scope)) throw fail();
+  const { data, error } = await client.rpc('read_qa_daily_guess_context', {
+    p_date: scope.puzzleId.slice(6, 16), p_puzzle_id: scope.puzzleId,
+    p_account_id: scope.verifiedAccountId, p_purpose: scope.purpose,
+  });
+  if (error || !record(data) || !record(data.publication)) throw fail();
+  return {
+    publication: data.publication,
+    checkpoint: data.checkpoint === null ? null : decode(data.checkpoint, scope),
+  };
+}
+
 /** Service-role-only repository. Account identity is already verified on the
  * server; neither the table nor RPC is a browser-accessible authority. */
 export function createSupabasePrimaryDailyAccountCheckpointStore(
