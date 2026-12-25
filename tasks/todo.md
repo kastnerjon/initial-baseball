@@ -1,5 +1,9 @@
 # Initial Baseball — Current Work
 
+## December 24 — protected gameplay QA operator prerequisite (#845)
+- [ ] Independently review and integrate the bounded trusted-main readiness/gameplay modes. Stale-device tests must submit through the UI, verify the 409 and automatic authoritative recovery without a test-initiated reload, then verify the exact ledger revision. #844 remains the sole player-facing release; its corrective conflict recovery must pass fresh review/CI before protected transfer.
+- [ ] Execute read-only exact QA readiness, then protected candidate migration/flag activation and hosted desktop/mobile gameplay, latency and pause acceptance. Separate production authorization; no production activation or credentials in the QA runner.
+
 - [ ] #840: exact final review and full CI after review 6490502904; verify every guest selection is pinned before abrupt termination and explicit choice supersedes stale intent, recheck under lock, and confirm unchanged 500-line guard. Protected QA and production authorization still required.
 
 - [ ] #840: verify corrective delta after independent review 6490402212 (13a8b8a). Exact tab-local adoption intent for unchanged contender, stale/bound/live rejection, no-lock safe fallback, BFCache lease resume and browser regression. Full CI/Preview and independent review on new head; protected QA transfer and mobile acceptance before explicit production authorization. No new implementation PR.

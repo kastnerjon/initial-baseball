@@ -49,6 +49,19 @@ function snapshot(value,account,key){
 function sameAttempt(a,b,revision){
   assert.equal(b.attemptId,a.attemptId);assert.equal(b.revision,revision);
 }
+// Drive the actual stale button and verify the application's automatic
+// recovery, not a direct API request or a test-initiated reload.
+async function rejectStale(page,path,recoveryPath,expectedErrors){
+  const pending=gameResponse(page,path),recovered=gameResponse(page,recoveryPath);
+  await give(page).click();
+  await page.getByRole('button',{name:'Yes, give up',exact:true}).click();
+  const response=await pending;
+  assert.equal(response.status(),409,'Stale browser action was not rejected');
+  assert.ok(expectedErrors.includes((await response.json()).error),'Wrong conflict response');
+  const fresh=await recovered;
+  assert.equal(fresh.status(),200,'Automatic recovery failed');
+  return fresh.json();
+}
 async function resolved(page,path,samples,guess=false){
   if(!guess) await give(page).click();
   const start=performance.now(),pending=gameResponse(page,path);
@@ -111,17 +124,15 @@ export async function runGameplay({request,context,login,gameEmails,json,navigat
   // reject B's stale action without allowing a second resolution.
   assert.equal(terminalResult(await resolved(p,RESOLVE,samples.daily)).outcome,'K');
   await next(p).click();await active(p,3,9,wait);
-  const conflict=await json(b,RESOLVE,owner,409,{method:'POST',signed:true,data:{progressionToken:second.progressionToken,giveUp:true}});
-  assert.equal(conflict.error,'game_conflict');
+  const latest=await rejectStale(q,RESOLVE,RESUME,['game_conflict']);
+  sameAttempt(first,latest,2);assert.equal(latest.completedAtBats.length,2);
+  await active(q,3,9,wait);assert.equal(await next(q).isVisible(),false);
   sameAttempt(first,snapshot(await read(b,owner,daily),owner,'primaryCheckpoint'),2);
   const mismatch=await json(foreign,RESUME,owner,409,{method:'POST',data:{lineupId:daily}});
   assert.equal(mismatch.error,'account_changed');
   const unrelated=await read(foreign,other,daily);
   assert.equal(unrelated.result,null);assert.equal(unrelated.primaryCheckpoint,undefined);
-  // Reopen mobile from actual cloud checkpoint, not A's cookies or storage.
-  const mobileResume=gameResponse(q,RESUME);await q.reload({waitUntil:'domcontentloaded'});
-  const latest=await (await mobileResume).json();sameAttempt(first,latest,2);
-  assert.equal(latest.completedAtBats.length,2);await active(q,3,9,wait);
+  // The recovered mobile UI continues without a manual reload.
   for(let pitch=3;pitch<9;pitch++){
     assert.equal(terminalResult(await resolved(q,RESOLVE,samples.daily)).outcome,'K');
     await next(q).click();await active(q,pitch+1,9,wait);
@@ -198,8 +209,10 @@ export async function runGameplay({request,context,login,gameEmails,json,navigat
   setStage('Custom stale device, foreign owner, creator and guest');
   assert.equal(terminalResult(await resolved(x,resolve,samples.custom)).outcome,'K');
   await next(x).click();await active(x,3,3,wait);
-  const stale=await json(b,resolve,owner,409,{method:'POST',localHints:true,data:{progressionToken:resumed.progressionToken,giveUp:true}});
-  assert.ok(['conflict','game_conflict'].includes(stale.error));
+  const recoveredCustom=await rejectStale(y,resolve,boot,['conflict','game_conflict']);
+  assert.equal(recoveredCustom.attemptMode,'reserved');
+  assert.equal(recoveredCustom.attemptProgress.completedAtBats.length,2);
+  await active(y,3,3,wait);assert.equal(await next(y).isVisible(),false);
   sameAttempt(customFirst,snapshot(await read(b,owner,id),owner,'customCheckpoint'),customFirst.revision+1);
   const foreignResult=await read(foreign,other,id);assert.equal(foreignResult.result,null);assert.equal(foreignResult.customCheckpoint,undefined);
   const creatorBoot=await json(creator,boot,issuer,200,{method:'POST',localHints:true});
@@ -207,8 +220,6 @@ export async function runGameplay({request,context,login,gameEmails,json,navigat
   const guest=await context();const guestBoot=await json(guest,boot,'guest',200,{method:'POST',localHints:true});
   assert.equal(guestBoot.attemptMode,'reserved');
   const guestResult=await read(guest,null,id);assert.equal(guestResult.accountId,null);assert.equal(guestResult.customCheckpoint,undefined);
-  const reloaded=gameResponse(y,boot);await y.reload({waitUntil:'domcontentloaded'});
-  assert.equal((await (await reloaded).json()).attemptProgress.completedAtBats.length,2);
   await active(y,3,3,wait);assert.equal(terminalResult(await resolved(y,resolve,samples.custom)).outcome,'K');
   await next(y).click();await wait(async()=>!!(await read(b,owner,id)).result);
   const customResult=(await read(b,owner,id)).result;
