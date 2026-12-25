@@ -106,9 +106,10 @@ export function createPrimaryDailyAccountCheckpointService(
         attemptId: saved.row.key.attemptId, revision: saved.row.revision };
     },
     async resolve(scope: PrimaryAccountScope, browserDigest: string, input: DailyResolutionRequest,
-      runtime: Runtime, admissionsPaused = false) {
+      runtime: Runtime | Promise<Runtime>, admissionsPaused = false) {
       const signed = input.progressionToken.startsWith('primary-daily-signed-attempt-v1.');
-      const saved = await load(scope);
+      // The frozen puzzle and the account checkpoint are independent reads.
+      const [saved, readyRuntime] = await Promise.all([load(scope), runtime]);
       if (saved?.claims.completed) return { kind: 'completed' as const };
       if (saved && expired(saved.row.startedAt)) return { kind: 'expired' as const };
       if (!saved && signed) return { kind: proofs.verify(input.progressionToken).checkpointed === true
@@ -124,8 +125,8 @@ export function createPrimaryDailyAccountCheckpointService(
         }
       }
       const result = saved
-        ? await runtime.resolveAtBat(input)
-        : await runtime.admitAndResolve(input, { purpose: scope.purpose, verifiedAccountId: scope.verifiedAccountId, checkpointed: true });
+        ? await readyRuntime.resolveAtBat(input)
+        : await readyRuntime.admitAndResolve(input, { purpose: scope.purpose, verifiedAccountId: scope.verifiedAccountId, checkpointed: true });
       const nextProof = proofs.verifyProgression(result.progressionToken, browserDigest, scope.verifiedAccountId);
       const key = saved?.row.key ?? { ...scope, attemptId: nextProof.attemptId };
       const next = codec.inspect(result.progressionToken, key);
