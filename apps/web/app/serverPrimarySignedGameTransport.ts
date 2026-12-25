@@ -118,10 +118,10 @@ export async function handlePrimarySignedGameRequest(
         return response({ error: 'account_changed' }, 409);
       }
     }
-    const runtime = await createServerPrimarySignedRuntime(claims.puzzleId, claims.puzzleDate, browser.browserDigest, accountId);
+    const loadRuntime = () => createServerPrimarySignedRuntime(claims.puzzleId, claims.puzzleDate, browser.browserDigest, accountId);
     let result: unknown;
     if (action === 'complete') {
-      const service = createPrimaryDailyCompletionService(runtime,
+      const service = createPrimaryDailyCompletionService(await loadRuntime(),
         createSupabasePrimaryDailyCompletionStore(createServerSupabaseClient()));
       result = await service.submit(input.progressionToken, accountId);
     } else if (action === 'resolve') {
@@ -130,20 +130,22 @@ export async function handlePrimarySignedGameRequest(
         // are disabled. Existing canonical rows and the receipt guard survive rollback.
         const checkpoints = createPrimaryDailyAccountCheckpointService(secret,
           createSupabasePrimaryDailyAccountCheckpointStore(createServerSupabaseClient()));
+        const runtime = loadRuntime();
         const resolved = await checkpoints.resolve({ verifiedAccountId: accountId,
           puzzleId: claims.puzzleId, purpose: proof?.purpose ?? 'ranked' }, browser.browserDigest, input, runtime,
           accountActiveGameAdmissionsPaused());
         if (resolved.kind === 'expired') return response({ error: 'game_expired' }, 410);
         if (resolved.kind === 'paused') return response({ error: 'account_admissions_paused' }, 503);
         if (resolved.kind === 'committed') result = resolved.result;
-        else if (resolved.kind === 'legacy' && proof?.checkpointed !== true) result = await runtime.resolveAtBat(input);
+        else if (resolved.kind === 'legacy' && proof?.checkpointed !== true) result = await (await runtime).resolveAtBat(input);
         else return response({ error: 'game_conflict' }, 409);
       } else {
+        const runtime = await loadRuntime();
         result = signed ? await runtime.resolveAtBat(input)
           : await runtime.admitAndResolve(input, { purpose: 'ranked', verifiedAccountId: accountId });
       }
     } else {
-      const bundle = await runtime.getHintBundle(input.progressionToken);
+      const bundle = await (await loadRuntime()).getHintBundle(input.progressionToken);
       if (action === 'hints') result = bundle;
       else {
         const { hintBundle } = bundle;
