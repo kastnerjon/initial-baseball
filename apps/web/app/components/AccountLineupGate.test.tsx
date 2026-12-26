@@ -43,7 +43,7 @@ describe('account-aware lineup gate',()=>{
       window.dispatchEvent(new Event('focus'));
     });
     expect(mockFetch).toHaveBeenCalledTimes(2);
-    expect(mockFetch.mock.calls[1][1]?.signal?.aborted).toBe(false);
+    expect(mockFetch.mock.calls[1]?.[1]?.signal?.aborted).toBe(false);
     expect(host.querySelector('[hidden]')).not.toBeNull();
     await act(async()=>{reply(Response.json(session));});
     expect(host.querySelector('[hidden]')).toBeNull();
@@ -58,7 +58,7 @@ describe('account-aware lineup gate',()=>{
       window.dispatchEvent(new Event('focus'));
     });
     expect(mockFetch).toHaveBeenCalledTimes(2);
-    expect(mockFetch.mock.calls[0][1]?.signal?.aborted).toBe(true);
+    expect(mockFetch.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
     await act(async()=>{stale(Response.json({accountId:owner,saveScope:'a'.repeat(64),result}));});
     expect(host.textContent).not.toContain('Favorite Mets');
     expect(host.textContent).toContain('Account game');
@@ -69,7 +69,7 @@ describe('account-aware lineup gate',()=>{
     mockFetch.mockResolvedValueOnce(Response.json({accountId:owner,saveScope:'a'.repeat(64),result:null}));
     await act(async()=>{window.dispatchEvent(new Event('online'));});
     expect(mockFetch).toHaveBeenCalledTimes(2);
-    expect(mockFetch.mock.calls[0][1]?.signal?.aborted).toBe(true);
+    expect(mockFetch.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
     expect(host.querySelector('[hidden]')).toBeNull();
     expect(host.textContent).toContain('Account game');
   });
