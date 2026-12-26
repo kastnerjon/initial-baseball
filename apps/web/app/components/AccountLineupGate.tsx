@@ -21,9 +21,40 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
   const [checking, setChecking] = useState(!initiallyGuest);
   const [unavailable, setUnavailable] = useState(false);
   const [retry, setRetry] = useState(0);
+  const [focusTrace, setFocusTrace] = useState<string[]>([]);
   const [verifiedRetry, setVerifiedRetry] = useState(0);
   const requestRefresh = useCallback(() => setRetry(value => value + 1), []);
   useEffect(() => {
+    const traceEnabled = window.location.origin
+      === 'https://initial-baseball-web-git-qa-officia-2a5bf9-kastnerjons-projects.vercel.app'
+      && lineupId.startsWith('custom-lineup-v2-')
+      && new URLSearchParams(window.location.search).get('qa-focus-trace') === '1';
+    const traceKey = 'ib:qa-custom-focus-trace';
+    let events: string[] = [];
+    if (traceEnabled) {
+      try {
+        const saved: unknown = JSON.parse(sessionStorage.getItem(traceKey) ?? '[]');
+        if (Array.isArray(saved)) {
+          events = saved.filter((event): event is string => typeof event === 'string' && /^[a-z -]{1,24}$/.test(event)).slice(-12);
+        }
+      } catch { /* Diagnostics still work without storage. */ }
+    }
+    function trace(event: string) {
+      if (!traceEnabled) return;
+      events = [...events, event].slice(-12);
+      try { sessionStorage.setItem(traceKey, JSON.stringify(events)); } catch { /* optional history */ }
+      setFocusTrace(events);
+    }
+    if (traceEnabled) {
+      try {
+        const documentStart = String(performance.timeOrigin);
+        if (sessionStorage.getItem(traceKey + ':document') !== documentStart) {
+          sessionStorage.setItem(traceKey + ':document', documentStart);
+          trace('new document');
+        }
+      } catch { /* optional navigation detection */ }
+    }
+    trace('gate effect');
     let active: AbortController | null = null;
     let departed = false;
     let tappedGuessField: Element | null = null;
@@ -55,6 +86,7 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
       if (active !== null) return;
       const controller = new AbortController();
       active = controller;
+      trace(keepEditing ? 'check editing' : 'check blocking');
       void (async () => {
         try {
           const readContext = async () => {
@@ -79,10 +111,12 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
           if (!controller.signal.aborted) {
             verifiedContext.current = result;
             departed = false;
+            trace('check success');
             setContext(result); setVerifiedRetry(retry); setChecking(false); setUnavailable(false);
           }
         } catch {
           if (!controller.signal.aborted) {
+            trace('check error');
             // Never downgrade an unknown or account-owned session to guest.
             // A known guest may retain only its existing device-local display;
             // every gameplay mutation still has the server stale-account fence.
@@ -99,6 +133,7 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
     }
     function rememberGuessTap(event: PointerEvent) {
       if (event.target instanceof Element && event.target.matches(guessInput)) {
+        trace('guess tap');
         tappedGuessField = event.target;
         guessTapUntil = performance.now() + 500;
       }
@@ -115,27 +150,38 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
       departed = false;
       tappedGuessField = null;
       guessTapUntil = 0;
+      trace(keepEditing ? 'focus editing' : 'focus blocking');
       refresh(Boolean(keepEditing));
     }
-    function visibility() { if (document.visibilityState === 'visible') refresh(); else hide(); }
-    function reconnect() { leave(); refresh(); }
-    function restored(event: PageTransitionEvent) { if (event.persisted) reconnect(); }
+    function visibility() {
+      if (document.visibilityState === 'visible') {
+        trace('became visible'); refresh();
+      } else {
+        trace('became hidden'); hide();
+      }
+    }
+    function blur() { trace('window blur'); leave(); }
+    function pageHidden() { trace('page hide'); hide(); }
+    function reconnect() { trace('online'); leave(); refresh(); }
+    function restored(event: PageTransitionEvent) {
+      if (event.persisted) { trace('history return'); reconnect(); }
+    }
     if (!initiallyGuest || retry > 0) refresh();
     document.addEventListener('visibilitychange', visibility);
     document.addEventListener('pointerdown', rememberGuessTap, true);
     window.addEventListener('focus', focus);
-    window.addEventListener('blur', leave);
+    window.addEventListener('blur', blur);
     window.addEventListener('online', reconnect);
-    window.addEventListener('pagehide', hide);
+    window.addEventListener('pagehide', pageHidden);
     window.addEventListener('pageshow', restored);
     return () => {
       cancel();
       document.removeEventListener('visibilitychange', visibility);
       document.removeEventListener('pointerdown', rememberGuessTap, true);
       window.removeEventListener('focus', focus);
-      window.removeEventListener('blur', leave);
+      window.removeEventListener('blur', blur);
       window.removeEventListener('online', reconnect);
-      window.removeEventListener('pagehide', hide);
+      window.removeEventListener('pagehide', pageHidden);
       window.removeEventListener('pageshow', restored);
     };
   }, [lineupId, initiallyGuest, retry]);
@@ -144,6 +190,10 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
   const checkpoint = context?.primaryCheckpoint ?? context?.customCheckpoint;
   const gameKey = (context?.saveScope ?? '') + (checkpoint ? ':' + checkpoint.attemptId + ':' + checkpoint.revision : '') + ':' + verifiedRetry;
   return <>
+    {focusTrace.length > 0 && <aside aria-label="QA focus trace" style={{
+      position: 'fixed', top: 80, right: 6, zIndex: 1000, maxWidth: 220,
+      padding: 6, background: '#fff', color: '#14271f', font: '12px monospace', pointerEvents: 'none',
+    }}><strong>QA focus trace</strong><div>{focusTrace.join(' / ')}</div></aside>}
     {waiting && <div className="game-shell">
       <section className="at-bat-card">
         <p role="status">{unavailable ? 'Could not verify your saved game.' : 'Opening your game…'}</p>
