@@ -49,6 +49,18 @@ describe('account-aware lineup gate',()=>{
     await act(async()=>{reply(Response.json(session));});
     expect(document.activeElement).toBe(input);
   });
+  it('clears the guest warning after a failed focus check recovers',async()=>{
+    await act(async()=>{
+      root.render(<AccountLineupGate lineupId={id} initiallyGuest><input data-lineup-guess-input=""/></AccountLineupGate>);
+    });
+    host.querySelector('input')?.focus();
+    mockFetch.mockRejectedValueOnce(new Error('offline'));
+    await act(async()=>{window.dispatchEvent(new Event('focus'));});
+    expect(host.textContent).toContain('Account check unavailable');
+    mockFetch.mockResolvedValueOnce(Response.json({accountId:null,saveScope:'guest',result:null}));
+    await act(async()=>{window.dispatchEvent(new Event('focus'));});
+    expect(host.textContent).not.toContain('Account check unavailable');
+  });
   it('keeps the board hidden when returning from an actual departure with the guess field focused',async()=>{
     const session={accountId:owner,saveScope:'a'.repeat(64),result:null};
     mockFetch.mockResolvedValueOnce(Response.json(session));

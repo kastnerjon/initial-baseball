@@ -21,6 +21,7 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
   useEffect(() => {
     let active: AbortController | null = null;
     let departed = false;
+    let tappedGuessField: Element | null = null;
     let guessTapUntil = 0;
     const guessInput = '[data-lineup-guess-input]';
     function cancel() {
@@ -29,6 +30,7 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
     }
     function leave() {
       departed = true;
+      tappedGuessField = null;
       guessTapUntil = 0;
       cancel();
     }
@@ -59,7 +61,7 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
           if (!controller.signal.aborted) {
             verifiedContext.current = result;
             departed = false;
-            setContext(result); setChecking(false);
+            setContext(result); setChecking(false); setUnavailable(false);
           }
         } catch {
           if (!controller.signal.aborted) {
@@ -79,6 +81,7 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
     }
     function rememberGuessTap(event: PointerEvent) {
       if (event.target instanceof Element && event.target.matches(guessInput)) {
+        tappedGuessField = event.target;
         guessTapUntil = performance.now() + 500;
       }
     }
@@ -88,9 +91,11 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
       // and editable while checking. A real departure or completed view
       // always follows the usual blocking verification path.
       const keepEditing = !departed && lineupId.startsWith('custom-lineup-v2-')
-        && verifiedContext.current !== null && verifiedContext.current.result === null
-        && (document.activeElement?.matches(guessInput) || performance.now() < guessTapUntil);
+        && verifiedContext.current !== null && verifiedContext.current.saveScope !== 'guest'
+        && verifiedContext.current.result === null
+        && (document.activeElement?.matches(guessInput) || (tappedGuessField?.isConnected && performance.now() < guessTapUntil));
       departed = false;
+      tappedGuessField = null;
       guessTapUntil = 0;
       refresh(Boolean(keepEditing));
     }
