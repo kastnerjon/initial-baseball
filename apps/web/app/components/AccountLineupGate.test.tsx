@@ -32,6 +32,39 @@ describe('account-aware lineup gate',()=>{
     expect(host.textContent).toContain('Guest game');
     expect(mockFetch).not.toHaveBeenCalled();
   });
+  it('keeps the Custom guess field focused during a same-page account check',async()=>{
+    function Guess() { return <input aria-label="Guess the player" data-lineup-guess-input="" />; }
+    const session={accountId:owner,saveScope:'a'.repeat(64),result:null};
+    mockFetch.mockResolvedValueOnce(Response.json(session));
+    await act(async()=>{root.render(<AccountLineupGate lineupId={id} initiallyGuest={false}><Guess/></AccountLineupGate>);});
+    const input=host.querySelector('input');
+    expect(input).not.toBeNull();
+    input?.focus();
+    let reply!: (response: Response) => void;
+    mockFetch.mockImplementationOnce(()=>new Promise(resolve=>{reply=resolve;}));
+    await act(async()=>{window.dispatchEvent(new Event('focus'));});
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(host.querySelector('[hidden]')).toBeNull();
+    expect(document.activeElement).toBe(input);
+    await act(async()=>{reply(Response.json(session));});
+    expect(document.activeElement).toBe(input);
+  });
+  it('keeps the board hidden when returning from an actual departure with the guess field focused',async()=>{
+    const session={accountId:owner,saveScope:'a'.repeat(64),result:null};
+    mockFetch.mockResolvedValueOnce(Response.json(session));
+    await act(async()=>{
+      root.render(<AccountLineupGate lineupId={id} initiallyGuest={false}><input data-lineup-guess-input=""/></AccountLineupGate>);
+    });
+    host.querySelector('input')?.focus();
+    let reply!: (response: Response) => void;
+    mockFetch.mockImplementationOnce(()=>new Promise(resolve=>{reply=resolve;}));
+    await act(async()=>{window.dispatchEvent(new Event('blur'));window.dispatchEvent(new Event('focus'));});
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(host.querySelector('[hidden]')).not.toBeNull();
+    expect(host.textContent).toContain('Opening your game');
+    await act(async()=>{reply(Response.json(session));});
+    expect(host.querySelector('[hidden]')).toBeNull();
+  });
   it('shares a pending verification across focus and visibility events',async()=>{
     const session={accountId:owner,saveScope:'a'.repeat(64),result:null};
     mockFetch.mockResolvedValueOnce(Response.json(session));
