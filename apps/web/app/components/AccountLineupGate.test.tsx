@@ -63,6 +63,16 @@ describe('account-aware lineup gate',()=>{
     expect(host.textContent).not.toContain('Favorite Mets');
     expect(host.textContent).toContain('Account game');
   });
+  it('restarts pending verification when the connection returns',async()=>{
+    mockFetch.mockImplementationOnce(()=>new Promise(()=>{}));
+    await act(async()=>{root.render(<AccountLineupGate lineupId={id} initiallyGuest={false}><Game/></AccountLineupGate>);});
+    mockFetch.mockResolvedValueOnce(Response.json({accountId:owner,saveScope:'a'.repeat(64),result:null}));
+    await act(async()=>{window.dispatchEvent(new Event('online'));});
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(mockFetch.mock.calls[0][1]?.signal?.aborted).toBe(true);
+    expect(host.querySelector('[hidden]')).toBeNull();
+    expect(host.textContent).toContain('Account game');
+  });
   it('keeps previously verified guest gameplay visible after an offline focus and rechecks on reconnect',async()=>{
     await act(async()=>{root.render(<AccountLineupGate lineupId={id} initiallyGuest><Game/></AccountLineupGate>);});
     mockFetch.mockRejectedValueOnce(new Error('offline'));

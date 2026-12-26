@@ -68,12 +68,13 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
       })();
     }
     function visibility() { if (document.visibilityState === 'visible') refresh(); else hide(); }
-    function restored(event: PageTransitionEvent) { if (event.persisted) refresh(); }
+    function reconnect() { cancel(); refresh(); }
+    function restored(event: PageTransitionEvent) { if (event.persisted) reconnect(); }
     if (!initiallyGuest || retry > 0) refresh();
     document.addEventListener('visibilitychange', visibility);
     window.addEventListener('focus', refresh);
     window.addEventListener('blur', cancel);
-    window.addEventListener('online', refresh);
+    window.addEventListener('online', reconnect);
     window.addEventListener('pagehide', hide);
     window.addEventListener('pageshow', restored);
     return () => {
@@ -81,7 +82,7 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
       document.removeEventListener('visibilitychange', visibility);
       window.removeEventListener('focus', refresh);
       window.removeEventListener('blur', cancel);
-      window.removeEventListener('online', refresh);
+      window.removeEventListener('online', reconnect);
       window.removeEventListener('pagehide', hide);
       window.removeEventListener('pageshow', restored);
     };
