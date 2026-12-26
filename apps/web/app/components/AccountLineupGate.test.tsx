@@ -32,6 +32,37 @@ describe('account-aware lineup gate',()=>{
     expect(host.textContent).toContain('Guest game');
     expect(mockFetch).not.toHaveBeenCalled();
   });
+  it('shares a pending verification across focus and visibility events',async()=>{
+    const session={accountId:owner,saveScope:'a'.repeat(64),result:null};
+    mockFetch.mockResolvedValueOnce(Response.json(session));
+    await act(async()=>{root.render(<AccountLineupGate lineupId={id} initiallyGuest={false}><Game/></AccountLineupGate>);});
+    let reply!: (response: Response) => void;
+    mockFetch.mockImplementationOnce(()=>new Promise(resolve=>{reply=resolve;}));
+    await act(async()=>{
+      document.dispatchEvent(new Event('visibilitychange'));
+      window.dispatchEvent(new Event('focus'));
+    });
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(mockFetch.mock.calls[1][1]?.signal?.aborted).toBe(false);
+    expect(host.querySelector('[hidden]')).not.toBeNull();
+    await act(async()=>{reply(Response.json(session));});
+    expect(host.querySelector('[hidden]')).toBeNull();
+  });
+  it('verifies a new focus after blur and ignores a cancelled response',async()=>{
+    let stale!: (response: Response) => void;
+    mockFetch.mockImplementationOnce(()=>new Promise(resolve=>{stale=resolve;}));
+    await act(async()=>{root.render(<AccountLineupGate lineupId={id} initiallyGuest={false}><Game/></AccountLineupGate>);});
+    mockFetch.mockResolvedValueOnce(Response.json({accountId:other,saveScope:'b'.repeat(64),result:null}));
+    await act(async()=>{
+      window.dispatchEvent(new Event('blur'));
+      window.dispatchEvent(new Event('focus'));
+    });
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(mockFetch.mock.calls[0][1]?.signal?.aborted).toBe(true);
+    await act(async()=>{stale(Response.json({accountId:owner,saveScope:'a'.repeat(64),result}));});
+    expect(host.textContent).not.toContain('Favorite Mets');
+    expect(host.textContent).toContain('Account game');
+  });
   it('keeps previously verified guest gameplay visible after an offline focus and rechecks on reconnect',async()=>{
     await act(async()=>{root.render(<AccountLineupGate lineupId={id} initiallyGuest><Game/></AccountLineupGate>);});
     mockFetch.mockRejectedValueOnce(new Error('offline'));

@@ -20,17 +20,23 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     let active: AbortController | null = null;
-    function hide() {
+    function cancel() {
       active?.abort();
       active = null;
+    }
+    function hide() {
+      cancel();
       // Only previously verified guest UI is safe to keep visible without Auth.
       // Account data remains hidden while identity is being revalidated.
       setChecking(verifiedContext.current?.saveScope !== 'guest');
       setUnavailable(false);
     }
     function refresh() {
+      if (document.visibilityState === 'hidden') { hide(); return; }
+      // Focus and visibility events for one return can arrive together.
+      // A departure cancels the old check before a later return can reuse it.
+      if (active !== null) return;
       hide();
-      if (document.visibilityState === 'hidden') return;
       const controller = new AbortController();
       active = controller;
       void (async () => {
@@ -56,6 +62,8 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
             }
             setUnavailable(true); setChecking(false);
           }
+        } finally {
+          if (active === controller) active = null;
         }
       })();
     }
@@ -64,13 +72,15 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
     if (!initiallyGuest || retry > 0) refresh();
     document.addEventListener('visibilitychange', visibility);
     window.addEventListener('focus', refresh);
+    window.addEventListener('blur', cancel);
     window.addEventListener('online', refresh);
     window.addEventListener('pagehide', hide);
     window.addEventListener('pageshow', restored);
     return () => {
-      active?.abort();
+      cancel();
       document.removeEventListener('visibilitychange', visibility);
       window.removeEventListener('focus', refresh);
+      window.removeEventListener('blur', cancel);
       window.removeEventListener('online', refresh);
       window.removeEventListener('pagehide', hide);
       window.removeEventListener('pageshow', restored);
