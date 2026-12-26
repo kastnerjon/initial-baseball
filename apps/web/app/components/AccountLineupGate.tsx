@@ -21,6 +21,7 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
   useEffect(() => {
     let active: AbortController | null = null;
     let departed = false;
+    let blurred = false;
     let tappedGuessField: Element | null = null;
     let guessTapUntil = 0;
     const guessInput = '[data-lineup-guess-input]';
@@ -30,6 +31,10 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
     }
     function leave() {
       departed = true;
+      blurWindow();
+    }
+    function blurWindow() {
+      blurred = true;
       tappedGuessField = null;
       guessTapUntil = 0;
       cancel();
@@ -86,6 +91,7 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
       }
     }
     function focus() {
+      // After window blur require a fresh tap, never just a retained activeElement.
       // Mobile keyboard focus can accompany tapping the guess field while the
       // same verified game stays in the foreground. Keep the field mounted
       // and editable while checking. A real departure or completed view
@@ -93,8 +99,9 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
       const keepEditing = !departed && lineupId.startsWith('custom-lineup-v2-')
         && verifiedContext.current !== null && verifiedContext.current.saveScope !== 'guest'
         && verifiedContext.current.result === null
-        && (document.activeElement?.matches(guessInput) || (tappedGuessField?.isConnected && performance.now() < guessTapUntil));
+        && ((!blurred && document.activeElement?.matches(guessInput)) || (tappedGuessField?.isConnected && performance.now() < guessTapUntil));
       departed = false;
+      blurred = false;
       tappedGuessField = null;
       guessTapUntil = 0;
       refresh(Boolean(keepEditing));
@@ -106,7 +113,7 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
     document.addEventListener('visibilitychange', visibility);
     document.addEventListener('pointerdown', rememberGuessTap, true);
     window.addEventListener('focus', focus);
-    window.addEventListener('blur', leave);
+    window.addEventListener('blur', blurWindow);
     window.addEventListener('online', reconnect);
     window.addEventListener('pagehide', hide);
     window.addEventListener('pageshow', restored);
@@ -115,7 +122,7 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
       document.removeEventListener('visibilitychange', visibility);
       document.removeEventListener('pointerdown', rememberGuessTap, true);
       window.removeEventListener('focus', focus);
-      window.removeEventListener('blur', leave);
+      window.removeEventListener('blur', blurWindow);
       window.removeEventListener('online', reconnect);
       window.removeEventListener('pagehide', hide);
       window.removeEventListener('pageshow', restored);
