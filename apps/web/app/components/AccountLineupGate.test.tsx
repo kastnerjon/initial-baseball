@@ -32,6 +32,113 @@ describe('account-aware lineup gate',()=>{
     expect(host.textContent).toContain('Guest game');
     expect(mockFetch).not.toHaveBeenCalled();
   });
+  it('keeps the Custom guess field focused during a same-page account check',async()=>{
+    function Guess() { return <input aria-label="Guess the player" data-lineup-guess-input="" />; }
+    const session={accountId:owner,saveScope:'a'.repeat(64),result:null};
+    mockFetch.mockResolvedValueOnce(Response.json(session));
+    await act(async()=>{root.render(<AccountLineupGate lineupId={id} initiallyGuest={false}><Guess/></AccountLineupGate>);});
+    const input=host.querySelector('input');
+    expect(input).not.toBeNull();
+    input?.focus();
+    let reply!: (response: Response) => void;
+    mockFetch.mockImplementationOnce(()=>new Promise(resolve=>{reply=resolve;}));
+    await act(async()=>{window.dispatchEvent(new Event('focus'));});
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(host.querySelector('[hidden]')).toBeNull();
+    expect(document.activeElement).toBe(input);
+    await act(async()=>{reply(Response.json(session));});
+    expect(document.activeElement).toBe(input);
+  });
+  it('keeps a visible Custom game editable on tap, window blur, second tap and focus',async()=>{
+    function Guess() { return <input aria-label="Guess the player" data-lineup-guess-input="" />; }
+    const session={accountId:owner,saveScope:'a'.repeat(64),result:null};
+    mockFetch.mockResolvedValueOnce(Response.json(session));
+    await act(async()=>{root.render(<AccountLineupGate lineupId={id} initiallyGuest={false}><Guess/></AccountLineupGate>);});
+    const input=host.querySelector('input');
+    expect(input).not.toBeNull();
+    const tap = () => input?.dispatchEvent(new Event('pointerdown',{bubbles:true}));
+    tap();
+    window.dispatchEvent(new Event('blur'));
+    tap();
+    let reply!: (response: Response) => void;
+    mockFetch.mockImplementationOnce(()=>new Promise(resolve=>{reply=resolve;}));
+    await act(async()=>{window.dispatchEvent(new Event('focus'));});
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(host.querySelector('[hidden]')).toBeNull();
+    expect(host.querySelector('input')).toBe(input);
+    input?.focus();
+    await act(async()=>{reply(Response.json(session));});
+    expect(document.activeElement).toBe(input);
+  });
+  it('clears the guest warning after a failed focus check recovers',async()=>{
+    await act(async()=>{
+      root.render(<AccountLineupGate lineupId={id} initiallyGuest><input data-lineup-guess-input=""/></AccountLineupGate>);
+    });
+    host.querySelector('input')?.focus();
+    mockFetch.mockRejectedValueOnce(new Error('offline'));
+    await act(async()=>{window.dispatchEvent(new Event('focus'));});
+    expect(host.textContent).toContain('Account check unavailable');
+    mockFetch.mockResolvedValueOnce(Response.json({accountId:null,saveScope:'guest',result:null}));
+    await act(async()=>{window.dispatchEvent(new Event('focus'));});
+    expect(host.textContent).not.toContain('Account check unavailable');
+  });
+  it('keeps the board hidden when returning from an actual departure with the guess field focused',async()=>{
+    const session={accountId:owner,saveScope:'a'.repeat(64),result:null};
+    mockFetch.mockResolvedValueOnce(Response.json(session));
+    await act(async()=>{
+      root.render(<AccountLineupGate lineupId={id} initiallyGuest={false}><input data-lineup-guess-input=""/></AccountLineupGate>);
+    });
+    host.querySelector('input')?.focus();
+    let reply!: (response: Response) => void;
+    mockFetch.mockImplementationOnce(()=>new Promise(resolve=>{reply=resolve;}));
+    await act(async()=>{window.dispatchEvent(new Event('blur'));window.dispatchEvent(new Event('focus'));});
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(host.querySelector('[hidden]')).not.toBeNull();
+    expect(host.textContent).toContain('Opening your game');
+    await act(async()=>{reply(Response.json(session));});
+    expect(host.querySelector('[hidden]')).toBeNull();
+  });
+  it('shares a pending verification across focus and visibility events',async()=>{
+    const session={accountId:owner,saveScope:'a'.repeat(64),result:null};
+    mockFetch.mockResolvedValueOnce(Response.json(session));
+    await act(async()=>{root.render(<AccountLineupGate lineupId={id} initiallyGuest={false}><Game/></AccountLineupGate>);});
+    let reply!: (response: Response) => void;
+    mockFetch.mockImplementationOnce(()=>new Promise(resolve=>{reply=resolve;}));
+    await act(async()=>{
+      document.dispatchEvent(new Event('visibilitychange'));
+      window.dispatchEvent(new Event('focus'));
+    });
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(mockFetch.mock.calls[1]?.[1]?.signal?.aborted).toBe(false);
+    expect(host.querySelector('[hidden]')).not.toBeNull();
+    await act(async()=>{reply(Response.json(session));});
+    expect(host.querySelector('[hidden]')).toBeNull();
+  });
+  it('verifies a new focus after blur and ignores a cancelled response',async()=>{
+    let stale!: (response: Response) => void;
+    mockFetch.mockImplementationOnce(()=>new Promise(resolve=>{stale=resolve;}));
+    await act(async()=>{root.render(<AccountLineupGate lineupId={id} initiallyGuest={false}><Game/></AccountLineupGate>);});
+    mockFetch.mockResolvedValueOnce(Response.json({accountId:other,saveScope:'b'.repeat(64),result:null}));
+    await act(async()=>{
+      window.dispatchEvent(new Event('blur'));
+      window.dispatchEvent(new Event('focus'));
+    });
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(mockFetch.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+    await act(async()=>{stale(Response.json({accountId:owner,saveScope:'a'.repeat(64),result}));});
+    expect(host.textContent).not.toContain('Favorite Mets');
+    expect(host.textContent).toContain('Account game');
+  });
+  it('restarts pending verification when the connection returns',async()=>{
+    mockFetch.mockImplementationOnce(()=>new Promise(()=>{}));
+    await act(async()=>{root.render(<AccountLineupGate lineupId={id} initiallyGuest={false}><Game/></AccountLineupGate>);});
+    mockFetch.mockResolvedValueOnce(Response.json({accountId:owner,saveScope:'a'.repeat(64),result:null}));
+    await act(async()=>{window.dispatchEvent(new Event('online'));});
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(mockFetch.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
+    expect(host.querySelector('[hidden]')).toBeNull();
+    expect(host.textContent).toContain('Account game');
+  });
   it('keeps previously verified guest gameplay visible after an offline focus and rechecks on reconnect',async()=>{
     await act(async()=>{root.render(<AccountLineupGate lineupId={id} initiallyGuest><Game/></AccountLineupGate>);});
     mockFetch.mockRejectedValueOnce(new Error('offline'));

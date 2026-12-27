@@ -12,6 +12,7 @@ export function SearchInput({ value, onChange, compact = false }: SearchInputPro
       <span className={compact ? "sr-only" : "field-label"}>Guess the player</span>
       <input
         type="text"
+        data-lineup-guess-input=""
         value={value}
         placeholder={compact ? "Guess the player" : "Type a player name"}
         autoComplete="off"
