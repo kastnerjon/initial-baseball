@@ -49,6 +49,27 @@ describe('account-aware lineup gate',()=>{
     await act(async()=>{reply(Response.json(session));});
     expect(document.activeElement).toBe(input);
   });
+  it('keeps a visible Custom game editable on tap, window blur, second tap and focus',async()=>{
+    function Guess() { return <input aria-label="Guess the player" data-lineup-guess-input="" />; }
+    const session={accountId:owner,saveScope:'a'.repeat(64),result:null};
+    mockFetch.mockResolvedValueOnce(Response.json(session));
+    await act(async()=>{root.render(<AccountLineupGate lineupId={id} initiallyGuest={false}><Guess/></AccountLineupGate>);});
+    const input=host.querySelector('input');
+    expect(input).not.toBeNull();
+    const tap = () => input?.dispatchEvent(new Event('pointerdown',{bubbles:true}));
+    tap();
+    window.dispatchEvent(new Event('blur'));
+    tap();
+    let reply!: (response: Response) => void;
+    mockFetch.mockImplementationOnce(()=>new Promise(resolve=>{reply=resolve;}));
+    await act(async()=>{window.dispatchEvent(new Event('focus'));});
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(host.querySelector('[hidden]')).toBeNull();
+    expect(host.querySelector('input')).toBe(input);
+    input?.focus();
+    await act(async()=>{reply(Response.json(session));});
+    expect(document.activeElement).toBe(input);
+  });
   it('clears the guest warning after a failed focus check recovers',async()=>{
     await act(async()=>{
       root.render(<AccountLineupGate lineupId={id} initiallyGuest><input data-lineup-guess-input=""/></AccountLineupGate>);
