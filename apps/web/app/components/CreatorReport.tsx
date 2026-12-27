@@ -15,13 +15,12 @@ export function CreatorReportBody({report}:{report:Report}){
       <div>Avg score<strong>{average==null?'—':average.toFixed(1)+'/'+max}</strong></div>
       <div>High score<strong>{leaders[0]?leaders[0].points+'/'+max:'—'}</strong></div>
     </div>
-    <h2>Batting order</h2>
-    <table className="ib-table" aria-label="Batting order">
-      <thead><tr><th>AB</th><th>Player</th><th>Correct</th><th>%</th></tr></thead>
+    <h2>Lineup</h2>
+    <table className="ib-table" aria-label="Lineup">
+      <thead><tr><th>AB</th><th>Player</th><th>Avg score</th></tr></thead>
       <tbody>{players.map((p,i)=><tr key={i}>
         <td>{i+1}</td><th scope="row">{p.name}</th>
-        <td>{total?p.correct+'/'+total:'—'}</td>
-        <td>{total?Math.round(p.correct*100/total)+'%':'—'}</td>
+        <td>{p.average==null?'—':p.average.toFixed(1)+'/4'}</td>
       </tr>)}</tbody>
     </table>
     <div className="ib-between"><h2>Leaderboard</h2>
@@ -96,14 +95,14 @@ export function CreatorReport({puzzleId,attributionEnabled=false}:{puzzleId:stri
       <a href="/account/creations">‹ My Creations</a>
       <div className="ib-between"><h1>{report?.title??'Custom lineup'}</h1>
           <button type="button" className="ib-action" aria-expanded={sharing} onClick={()=>setSharing(!sharing)}>Share</button></div>
-        {report&&<small>{new Date(report.issuedAt).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})} · Unlisted · Creator view</small>}
+        {report&&<small>{new Date(report.issuedAt).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})} · Unlisted · Created by {report.username??'you'}</small>}
         {sharing&&<div><div className="ib-between">
           <a href={'/custom/'+puzzleId}>Open friend link</a>
           <button type="button" onClick={()=>void copy()}>Copy friend link</button>
-        </div><span role="status">{copied}</span></div>}
+        </div><span role="status">{copied}</span>
+          {attributionEnabled&&<CreatorAttributionEditor puzzleId={puzzleId}/>}</div>}
         {!report?<p role="status">{status}</p>:<>
         <CreatorReportBody report={report}/>
-        {attributionEnabled&&<CreatorAttributionEditor puzzleId={puzzleId}/>}
       </>}
     </div>
   </main>;
