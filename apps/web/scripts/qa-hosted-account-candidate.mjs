@@ -147,6 +147,48 @@ try{
   if(request.mode==='readiness') {
     stage='read-only exact original-primary admission';
     await runReadiness({request,browser,headers,binding});
+  } else if(request.mode==='community') {
+    stage='community synthetic ownership';
+    const c=await context(), other=await context(true), guest=await context();
+    const id=await login(c,ownerEmail), foreign=await login(other,otherEmail);
+    const fixture=await admin.from('custom_nine_issued_challenges').select('puzzle_id')
+      .eq('creator_account_id',id).like('display_title','QA hosted draft %')
+      .order('issued_at',{ascending:true}).limit(1).single();
+    const puzzleId=fixture.data?.puzzle_id;
+    assert.ok(!fixture.error && /^custom-lineup-v2-[a-f0-9-]{36}$/.test(puzzleId));
+    const path='/api/community', data={action:'status',puzzleId};
+    const status=()=>json(c,path,id,200,{method:'POST',data});
+    const initial=await status();
+    assert.equal(initial.state,'unlisted');
+    assert.equal(initial.creator,'QA Community');
+    await json(other,path,foreign,404,{method:'POST',data});
+    await json(guest,path,null,401,{method:'POST',data});
+    const page=await c.newPage();
+    stage='community owner review';
+    await navigate(page,'/account/creations/'+puzzleId);
+    await page.getByRole('button',{name:/Community listing/}).click({timeout:15000});
+    await page.getByRole('button',{name:'Submit for review'}).click({timeout:15000});
+    try {
+      await page.getByRole('button',{name:'Withdraw submission'}).waitFor({timeout:15000});
+      assert.equal((await status()).state,'pending');
+      stage='community private directory';
+      const directory=await json(guest,path,null);
+      assert.ok(!directory.items.some(row=>row.puzzleId===puzzleId));
+      const view=await guest.newPage();
+      await navigate(view,'/archive?tab=community');
+      await view.getByRole('link',{name:'Community',exact:true}).waitFor({timeout:15000});
+      await view.locator('table.community-table, p[role="status"]:has-text("No community lineups yet")')
+        .first().waitFor({timeout:15000});
+      assert.equal(await view.locator('a[href="/custom/'+puzzleId+'"]').count(),0);
+      stage='community withdrawal';
+      await page.getByRole('button',{name:'Withdraw submission'}).click();
+      await page.getByRole('button',{name:'Submit for review'}).waitFor({timeout:15000});
+      assert.equal((await status()).state,'unlisted');
+    } finally {
+      const current=await status();
+      if(current.state==='pending' && current.revision===initial.revision+1)
+        await json(c,path,id,200,{method:'POST',data:{action:'unlist',puzzleId,revision:current.revision}});
+    }
   } else if(request.mode==='comparison') {
     await runAccountComparison({request,context,login,gameEmails,comparisonEmails,json,navigate,binding,wait,open,admin,
       setStage:value=>{stage=value;},

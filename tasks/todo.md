@@ -1,5 +1,9 @@
 # Initial Baseball — Current Work
 
+## Dec 27 — Community server contract (#441)
+- #876 publication schema installed in isolated QA. This candidate adds one bounded directory read and a server-only account boundary. COMMUNITY_LINEUPS_ENABLED must equal true alongside the existing account, profile, creation and gameplay gates. Default off. Keep #844 off.
+- After UI integration, run the protected operator with community and the exact prepared QA Daily ID. Confirm the synthetic owner has an unlisted QA hosted draft and username QA Community. Verify owner submission, private pending state, withdrawal, guest directory and foreign-user denial. Recheck alias and database after execution. No production fixture or automatic backfill.
+
 ## Dec 27 — Completed history search
 - Check date, creator, title, number, paging failures and account switching on the candidate. Preserve the anonymous fallback and signed-in versus device separation. Owner approved the public game username on existing and future link-accessible lineups. Check anonymous suppression and the released byline. No database migration.
 
