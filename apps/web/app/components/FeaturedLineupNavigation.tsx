@@ -77,7 +77,9 @@ function useFeaturedTiles(path: string, disclosure: { current: HTMLDetailsElemen
       }
     }
     const node = disclosure.current;
-    let stale = false;
+    // Editing a draft shouldn't spend a request on optional navigation.
+    const deferred = path === '/create' || path.startsWith('/account/creations/');
+    let stale = deferred;
     function focus() {
       if (node?.open) void refresh();
       else if (Date.now() - started >= FOCUS_COALESCE_MS) stale = true;
@@ -87,7 +89,7 @@ function useFeaturedTiles(path: string, disclosure: { current: HTMLDetailsElemen
     }
     node?.addEventListener('toggle', opened);
     const visible = () => { if (document.visibilityState === 'visible') focus(); };
-    void refresh();
+    if (!deferred || node?.open) void refresh();
     window.addEventListener('focus', focus);
     window.addEventListener('pageshow', focus);
     document.addEventListener('visibilitychange', visible);
