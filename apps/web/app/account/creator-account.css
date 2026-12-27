@@ -129,3 +129,4 @@
   .ib-table :is(th,td) { padding:9px 5px; }
   .ib-line { font-size:14px; }
 }
+.ib-between select { min-height:44px; border:0; color:inherit; background:transparent; font:500 14px var(--body-font); }

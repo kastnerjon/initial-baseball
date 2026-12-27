@@ -28,10 +28,21 @@ it('reads on the dedicated page, clears on departure and ignores late responses'
   expect(host.textContent).toContain('First Batter');
   expect(host.textContent).toContain('2.0/4');
   expect(host.querySelector('dialog')).toBeNull();
-  await act(async()=>{window.dispatchEvent(new Event('pagehide'));});
+  await act(async()=>{window.dispatchEvent(new Event('blur'));});
   expect(host.textContent).not.toContain('First Batter');
-  await act(async()=>{document.dispatchEvent(new Event('visibilitychange'));});
+  await act(async()=>{window.dispatchEvent(new Event('focus'));});
   await act(async()=>{window.dispatchEvent(new Event('pagehide'));finish(Response.json(report));});
   expect(host.textContent).not.toContain('First Batter');
   act(()=>root.unmount());host.remove();
+});
+it('keeps the public friend link available when stats fail',async()=>{
+  vi.stubGlobal('fetch',vi.fn().mockResolvedValue(new Response(null,{status:503})));
+  const host=document.createElement('div');
+  const root=createRoot(host);
+  await act(async()=>root.render(<CreatorReport puzzleId="fixture"/>));
+  expect(host.textContent).toContain('Lineup unavailable');
+  await act(async()=>host.querySelector('button')!.click());
+  expect(host.querySelector('a[href="/custom/fixture"]')).toBeTruthy();
+  expect(host.textContent).toContain('Copy friend link');
+  act(()=>root.unmount());
 });

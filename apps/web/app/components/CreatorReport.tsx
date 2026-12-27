@@ -13,7 +13,7 @@ export function CreatorReportBody({report}:{report:Report}){
     <div className="ib-stats">
       <div>Plays<strong>{total}</strong></div>
       <div>Avg score<strong>{average==null?'—':average.toFixed(1)+'/'+max}</strong></div>
-      <div>High score<strong>{leaders.length?leaders[0].points+'/'+max:'—'}</strong></div>
+      <div>High score<strong>{leaders[0]?leaders[0].points+'/'+max:'—'}</strong></div>
     </div>
     <h2>Batting order</h2>
     <table className="ib-table" aria-label="Batting order">
@@ -45,13 +45,16 @@ export function CreatorReport({puzzleId,attributionEnabled=false}:{puzzleId:stri
   useEffect(()=>{
     let controller:AbortController|undefined;
     let timer:number|undefined;
+    let suspended=false;
     function hide(){
+      suspended=true;
       controller?.abort();window.clearTimeout(timer);
       setReport(null);setSharing(false);setCopied('');setStatus('Loading lineup…');
     }
     async function refresh(){
       hide();
       if(document.hidden)return;
+      suspended=false;
       controller=new AbortController();
       const request=controller;
       timer=window.setTimeout(()=>{request.abort();setStatus('Request timed out. Reload to retry.');},12000);
@@ -65,13 +68,19 @@ export function CreatorReport({puzzleId,attributionEnabled=false}:{puzzleId:stri
         if(!request.signal.aborted)setStatus('Lineup unavailable. Check that you’re signed in as the creator.');
       }finally{if(controller===request)window.clearTimeout(timer);}
     }
-    function restore(event:PageTransitionEvent){if(event.persisted)void refresh();}
-    document.addEventListener('visibilitychange',refresh);
+    function resume(){if(suspended&&!document.hidden)void refresh();}
+    function visibility(){if(document.hidden)hide();else resume();}
+    function restore(event:PageTransitionEvent){if(event.persisted)resume();}
+    window.addEventListener('blur',hide);
+    window.addEventListener('focus',resume);
+    document.addEventListener('visibilitychange',visibility);
     window.addEventListener('pagehide',hide);
     window.addEventListener('pageshow',restore);
     void refresh();
     return ()=>{controller?.abort();window.clearTimeout(timer);
-      document.removeEventListener('visibilitychange',refresh);
+      window.removeEventListener('blur',hide);
+      window.removeEventListener('focus',resume);
+      document.removeEventListener('visibilitychange',visibility);
       window.removeEventListener('pagehide',hide);
       window.removeEventListener('pageshow',restore);};
   },[puzzleId]);
@@ -85,14 +94,14 @@ export function CreatorReport({puzzleId,attributionEnabled=false}:{puzzleId:stri
   return <main className="creator-account-page creator-account-creations-page">
     <div className="creator-account-content ib-book">
       <a href="/account/creations">‹ My Creations</a>
-      {!report?<p role="status">{status}</p>:<>
-        <div className="ib-between"><h1>{report.title}</h1>
+      <div className="ib-between"><h1>{report?.title??'Custom lineup'}</h1>
           <button type="button" className="ib-action" aria-expanded={sharing} onClick={()=>setSharing(!sharing)}>Share</button></div>
-        <small>{new Date(report.issuedAt).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})} · Unlisted · Creator view</small>
+        {report&&<small>{new Date(report.issuedAt).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})} · Unlisted · Creator view</small>}
         {sharing&&<div><div className="ib-between">
           <a href={'/custom/'+puzzleId}>Open friend link</a>
           <button type="button" onClick={()=>void copy()}>Copy friend link</button>
         </div><span role="status">{copied}</span></div>}
+        {!report?<p role="status">{status}</p>:<>
         <CreatorReportBody report={report}/>
         {attributionEnabled&&<CreatorAttributionEditor puzzleId={puzzleId}/>}
       </>}

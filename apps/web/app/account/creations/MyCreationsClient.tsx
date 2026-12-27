@@ -82,6 +82,7 @@ export function CreationRow({ accountScope, creation, copyStatus, onCopy, attrib
 
 export default function MyCreationsClient({reportsEnabled=true,attributionEnabled=false,cloudDraftsEnabled=false}:{reportsEnabled?:boolean;attributionEnabled?:boolean;cloudDraftsEnabled?:boolean}={}): JSX.Element {
   const [creations, setCreations] = useState<readonly Creation[] | null>(null);
+  const [oldestFirst,setOldestFirst]=useState(false);
   const [tab, setTab] = useState<'saved' | 'drafts'>('saved');
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
@@ -342,12 +343,15 @@ export default function MyCreationsClient({reportsEnabled=true,attributionEnable
           </li></ol> : <p>{search ? 'No matching drafts.' : 'No draft in this tab.'}</p>}
         </> : null}
         <div key={accountScope??'unverified'} hidden={checking||error!==null||tab!=='saved'} inert={checking||error!==null||tab!=='saved'}>
-          <div className="ib-between"><h2>Your lineups</h2><small>Newest first</small></div>
+          <div className="ib-between"><h2>Your lineups</h2>{nextCursor||!creations||creations.length<2?<small>Newest first</small>:
+            <select aria-label="Sort saved lineups" value={oldestFirst?'oldest':'newest'} onChange={e=>setOldestFirst(e.target.value==='oldest')}>
+              <option value="newest">Newest first</option><option value="oldest">Oldest first</option>
+            </select>}</div>
           {creations?.length === 0 && <p>{search ? 'No matching lineups.' : 'No saved lineups yet.'}</p>}
           {creations && creations.length > 0 && <>
             {reportsEnabled&&<div className="ib-line ib-head"><span>Lineup</span><span>Plays</span><span>Avg pts</span></div>}
             <ol className={reportsEnabled?'ib-list':'creator-account-creation-list'}>
-            {creations.map(creation => <CreationRow accountScope={reportsEnabled?accountScope:null} key={creation.puzzleId} creation={creation} copyStatus={copyStatus}
+            {(oldestFirst&&!nextCursor?[...creations].reverse():creations).map(creation => <CreationRow accountScope={reportsEnabled?accountScope:null} key={creation.puzzleId} creation={creation} copyStatus={copyStatus}
               attributionEnabled={attributionEnabled} onCopy={id => { void copyFriendLink(id); }} />)}
           </ol>
           <p className="creator-account-library-note">Only people with a link can play your lineups.</p></>}
