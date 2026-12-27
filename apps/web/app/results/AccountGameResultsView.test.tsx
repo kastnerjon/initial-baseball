@@ -40,7 +40,11 @@ afterEach(() => {
 describe('unified account Results and Stats', () => {
   it('shows lifetime weighted score across variable-length games, expandable scorecards, no credentials or identifiers', () => {
     const html = renderToStaticMarkup(<AccountResultsList page={page} />);
-    expect(html).toContain('55.0%');
+    expect(html).toContain('19.8');
+    expect(html).toContain('points per 9 at-bats');
+    expect(html).toContain('8/10');
+    expect(html).not.toContain('Score percentage');
+    expect(html).not.toContain('Performance by Era');
     expect(html).toContain('1 of 2 completed games');
     expect(html).toContain('Favorite Mets');
     expect(html).toContain('4 / 4');
@@ -48,6 +52,35 @@ describe('unified account Results and Stats', () => {
     expect(html).not.toContain(result.resultKey);
     expect(html).toContain('/custom/' + result.lineupId);
     expect(html).not.toContain(owner);
+  });
+  it('distinguishes ranked decades, small samples and unavailable comparisons', () => {
+    const stats = { ...page.stats, atBats: 17, maximumPoints: 68, insights: {
+      avgPercentile: 82.6, comparedGames: 1, eras: [
+        { decade: '1990s', ab: 10, points: 12.5, guessed: 8 },
+        { decade: '1980s', ab: 3, points: 8, guessed: 3 },
+      ],
+    } };
+    host.innerHTML = renderToStaticMarkup(<AccountResultsList page={{...page, stats,
+      results: [{ ...result, rank: { place: 2, total: 15 } }]}} />);
+    expect(host.textContent).toContain('83rd');
+    expect(host.textContent).toContain('1 of 2 games');
+    expect(host.textContent).toContain('13 of 17 at-bats');
+    expect(host.textContent).toContain('#2 of 15');
+    const rows = [...host.querySelectorAll('.account-era-table tbody tr')];
+    expect(rows.map(row => [...row.children].map(cell => cell.textContent))).toEqual([
+      ['1', '1990s', '8/10', '1.25'], ['—', '1980s', '3/3', '2.67'],
+    ]);
+  });
+  it('keeps zero percentiles distinct from missing data and empty history', () => {
+    for (const avgPercentile of [null, 0]) {
+      const insights = { avgPercentile, comparedGames: avgPercentile === null ? 0 : 1, eras: [] };
+      host.innerHTML = renderToStaticMarkup(<AccountResultsList page={{...page, stats:{...page.stats, insights}}} />);
+      expect(host.querySelectorAll('dd')[2]?.textContent).toBe(avgPercentile === null ? '—' : '0th');
+      expect(host.textContent).not.toContain('Performance by Era');
+    }
+    host.innerHTML = renderToStaticMarkup(<AccountResultsList page={{ results: [], nextCursor: null,
+      stats: { games: 0, atBats: 0, strikeouts: 0, points: 0, maximumPoints: 0 } }} />);
+    expect([...host.querySelectorAll('dd')].map(dd => dd.textContent)).toEqual(['0', '—', '—', '—']);
   });
   it('reads server account only, clears private results when account changes, does not join account pages', async () => {
     fetchMock.mockResolvedValueOnce(Response.json({ accountId: owner })).mockResolvedValueOnce(Response.json(page));

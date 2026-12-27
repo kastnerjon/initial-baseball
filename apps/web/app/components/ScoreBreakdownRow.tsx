@@ -1,5 +1,6 @@
 'use client';
 import React,{useId,type ReactNode} from 'react';
+import { ScoreBreakdownChart } from './ScoreBreakdownChart';
 import type {ScoreBars} from '../atBatBars';
 
 type Props={
@@ -24,19 +25,7 @@ export function ScoreBreakdownRow({data,label,name,before,children,className,col
       {children}
     </tr>
     {open&&data&&<tr className="ab-detail"><td colSpan={columns}>
-      <section id={id} aria-label={label+' score distribution'} className="ab-chart">
-        <div className="ab-caption"><strong>Score distribution</strong>
-          <span>{data.total.toLocaleString()} {data.total===1?'play':'plays'}</span>
-        </div>
-        {data.bars.map(({points,count,selected})=>{
-          const pct=count*100/data.total;
-          return <div key={points} className="ab-bar" data-own={selected||undefined}>
-            <span>{points} {points===1?'pt':'pts'}{selected&&<b> · You</b>}</span>
-            <span className="ab-track" aria-hidden="true"><i style={{width:pct+'%'}}/></span>
-            <span title={count+' of '+data.total}>{pct>0&&pct<1?'<1':pct<100&&pct>99?'>99':Math.round(pct)}%</span>
-          </div>;
-        })}
-      </section>
+      <ScoreBreakdownChart id={id} data={data} label={label+' score distribution'} />
     </td></tr>}
   </>;
 }

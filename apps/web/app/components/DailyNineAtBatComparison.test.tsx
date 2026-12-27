@@ -23,11 +23,11 @@ describe('DailyNineAtBatComparison', () => {
     expect(html).not.toContain('How everyone scored');
   });
 
-  it('keeps the selected bucket dark and outlined, including zero-count buckets, on narrow screens', () => {
-    const css = readFileSync(new URL('../daily-results.css', import.meta.url), 'utf8');
-    expect(css).toMatch(/\.at-bat-distribution-selected\s*\{[^}]*background:[^;]+;[^}]*box-shadow:[^;]+;/);
-    expect(css).toMatch(/\.at-bat-distribution-selected \.at-bat-distribution-bar\s*\{[^}]*background:/);
-    expect(css).toMatch(/@media \(max-width: 640px\)[\s\S]*\.at-bat-distribution-count/);
+  it('uses the shared compact personal marker and gold fill on narrow screens', () => {
+    const css = readFileSync(new URL('../daily-score-distributions.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/\.ab-bar\[data-own\]\s*\{[^}]*font-weight:700/);
+    expect(css).toMatch(/\.ab-bar\[data-own\] i\s*\{[^}]*background:#c98c18/);
+    expect(css).toMatch(/@media\(max-width:380px\)\{ \.ab-chart/);
   });
 
   it('shows one-other-result AVG and status without inventing missing percentile', () => {
@@ -90,7 +90,7 @@ describe('DailyNineAtBatComparison', () => {
     expect(html).not.toContain('<details class="at-bat-distribution-disclosure" open');
     expect(html).not.toContain('<h3>How everyone scored on this at-bat</h3>');
     expect(html.indexOf('at-bat-distribution-disclosure')).toBeGreaterThan(html.indexOf('at-bat-summary-metrics'));
-    expect(html.indexOf('at-bat-distribution-bars')).toBeGreaterThan(html.indexOf('</summary>'));
+    expect(html.indexOf('class="ab-chart"')).toBeGreaterThan(html.indexOf('</summary>'));
     expect(html).toContain('100th Percentile · Your score was at or above 100% of other results (ties count).');
     expect(html).not.toContain('result-card-points');
     expect(html).not.toContain('at-bat-comparison-values');
@@ -108,7 +108,7 @@ describe('DailyNineAtBatComparison', () => {
     expect(html).toContain('>—</strong>');
     expect(html).toContain('Waiting for another result');
     expect(html).not.toContain('at-bat-distribution-disclosure');
-    expect(html).not.toContain('at-bat-distribution-bars');
+    expect(html).not.toContain('class="ab-chart"');
   });
 
   it('renders six accessible distribution bars and highlights the resolved score', () => {
@@ -123,23 +123,23 @@ describe('DailyNineAtBatComparison', () => {
         scoreHistogram: [18, 12, 16, 0, 24, 0, 18, 0, 12],
       }} />,
     );
-    expect(html).toContain('How everyone scored on this at-bat');
-    expect(html).toContain('Average: 1.7 pts · Based on 100 other results');
+    expect(html).toContain('Score distribution');
+    expect(html).toContain('Average: 1.7 pts');
+    expect(html).toContain('100 other results');
     expect(html).not.toContain('at-bat-comparison-values');
     expect(html).not.toContain('at-bat-comparison-performance');
-    expect(html).not.toContain('at-bat-comparison-note');
+    expect((html.match(/class="at-bat-comparison-note"/g) ?? []).length).toBe(1);
     expect(html).not.toContain('Above AVG');
     expect((html.match(/70th Percentile/g) ?? []).length).toBe(1);
     expect(html).toContain('70th Percentile · Your score was at or above 70% of other results (ties count).');
     expect(html).toContain('2 points (2B): 24 results, 24%, your score');
-    expect(html).toContain('Percent / results');
-    expect(html).toContain('at-bat-distribution-count');
-    expect(html).toContain('>24 results</span>');
-    expect(html).toContain('>24%</strong>');
-    expect(html).toContain('>YOU</span>');
-    expect(html).toContain('at-bat-distribution-selected');
+    expect(html).toContain('title="24 of 100">24%</span>');
+    expect(html).toContain('data-own="true"');
+    expect(html).toContain('2 pts<b> · You</b>');
+    expect(html).toContain('width:24%');
+    expect(html).not.toContain('at-bat-distribution-column');
     expect(html).not.toMatch(/ties (?:aren't|aren&#x27;t|aren’t) counted/i);
-    expect((html.match(/class="at-bat-distribution-column/g) ?? []).length).toBe(6);
+    expect((html.match(/class="ab-bar"/g) ?? []).length).toBe(6);
   });
 
   it('highlights your selected outcome even when no peers chose it', () => {
@@ -155,10 +155,9 @@ describe('DailyNineAtBatComparison', () => {
       }} />,
     );
     expect(html).toContain('0 points (K): 0 results, 0%, your score');
-    expect(html).toContain('>0%</strong>');
-    expect(html).toContain('>0 results</span>');
-    expect(html).toContain('at-bat-distribution-selected');
-    expect((html.match(/>YOU<\/span>/g) ?? []).length).toBe(1);
+    expect(html).toContain('title="0 of 1">0%</span>');
+    expect(html).toContain('data-own="true"');
+    expect((html.match(/ · You<\/b>/g) ?? []).length).toBe(1);
     expect(html).toContain('0th Percentile · Your score was at or above 0%');
   });
 
@@ -168,7 +167,7 @@ describe('DailyNineAtBatComparison', () => {
       averagePoints: 4, strictLowerAtBatRate: 0,
       rulesetVersion: 'points-v4', scoreHistogram: [0, 0, 0, 0, 0, 0, 0, 0, 1],
     }} />);
-    expect(html).toContain('>1 result</span>');
+    expect(html).toContain('>1 other result</span>');
     expect(html).toContain('4 points (HR): 1 result, 100%, your score');
     expect(html).toContain('100th Percentile');
     expect(html).not.toContain('#1</span>');
@@ -183,7 +182,7 @@ describe('DailyNineAtBatComparison', () => {
         scoreHistogram: [0, 0, 1, 0, 0, 0, 0, 0, 0],
       }} />,
     );
-    expect(html).toContain('Average: 1.0 pts · Based on 1 other result');
+    expect(html).toContain('Average: 1.0 pts');
     expect((html.match(/1 other result/g) ?? []).length).toBe(1);
     expect(html).not.toContain('at-bat-comparison-values');
   });
@@ -199,7 +198,7 @@ describe('DailyNineAtBatComparison', () => {
     expect(html).toContain('>YOU<');
     expect(html).toContain('>AVG<');
     expect(html).toContain('1 other result');
-    expect(html).not.toContain('at-bat-distribution-bars');
+    expect(html).not.toContain('class="ab-chart"');
   });
 
   it('retains the text comparison for historical scoring even when a histogram exists', () => {

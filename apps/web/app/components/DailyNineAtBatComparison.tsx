@@ -49,7 +49,7 @@ export function DailyNineAtBatComparison({
         {practiceOnly ? null : distribution !== null ? (
           <details className="at-bat-distribution-disclosure">
             <summary>How everyone scored on this at-bat</summary>
-            <DailyNineAtBatDistribution presentation={distribution} average={presentation?.average ?? '—'} hideHeading />
+            <DailyNineAtBatDistribution presentation={distribution} />
           </details>
         ) : (
           <p className="at-bat-comparison-note">{presentation?.note ?? 'Loading comparison…'}</p>
@@ -64,7 +64,7 @@ export function DailyNineAtBatComparison({
   if (distribution !== null) {
     return (
       <section className="at-bat-comparison" aria-label="At-bat comparison" aria-live="polite">
-        <DailyNineAtBatDistribution presentation={distribution} average={presentation?.average ?? '—'} />
+        <DailyNineAtBatDistribution presentation={distribution} standaloneAverage={presentation.average} />
       </section>
     );
   }

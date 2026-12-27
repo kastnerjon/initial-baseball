@@ -1,5 +1,10 @@
 # Initial Baseball — Start Here
 
+## Dec 27 ET — My Games and at-bat comparisons (#477, #815)
+Production baseline 93a4204 (#873). Same-browser resume lists each game once. Verified history shows points per nine at-bats, average game percentile, completion ranks and personal decade standings. Live and resolved at-bats use the completed scorecard chart. No friend sharing or #844 activation.
+
+Owner approved deployment after checks, including only the service-role read in 20261227180000_account_game_insights. Hosted isolated SQL covered 42 games and 240 AB, 24 eligible comparisons. Recheck final review, CI, Preview and #477 release evidence. If absent or invalid, history falls back to the existing reader. Roll back the app first and leave the additive read unused. No score changes.
+
 ## Dec 27 ET — Player layout and Create drafts (#815)
 Production baseline f883da0 (#872) restored prepared Daily admin parity and missing-day recovery. The earlier player layout and inline distribution work is already in main. Finish visual acceptance with a dated Daily, Discover, My Games, My Account, My Creations and Create. Signed-in Create opens /account/creations?tab=drafts through the existing save check. Verify failed saves stay in the editor, retry, switching tabs, refreshing and resuming. Guest drafts stay browser-local. Check the latest #815 release comment for deployment evidence. Keep #844 off.
 

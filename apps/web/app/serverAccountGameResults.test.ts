@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 vi.mock('server-only', () => ({}));
 import { isValidAccountResultsCursor, listVerifiedAccountGameResults } from './serverAccountGameResults';
@@ -79,5 +79,68 @@ describe('shared account game history', () => {
     await expect(listVerifiedAccountGameResults(x.client, owner, null)).resolves.toEqual({
       results: [], nextCursor: null, stats: { games: 0, points: 0, maximumPoints: 0, atBats: 0, strikeouts: 0 },
     });
+  });
+});
+
+vi.mock('./canonicalDailyPlayerLookup', () => ({
+  getCanonicalDailyPlayer: (id: string) => id === 'private-id' ? { mainDecade: '1990s' } : null,
+}));
+describe('account score insights', () => {
+  afterEach(() => { vi.unstubAllEnvs(); });
+  const game = { ...custom, rank: { place: 2, total: 5, secret: 'private' },
+    history_games: 5, history_points: 57.5, history_maximum_points: 100,
+    history_at_bats: 25, history_strikeouts: 6 };
+  const insights = {
+    rows: [game], avgPercentile: 75, comparedGames: 1,
+    groups: [
+      { decade: '2000s', playerId: null, ab: 10, points: 20, guessed: 6 },
+      { decade: '2010s', playerId: null, ab: 4, points: 16, guessed: 4 },
+      { decade: '1990s', playerId: null, ab: 9, points: 20, guessed: 7 },
+      { decade: null, playerId: 'private-id', ab: 1, points: 0.5, guessed: 1 },
+      { decade: null, playerId: 'unresolved', ab: 1, points: 1, guessed: 1 },
+    ],
+  };
+  it('combines issued and canonical decades privately, ranks reliable samples first and projects only public fields', async () => {
+    vi.stubEnv('DAILY_NINE_COMPARISON_READS_DISABLED', 'true');
+    vi.stubEnv('CUSTOM_LINEUP_V2_COMPARISON_READ_ENABLED', 'true');
+    const x = db(insights);
+    const result = await listVerifiedAccountGameResults(x.client, owner, null);
+    expect(x.rpc).toHaveBeenCalledTimes(1);
+    expect(x.rpc).toHaveBeenCalledWith('read_account_game_insights_v1', {
+      p_account_id: owner, p_before_at: null, p_before_source: null, p_before_result_id: null,
+      p_daily: false, p_custom: true,
+    });
+    expect(result.stats.insights).toEqual({ avgPercentile: 75, comparedGames: 1, eras: [
+      { decade: '1990s', ab: 10, points: 20.5, guessed: 8 },
+      { decade: '2000s', ab: 10, points: 20, guessed: 6 },
+      { decade: '2010s', ab: 4, points: 16, guessed: 4 },
+    ] });
+    expect(result.results[0]?.rank).toEqual({ place: 2, total: 5 });
+    expect(JSON.stringify(result)).not.toMatch(/private|playerId|unresolved|DO NOT PROJECT/);
+  });
+  it('preserves zero percentile and distinguishes no peer data', async () => {
+    vi.stubEnv('DAILY_NINE_COMPARISON_READS_DISABLED', 'false');
+    vi.stubEnv('CUSTOM_LINEUP_V2_COMPARISON_READ_ENABLED', 'false');
+    for (const pct of [null, 0]) {
+      const x = db({ rows: [primary], groups: [], avgPercentile: pct, comparedGames: pct === null ? 0 : 1 });
+      const result = await listVerifiedAccountGameResults(x.client, owner, null);
+      expect(result.stats.insights?.avgPercentile).toBe(pct);
+      expect(x.rpc).toHaveBeenCalledWith('read_account_game_insights_v1',
+        expect.objectContaining({ p_daily: true, p_custom: false }));
+    }
+  });
+  it('falls back to plain verified history on missing migration or invalid insights', async () => {
+    for (const bad of [null, { ...insights, avgPercentile: 101 }, { ...insights, comparedGames: 0 },
+      { ...insights, rows: [{ ...game, population_admitted: false }] },
+      { ...insights, rows: [{ ...game, rank: { place: 6, total: 5 } }] },
+      { ...insights, groups: [{ decade: '2020s', ab: 1, guessed: 1, points: 5 }] }]) {
+      const x = db([custom]);
+      x.rpc.mockResolvedValueOnce({ data: bad, error: bad ? null : { message: 'missing function' } });
+      const page = await listVerifiedAccountGameResults(x.client, owner, null);
+      expect(x.rpc).toHaveBeenCalledTimes(2);
+      expect(page.results[0]?.points).toBe(4);
+      expect(page.results[0]?.rank).toBeUndefined();
+      expect(page.stats.insights).toBeUndefined();
+    }
   });
 });

@@ -16,13 +16,7 @@ import {
 
 export type DailyNineComparisonTimingKind = 'at-bat' | 'completed';
 
-export function isDailyNineComparisonReadApiEnabled(
-  environment: Record<string, string | undefined> = process.env,
-): boolean {
-  const disabled = environment.DAILY_NINE_COMPARISON_READS_DISABLED;
-  if (disabled === undefined) return true;
-  return disabled.trim() === 'false';
-}
+export { isDailyNineComparisonReadApiEnabled } from './dailyNineComparisonReadFlag';
 
 export function dailyNineComparisonPrivateJson(
   value: DailyNineComparisonApiSuccess | DailyNineComparisonApiErrorResponse,
