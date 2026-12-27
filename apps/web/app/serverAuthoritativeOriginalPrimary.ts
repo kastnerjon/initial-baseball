@@ -16,9 +16,7 @@ import { restorePreparedPrimary } from './serverPreparedPrimary';
 import { decodeOriginalPrimaryReceipt } from './serverOriginalPrimaryStore';
 import { decodeDailyPuzzleRow } from './supabaseDailyPuzzleRowCodec';
 
-export class MissingPreparedDaily extends Error {
-  constructor(readonly day: string) { super('Daily lineup unavailable'); }
-}
+import { MissingPreparedDaily } from './missingPreparedDaily';
 const unavailable = () => new Error('Unable to read authoritative Daily puzzle.');
 const object = (value: unknown): Record<string, unknown> => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw unavailable();

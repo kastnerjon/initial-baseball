@@ -1,4 +1,4 @@
-import { MissingPreparedDaily } from '../serverAuthoritativeOriginalPrimary';
+import { MissingPreparedDaily } from '../missingPreparedDaily';
 import { AccountLineupGate } from './AccountLineupGate';
 import { lineupOpenNeedsAccountVerification } from '../serverLineupOpenHint';
 import { isPrimarySignedCohort } from '../primarySignedCohort';

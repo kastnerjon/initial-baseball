@@ -1,3 +1,4 @@
+import { MissingPreparedDaily } from '../missingPreparedDaily';
 import React from 'react';
 import { DailyGameplayHeader, type DailyGameplayHeaderContent } from './DailyGameplayHeader';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -142,4 +143,14 @@ it('does not render a different main if midnight crosses during bootstrap', asyn
     return { puzzle: { id: 'new-day', puzzleDate: mocked.today, puzzleNumber: 225 }, rulesetVersion: 'points-v4' };
   });
   await expect(DailyModePage({ rulesetVersion: 'points-v4', requestedDate: '2026-12-06' })).rejects.toThrow('redirect:/archive?date=2026-12-06');
+});
+
+it('offers Discover only for an explicitly missing current primary', async () => {
+  mocked.authoritative.mockReturnValue(true);
+  mocked.bootstrap.mockRejectedValueOnce(new MissingPreparedDaily(mocked.today));
+  const html = renderToStaticMarkup(await DailyModePage({rulesetVersion:'points-v4'}));
+  expect(html).toContain('Browse earlier lineups');
+  expect(html).toContain('href="/archive"');
+  mocked.bootstrap.mockRejectedValueOnce(new Error('database unavailable'));
+  await expect(DailyModePage({rulesetVersion:'points-v4'})).rejects.toThrow('database unavailable');
 });
