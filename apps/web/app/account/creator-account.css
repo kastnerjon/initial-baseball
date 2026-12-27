@@ -83,3 +83,50 @@
 .custom-lineup-draft-status p { margin:0; }
 .custom-lineup-draft-status a,.custom-lineup-draft-status button { min-height:44px; display:inline-flex; align-items:center; color:var(--clubhouse-deep); font-weight:700; }
 .custom-lineup-draft-status button { background:var(--paper-light); border:1px solid var(--line); border-radius:7px; padding:6px 10px; cursor:pointer; }
+
+
+/* Shared scorebook treatment for saved lineups and the private detail page. */
+.ib-book { gap:14px; font: 15px/1.35 var(--body-font); color:var(--clubhouse-deep); }
+.ib-book > * { min-width:0; }
+.ib-book h1,.ib-book h2 { margin:0; font:700 clamp(27px,6vw,34px)/1.15 var(--display-font); overflow-wrap:anywhere; }
+.ib-book h2 { font-size:23px; }
+.ib-book small,.ib-line time { color:var(--ink-soft); font:13px/1.4 var(--body-font); }
+.ib-book a { text-decoration:none; font-weight:600; }
+.ib-book .eyebrow { display:inline-block; margin-bottom:9px; font-size:12px; letter-spacing:.14em; text-transform:uppercase; }
+.ib-between { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.ib-book .ib-between button,.ib-book .creator-account-search button { background:none; border:none; color:inherit; min-height:44px; cursor:pointer; font:600 14px var(--body-font); }
+.ib-book .ib-between .ib-action { display:inline-flex; align-items:center; min-height:44px; flex:none; padding:0 12px; border-radius:7px; background:var(--clubhouse-deep); color:var(--paper-light); font:600 14px var(--body-font); }
+.ib-book .creator-account-tabs { display:flex; gap:18px; border:0; border-radius:0; border-bottom:1px solid var(--line-soft); }
+.ib-book .creator-account-tabs button { border:0; border-bottom:3px solid transparent; background:none; color:var(--ink-soft); font-size:16px; }
+.ib-book .creator-account-tabs button[aria-pressed=true] { color:var(--clubhouse-deep); border-bottom-color:currentColor; }
+.ib-book form.creator-account-search { display:flex; align-items:center; flex-direction:row-reverse; gap:0; border-radius:8px; background:var(--paper-light); border:1px solid var(--line); }
+.ib-book .creator-account-search label { flex:1; min-width:0; }
+.ib-book .creator-account-search input { border:none; padding-left:0; }
+.ib-book .creator-account-search button { width:44px; }
+.ib-line { display:grid; grid-template-columns:minmax(0,1fr) 15% 22% 12px; gap:4px; align-items:center; text-align:center; padding:9px 10px; font-variant-numeric:tabular-nums; }
+.ib-line>:first-child { text-align:left; min-width:0; overflow-wrap:anywhere; }
+.ib-line time { display:block; margin-top:2px; font-size:12px; }
+.ib-list { list-style:none; margin:0; padding:0; border-radius:0 0 12px 12px; overflow:hidden; }
+.ib-book .ib-line { font-weight:400; }
+.ib-line:focus-visible { outline-offset:-3px; }
+.ib-line:hover { text-decoration:underline; }
+.ib-line span:nth-child(4) { font-size:22px; }
+.ib-table { width:100%; background:var(--paper-light); border-collapse:separate; border-spacing:0; overflow:hidden; border-radius:12px; font-variant-numeric:tabular-nums; }
+.ib-table :is(th,td) { padding:9px 8px; text-align:right; }
+.ib-table :is(th,td):first-child { width:1%; text-align:center; }
+.ib-table th:nth-child(2) { text-align:left; overflow-wrap:anywhere; }
+.ib-table tbody th { font-weight:600; }
+.ib-book .ib-head,.ib-table thead { background:#306047; color:white; text-transform:uppercase; font-weight:700; letter-spacing:.06em; font-size:12px; }
+.ib-book .ib-head { margin-top:12px; border-radius:12px 12px 0 0; }
+.ib-list li:nth-child(odd) { background:var(--paper-light); }
+.ib-list li:nth-child(even),.ib-table tbody tr:nth-child(even) { background:#e7efe5; }
+.ib-stats { display:grid; grid-template-columns:repeat(3,1fr); padding:12px 0; background:var(--surface-sage); text-align:center; font-size:12px; font-weight:700; text-transform:uppercase; border-radius:12px; }
+.ib-stats div+div { border-left:1px solid var(--line-soft); }
+.ib-stats strong { display:block; font:700 clamp(18px,5.4vw,26px)/1.3 var(--display-font); }
+@media(max-width:380px) {
+  .ib-book .ib-head,.ib-table thead,.ib-stats { font-size:10px; }
+  .ib-book .ib-between .ib-action { padding:0 8px; font-size:13px; }
+  .ib-table :is(th,td) { padding:9px 5px; }
+  .ib-line { font-size:14px; }
+}
+.ib-between select { min-height:44px; border:0; color:inherit; background:transparent; font:500 14px var(--body-font); }

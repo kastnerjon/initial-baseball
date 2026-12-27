@@ -1,5 +1,6 @@
 'use client';
 
+import { useGameEntry } from '../useGameLibrary';
 import React, { useCallback, useEffect, useMemo, useState, type JSX } from 'react';
 import {
   createCustomLineupV2BrowserTransport, CustomLineupV2TransportError,
@@ -217,6 +218,12 @@ function CustomLineupGameSession({ puzzleId, displayTitle, creatorAlias, complet
     setWrong([]); setTerminal(null); setError(null);
   }
   const finished = game?.attemptMode === 'completed';
+  useGameEntry(expectedAccount ?? null, game?.attemptMode === 'reserved' || game?.attemptMode === 'completed' ? {
+    id:puzzleId, date:null, title:displayTitle ?? 'Custom Lineup', total:pitches.length,
+    at:Math.min(facts.length + 1,pitches.length),
+    state:game.attemptMode === 'completed' || terminal?.completed ? 'complete'
+      : facts.length || terminal || game.hintBundle.revealedCount || game.attemptProgress.strikeCount ? 'active' : 'opened',
+  } : null);
   const compareDuringPlay = comparisonEnabled && game?.attemptMode === 'reserved';
   const peers = useCustomActiveComparison(puzzleId, compareDuringPlay ? pitches.length : null);
   const terminalPoints = fact ? getDailyAtBatPoints({ ...fact, rulesetVersion: 'points-v4' }) : null;
@@ -255,8 +262,10 @@ function CustomLineupGameSession({ puzzleId, displayTitle, creatorAlias, complet
             {game.attemptMode === 'creator_preview' ? (
               <section className="custom-lineup-panel">
                 <span className="custom-lineup-kicker">Creator preview</span>
-                <h2>Your lineup is locked</h2>
-                <p>You created this lineup. Creator plays are excluded from competitive results.</p>
+                <h2>Your lineup</h2>
+                <p>Creator plays are excluded from competitive results.</p>
+                {!comparisonEnabled ? <a href="/account/creations">My Creations</a> : expectedAccount !== null ? <a className="creator-account-secondary" href={'/account/creations/'+puzzleId}>View lineup &amp; stats</a> :
+                  <a href="/account">Sign in with the creator account to view your lineup.</a>}
               </section>
             ) : finished ? (
               <CustomLineupCompletedResults puzzleId={puzzleId} displayTitle={displayTitle} atBats={pitches} completedAtBats={facts}

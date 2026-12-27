@@ -1,5 +1,6 @@
 'use client';
 import React, { useEffect, useState, type JSX } from 'react';
+import { takeCustomReturn } from '../customAccountReturn';
 import AccountProfileEditor from './AccountProfileEditor';
 import { importGuestAccountDraft, withAccountDraftDeadline } from '../accountCustomDraftBrowser';
 type AccountIdentity = { accountId: string; email: string | null };
@@ -83,6 +84,17 @@ export default function AccountClient({ status, emailOtpEnabled = false, oauthPr
     };
   }, [retry]);
   const verifiedId=identity?.accountId??null;
+  const [lineup, setLineup] = useState<{owner:string; path:string; expires:number} | null>(null);
+  useEffect(() => {
+    if (!verifiedId) { setLineup(null); return; }
+    const intent = takeCustomReturn();
+    setLineup(intent ? {...intent, owner:verifiedId} : null);
+  }, [verifiedId]);
+  useEffect(() => {
+    if (!lineup) return;
+    const timer = window.setTimeout(() => setLineup(null), Math.max(0, lineup.expires - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [lineup]);
   useEffect(()=>{
     if(!cloudDraftsEnabled||checking||verifiedId===null)return;
     const c=new AbortController();setImportError(false);
@@ -103,7 +115,10 @@ export default function AccountClient({ status, emailOtpEnabled = false, oauthPr
         {importError&&<p role="alert">Your draft could not be synced. Close any other tab editing it, then retry from My Creations. If the draft changed elsewhere, choose the browser copy you want to import.</p>}
         <div className="creator-account-menu">
           {(!profileEnabled || namedAccount === identity.accountId) && <>
-            <a className="creator-account-menu-row" href="/results"><AccountActionIcon kind="results"/><span>{accountResultsEnabled ? 'My Results & Stats' : 'My Results (this device)'}</span><span aria-hidden="true">›</span></a>
+            {lineup && lineup.owner === verifiedId && <a className="creator-account-menu-row" href={lineup.path}>
+              <span>Back to Custom Lineup<small>Guest progress stays on this device.</small></span><span aria-hidden="true">›</span>
+            </a>}
+            <a className="creator-account-menu-row" href="/results"><AccountActionIcon kind="results"/><span>{accountResultsEnabled ? 'My Games' : 'My Games (this device)'}</span><span aria-hidden="true">›</span></a>
             <a className="creator-account-menu-row" href="/account/creations"><AccountActionIcon kind="creations"/><span>My Creations<small>Saved lineups and drafts</small></span><span aria-hidden="true">›</span></a>
           </>}
           <form method="post" action="/api/account/auth/signout"><button className="creator-account-menu-row" type="submit"><AccountActionIcon kind="signout"/><span>Sign out</span><span aria-hidden="true">›</span></button></form>
@@ -113,7 +128,7 @@ export default function AccountClient({ status, emailOtpEnabled = false, oauthPr
         <form method="post" action="/api/account/auth/start">
           {oauthProviders.map(provider => <button key={provider} className="creator-account-primary" name="provider" value={provider} type="submit">{PROVIDER_LABELS[provider]}</button>)}
         </form>
-        <a className="creator-account-secondary" href="/results">My Results (this device)</a>
+        <a className="creator-account-secondary" href="/results">My Games (this device)</a>
         {emailOtpEnabled && <section className="creator-account-email" aria-label="Sign in with email">
           <h2>Or sign in with email</h2>
           <form method="post" action="/api/account/auth/start">

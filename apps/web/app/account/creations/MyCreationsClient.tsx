@@ -1,14 +1,14 @@
 'use client';
+import { CreatorAttributionEditor } from './CreatorAttributionEditor';
 import React, { useEffect, useRef, useState, type JSX } from 'react';
 import { parseCustomLineupTitle } from '@initial-baseball/shared';
 import { parseAccountDraftSummaries, type AccountDraftSummary } from '../../accountCustomDraft';
 import { importGuestAccountDraft, verifyDraftSession, listDraftRecoveries, listDurableGuestDrafts, withAccountDraftDeadline, type DraftRecoverySummary } from '../../accountCustomDraftBrowser';
 import { CUSTOM_LINEUP_DRAFT_KEY, readCustomLineupDraftSummary } from '../../admin/custom-nine/customLineupDraftSession';
-import { CreatorAttributionEditor } from './CreatorAttributionEditor';
 import { creationShareUrl } from '../../customLineupShareUrl';
 export { creationShareUrl } from '../../customLineupShareUrl';
 
-type Creation = Readonly<{ puzzleId: string; title: string; issuedAt: string }>;
+type Creation = Readonly<{ puzzleId: string; title: string; issuedAt: string; plays?:number; average?:number|null }>;
 type CreationsPage = Readonly<{
   creations: readonly Creation[]; nextCursor: string | null; accountScope: string;
 }>;
@@ -47,9 +47,20 @@ export function appendCreationsPage(
 }
 
 /** Safe, metadata-only row, also independently rendered in privacy regression tests. */
-export function CreationRow({ creation, copyStatus, onCopy, attributionEnabled = false }: {
-  creation: Creation; copyStatus: CopyStatus; onCopy: (id: string) => void; attributionEnabled?: boolean;
+export function CreationRow({ accountScope, creation, copyStatus, onCopy, attributionEnabled }: {
+  accountScope?: string | null; creation: Creation; copyStatus: CopyStatus; onCopy: (id: string) => void; attributionEnabled?: boolean;
 }): JSX.Element {
+  const [sharing,setSharing]=useState(false);
+  if(accountScope)return <li>
+    <a className="ib-line" href={'/account/creations/'+creation.puzzleId}>
+      <span><strong>{creation.title}</strong>
+        <time dateTime={creation.issuedAt}>{new Date(creation.issuedAt).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}</time>
+      </span>
+      <span>{typeof creation.plays==='number'?creation.plays:'—'}</span>
+      <span>{typeof creation.average==='number'?creation.average.toFixed(1):'—'}</span>
+      <span aria-hidden="true">›</span>
+    </a>
+  </li>;
   return <li className="creator-account-creation">
     <div className="creator-account-creation-heading">
       <strong>{creation.title}</strong>
@@ -62,16 +73,20 @@ export function CreationRow({ creation, copyStatus, onCopy, attributionEnabled =
         Copy friend link
       </button>
     </div>
+    {attributionEnabled&&<>
+      <button className="creator-account-secondary" type="button" aria-expanded={sharing} onClick={()=>setSharing(!sharing)}>Sharing settings</button>
+      {sharing&&<CreatorAttributionEditor puzzleId={creation.puzzleId}/>}
+    </>}
     {copyStatus?.id === creation.puzzleId ? (
       <span role="status">{copyStatus.ok
         ? ' Link copied.' : ' Copy unavailable; open the friend link and copy its address.'}</span>
     ) : null}
-    {attributionEnabled && <CreatorAttributionEditor puzzleId={creation.puzzleId}/>}
   </li>;
 }
 
-export default function MyCreationsClient({attributionEnabled=false,cloudDraftsEnabled=false}:{attributionEnabled?:boolean;cloudDraftsEnabled?:boolean}={}): JSX.Element {
+export default function MyCreationsClient({reportsEnabled=true,attributionEnabled=false,cloudDraftsEnabled=false}:{reportsEnabled?:boolean;attributionEnabled?:boolean;cloudDraftsEnabled?:boolean}={}): JSX.Element {
   const [creations, setCreations] = useState<readonly Creation[] | null>(null);
+  const [oldestFirst,setOldestFirst]=useState(false);
   const [tab, setTab] = useState<'saved' | 'drafts'>('saved');
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
@@ -275,18 +290,22 @@ export default function MyCreationsClient({attributionEnabled=false,cloudDraftsE
     olderController.current?.abort(); discardController.current?.abort(); setChecking(true); setCreations(null); setCopyStatus(null); setNextCursor(null); setError(null); setSearch(next);
   }
   return <main className="creator-account-page creator-account-creations-page">
-    <header className="creator-account-masthead"><h1>My Creations</h1></header>
-    <div className="creator-account-content creator-account-library">
-      <div className="creator-account-library-heading"><a href="/account">‹ My Account</a><a className="creator-account-secondary" href={cloudDraftsEnabled?"/create?new=1":"/create"}>{cloudDraftsEnabled?"New lineup":"Open builder"}</a></div>
-      <form className="creator-account-search" role="search" onSubmit={event => { event.preventDefault(); submitSearch(searchInput); }}>
-        <label><span className="creator-account-sr-only">Search lineups</span><input type="search" value={searchInput} maxLength={60} placeholder="Search lineups" onChange={event => { setSearchInput(event.target.value); setSearchError(false); if (!event.target.value.trim()) submitSearch(''); }}/></label>
-        <button type="submit" className="creator-account-secondary">Search</button>
-      </form>
-      {searchError && <p role="alert">Use a title search without asterisks or control characters.</p>}
+    <div className="creator-account-content creator-account-library ib-book">
+      <header>
+        <a className="eyebrow" href="/account">My Baseball</a>
+        <div className="ib-between"><h1>My Creations</h1>
+          <a className="ib-action" href={cloudDraftsEnabled?"/create?new=1":"/create"}>{cloudDraftsEnabled?"+ New lineup":"Open builder"}</a>
+        </div>
+      </header>
       <div className="creator-account-tabs" role="group" aria-label="Lineup status">
-        <button type="button" aria-pressed={tab === 'saved'} onClick={() => setTab('saved')}>Saved lineups</button>
+        <button type="button" aria-pressed={tab === 'saved'} onClick={() => setTab('saved')}>Saved{!checking&&!error&&creations?' ('+creations.length+(nextCursor?'+':'')+')':''}</button>
         <button type="button" aria-pressed={tab === 'drafts'} onClick={() => setTab('drafts')}>Drafts{!checking&&error===null?(cloudDraftsEnabled&&accountDrafts.length?' ('+accountDrafts.length+')':draft?' (1)':''):''}</button>
       </div>
+      <form className="creator-account-search" role="search" onSubmit={event => { event.preventDefault(); submitSearch(searchInput); }}>
+        <label><span className="creator-account-sr-only">Search lineups</span><input type="search" value={searchInput} maxLength={60} placeholder="Search lineups" onChange={event => { setSearchInput(event.target.value); setSearchError(false); if (!event.target.value.trim()) submitSearch(''); }}/></label>
+        <button type="submit" aria-label="Search"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
+      </form>
+      {searchError && <p role="alert">Use a title search without asterisks or control characters.</p>}
       {checking ? <p role="status">Loading creations…</p> : error === 'sign-in' ? <p role="alert">Sign in to view your creations. <a href="/account">Sign in</a></p>
         : error === 'account-changed' ? <p role="alert">Your account changed. <a href="/account/creations">Reload your creations</a>.</p>
         : error === 'unavailable' ? <p role="alert">Your creations are temporarily unavailable. Try again later.</p>
@@ -328,12 +347,18 @@ export default function MyCreationsClient({attributionEnabled=false,cloudDraftsE
           </li></ol> : <p>{search ? 'No matching drafts.' : 'No draft in this tab.'}</p>}
         </> : null}
         <div key={accountScope??'unverified'} hidden={checking||error!==null||tab!=='saved'} inert={checking||error!==null||tab!=='saved'}>
-          <p className="creator-account-library-note">Your saved lineups are unlisted and playable through their friend links.</p>
+          <div className="ib-between"><h2>Your lineups</h2>{nextCursor||!creations||creations.length<2?<small>Newest first</small>:
+            <select aria-label="Sort saved lineups" value={oldestFirst?'oldest':'newest'} onChange={e=>setOldestFirst(e.target.value==='oldest')}>
+              <option value="newest">Newest first</option><option value="oldest">Oldest first</option>
+            </select>}</div>
           {creations?.length === 0 && <p>{search ? 'No matching lineups.' : 'No saved lineups yet.'}</p>}
-          {creations && creations.length > 0 && <ol className="creator-account-creation-list">
-            {creations.map(creation => <CreationRow key={creation.puzzleId} creation={creation} copyStatus={copyStatus}
+          {creations && creations.length > 0 && <>
+            {reportsEnabled&&<div className="ib-line ib-head"><span>Lineup</span><span>Plays</span><span>Avg pts</span></div>}
+            <ol className={reportsEnabled?'ib-list':'creator-account-creation-list'}>
+            {(oldestFirst&&!nextCursor?[...creations].reverse():creations).map(creation => <CreationRow accountScope={reportsEnabled?accountScope:null} key={creation.puzzleId} creation={creation} copyStatus={copyStatus}
               attributionEnabled={attributionEnabled} onCopy={id => { void copyFriendLink(id); }} />)}
-          </ol>}
+          </ol>
+          <p className="creator-account-library-note">Only people with a link can play your lineups.</p></>}
           {nextCursor && <p><button className="creator-account-secondary" type="button" disabled={loadingMore} onClick={() => { void loadOlder(); }}>
             {loadingMore ? 'Loading older lineups…' : 'Show older lineups'}
           </button></p>}
