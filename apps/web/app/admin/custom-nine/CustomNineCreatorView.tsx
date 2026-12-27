@@ -453,7 +453,7 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
             <p>Fill {openSlots} more {openSlots === 1 ? 'spot' : 'spots'} to continue.</p>
           ) : null}
           {visualOnly ? <p role="status">Visual preview only. Saving is disabled.</p> : null}
-          <p>{isPublic ? 'Sign in to save and share. Friends can play from your link. No account required.' : 'Admin-only staging. Issuing does not activate public competitive participation.'}</p>
+          <p>{isPublic ? <>{!cloudDraft && 'Sign in to save and share. '}Friends can play from your link. No account required.</> : 'Admin-only staging. Issuing does not activate public competitive participation.'}</p>
           {issueError !== null ? <p role="alert">{issueError}</p> : null}
           {isPublic && needsSignIn && createdId === null
             ? <p><a href="/account">Sign in to save this lineup</a></p> : null}

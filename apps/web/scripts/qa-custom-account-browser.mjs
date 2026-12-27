@@ -210,6 +210,7 @@ async function assertProfile(browser, context, page, base, accountId) {
   }
   await page.reload();
   await page.getByRole('link',{name:'Drafts',exact:true}).waitFor();
+  assert.equal(await page.getByText('Sign in to save and share.',{exact:false}).count(),0);
 }
 
 async function loginThroughBrowser(context,page,email) {
