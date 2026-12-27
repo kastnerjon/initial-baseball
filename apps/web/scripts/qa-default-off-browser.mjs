@@ -157,7 +157,9 @@ try {
       assert.equal(await nav.getByRole('link', { name: 'Today', exact: true }).getAttribute('href'), '/',
         'Default-OFF Today must retain the primary game');
       await nav.getByRole('link', { name: 'My Account', exact: true }).click();
-      await page.getByRole('heading', { name: 'My Results', exact: true }).waitFor();
+      for (const name of ['My Games','In Progress','Shared With Me','Completed']) {
+        await page.getByRole('heading', { name, exact: true }).waitFor();
+      }
       await nav.getByRole('link', { name: 'Today', exact: true }).click();
       await page.getByRole('heading', { name: 'Daily Nine', exact: true }).waitFor();
       assert.match(await page.locator('.daily-masthead .compact-puzzle-meta time').getAttribute('datetime') ?? '', /^\d{4}-\d{2}-\d{2}$/, 'Official date heading must retain a machine-readable date');

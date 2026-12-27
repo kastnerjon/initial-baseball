@@ -3,7 +3,8 @@ import type { Metadata } from 'next';
 import { AccountGameResultsView } from './AccountGameResultsView';
 import { primarySignedCutover } from '../primarySignedCohort';
 import { creatorAuthEnvironment } from '../serverCreatorAccountAuth';
-import { isOriginalPrimaryArchiveReplayVisible } from '../serverOfficialDailyArchiveSection';
+import { isOfficialDailyEditionChooserVisible } from '../serverOfficialDailyEditionChoice';
+import { isOfficialDailyArchiveVisible, isOriginalPrimaryArchiveReplayVisible } from '../serverOfficialDailyArchiveSection';
 
 export const metadata: Metadata = {
   title: 'My Games · Initial Baseball',
@@ -18,6 +19,6 @@ export default function MyResultsPage(): JSX.Element {
       <h1>My Games</h1>
       <p>Resume on this device or revisit a scorecard.</p>
     </header>
-    <AccountGameResultsView accountOrigin={accountOrigin} signedCutover={accountOrigin === null ? null : primarySignedCutover()} originalPrimaryReplayEnabled={isOriginalPrimaryArchiveReplayVisible()} />
+    <AccountGameResultsView datedMain={isOfficialDailyEditionChooserVisible() || isOfficialDailyArchiveVisible()} accountOrigin={accountOrigin} signedCutover={accountOrigin === null ? null : primarySignedCutover()} originalPrimaryReplayEnabled={isOriginalPrimaryArchiveReplayVisible()} />
   </section></main>;
 }

@@ -2,7 +2,8 @@
 .games-shelf h2 { margin:0 0 .45rem; }
 .games-list { padding:0; margin:0; list-style:none; border-block:1px solid #163e302b; }
 .games-list li + li { border-top:1px solid #163e302b; }
-.games-list a { color:inherit; text-decoration:none; display:flex; align-items:center; justify-content:space-between; gap:.6rem; padding:.8rem .2rem; min-height:44px; }
+.games-list button { background:transparent; border:0; width:100%; font:inherit; text-align:left; cursor:pointer; }
+.games-list button,.games-list a { color:inherit; text-decoration:none; display:flex; align-items:center; justify-content:space-between; gap:.6rem; padding:.8rem .2rem; min-height:44px; }
 .games-list a:hover strong,.games-list a:focus-visible strong { text-decoration:underline; }
 .games-list strong { overflow-wrap:anywhere; }
 .games-list small,.games-place { display:block; font-size:.8rem; font-weight:400; margin-top:.18rem; }

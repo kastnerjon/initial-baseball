@@ -55,7 +55,8 @@ it('keeps opened links separate from active play and drops them on owner switch'
 
 it('uses the date-pinned live Daily and never routes old games to a different day',()=>{
   const daily={...link,id:'daily-2026-12-23-editorial-abcdef12',date:'2026-12-23'};
-  expect(gamePath(daily,false,'2026-12-23')).toBe('/daily/main/2026-12-23');
+  expect(gamePath(daily,false,'2026-12-23')).toBe('/');
+  expect(gamePath(daily,false,'2026-12-23',true)).toBe('/daily/main/2026-12-23');
   expect(gamePath(daily,false,'2026-12-24')).toBeNull();
   expect(gamePath(daily,true,'2026-12-22')).toBeNull();
 });
@@ -72,5 +73,18 @@ it('restores guest rows on returning to a hidden tab after a storage event',asyn
   visibility.mockReturnValue('visible');
   await act(async()=>{document.dispatchEvent(new Event('visibilitychange'));});
   expect(host.textContent).toContain('Lefties');
+  act(()=>root.unmount());
+});
+
+it('keeps a local finish reachable until the account scorecard arrives',async()=>{
+  const host=document.createElement('div');
+  const root=createRoot(host);
+  const daily={...link,id:'daily-2025-12-23-editorial-abcdef12',date:'2025-12-23',state:'complete' as const};
+  rememberGame('one',daily);
+  await act(async()=>root.render(<MyGames owner="one" replay/>));
+  expect(host.querySelector('a')?.getAttribute('href')).toBe('/archive/original/2025-12-23/'+daily.id);
+  expect(host.textContent).toContain('View Results');
+  await act(async()=>root.render(<MyGames owner="one" replay completed={[daily.id]}/>));
+  expect(host.textContent).not.toContain('Finished on this device');
   act(()=>root.unmount());
 });
