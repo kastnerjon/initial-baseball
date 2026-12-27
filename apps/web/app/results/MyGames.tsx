@@ -4,7 +4,6 @@ import { getPacificDailyDateString } from '../getPacificDailyDateString';
 import { action, gamePath, libraryCompletion, placement } from '../gameLibrary';
 import { useGameLibrary } from '../useGameLibrary';
 import { readBrowserCompletedGameHistory } from '../browserCompletedGameHistory';
-import './my-games.css';
 
 export function LastPlace({owner,id}:{owner:string|null;id:string}) {
   const [value,setValue]=useState<string|null>(null);
