@@ -1,5 +1,6 @@
 'use client';
 
+import { isCustomReturnPath, rememberCustomReturn } from '../customAccountReturn';
 import { usePathname } from 'next/navigation';
 import { useSyncExternalStore, type JSX } from 'react';
 import { FeaturedLineupDropdown } from './FeaturedLineupNavigation';
@@ -19,7 +20,7 @@ export function PlayerNavigation({ chooserAvailable, archiveAvailable, createAva
   const origin = useSyncExternalStore(subscribeToOrigin, readBrowserOrigin, noBrowserOrigin);
   const accountAvailable = accountOrigin !== null && origin === accountOrigin;
   const account = path === '/account' || path === '/account/creations';
-  const custom = typeof path === 'string' && /^\/custom\/custom-lineup-v2-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(path);
+  const custom = isCustomReturnPath(path);
   if (!path || !(path === '/' || path === '/classic' || path === '/results'
       || path === '/archive' || path.startsWith('/archive/')
       || path === '/daily/editions' || path.startsWith('/daily/editions/')
@@ -38,7 +39,10 @@ export function PlayerNavigation({ chooserAvailable, archiveAvailable, createAva
         {!archiveAvailable && (!featuredOnRoute || chooserAvailable) && <a href={chooserAvailable ? '/daily/editions' : '/'} aria-current={today ? 'location' : undefined}>Today</a>}
         <a href="/archive" aria-current={archive ? 'location' : undefined}>{archiveAvailable ? 'Discover' : 'Archive'}</a>
         {createAvailable ? <a href="/create" aria-current={path === '/create' ? 'page' : undefined}>Create</a> : null}
-        <a href={accountHref} aria-current={accountCurrent}>My Account</a>
+        <a href={accountHref} onClick={event => {
+          if (accountAvailable && !account && !event.defaultPrevented && event.button === 0
+            && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) rememberCustomReturn(path);
+        }} aria-current={accountCurrent}>My Account</a>
         <span id="daily-navigation-help" className="player-navigation-help" />
       </div>
     </nav>

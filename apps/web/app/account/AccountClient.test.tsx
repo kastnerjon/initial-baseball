@@ -2,6 +2,7 @@
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { rememberCustomReturn, takeCustomReturn } from '../customAccountReturn';
 import AccountClient from './AccountClient';
 const mockFetch = vi.fn<typeof fetch>();
 const owner = { accountId: 'owner', email: 'owner@example.test' };
@@ -58,4 +59,29 @@ it('does not silently downgrade an unavailable or malformed private identity res
   mockFetch.mockResolvedValueOnce(Response.json({accountId:null,email:null}));
   await act(async()=>button('Try again').click());
   expect(host.textContent).toContain('Continue with Google');
+});
+
+const customPath='/custom/custom-lineup-v2-123e4567-e89b-42d3-a456-426614174099';
+it('offers the exact Custom lineup once after verified sign-in and clears it on account switch',async()=>{
+  rememberCustomReturn(customPath);
+  mockFetch.mockResolvedValueOnce(Response.json({accountId:null,email:null}));
+  await act(async()=>{root.render(<AccountClient/>);});
+  expect(host.querySelector('a[href="'+customPath+'"]')).toBeNull();
+  mockFetch.mockResolvedValueOnce(Response.json(owner));
+  await act(async()=>{window.dispatchEvent(new Event('focus'));});
+  expect(host.querySelector('a[href="'+customPath+'"]')?.textContent).toContain('Back to Custom Lineup');
+  expect(takeCustomReturn()).toBeNull();
+  mockFetch.mockResolvedValueOnce(Response.json({...owner,accountId:'other'}));
+  await act(async()=>{window.dispatchEvent(new Event('focus'));});
+  expect(host.querySelector('a[href="'+customPath+'"]')).toBeNull();
+  expect(mockFetch).toHaveBeenCalledTimes(3);
+});
+it('rejects tampered, expired and future return destinations and tolerates unavailable storage',()=>{
+  for(const [path,at] of [['//example.com',Date.now()],[customPath+'?secret=x',Date.now()],[customPath,Date.now()-900001],[customPath,Date.now()+60000]]){
+    sessionStorage.setItem('ib:custom-return:v1',JSON.stringify({path,at}));
+    expect(takeCustomReturn()).toBeNull();
+  }
+  vi.spyOn(Storage.prototype,'removeItem').mockImplementation(()=>{throw new Error('blocked');});
+  rememberCustomReturn(customPath);
+  expect(takeCustomReturn()).toBeNull();
 });
