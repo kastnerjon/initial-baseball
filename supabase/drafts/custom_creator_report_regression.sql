@@ -23,3 +23,10 @@ select count(*) as fixtures, count(*) filter(where (report->>'total')::int=0) as
     and has_function_privilege('service_role','public.custom_creator_report_v1(text,uuid)','execute') as grants_ok
 from samples s;
 rollback;
+
+with owners as (select creator_account_id as owner,(array_agg(puzzle_id))[1:40] ids
+from public.custom_nine_issued_challenges where creator_account_id is not null and schema_version=2 and ruleset_version='points-v4' group by 1)
+select count(*) fixtures, bool_and((r->>'total')::bigint=s.plays and (r->>'average')::numeric is not distinct from s.average and r->>'title' is not null) matches,
+bool_and(not exists(select 1 from public.custom_creator_summaries_v1(gen_random_uuid(),ids))) denied
+from owners cross join lateral public.custom_creator_summaries_v1(owner,ids) s
+cross join lateral public.custom_creator_report_v1(s.id,owner) r;
