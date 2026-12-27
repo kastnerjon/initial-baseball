@@ -193,3 +193,34 @@
   overflow-wrap: anywhere;
   line-height: 1.15;
 }
+
+/* Completed rows keep their original stripe when the next row opens. */
+:is(.ib-table,.your-nine-stat-sheet) tbody tr[data-slot][data-slot="1"] { background:var(--paper-light); }
+:is(.ib-table,.your-nine-stat-sheet) tbody tr[data-slot][data-slot="0"] { background:#e7efe5; }
+:is(.ib-table,.your-nine-stat-sheet) tr[data-chart] { cursor:pointer; }
+:is(.ib-table,.your-nine-stat-sheet) tr[data-chart] th { padding-block:0; }
+:is(.ib-table,.your-nine-stat-sheet) .ab-toggle {
+  display:block; position:relative; padding:6px 17px 6px 0; text-align:left; width:100%;
+  font:inherit; color:inherit; background:transparent; border:0; min-height:44px; cursor:pointer;
+  overflow-wrap:anywhere;
+}
+.ab-toggle::after { content:""; position:absolute; right:4px; top:calc(50% - 4px);
+  width:7px; height:7px; border:solid var(--clubhouse); border-width:0 2px 2px 0;
+  transform:rotate(-45deg); }
+.ab-toggle[aria-expanded=true]::after { transform:rotate(45deg); }
+.ab-toggle:focus-visible { outline:2px solid var(--clubhouse); outline-offset:-2px; }
+:is(.ib-table,.your-nine-stat-sheet) tbody tr.ab-detail td {
+  width:auto; padding:8px; text-align:left; background:var(--paper); white-space:normal;
+}
+.ab-chart { background:var(--paper-light); border:1px solid #ced9cb; border-radius:12px;
+  padding:12px; color:var(--clubhouse-deep); font:500 14px/1.4 var(--body-font); font-variant-numeric:tabular-nums; }
+.ab-caption { display:flex; align-items:baseline; justify-content:space-between; gap:6px;
+  flex-wrap:wrap; margin-bottom:8px; }
+.ab-caption strong { font:700 19px/1.2 var(--display-font); }
+.ab-bar { display:grid; align-items:center; grid-template-columns:6.5em minmax(20px,1fr) 3.6em; gap:6px; min-height:30px; }
+.ab-bar > span:last-child { text-align:right; }
+.ab-track { background:#e4ebde; height:12px; border-radius:8px; overflow:hidden; }
+.ab-track i { display:block; height:100%; background:var(--clubhouse); border-radius:8px; }
+.ab-bar[data-own] { font-weight:700; }
+.ab-bar[data-own] i { background:#c98c18; }
+@media(max-width:380px){ .ab-chart { padding:9px; font-size:12px; } .ab-caption strong { font-size:17px; } }

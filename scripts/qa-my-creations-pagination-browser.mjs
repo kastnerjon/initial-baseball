@@ -32,7 +32,7 @@ const bundle = await build({
   define: { 'process.env.NODE_ENV': '"production"' },
 });
 assert.equal(bundle.outputFiles.length, 1, 'Expected one in-memory component bundle');
-const styles = ['styles.css', 'account/creator-account.css'].map(path =>
+const styles = ['styles.css', 'account/creator-account.css', 'daily-score-distributions.css'].map(path =>
   readFileSync(new URL('../apps/web/app/' + path, import.meta.url), 'utf8')).join('\n');
 const server = createServer((request, response) => {
   response.setHeader('cache-control', 'no-store');
@@ -102,7 +102,7 @@ try {
               assert.equal(route.request().headers()['x-creator-lineup'], puzzleId(0));
               return route.fulfill({ json: {
                 title: creation(0).title, issuedAt: creation(0).issuedAt, average: 2,
-                total: 2, players: [{ name: 'Fixture Batter', average: 2 }],
+                total: 2, players: [{ name: 'Fixture Batter', average: 2, chart: {total:2,bars:[{points:4,count:1,selected:false},{points:0,count:1,selected:false}]} }],
                 leaders: [{ rank: 1, name: 'Ace', points: 4 }, { rank: 2, name: null, points: 0 }],
               } });
             }
@@ -160,6 +160,12 @@ try {
             await report.getByRole('heading', { name: 'Lineup', exact: true }).waitFor();
             await report.getByRole('table', {name:'Lineup'}).getByText('2.0/4', { exact: true }).waitFor();
             await assertLayout(report);
+            const slot = report.getByRole('button', { name: /Fixture Batter, score distribution/ });
+            await report.getByText('2.0/4', {exact:true}).last().click();
+            await report.getByRole('region', {name:/Fixture Batter/}).waitFor();
+            await assertLayout(report);
+            await slot.press('Enter');
+            await report.getByRole('region', {name:/Fixture Batter/}).waitFor({state:'detached'});
             assert.equal(reports, 1);
             await report.getByRole('button', { name: 'Share', exact: true }).click();
             assert.equal(await report.getByRole('link', { name: 'Open friend link' })
