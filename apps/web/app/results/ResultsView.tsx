@@ -1,5 +1,6 @@
 'use client';
 
+import { libraryCompletion } from '../gameLibrary';
 import { LastPlace } from './MyGames';
 import React, { useEffect, useMemo, useState, type JSX } from 'react';
 import {
@@ -118,7 +119,7 @@ export function ResultCard({ game, percentile, originalPrimaryReplayEnabled = fa
         <summary className="scorebook-row scorebook-results-grid">
           <span className="my-result-title">
             <strong title={title}>{title}</strong>
-            <time dateTime={game.puzzleDate}>{resultDateFormat.format(new Date(game.puzzleDate + 'T00:00:00Z'))}{game.editionTitle && ' · Daily #' + game.puzzleNumber}</time><LastPlace owner={null} id={game.puzzleId}/>
+            <time dateTime={game.puzzleDate}>{resultDateFormat.format(new Date(game.puzzleDate + 'T00:00:00Z'))}{game.editionTitle && ' · Daily #' + game.puzzleNumber}</time>{libraryCompletion(game) && <LastPlace owner={null} id={game.puzzleId}/>}
           </span>
           <span className="my-result-metric">
             <span className="my-result-label">Score</span>
