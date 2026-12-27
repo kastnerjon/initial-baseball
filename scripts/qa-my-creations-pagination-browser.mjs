@@ -102,7 +102,7 @@ try {
               assert.equal(route.request().headers()['x-creator-lineup'], puzzleId(0));
               return route.fulfill({ json: {
                 title: creation(0).title, issuedAt: creation(0).issuedAt, average: 2,
-                total: 2, players: [{ name: 'Fixture Batter', correct: 1 }],
+                total: 2, players: [{ name: 'Fixture Batter', average: 2 }],
                 leaders: [{ rank: 1, name: 'Ace', points: 4 }, { rank: 2, name: null, points: 0 }],
               } });
             }
@@ -157,8 +157,8 @@ try {
             await report.getByRole('heading', { name: creation(0).title, exact: true }).waitFor();
             await report.getByText('Fixture Batter').waitFor();
             await report.getByText('Anonymous').waitFor();
-            await report.getByText('50%').waitFor();
-            await report.getByText('2.0/4', { exact: true }).waitFor();
+            await report.getByRole('heading', { name: 'Lineup', exact: true }).waitFor();
+            await report.getByRole('table', {name:'Lineup'}).getByText('2.0/4', { exact: true }).waitFor();
             await assertLayout(report);
             assert.equal(reports, 1);
             await report.getByRole('button', { name: 'Share', exact: true }).click();

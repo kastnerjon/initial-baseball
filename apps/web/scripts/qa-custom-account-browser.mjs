@@ -485,10 +485,10 @@ try {
   await savedLineup.getByText('Link copied.',{exact:true}).waitFor();
   assert.equal(await creationsPage.evaluate(()=>navigator.clipboard.readText()),friendLink);
 
-  await savedLineup.getByRole('button',{name:'Creator credit',exact:true}).click();
-  await savedLineup.getByLabel('Creator alias').fill('QA Creator');
-  await savedLineup.getByRole('button',{name:'Save alias'}).click();
-  await savedLineup.getByText('Creator credit saved.',{exact:true}).waitFor();
+  assert.equal(await savedLineup.getByText('Creator credit',{exact:true}).count(),0);
+  await savedLineup.getByRole('heading',{name:'Lineup',exact:true}).waitFor();
+  // Seed a legacy public alias to exercise removal without offering an alias editor.
+  assert.equal((await owner.request.post(attributionUrl,{headers:originHeader,data:{alias:'QA Creator'}})).status(),200);
   assert.deepEqual(await jsonResponse(await owner.request.get(attributionUrl),200),{alias:'QA Creator'});
 
 
@@ -687,9 +687,9 @@ try {
   assert.equal(ranked.eligibleCount,2);
   await creationsPage.reload();
   await savedLineup.getByText('5.5/12',{exact:true}).waitFor();
-  await savedLineup.getByRole('button',{name:'Creator credit',exact:true}).click();
-  await savedLineup.getByRole('button',{name:'Remove credit'}).click();
-  await savedLineup.getByText('Creator credit removed.',{exact:true}).waitFor();
+  await savedLineup.getByRole('button',{name:'Share',exact:true}).click();
+  await savedLineup.getByRole('button',{name:'Remove public name'}).click();
+  await savedLineup.getByText('Name removed.',{exact:true}).waitFor();
   assert.deepEqual(await jsonResponse(await owner.request.get(attributionUrl),200),{alias:null});
   await guestPage.reload();
   await guestPage.getByRole('heading',{name:testName,exact:true}).waitFor();

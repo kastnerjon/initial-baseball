@@ -1,7 +1,7 @@
 # Initial Baseball — Start Here
 
 ## Dec 26 ET — Creator scorecards and Discover
-- #862 supersedes the popup in QA #863. Recheck exact CI and review, then transfer to isolated QA. Check the owner page, player denial, share target, aggregate points, saved links, mobile table layout and Discover sorting. QA already has the original creator report. The standalone 20261227030000_creator_scorecards migration defines both reads for a fresh production install. No production approval.
+- #862 supersedes the popup in QA #863. Recheck exact CI and review, then transfer to isolated QA. Check the owner page, player denial, share target, aggregate points, saved links, mobile table layout and Discover sorting. QA already has the original creator report. Apply only 20261227030000_creator_scorecards followed by 20261227040000_creator_lineup_averages for fresh production after approval. QA #864 has the former. Verify per-player awarded points including zeros, profile name in private view and removal of legacy public names under Share. No production approval.
 - Production #844 is integrated and OFF (main 53f62a0). #858 and #860 await separate release decisions. #477 checkpoint 8109199134 covers My Games.
 - Creator request in #441 scope. Verify both private report entry points and anonymous, other-account and sign-out denial. Use the scorecards migration above. Service-only execution, server-verified owner equality, no score writes. Explicit production migration and release approval required. Never sweep pending migrations into production.
 - Exclude creator attempts from competition. Show eligible completions, not unique visitors. Use the existing display projection and count correct resolutions across the same verified eligible population.

@@ -13,9 +13,10 @@ select count(*) as fixtures, count(*) filter(where (report->>'total')::int=0) as
     and jsonb_array_length(report->'leaders')=least(10,(report->>'total')::int)
     and not exists(select 1 from jsonb_array_elements(report->'players') with ordinality as p(item,n)
       where item->>'id' is distinct from canonical_player_ids->>((n-1)::int)
-      or (item->>'correct')::int<>(select count(*) from public.custom_lineup_v2_eligible_scores_v1(s.puzzle_id) e
-      join public.custom_nine_completed_results d on d.submission_id=e.submission_id and d.challenge_id=s.puzzle_id
-      where d.completed_at_bats->((n-1)::int)->>'resolution'='correct'))) as exact,
+      or (item->>'average')::numeric is distinct from (select round(avg(a.awarded_points)::numeric,1)
+      from public.custom_lineup_v2_eligible_scores_v1(s.puzzle_id) e
+      join public.custom_nine_at_bat_results a on a.attempt_id=e.submission_id
+      where a.challenge_id=s.puzzle_id and a.pitch_number=n))) as exact,
   bool_and(public.custom_creator_report_v1(puzzle_id,gen_random_uuid()) is null
     and public.custom_creator_report_v1(puzzle_id,null) is null) as denied,
   not has_function_privilege('anon','public.custom_creator_report_v1(text,uuid)','execute')

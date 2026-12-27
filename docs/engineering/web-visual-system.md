@@ -1,7 +1,7 @@
 # Web visual system
 
 ## Creator report
-My Creations links to a dedicated creator-only page at /account/creations/[puzzleId]. Creator preview uses the same link. Fetch the roster only after verified access. Share only the friend URL. Plays are eligible finishes and AVG PTS uses their points. Use #306047 headers with white labels, alternating paper and #e7efe5 rows, no grid lines and 12px outer corners on these tables and Discover. Keep wide Discover tables scrollable.
+My Creations links to a dedicated creator-only page at /account/creations/[puzzleId]. Creator preview uses the same link. Fetch the roster only after verified access. Share only the friend URL. Plays are eligible finishes and AVG PTS uses their points. The Lineup table shows each at-bat’s average awarded points out of four, including zero scores. Show the profile username in the private byline, falling back to “you”. Share allows removal of previously published names only. Use #306047 headers with white labels, alternating paper and #e7efe5 rows, no grid lines and 12px outer corners on these tables and Discover. Keep wide Discover tables scrollable.
 
 ## Synced creation library refinement
 Image-free account library tabs show saved unlisted lineups and private account drafts with title search, date, selected player count, Resume/Discard, and New lineup. Keep 44px controls, clear autosave/pending/conflict/retry feedback and explicit discard confirmation. Guest drafting remains browser-local before sign-in; never label unsaved/offline state as saved to account.

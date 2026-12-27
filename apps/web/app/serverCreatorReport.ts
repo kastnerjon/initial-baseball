@@ -23,7 +23,9 @@ export function projectCreatorReport(payload:unknown){
     if(typeof p.id!=='string'||!p.id||p.id.length>200)return invalid();
     const player=getCanonicalDailyPlayer(p.id);
     const name=player?.displayName||player?.fullName||'Name unavailable';
-    return {name,correct:count(p.correct,total)};
+    const average=p.average;
+    if(average!==null&&(total===0||typeof average!=='number'||!Number.isFinite(average)||average<0||average>4))return invalid();
+    return {name,average:average as number|null};
   });
   let previous=Infinity,rank=0;
   const leaders=data.leaders.map((item:unknown,index:number)=>{
@@ -46,5 +48,7 @@ export function projectCreatorReport(payload:unknown){
   const {title,issuedAt,average}=data;
   if(typeof title!=='string'||typeof issuedAt!=='string'||!Number.isFinite(Date.parse(issuedAt)))return invalid();
   if(total===0?average!==null:typeof average!=='number'||!Number.isFinite(average)||average<0||average>players.length*4)return invalid();
-  return {title,issuedAt,average:average as number|null,total,players,leaders};
+  const parsed=parseCompletionDisplayName(data.username);
+  const username=parsed.ok&&parsed.displayName===data.username?parsed.displayName:null;
+  return {username,title,issuedAt,average:average as number|null,total,players,leaders};
 }
