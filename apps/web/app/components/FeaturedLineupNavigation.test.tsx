@@ -101,10 +101,10 @@ describe('optional featured navigation', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it('preserves Create navigation without featuring it and avoids duplicate primary links when chooser is disabled', async () => {
+  it('defers featured reads on Create and avoids duplicate primary links when chooser is disabled', async () => {
     await render('/create', undefined, true, true);
     expect(host.textContent).toContain('Create');
-    expect(host.querySelector('.featured-lineup-strip')).toBeNull();
+    expect(host.querySelector('.featured-lineup-dropdown summary')?.textContent).toBe('Lineups');
     expect(fetchMock).not.toHaveBeenCalled();
     fetchMock.mockResolvedValueOnce(response([]));
     await render('/', undefined, true, false, false, false);
@@ -142,7 +142,7 @@ describe('optional featured navigation', () => {
     await render('/', undefined, false, true, true, true, origin);
     expect(accountLink()?.textContent).toBe('My Account');
     expect(resultsLink()).toBeNull();
-    for (const path of ['/account', '/account/creations', '/results']) {
+    for (const path of ['/account', '/account/creations', '/account/creations/custom-lineup-v2-907f33db-c38f-43c3-8e6b-a3aaf19bbd08', '/results']) {
       await render(path, undefined, false, true, true, true, origin);
       expect(accountLink()?.getAttribute('aria-current')).toBe(path === '/account' ? 'page' : 'location');
     }

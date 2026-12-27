@@ -41,12 +41,12 @@ try {
     'import {DailyBannerHelp} from ' + JSON.stringify(join(web, 'app/components/DailyBannerHelp.tsx')) + ';',
     'const path=location.pathname; const id=' + JSON.stringify(tiles[0].puzzleId) + ';',
     'const date=' + JSON.stringify(date) + ';',
-    'createRoot(document.getElementById("root")!).render(<FeaturedLineupIdentityProvider><PlayerNavigation chooserAvailable={true} archiveAvailable={true} createAvailable={true} featuredAvailable={true}/>{path==="/" ? <FeaturedLineupIdentity kind="today" puzzleId="fixture-current" puzzleDate={date} path="/"/> : path==="/daily/editions/"+id && new URLSearchParams(location.search).get("date")===date ? <FeaturedLineupIdentity kind="named" puzzleId={id} puzzleDate={date} path={path}/> : null}<main className="page-shell"><section className="daily-card"><DailyGameplayHeader identity={<OfficialDateHeading primary={path==="/"} title={path==="/"? "Daily Nine (All Eras)" : "A long synthetic lineup title (2010s/2020s)"} puzzleDate={path==="/"? "2026-12-18":date}/>} hideHelp howTo={<button className="daily-how-to-trigger">How to play</button>}/><DailyNineYourNine rows={[]} answers={{}} points={{}} comparisons={{}} totalPoints={0} totalAtBats={9} currentAtBatNumber={1} currentAtBatInitials="AB" strikeCount={0}/>{(path==="/"||path.startsWith("/daily/editions/"))&&<DailyBannerHelp><button className="daily-how-to-trigger" aria-label="How to play">How to play</button></DailyBannerHelp>}</section><button onClick={e=>e.currentTarget.textContent="Playable"}>Play fixture</button></main></FeaturedLineupIdentityProvider>);',
+    'createRoot(document.getElementById("root")!).render(<FeaturedLineupIdentityProvider><PlayerNavigation chooserAvailable={true} archiveAvailable={true} createAvailable={true} featuredAvailable={true}/>{path==="/" ? <FeaturedLineupIdentity kind="today" puzzleId="fixture-current" puzzleDate={date} path="/"/> : path==="/daily/editions/"+id && new URLSearchParams(location.search).get("date")===date ? <FeaturedLineupIdentity kind="named" puzzleId={id} puzzleDate={date} path={path}/> : null}<main className="page-shell"><section className="daily-card"><div><DailyGameplayHeader identity={<OfficialDateHeading primary={path==="/"} title={path==="/"? "Daily Nine (All Eras)" : "A long synthetic lineup title (2010s/2020s)"} puzzleDate={path==="/"? "2026-12-18":date}/>} hideHelp howTo={<button className="daily-how-to-trigger">How to play</button>}/><DailyNineYourNine rows={[]} answers={{}} points={{}} comparisons={{}} totalPoints={0} totalAtBats={9} currentAtBatNumber={1} currentAtBatInitials="AB" strikeCount={0}/>{(path==="/"||path.startsWith("/daily/editions/"))&&<DailyBannerHelp><button className="daily-how-to-trigger" aria-label="How to play">How to play</button></DailyBannerHelp>}</div></section><button onClick={e=>e.currentTarget.textContent="Playable"}>Play fixture</button></main></FeaturedLineupIdentityProvider>);',
   ].join('\n'));
   const bundle = await build({ entryPoints: [entry], bundle: true, write: false, platform: 'browser',
     format: 'iife', jsx: 'automatic', nodePaths: [join(web, 'node_modules')],
     define: { 'process.env.NODE_ENV': '"production"' }, alias: { 'next/navigation': shim } });
-  const css = (await Promise.all(["styles.css","daily-shell.css","daily-game.css","daily-at-bat-progress.css","daily-results.css","daily-score-distributions.css","daily-leaderboard.css","daily-scoreboard.css","daily-your-nine.css","daily-responsive.css","daily-refined-gameplay.css","archive/discover.css"]
+  const css = (await Promise.all(["styles.css","daily-shell.css","daily-game.css","daily-at-bat-progress.css","daily-results.css","daily-score-distributions.css","daily-leaderboard.css","daily-scoreboard.css","daily-your-nine.css","daily-responsive.css","daily-refined-gameplay.css","archive/discover.css","player-surfaces.css"]
     .map(name => readFile(join(web, 'app', name), 'utf8')))).join('\n');
   const html = '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>'
     + css + '</style><div id="root"></div><script src="/fixture.js"></script>';
@@ -214,7 +214,11 @@ try {
       await page.goto(base+'/create');
       await link('Create').waitFor();
       assert.equal(await strip.count(),0);
-      assert.equal(reads,before,'no ticker read on private/admin or unreleased Custom creation paths');
+      assert.equal(reads,before,'no ticker read in admin or while editing');
+      assert.deepEqual(await link('Discover').boundingBox(),discoverBefore,'Create keeps the navigation aligned');
+      await page.locator('.featured-lineup-dropdown summary').click();
+      await strip.waitFor();
+      assert.equal(await page.locator('.featured-lineup-strip a[href="/"]').count(),1);
       assert.deepEqual(errors,[]);
     } finally { await context.close(); }
   }

@@ -10,7 +10,7 @@
 .daily-gameplay-header-refined .daily-gameplay-progress:empty { display: none; }
 /* The official title alone forms a full-bleed sage band against navigation.
    Keep the gameplay field cream; no rounded tile or viewport-width overflow. */
-.page-shell:has(> .daily-card > .daily-gameplay-header-refined .compact-puzzle-identity):not(:has(.daily-mode-nav)) {
+.page-shell:has(> .daily-card .daily-gameplay-header-refined .compact-puzzle-identity):not(:has(.daily-mode-nav)) {
   padding-top: 0; border-top-width: 0;
 }
 .daily-gameplay-header.daily-gameplay-header-refined:has(.compact-puzzle-identity),
@@ -36,16 +36,16 @@
 .game-shell-refined { gap: clamp(10px, 1.6vh, 14px); }
 /* Match the completed summary's whitespace above and below its tiles.
    Keep the status labels centered and the disclosure target in normal flow. */
-.daily-card:has(> .daily-gameplay-header-refined .compact-puzzle-identity) .game-shell-refined .your-nine.your-nine-refined {
+.daily-card:has(.daily-gameplay-header-refined .compact-puzzle-identity) .game-shell-refined .your-nine.your-nine-refined {
   align-items: center; padding: 0;
 }
-.daily-card:has(> .daily-gameplay-header-refined .compact-puzzle-identity) .game-shell-refined .your-nine-refined .your-nine-header-heading {
+.daily-card:has(.daily-gameplay-header-refined .compact-puzzle-identity) .game-shell-refined .your-nine-refined .your-nine-header-heading {
   margin: 0;
 }
-.daily-card:has(> .daily-gameplay-header-refined .compact-puzzle-identity) .game-shell-refined .your-nine-refined .your-nine-header {
+.daily-card:has(.daily-gameplay-header-refined .compact-puzzle-identity) .game-shell-refined .your-nine-refined .your-nine-header {
   align-items: center; padding: var(--refined-section-space) 0;
 }
-.daily-card:has(> .daily-gameplay-header-refined .compact-puzzle-identity) .game-shell-refined .your-nine-refined > :is(.your-nine-current-average, .at-bat-count) {
+.daily-card:has(.daily-gameplay-header-refined .compact-puzzle-identity) .game-shell-refined .your-nine-refined > :is(.your-nine-current-average, .at-bat-count) {
   padding-bottom: 0;
 }
 .at-bat-card.at-bat-card-refined,

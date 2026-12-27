@@ -23,6 +23,7 @@ import './daily-refined-gameplay.css';
 import './archive/discover.css';
 import './account/creator-account.css';
 import './results/results.css';
+import './player-surfaces.css';
 
 export const metadata: Metadata = {
   title: 'Initial Baseball',

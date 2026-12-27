@@ -19,14 +19,15 @@ export function PlayerNavigation({ chooserAvailable, archiveAvailable, createAva
   const path = usePathname();
   const origin = useSyncExternalStore(subscribeToOrigin, readBrowserOrigin, noBrowserOrigin);
   const accountAvailable = accountOrigin !== null && origin === accountOrigin;
-  const account = path === '/account' || path === '/account/creations';
+  const account = path === '/account' || path === '/account/creations'
+    || /^\/account\/creations\/custom-lineup-v2-[0-9a-f-]{36}$/.test(path ?? '');
   const custom = isCustomReturnPath(path);
   if (!path || !(path === '/' || path === '/classic' || path === '/results'
       || path === '/archive' || path.startsWith('/archive/')
       || path === '/daily/editions' || path.startsWith('/daily/editions/')
       || (createAvailable && path === '/create')
       || (accountAvailable && account) || (customAvailable && custom))) return null;
-  const featuredOnRoute = featuredAvailable && path !== '/create';
+  const featuredOnRoute = featuredAvailable;
   const today = path === '/' || path === '/classic' || path === '/daily/editions';
   const archive = path === '/archive' || path.startsWith('/archive/');
   const accountHref = accountAvailable ? '/account' : '/results';
