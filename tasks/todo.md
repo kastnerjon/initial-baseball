@@ -1,5 +1,8 @@
 # Initial Baseball — Current Work
 
+## Dec 27 emergency — missing primary
+- Verify the reviewed first-insert exception on isolated fixtures, then apply only the Dec 27 migration and verify the approved private worker report, exact scheduled record and public GETs. Keep normal released rows immutable. Review coverage alarms, missing-content UX and same-day first scheduling separately.
+
 ## December 27 — Player layout #815
 - [ ] Verify #868 / protected QA #869 against ranked Daily on mobile. Compare navigation positions, signed and themed status spacing, Discover scrolling, Create controls, My Account, My Games and My Creations. Preserve private report access and deferred featured reads.
 - [ ] Verify production deployment of #866 (8348e13), followed by the authorized visual release. #844 stays off.

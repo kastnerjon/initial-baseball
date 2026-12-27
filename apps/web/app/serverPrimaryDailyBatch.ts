@@ -20,8 +20,10 @@ export async function processPrimaryDailyNotification(
 ) {
   const repository = createSupabaseDailyPuzzleRepository(db);
   const input = parseDailyChatOpsLineupRequest(claim.requested);
-  if (!input.schedule || input.puzzleDate <= getPacificDailyDateString()) throw new Error('Future schedule required');
   const expectedRevision = (claim.requested as { expectedRevision?: unknown }).expectedRevision;
+  const today = getPacificDailyDateString();
+  const recovery = input.puzzleDate === '2026-12-27' && input.puzzleDate === today && expectedRevision === undefined;
+  if (!input.schedule || (!recovery && input.puzzleDate <= today)) throw new Error('Future schedule required');
   const existing = await repository.getByDate(input.puzzleDate);
   if (expectedRevision === undefined && existing) throw new Error('Primary date already exists');
   if (expectedRevision !== undefined && (!Number.isSafeInteger(expectedRevision)
@@ -53,8 +55,10 @@ export async function processPrimaryDailyNotification(
     throw new Error('Primary candidate unavailable');
   }
   const scheduled = existing ? candidate : scheduleDailyPuzzle(candidate, { actorId, occurredAt });
-  const fields = await prepareOriginalPrimaryFields(scheduled);
-  if (existing && !fields.prepared_snapshot) throw new Error('Prepared primary required for revision');
+  const fields = recovery
+    ? await prepareOriginalPrimaryFields(scheduled, process.env, getPacificDailyDateString, 'missing-dec27')
+    : await prepareOriginalPrimaryFields(scheduled);
+  if ((existing || recovery) && !fields.prepared_snapshot) throw new Error('Prepared primary required for revision');
   const preparedDigest = fields.prepared_snapshot
     ? createHash('sha256').update(JSON.stringify(fields.prepared_snapshot)).digest('hex') : undefined;
   const preview = {

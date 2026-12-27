@@ -18,10 +18,17 @@ const unavailable = () => new Error('Prepared Daily content unavailable.');
  */
 export async function prepareOriginalPrimaryFields(record: DailyPuzzleEditorialRecord,
   env: Record<string, string | undefined> = process.env,
-  today: () => string = getPacificDailyDateString): Promise<PreparedFields> {
+  today: () => string = getPacificDailyDateString,
+  recovery?: 'missing-dec27'): Promise<PreparedFields> {
+  const allowed = () => {
+    const now = today();
+    return recovery === 'missing-dec27'
+      ? now === '2026-12-27' && record.puzzleDate === now && record.revision === 1 && record.status === 'scheduled'
+      : record.puzzleDate > now;
+  };
   const cutoff = requiredPreparedPrimaryStart(env);
   if (cutoff === null || record.puzzleDate < cutoff) return {};
-  if (record.puzzleDate <= today()) throw unavailable();
+  if (!allowed()) throw unavailable();
   if (record.status === 'draft') return { prepared_snapshot: null };
   if (record.status !== 'scheduled' || record.version !== 1 ||
       record.id !== 'daily-' + record.puzzleDate + '-v1') throw unavailable();
@@ -31,7 +38,7 @@ export async function prepareOriginalPrimaryFields(record: DailyPuzzleEditorialR
       selectDeterministicPlayers: () => { throw unavailable(); },
     });
     const snapshot = captureOriginalPrimary(await materialize(record.puzzleDate), POINTS_V4_DAILY_RULESET_VERSION);
-    if (record.puzzleDate <= today()) throw unavailable();
+    if (!allowed()) throw unavailable();
     return { prepared_snapshot: { ...snapshot, schemaVersion: 1, editorialRevision: record.revision } };
   } catch { throw unavailable(); }
 }
@@ -51,7 +58,9 @@ export function restorePreparedPrimary(record: DailyPuzzleEditorialRecord, value
       || row.rulesetVersion !== POINTS_V4_DAILY_RULESET_VERSION
       || typeof row.preparedAt !== 'string' || !/T.*(?:Z|[+-]\d{2}:\d{2})$/.test(row.preparedAt)
       || !Number.isFinite(Date.parse(row.preparedAt)) || Date.parse(row.preparedAt) > Date.parse(observed)
-      || getPacificDailyDateString(new Date(row.preparedAt)) >= date
+      || (getPacificDailyDateString(new Date(row.preparedAt)) >= date
+          && !(date === '2026-12-27' && record.revision === 1
+            && getPacificDailyDateString(new Date(row.preparedAt)) === date))
       || Object.keys(row).length !== 8) throw unavailable();
     const ids = [...record.selections].sort((a,b) => a.slot-b.slot).map(s => s.canonicalPlayerId);
     const expected = { puzzleId: createEditorialDailyPuzzleId(date, ids), puzzleDate: date,
