@@ -70,3 +70,8 @@ export function placement(owner:string|null,id:string): string | null {
       && pair[0] > 0 && pair[0] <= pair[1] ? 'Last seen #' + pair[0] + ' of ' + pair[1] : null;
   } catch { return null; }
 }
+
+/** Classic and Daily can share an editorial ID, never a completion. */
+export function libraryCompletion(game:{mode:string; rulesetVersion:string}):boolean {
+  return (game.mode==='Daily'||game.mode==='Custom') && game.rulesetVersion==='points-v4';
+}

@@ -2,7 +2,7 @@
 import React, {act} from 'react';
 import {createRoot} from 'react-dom/client';
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
-import {action, gamePath, library, placement, rememberGame, rememberRank, type LibraryGame} from '../gameLibrary';
+import {action, gamePath, library, libraryCompletion, placement, rememberGame, rememberRank, type LibraryGame} from '../gameLibrary';
 import {MyGames} from './MyGames';
 
 const id='custom-lineup-v2-123e4567-e89b-42d3-a456-426614174099';
@@ -87,4 +87,11 @@ it('keeps a local finish reachable until the account scorecard arrives',async()=
   await act(async()=>root.render(<MyGames owner="one" replay completed={[daily.id]}/>));
   expect(host.textContent).not.toContain('Finished on this device');
   act(()=>root.unmount());
+});
+
+it('never removes a Daily in progress for a same-ID Classic or old ruleset result',()=>{
+  const game={puzzleId:'daily-2026-12-23-editorial-abcdef12',mode:'Classic',rulesetVersion:'points-v4'};
+  expect([game,{...game,mode:'Daily',rulesetVersion:'points-v3'}].filter(libraryCompletion)).toEqual([]);
+  expect(libraryCompletion({...game,mode:'Daily'})).toBe(true);
+  expect(libraryCompletion({...game,mode:'Custom'})).toBe(true);
 });
