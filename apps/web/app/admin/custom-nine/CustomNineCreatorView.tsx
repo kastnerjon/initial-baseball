@@ -52,7 +52,7 @@ export type CloudDraftBinding = {
   onChange(payload:CustomLineupDraft):void;
   prepareIssue(payload:CustomLineupDraft):Promise<{accountId:string;draftId:string;draftRevision:number}>;
   onIssued(puzzleId:string, submitted?:boolean):void;
-  sharing?: { submit: boolean; control: (disabled:boolean) => JSX.Element };
+  sharing?: { byline: string | null | undefined; control: (disabled:boolean) => JSX.Element };
   afterIssue?(puzzleId:string):JSX.Element|null;
   onStartAnother():void;
   readOnly:boolean;
@@ -79,7 +79,7 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
   const creationEndpoint = isPublic ? '/api/custom-lineup/create'
     : isV2 ? '/api/custom-lineup/challenges' : '/api/custom-nine/challenges';
   const [query, setQuery] = useState('');
-  const submitListing = isPublic && cloudDraft?.sharing?.submit;
+  const submitListing = isPublic && cloudDraft?.sharing?.byline;
   const [title, setTitle] = useState(cloudDraft?.initial.title ?? '');
   const [hintTypes, setHintTypes] = useState<readonly HintType[]>(cloudDraft?.initial.hintTypes ?? DEFAULT_CUSTOM_LINEUP_HINTS);
   const [strikeLimit, setStrikeLimit] = useState<CustomLineupStrikeLimit>(cloudDraft?.initial.strikeLimit ?? 3);
@@ -233,7 +233,7 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
           credentials: 'same-origin',
           headers: { 'content-type': 'application/json', ...(draftRequest?{'x-expected-account-id':draftRequest.accountId}:durableGuestDraft?{'x-expected-account-id':'guest'}:{}) },
           body: JSON.stringify(draftRequest?{draftId:draftRequest.draftId,draftRevision:draftRequest.draftRevision,
-            ...(submitListing ? { community: 'submit' } : {})}:{
+            ...(submitListing ? { communityByline: submitListing } : {})}:{
             canonicalPlayerIds: isV2 ? slots.map(player => player!.playerId) : players.map(player => player.playerId),
             ...(isPublic ? { title: parseCustomLineupTitle(title).ok ? title : '' } : {}),
             ...(isPublic && !usesDefaultCustomLineupHints(hintTypes) ? { hintTypes } : {}),
@@ -450,7 +450,7 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
         ) : null}
         {isPublic && createdId === null && cloudDraft?.sharing?.control(!draftEditable)}
         <div className="custom-nine-create-action">
-          <button type="button" disabled={visualOnly || !validSelection || !draftEditable || (isPublic && !titleValid)}
+          <button type="button" disabled={visualOnly || !validSelection || !draftEditable || (isPublic && !titleValid) || (!!cloudDraft?.sharing && submitListing===undefined)}
             onClick={() => { void issue(); }}>
             {issuing ? (isPublic ? 'Saving lineup…' : 'Creating challenge…') : submitListing ? 'Save & submit for review' : isPublic ? 'Save & share' : 'Issue immutable challenge'}
           </button>

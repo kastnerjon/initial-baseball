@@ -58,12 +58,12 @@ it('defaults to Public with disclosure only in the enabled account editor', () =
     onChange() {}, onIssued() {}, onStartAnother() {}, readOnly: false, notice: <span />,
   };
   const view = (communityEnabled: boolean) => renderToStaticMarkup(
-    <CustomNineCreatorView audience="public" mode="v2" cloudDraft={{ ...cloudDraft, ...(communityEnabled ? { sharing: { submit:true, control:(disabled:boolean) => <CommunityChoice publicListing={true} setPublicListing={()=>{}} disabled={disabled} /> } } : {}) }} />);
+    <CustomNineCreatorView audience="public" mode="v2" cloudDraft={{ ...cloudDraft, ...(communityEnabled ? { sharing: { byline:'Ace', control:(disabled:boolean) => <CommunityChoice byline="Ace" publicListing={true} setPublicListing={()=>{}} disabled={disabled} /> } } : {}) }} />);
   expect(view(false)).not.toContain('lineup-visibility');
   expect(renderToStaticMarkup(<CustomNineCreatorView audience="public" mode="v2" />)).not.toContain('lineup-visibility');
   const html = view(true);
   expect(html).toContain('value="public" selected=""');
   expect(html).toContain('value="unlisted"');
-  expect(html).toContain('public username');
+  expect(html).toContain('<strong>Ace</strong>');
   expect(html).toContain('Save &amp; submit for review');
 });

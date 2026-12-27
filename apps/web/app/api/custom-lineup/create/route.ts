@@ -1,4 +1,4 @@
-import { isCommunityEnabled, manageCommunity } from '../../../serverCommunity';
+import { isCommunityEnabled, parseCommunityCommand } from '../../../serverCommunity';
 import { parseCustomLineupTitle } from '@initial-baseball/shared';
 import { readCustomLineupHints, usesDefaultCustomLineupHints, validCreationLength } from '../../../customCreationRules';
 import { NextRequest, NextResponse } from 'next/server';
@@ -29,20 +29,6 @@ function isPublicCustomLineupCreationEnabled(
 
 function fail(error: string, status: number): NextResponse {
   return NextResponse.json({ error }, { status, headers: HEADERS });
-}
-
-// Listing is optional. Never retry issuance or lose a valid share link on a directory failure.
-async function submitNewListing(puzzleId: string, owner: string, title: string) {
-  try {
-    const status = await manageCommunity({ puzzleId, action: 'status' }, owner);
-    if (typeof status !== 'string' && status.state === 'unlisted' && status.revision === 0
-        && status.title === title && status.creator) {
-      const result = await manageCommunity({ puzzleId, action: 'submit', revision: 0,
-        title, creator: status.creator }, owner);
-      if (typeof result !== 'string' && result.state === 'pending') return 'pending';
-    }
-  } catch { /* The owner can confirm the authoritative state in My Creations. */ }
-  return 'check';
 }
 
 /** New issuance requires a verified account; guest gameplay stays separate.
@@ -76,14 +62,14 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   // A public/unlisted puzzle must be named even though old admin v1/v2
   // challenges can still be read and old private test issuers are compatible.
   let payload = body.value;
-  let submitListing = false;
+  let expectedByline: string | null = null;
   let draft: SavedAccountDraft | undefined;
   if (payload && typeof payload === 'object' && !Array.isArray(payload) && Object.hasOwn(payload,'draftId')) {
     const input = payload as Record<string,unknown>;
     if (!accountCustomDraftsEnabled()) return auth.finish(fail('not_found',404));
     if (request.headers.get('x-expected-account-id') !== account.id) return auth.finish(fail('account_changed',409));
-    submitListing = input.community === 'submit';
-    if (Object.keys(input).length !== (submitListing ? 3 : 2) || !isAccountDraftId(input.draftId) || !isAccountDraftRevision(input.draftRevision))
+    const listingRequested = Object.hasOwn(input,'communityByline');
+    if (Object.keys(input).length !== (listingRequested ? 3 : 2) || !isAccountDraftId(input.draftId) || !isAccountDraftRevision(input.draftRevision))
       return auth.finish(fail('invalid_selection',400));
     try {
       const observed = await readAccountCustomDraft(createServerSupabaseClient(),account.id,input.draftId);
@@ -97,6 +83,13 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         return finished;
       }
       if (observed.revision !== input.draftRevision) return auth.finish(fail('draft_conflict',409));
+      if (listingRequested) {
+        const preview = parseCustomLineupTitle(observed.payload.title);
+        const command = preview.ok && parseCommunityCommand({ action:'submit', revision:0,
+          puzzleId:'custom-lineup-v2-'+observed.id, title:preview.title, creator:input.communityByline });
+        if (!command || command.action !== 'submit') return auth.finish(fail('invalid_selection',400));
+        expectedByline = command.creator;
+      }
       draft = observed;
       const variable = process.env.CUSTOM_LINEUP_VARIABLE_STRIKES_ENABLED === 'true';
       if (draft.payload.slots.some(slot=>slot===null) || (!variable && draft.payload.strikeLimit!==3))
@@ -155,10 +148,11 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const selection = { canonicalPlayerIds,
         ...(usesDefaultCustomLineupHints(hints) ? {} : { hintTypes: hints }),
         ...(hasExplicitLimit ? { strikeLimit: cap } : {}) };
-    const issued = draft ? await service.issueForAccount(selection,title.title,account.id,draft)
+    const submit = !!draft && !!expectedByline && isCommunityEnabled();
+    const issued = draft ? await service.issueForAccount(selection,title.title,account.id,
+      submit && expectedByline ? {...draft, expectedByline} : draft)
       : await service.issueForAccount(selection,title.title,account.id);
-    const community = draft && submitListing && isCommunityEnabled()
-      ? await submitNewListing(issued.puzzleId, account.id, title.title) : undefined;
+    const community = submit ? (issued.submitted ? 'pending' : 'check') : undefined;
     const response = NextResponse.json({ puzzleId: issued.puzzleId, community }, {
       status: 201, headers: HEADERS,
     });

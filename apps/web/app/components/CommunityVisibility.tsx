@@ -1,5 +1,6 @@
 'use client';
 import React, { useEffect, useRef, useState } from 'react';
+import { parseNamedAccountProfile } from '../accountProfile';
 import type { CommunityStatus } from '../community';
 
 const messages = {
@@ -84,10 +85,31 @@ export function CommunityVisibility({ puzzleId }: { puzzleId: string }) {
   </div>;
 }
 
+// One account-bound preview per editor, never a query on input or autosave.
+export function useCommunityByline(accountId: string, enabled: boolean) {
+  const [name, setName] = useState<string | null | undefined>(undefined);
+  useEffect(() => {
+    if (!enabled) return;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 6000);
+    let live = true;
+    void fetch('/api/account/profile', { credentials: 'same-origin', cache: 'no-store',
+      headers: { 'x-expected-account-id': accountId }, signal: controller.signal })
+      .then(async response => response.ok ? parseNamedAccountProfile(await response.json())?.alias ?? null : null)
+      .catch(() => null)
+      .then(alias => { clearTimeout(timer); if (live) setName(alias); });
+    return () => { live = false; clearTimeout(timer); controller.abort(); };
+  }, [accountId, enabled]);
+  return name;
+}
+
 /** An explicit choice on the final save, never on autosave or guest import. */
-export function CommunityChoice({ publicListing, setPublicListing, disabled }: {
-  publicListing: boolean; setPublicListing: (value: boolean) => void; disabled: boolean;
+export function CommunityChoice({ byline, publicListing, setPublicListing, disabled }: {
+  byline: string | null | undefined; publicListing: boolean; setPublicListing: (value: boolean) => void; disabled: boolean;
 }) {
+  if (!byline) return <small role="status">{byline === undefined
+    ? 'Checking public username…'
+    : 'Unlisted. Set or check your public username in My Account to list this game.'}</small>;
   return (
     <fieldset className="custom-lineup-hint-choices" disabled={disabled}>
       <legend className="custom-lineup-step-heading">Sharing</legend>
@@ -100,7 +122,7 @@ export function CommunityChoice({ publicListing, setPublicListing, disabled }: {
         </select>
       </div>
       <small id="visibility-note">{publicListing
-        ? 'After review, anyone can find and play your lineup in Discover under your public username.'
+        ? <>After review, anyone can find and play your lineup in Discover under <strong>{byline}</strong>.</>
         : 'Anyone with the link can play. Your lineup stays out of Discover.'}</small>
     </fieldset>
   );

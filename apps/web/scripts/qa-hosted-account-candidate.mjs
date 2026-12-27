@@ -253,6 +253,7 @@ try{
   await wait(async()=>{const value=await draft(b,id,d);return value.payload.slots.length===3&&value.payload.slots.filter(Boolean).length===3;});
   const saved=await draft(b,id,d);assert.equal(saved.payload.title,title+' edited');
   const visibility=p2.getByRole('combobox',{name:'Visibility',exact:true});
+  await p2.getByText('Checking public username…',{exact:true}).waitFor({state:'hidden'});
   if(await visibility.isVisible()){
     assert.equal(await visibility.inputValue(),'public');
     await visibility.selectOption('unlisted');

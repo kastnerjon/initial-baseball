@@ -3,7 +3,7 @@ import React,{useCallback,useEffect,useRef,useState,type JSX} from 'react';
 import {CustomNineCreatorView,type CloudDraftBinding} from '../admin/custom-nine/CustomNineCreatorView';
 import {parseCustomLineupDraft,type CustomLineupDraft} from '../admin/custom-nine/customLineupDraftSession';
 import {isAccountDraftId} from '../accountCustomDraft';
-import {CommunityChoice,CommunityVisibility} from '../components/CommunityVisibility';
+import {CommunityChoice,CommunityVisibility,useCommunityByline} from '../components/CommunityVisibility';
 import {AccountDraftBrowserError,clearDraftRecovery,createAccountDraftSaveQueue,importGuestAccountDraft,loadDraftRecovery,newAccountDraftId,persistDraftRecovery,readBrowserAccountDraft,reconcileDraftRecovery,verifyDraftSession,writeBrowserAccountDraft,type DraftRecovery} from '../accountCustomDraftBrowser';
 
 type Props={gameplayAvailable:boolean;variableStrikesAvailable:boolean;communityEnabled?:boolean};
@@ -72,6 +72,7 @@ function SyncedBuilder({state,visible,...props}:Props&{state:Extract<Loaded,{kin
   const [conflict,setConflict]=useState(state.conflict);
   const [auto,setAuto]=useState(true);
   const [status,setStatus]=useState<'idle'|'saving'|'saved'|'unavailable'|'limit'|'changed'>('idle');
+  const byline=useCommunityByline(accountId,props.communityEnabled===true);
   const [publicListing,setPublicListing]=useState(true);
   const [submitted,setSubmitted]=useState<boolean>();
   const [issued,setIssued]=useState<string|null>(null);
@@ -205,8 +206,8 @@ function SyncedBuilder({state,visible,...props}:Props&{state:Extract<Loaded,{kin
     {queue.dirty()&&!localDurable&&<p role="alert">Browser recovery storage is unavailable. Keep this page open until the draft is saved to your account.</p>}
   </div>;
   const binding:CloudDraftBinding={
-    ...(props.communityEnabled ? {sharing:{submit:publicListing,control:(disabled:boolean)=>
-      <CommunityChoice publicListing={publicListing} setPublicListing={setPublicListing} disabled={disabled||!visible||conflict}/>}} : {}),
+    ...(props.communityEnabled ? {sharing:{byline:publicListing ? byline : null,control:(disabled:boolean)=>
+      <CommunityChoice byline={byline} publicListing={publicListing} setPublicListing={setPublicListing} disabled={disabled||!visible||conflict}/>}} : {}),
     initial:editorInitial,onChange,prepareIssue,onIssued:(_id,pending)=>{setSubmitted(pending);issuedLocally.current=true;clearDraftRecovery(accountId,id,editorId);},onStartAnother:()=>{intentionalNavigation.current=true;navigate('/create?new=1');},
     readOnly:refreshing||leaving||copying||copyAttempt.current!==null||status==='changed',notice,afterIssue};
   return <CustomNineCreatorView key={editorGeneration} mode="v2" audience="public" gameplayAvailable={props.gameplayAvailable}
