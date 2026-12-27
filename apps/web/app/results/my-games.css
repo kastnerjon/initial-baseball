@@ -1,10 +1,18 @@
 .games-shelf { display:grid; gap:1rem; margin:1rem 0 1.5rem; }
 .games-shelf h2 { margin:0 0 .45rem; }
+.games-heading { display:flex; flex-wrap:wrap; align-items:baseline; justify-content:space-between; gap:.25rem .75rem; margin-bottom:.5rem; }
+.games-heading h2 { margin:0; }
+.games-heading span { color:var(--ink-soft); font-size:.875rem; }
 .games-list { padding:0; margin:0; list-style:none; border-block:1px solid #163e302b; }
 .games-list li + li { border-top:1px solid #163e302b; }
 .games-list button { background:transparent; border:0; width:100%; font:inherit; text-align:left; cursor:pointer; }
-.games-list button,.games-list a { color:inherit; text-decoration:none; display:flex; align-items:center; justify-content:space-between; gap:.6rem; padding:.8rem .2rem; min-height:44px; }
-.games-list a:hover strong,.games-list a:focus-visible strong { text-decoration:underline; }
+.games-list button,.games-list a { color:inherit; text-decoration:none; display:flex; align-items:center; justify-content:space-between; gap:.75rem; padding:.85rem 0; min-height:44px; }
+.games-list :is(button,a):focus-visible { outline:2px solid var(--clubhouse); outline-offset:2px; }
+.games-list :is(button,a):is(:hover,:focus-visible) strong { text-decoration:underline; }
+.games-info { flex:1; min-width:0; }
 .games-list strong { overflow-wrap:anywhere; }
-.games-list small,.games-place { display:block; font-size:.8rem; font-weight:400; margin-top:.18rem; }
-.games-list b { color:#164a35; background:#e2ebdf; border-radius:999px; font-size:.85rem; white-space:nowrap; padding:.45rem .7rem; }
+.games-list small,.games-place { display:block; font-size:.8rem; font-weight:400; margin-top:.18rem; color:var(--ink-soft); }
+.games-progress { display:flex; width:min(100%,12.5rem); gap:1%; margin-top:.45rem; }
+.games-progress > span { flex:1; height:7px; border-radius:2px; background:#c7d6c0; }
+.games-progress > [data-complete=true] { background:var(--clubhouse-deep); }
+.games-list b { color:var(--paper-light); background:var(--clubhouse-deep); border-radius:var(--ib-control-radius); font-size:.875rem; white-space:nowrap; padding:.55rem .8rem; }

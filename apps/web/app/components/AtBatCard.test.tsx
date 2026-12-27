@@ -191,6 +191,9 @@ describe('AtBatCard pending resolution feedback', () => {
     expect(html).toContain('>0th</strong>');
     expect(html).toContain('How everyone scored on this at-bat');
     expect(html).toContain('0 points (K): 0 results, 0%, your score');
+    expect(html).toContain('2 points (2B): 2 results, 100%');
+    expect(html).toContain('0 pts<b> · You</b>');
+    expect(html).not.toContain('at-bat-distribution-column');
     expect(html).toContain('Next At Bat');
     expect(html).toContain('Outcome: K');
     expect(html).not.toContain('result-card-points');
@@ -218,7 +221,7 @@ describe('AtBatCard pending resolution feedback', () => {
       expect(html).toContain('Next At Bat');
       expect(html).not.toContain('at-bat-comparison-values');
       expect(html).not.toContain('result-card-points');
-      expect(html).not.toContain('at-bat-distribution-bars');
+      expect(html).not.toContain('class="ab-chart"');
     }
   });
 

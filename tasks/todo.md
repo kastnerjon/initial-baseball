@@ -1,5 +1,9 @@
 # Initial Baseball — Current Work
 
+## Dec 27 — My Games
+- Verify the deployed My Games summary, decade table, expandable history and compact live distributions after the #477 release checks. Keep game resume on this device. Revisit sharing only with explicit in-game invitations.
+- Personal era rank uses points per AB with a ten-AB minimum. Include all verified finishes for personal statistics. Restrict percentile to comparable eligible finishes with another score, count ties and exclude self. Missing comparisons stay blank.
+
 ## Dec 27 — Daily coverage
 - Production #245 restored. Seven upcoming schedules through Jan 3 verified by receipt and exact prepared order. No activation change.
 - Gap PR #872 live at f883da0. Check that Daily and authenticated Today agree, the next unscheduled date is visible and replay keeps its own identity. Never remove a production row to simulate a gap. Keep the general release cutoff unchanged.

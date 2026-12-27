@@ -228,7 +228,7 @@ function InteractiveYourNineRows({
                         : 'Score distribution unavailable for this at-bat.'}
                   </p>
                 ) : (
-                  <DailyNineAtBatDistribution presentation={distribution} average={row.average} />
+                  <DailyNineAtBatDistribution presentation={distribution} />
                 )}
               </div>
             ) : null}

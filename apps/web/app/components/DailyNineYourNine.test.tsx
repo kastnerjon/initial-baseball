@@ -147,7 +147,7 @@ describe('Daily Nine Your Nine presentation', () => {
     expect(html).toContain('Show score distribution');
     expect(html).toContain('average 1.3 points, 100th percentile');
     expect(html).toContain('average unavailable, percentile unavailable');
-    expect(html).not.toContain('at-bat-distribution-bars');
+    expect(html).not.toContain('class="ab-chart"');
     expect(html).not.toContain('your-nine-distribution"');
     expect(html).not.toContain('Future answer must not appear');
     expect(html).toContain('At bat 5 of 9');
@@ -176,14 +176,14 @@ describe('Daily Nine Your Nine presentation', () => {
     expect((html.match(/aria-expanded="false"/g) ?? []).length).toBe(3);
     expect(html).toContain('Hide score distribution');
     expect(html).toContain('At-bat 1 score distribution');
-    expect(html).toContain('How everyone scored on this at-bat');
-    expect(html).toContain('Based on 2 other results');
+    expect(html).toContain('class="ab-chart"');
+    expect(html).toContain('2 other results');
     expect(html).toContain('100th Percentile · Your score was at or above 100% of other results (ties count).');
-    expect((html.match(/class="at-bat-distribution-column/g) ?? []).length).toBe(6);
+    expect((html.match(/class="ab-bar"/g) ?? []).length).toBe(6);
     expect(html).toContain('2 points (2B): 1 result, 50%, your score');
-    expect(html).toContain('>1 result</span>');
-    expect(html).toContain('>Percent / results</p>');
-    expect(html).toContain('>YOU</span>');
+    expect(html).toContain('title="1 of 2">50%</span>');
+    expect(html).not.toContain('at-bat-distribution-column');
+    expect(html).toContain('2 pts<b> · You</b>');
     expect(html).not.toContain('BEAT');
     expect(html).not.toContain('Bryce Harper');
     expect(html).not.toContain('Future answer must not appear');
@@ -192,7 +192,7 @@ describe('Daily Nine Your Nine presentation', () => {
   it('shows a factual unavailable state for missing histograms, rather than invented bars', () => {
     const html = renderToStaticMarkup(<DailyNineYourNineRows {...props} initialExpandedAtBat={4} revealPlayers={false} />);
     expect(html).toContain('Score distribution unavailable for this at-bat');
-    expect(html).not.toContain('at-bat-distribution-bars');
+    expect(html).not.toContain('class="ab-chart"');
     expect(html).not.toContain('Future answer must not appear');
   });
 

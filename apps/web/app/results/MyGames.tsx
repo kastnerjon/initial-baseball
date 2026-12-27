@@ -28,18 +28,25 @@ export function MyGames({owner,completed=[],replay=false,datedMain=false}:{dated
   const today=getPacificDailyDateString();
   const done=new Set(owner===null?device:completed);
   const active=games.filter(game=>gamePath(game,replay,today,datedMain) && game.state==='active'&&!done.has(game.id));
-  const localFinish=games.filter(game=>game.date!==null && game.state==='complete' && !done.has(game.id)
+  const localFinish=games.filter(game=>game.state==='complete' && !done.has(game.id)
     && gamePath(game,replay,today,datedMain));
-  const shared=games.filter(game=>game.date===null);
   function rows(list:typeof games,empty:string) {
     return list.length ? <ul className="games-list">{list.map(game=>{
       const href=gamePath(game,replay,today,datedMain);
       if(!href)return null;
-      const label=done.has(game.id)?'View Results':action(game);
+      const label=action(game);
       const content=<>
-        <span><strong>{game.title}</strong>
-        {label==='Resume' && <small>At bat {game.at} of {game.total}</small>}
-        {label==='View Results' && <LastPlace owner={owner} id={game.id}/>}</span>
+        <span className="games-info">
+          <strong>{game.title}</strong>
+          {label==='Resume' && <>
+            <small>At bat {game.at} of {game.total}</small>
+            <span className="games-progress" aria-hidden="true">
+              {Array.from({length:game.total},(_,slot)=>
+                <span key={slot} data-complete={slot < game.at - 1}/>)}
+            </span>
+          </>}
+          {label==='View Results' && <LastPlace owner={owner} id={game.id}/>}
+        </span>
         <b>{label} <span aria-hidden="true">›</span></b>
       </>;
       // Without the dated route, recheck the day at the moment of navigation.
@@ -50,15 +57,13 @@ export function MyGames({owner,completed=[],replay=false,datedMain=false}:{dated
     })}</ul> : <p className="library-note">{empty}</p>;
   }
   return <div className="games-shelf">
-    <section><h2>In Progress</h2>
-      {rows(active,'Make a guess or use a hint to save your spot here on this device.')}
+    <section>
+      <div className="games-heading"><h2>In Progress</h2><span>On this device</span></div>
+      {rows(active,'Make a guess or use a hint to save your spot.')}
     </section>
     {localFinish.length>0 && <section><h2>Finished on this device</h2>
       <p className="library-note">Open a scorecard to check its save status.</p>
       {rows(localFinish,'')}
     </section>}
-    <section><h2>Shared With Me</h2>
-      {rows(shared,'Custom lineup links you open on this device will appear here.')}
-    </section>
   </div>;
 }
