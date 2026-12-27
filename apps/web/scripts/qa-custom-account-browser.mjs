@@ -209,7 +209,7 @@ async function assertProfile(browser, context, page, base, accountId) {
     assert.equal((await context.request.post(url,{headers,data:restore})).status(),200);
   }
   await page.reload();
-  await page.getByRole('link',{name:/My Creations/}).waitFor();
+  await page.getByRole('link',{name:'Drafts',exact:true}).waitFor();
 }
 
 async function loginThroughBrowser(context,page,email) {
@@ -348,8 +348,9 @@ try {
   const profileUrl=new URL('/api/account/profile',base).href;
   assert.equal((await guest.request.get(profileUrl,{headers:{'x-expected-account-id':ownerId}})).status(),401);
   await assertProfile(browser,owner,ownerPage,base,ownerId);
-  await ownerPage.getByRole('link',{name:/My Creations/}).click();
-  await ownerPage.getByRole('button',{name:/^Drafts/}).click();
+  await ownerPage.getByRole('link',{name:'Drafts',exact:true}).click();
+  await ownerPage.locator('button[aria-pressed="true"]').filter({hasText:/^Drafts/}).waitFor();
+  assert.equal(new URL(ownerPage.url()).searchParams.get('tab'),'drafts');
   await ownerPage.getByRole('listitem').filter({has:ownerPage.getByText(testName,{exact:true})}).getByRole('link',{name:'Resume draft'}).click();
   await assertRestoredDraft(ownerPage);
   const draftId=new URL(ownerPage.url()).searchParams.get('draft');

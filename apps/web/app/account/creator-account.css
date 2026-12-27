@@ -9,14 +9,14 @@
 .creator-account-content a { color: var(--clubhouse-deep); }
 .creator-account-content form, .creator-account-actions { display: grid; gap: 10px; min-width: 0; }
 .creator-account-content label { display: grid; gap: 5px; min-width: 0; color: var(--clubhouse-deep); font-size: 14px; font-weight: 700; }
-.creator-account-content input { min-width: 0; width: 100%; min-height: 44px; padding: 9px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--paper-light); color: var(--ink); font: inherit; font-size: 16px; }
+.creator-account-content input { min-width: 0; width: 100%; min-height: 46px; padding: 9px 12px; border: 1px solid var(--line); border-radius: var(--ib-control-radius); background: var(--paper-light); color: var(--ink); font: inherit; font-size: 16px; }
 .creator-account-email { display: grid; gap: 20px; border-top: 1px solid var(--line-soft); padding-top: 20px; }
 .creator-account-email form + form { padding-top: 16px; border-top: 1px solid var(--line-soft); }
 .creator-account-content .creator-account-primary,
 .creator-account-content .creator-account-secondary,
 .creator-account-content .custom-creator-attribution button {
   display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px;
-  padding: 9px 12px; border: 1px solid var(--clubhouse-deep); border-radius: 8px;
+  padding: 9px 12px; border: 1px solid var(--clubhouse-deep); border-radius: var(--ib-control-radius);
   font: 700 14px/1.3 var(--body-font); text-align: center; text-decoration: none; overflow-wrap: anywhere; cursor: pointer;
 }
 .creator-account-content .creator-account-primary,
@@ -71,7 +71,7 @@
 .creator-account-library-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .creator-account-library-heading > a:first-child { min-height: 44px; display: inline-flex; align-items: center; text-decoration: none; font-weight: 700; font-size: 14px; }
 .creator-account-content .creator-account-search { grid-template-columns: minmax(0, 1fr) auto; gap: 7px; }
-.creator-account-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--clubhouse-deep); border-radius: 8px; overflow: hidden; }
+.creator-account-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border: 1px solid var(--clubhouse-deep); border-radius: var(--ib-control-radius); overflow: hidden; }
 .creator-account-tabs button { min-height: 44px; border: 0; background: var(--paper-light); color: var(--clubhouse-deep); font: 700 14px/1.2 var(--body-font); cursor: pointer; }
 .creator-account-tabs button + button { border-left: 1px solid var(--clubhouse-deep); }
 .creator-account-tabs button[aria-pressed="true"] { background: var(--clubhouse-deep); color: var(--paper-light); }
@@ -116,10 +116,10 @@
 .ib-table :is(th,td):first-child { width:1%; text-align:center; }
 .ib-table th:nth-child(2) { text-align:left; overflow-wrap:anywhere; }
 .ib-table tbody th { font-weight:600; }
-.ib-book .ib-head,.ib-table thead { background:#306047; color:white; text-transform:uppercase; font-weight:700; letter-spacing:.06em; font-size:12px; }
+.ib-book .ib-head,.ib-table thead { background:var(--ib-table-head); color:white; text-transform:uppercase; font-weight:700; letter-spacing:.06em; font-size:12px; }
 .ib-book .ib-head { margin-top:12px; border-radius:12px 12px 0 0; }
 .ib-list li:nth-child(odd) { background:var(--paper-light); }
-.ib-list li:nth-child(even),.ib-table tbody tr:nth-child(even) { background:#e7efe5; }
+.ib-list li:nth-child(even),.ib-table tbody tr:nth-child(even) { background:var(--ib-row-tint); }
 .ib-stats { display:grid; grid-template-columns:repeat(3,1fr); padding:12px 0; background:var(--surface-sage); text-align:center; font-size:12px; font-weight:700; text-transform:uppercase; border-radius:12px; }
 .ib-stats div+div { border-left:1px solid var(--line-soft); }
 .ib-stats strong { display:block; font:700 clamp(18px,5.4vw,26px)/1.3 var(--display-font); }

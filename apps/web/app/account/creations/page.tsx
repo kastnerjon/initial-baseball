@@ -7,8 +7,9 @@ import MyCreationsClient from './MyCreationsClient';
 
 export const dynamic = 'force-dynamic';
 
-export default async function MyCreationsPage(): Promise<JSX.Element> {
+export default async function MyCreationsPage({ searchParams }: { searchParams: Promise<{ tab?: string | string[] }> }): Promise<JSX.Element> {
   const config = creatorAuthEnvironment();
   if (!config || !creatorAuthPageHostAllowed(config, (await headers()).get('host'))) notFound();
-  return <MyCreationsClient reportsEnabled={process.env.CUSTOM_LINEUP_V2_COMPARISON_READ_ENABLED==='true' && process.env.CUSTOM_LINEUP_V2_GAMEPLAY_TRANSPORT_ENABLED==='true'} attributionEnabled={isCustomLineupCreatorAttributionEnabled()} cloudDraftsEnabled={process.env.CUSTOM_LINEUP_ACCOUNT_DRAFTS_ENABLED === 'true'} />;
+  return <MyCreationsClient initialTab={(await searchParams).tab === 'drafts' ? 'drafts' : 'saved'}
+    reportsEnabled={process.env.CUSTOM_LINEUP_V2_COMPARISON_READ_ENABLED==='true' && process.env.CUSTOM_LINEUP_V2_GAMEPLAY_TRANSPORT_ENABLED==='true'} attributionEnabled={isCustomLineupCreatorAttributionEnabled()} cloudDraftsEnabled={process.env.CUSTOM_LINEUP_ACCOUNT_DRAFTS_ENABLED === 'true'} />;
 }

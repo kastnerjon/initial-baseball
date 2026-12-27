@@ -1,4 +1,11 @@
 :root {
+  --ib-gutter: clamp(14px, 3vw, 24px);
+  --ib-title: 700 clamp(18px, 4.8vw, 26px)/1.2 var(--display-font);
+  --ib-section: 700 clamp(17px, 4.6vw, 20px)/1.25 var(--body-font);
+  --ib-control-radius: 8px;
+  --ib-table-head: #306047;
+  --ib-row-tint: #e7efe5;
+  --ib-band-padding: 12px;
   color-scheme: light;
   --ink: #24352c;
   --ink-soft: #47554b;

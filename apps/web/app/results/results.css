@@ -15,9 +15,12 @@
 .my-result-full-title { overflow-wrap: anywhere; font-weight: 700; }
 .my-result-detail { padding: 0 14px 14px; border-top: 1px solid var(--line-soft); }
 .my-result-status { font-size: 12px; color: var(--ink-soft); }
-.my-result-table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 12px; font-variant-numeric: tabular-nums; }
-.my-result-table caption { text-align: left; font-size: 12px; padding-bottom: 8px; }
-.my-result-table th, .my-result-table td { padding: 9px 4px; text-align: left; overflow-wrap: anywhere; border-bottom: 1px solid var(--line-soft); }
+.my-result-table { width: 100%; border-collapse: separate; border-spacing: 0; overflow: hidden; border-radius: 12px; background: var(--paper-light); table-layout: fixed; margin-top: 12px; font-variant-numeric: tabular-nums; }
+.my-result-table caption { overflow-wrap: anywhere; text-align: left; font-size: 12px; padding-bottom: 8px; }
+.my-result-table th, .my-result-table td { padding: 10px 5px; text-align: left; overflow-wrap: anywhere; }
+.my-result-table thead { background: var(--ib-table-head); color: white; text-transform: uppercase; font-size: clamp(10px, 2.75vw, 12px); letter-spacing: .04em; }
+.my-result-table tbody tr:nth-child(even) { background: var(--ib-row-tint); }
+.my-result-table th:first-child { text-align: center; }
 .my-result-table th:first-child { width: 12%; }
 .my-result-table td:last-child, .my-result-table th:last-child { text-align: right; }
 .my-results-pagination { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 16px 0; font-size: 12px; color: var(--ink-soft); }
