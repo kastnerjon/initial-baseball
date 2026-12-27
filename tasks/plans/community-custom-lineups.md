@@ -86,3 +86,21 @@ A private additive schema migration stages nullable `owner_capability_digest` on
 ## Owner-code issuance stage (October 18)
 
 The default-disabled ordinary-user issuer creates a fresh 32-byte CSPRNG capability, stores only SHA-256 of its base64url text alongside the immutable roster and title in one INSERT, and returns the code only to the creator in a private, no-store JSON response. The no-account creation UI shows a copyable owner code to save privately and warns it cannot be recovered without an account. The code is independent of the friend URL and creator-preview cookie. Existing admin issuance, v1/v2 historical challenges, signed attempts and scoring remain unchanged. Management verification, publishing, search, leaderboards, and release activation are out of scope.
+
+## December 27, 2026 • moderated rollout (#441)
+
+Only account-owned named v2 lineups qualify. Existing links retain their current behavior. Submit from a verified owner session after showing the exact title and current non-anonymous profile name. Changing the name suppresses the old listing while the names differ. A new name requires a new review. Always compare the expected revision on state transitions. Reports never alter visibility by themselves. Operators can hide even after a withdrawal. Ten submissions and ten reports per account per rolling day, five pending, one active normalized-case title per owner. A hard initial ceiling of 50 approved listings keeps a single snapshot bounded for local search, ordering and paging. Reassess indexed aggregation and move to server cursors before lifting it.
+
+### Operator review
+
+Use trusted SQL on the intended project, never a browser client. Inspect pending submissions and reports privately.
+
+```sql
+select l.puzzle_id, l.revision, l.title, l.byline, l.state, r.reason, count(r.reason) as reports
+from public.community_lineups l left join public.community_reports r using (puzzle_id)
+where l.state='pending' or (l.state='public' and r.revision=l.revision)
+group by l.puzzle_id,r.reason order by l.changed_at;
+```
+
+Reject spam, duplicate content, impersonation, links, contact info, abusive names and spoilers. Only after owner approval of the displayed metadata, call
+`select public.moderate_community_v1('<id>', <revision>, 'approve')` or use `'hide'` to block a puzzle. A false result requires refreshing the queue, checking capacity and reviewing again. Never edit the issued challenge, profile, or results. Keep the web gate off until isolated QA, independent review and production authorization. Roll back by disabling the web feature, leaving metadata intact.
