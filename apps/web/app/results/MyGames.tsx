@@ -1,7 +1,7 @@
 'use client';
 import React, { useEffect, useState } from 'react';
 import { getPacificDailyDateString } from '../getPacificDailyDateString';
-import { action, gamePath, placement } from '../gameLibrary';
+import { action, gamePath, libraryCompletion, placement } from '../gameLibrary';
 import { useGameLibrary } from '../useGameLibrary';
 import { readBrowserCompletedGameHistory } from '../browserCompletedGameHistory';
 import './my-games.css';
@@ -19,7 +19,7 @@ export function MyGames({owner,completed=[],replay=false,datedMain=false}:{dated
     function sync(){
       try {
         const history=readBrowserCompletedGameHistory(localStorage);
-        if(history.status==='ready')setDevice(history.games.map(game=>game.puzzleId));
+        if(history.status==='ready')setDevice(history.games.filter(libraryCompletion).map(game=>game.puzzleId));
       } catch { /* Optional history. */ }
     }
     sync();
