@@ -36,10 +36,12 @@ create table public.community_events (
 alter table public.community_lineups enable row level security;
 alter table public.community_reports enable row level security;
 alter table public.community_events enable row level security;
-revoke all on public.community_lineups, public.community_reports, public.community_events
-  from public, anon, authenticated, service_role;
-grant select,insert,update on public.community_lineups to service_role;
-grant select,insert on public.community_reports, public.community_events to service_role;
+revoke all on table public.community_lineups from public, anon, authenticated, service_role;
+grant select, insert, update on table public.community_lineups to service_role;
+revoke all on table public.community_reports from public, anon, authenticated, service_role;
+grant select, insert on table public.community_reports to service_role;
+revoke all on table public.community_events from public, anon, authenticated, service_role;
+grant select, insert on table public.community_events to service_role;
 
 -- One predicate for directory inclusion, report intake and approval. Suppress stale credit.
 create view public.community_current with (security_invoker=true) as
