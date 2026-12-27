@@ -1,7 +1,7 @@
 'use client';
 import React, { useEffect, useRef, useState } from 'react';
 import { parseNamedAccountProfile } from '../accountProfile';
-import type { CommunityStatus } from '../community';
+import { isCommunityByline, type CommunityStatus } from '../community';
 
 const messages = {
   unlisted: 'Unlisted. Anyone with the friend link can play.',
@@ -97,7 +97,7 @@ export function useCommunityByline(accountId: string, enabled: boolean) {
       headers: { 'x-expected-account-id': accountId }, signal: controller.signal })
       .then(async response => response.ok ? parseNamedAccountProfile(await response.json())?.alias ?? null : null)
       .catch(() => null)
-      .then(alias => { clearTimeout(timer); if (live) setName(alias); });
+      .then(alias => { clearTimeout(timer); if (live) setName(isCommunityByline(alias) ? alias : null); });
     return () => { live = false; clearTimeout(timer); controller.abort(); };
   }, [accountId, enabled]);
   return name;

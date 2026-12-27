@@ -1,7 +1,7 @@
 import 'server-only';
 import { validateCustomLineupPuzzleId } from '@initial-baseball/daily';
-import { parseCompletionDisplayName, parseCustomLineupTitle } from '@initial-baseball/shared';
-import type { CommunityListing, CommunityStatus } from './community';
+import { parseCustomLineupTitle } from '@initial-baseball/shared';
+import { isCommunityByline, type CommunityListing, type CommunityStatus } from './community';
 import { gameUsernamesEnabled } from './serverGameCreators';
 import { createServerSupabaseClient } from './serverSupabaseClient';
 
@@ -22,11 +22,6 @@ function puzzle(value: unknown): value is string {
 function validTitle(value: unknown): value is string {
   const parsed = parseCustomLineupTitle(value);
   return parsed.ok && parsed.title === value;
-}
-function byline(value: unknown): value is string {
-  const parsed = parseCompletionDisplayName(value);
-  return parsed.ok && parsed.displayName === value && !/[@<>\p{C}\p{Zl}\p{Zp}]/u.test(value)
-    && value.toLowerCase() !== 'anonymous';
 }
 function count(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
@@ -53,7 +48,7 @@ export function parseCommunityCommand(value: unknown): Command | null {
     return { puzzleId, action, reason };
   if (!count(revision) || revision > 2147483647) return null;
   if (size === 3 && action === 'unlist') return { puzzleId, action, revision };
-  if (size === 5 && action === 'submit' && validTitle(title) && byline(creator))
+  if (size === 5 && action === 'submit' && validTitle(title) && isCommunityByline(creator))
     return { puzzleId, action, revision, title, creator };
   return null;
 }
@@ -67,7 +62,7 @@ async function call(name: string, args: Record<string, unknown>): Promise<unknow
 function listing(row: unknown): CommunityListing {
   if (record(row)) {
     const { puzzleId, title, creator, atBats, publishedAt, plays, weekPlays, average } = row;
-    if (puzzle(puzzleId) && validTitle(title) && byline(creator) && count(atBats) && atBats >= 1 && atBats <= 10
+    if (puzzle(puzzleId) && validTitle(title) && isCommunityByline(creator) && count(atBats) && atBats >= 1 && atBats <= 10
       && count(plays) && count(weekPlays) && weekPlays <= plays
       && ((average === null && plays === 0) || (plays > 0 && typeof average === 'number' && average >= 0 && average <= atBats * 4)))
       return { puzzleId, title, creator, atBats, publishedAt: instant(publishedAt), plays, weekPlays, average };
@@ -102,7 +97,7 @@ Promise<CommunityStatus | 'ok' | 'missing' | 'limit' | 'blocked' | 'duplicate' |
     if (error === 'limit' || error === 'blocked' || error === 'duplicate' || error === 'stale') return error;
     if (validTitle(title) && count(revision) && (state === 'unlisted' || state === 'pending'
       || state === 'public' || state === 'hidden' || state === 'changed'))
-      return { title, creator: byline(creator) ? creator : null, state, revision };
+      return { title, creator: isCommunityByline(creator) ? creator : null, state, revision };
   }
   throw new Error('Invalid status');
 }
