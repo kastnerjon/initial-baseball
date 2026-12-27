@@ -20,17 +20,39 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
   const [retry, setRetry] = useState(0);
   useEffect(() => {
     let active: AbortController | null = null;
-    function hide() {
+    let departed = false;
+    let blurred = false;
+    let tappedGuessField: Element | null = null;
+    let guessTapUntil = 0;
+    const guessInput = '[data-lineup-guess-input]';
+    function cancel() {
       active?.abort();
       active = null;
-      // Only previously verified guest UI is safe to keep visible without Auth.
-      // Account data remains hidden while identity is being revalidated.
+    }
+    function leave() {
+      departed = true;
+      blurWindow();
+    }
+    function blurWindow() {
+      blurred = true;
+      tappedGuessField = null;
+      guessTapUntil = 0;
+      cancel();
+    }
+    function blockGame() {
       setChecking(verifiedContext.current?.saveScope !== 'guest');
       setUnavailable(false);
     }
-    function refresh() {
-      hide();
-      if (document.visibilityState === 'hidden') return;
+    function hide() {
+      leave();
+      blockGame();
+    }
+    function refresh(keepEditing = false) {
+      if (document.visibilityState === 'hidden') { hide(); return; }
+      // A real foreground transition always blocks account content, even if
+      // an incidental focus event already started the request.
+      if (!keepEditing) blockGame();
+      if (active !== null) return;
       const controller = new AbortController();
       active = controller;
       void (async () => {
@@ -43,7 +65,8 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
           if (!result) throw new Error('Invalid context');
           if (!controller.signal.aborted) {
             verifiedContext.current = result;
-            setContext(result); setChecking(false);
+            departed = false;
+            setContext(result); setChecking(false); setUnavailable(false);
           }
         } catch {
           if (!controller.signal.aborted) {
@@ -56,22 +79,51 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
             }
             setUnavailable(true); setChecking(false);
           }
+        } finally {
+          if (active === controller) active = null;
         }
       })();
     }
+    function rememberGuessTap(event: PointerEvent) {
+      if (event.target instanceof Element && event.target.matches(guessInput)) {
+        tappedGuessField = event.target;
+        guessTapUntil = performance.now() + 500;
+      }
+    }
+    function focus() {
+      // After window blur require a fresh tap, never just a retained activeElement.
+      // Mobile keyboard focus can accompany tapping the guess field while the
+      // same verified game stays in the foreground. Keep the field mounted
+      // and editable while checking. A real departure or completed view
+      // always follows the usual blocking verification path.
+      const keepEditing = !departed && lineupId.startsWith('custom-lineup-v2-')
+        && verifiedContext.current !== null && verifiedContext.current.saveScope !== 'guest'
+        && verifiedContext.current.result === null
+        && ((!blurred && document.activeElement?.matches(guessInput)) || (tappedGuessField?.isConnected && performance.now() < guessTapUntil));
+      departed = false;
+      blurred = false;
+      tappedGuessField = null;
+      guessTapUntil = 0;
+      refresh(Boolean(keepEditing));
+    }
     function visibility() { if (document.visibilityState === 'visible') refresh(); else hide(); }
-    function restored(event: PageTransitionEvent) { if (event.persisted) refresh(); }
+    function reconnect() { leave(); refresh(); }
+    function restored(event: PageTransitionEvent) { if (event.persisted) reconnect(); }
     if (!initiallyGuest || retry > 0) refresh();
     document.addEventListener('visibilitychange', visibility);
-    window.addEventListener('focus', refresh);
-    window.addEventListener('online', refresh);
+    document.addEventListener('pointerdown', rememberGuessTap, true);
+    window.addEventListener('focus', focus);
+    window.addEventListener('blur', blurWindow);
+    window.addEventListener('online', reconnect);
     window.addEventListener('pagehide', hide);
     window.addEventListener('pageshow', restored);
     return () => {
-      active?.abort();
+      cancel();
       document.removeEventListener('visibilitychange', visibility);
-      window.removeEventListener('focus', refresh);
-      window.removeEventListener('online', refresh);
+      document.removeEventListener('pointerdown', rememberGuessTap, true);
+      window.removeEventListener('focus', focus);
+      window.removeEventListener('blur', blurWindow);
+      window.removeEventListener('online', reconnect);
       window.removeEventListener('pagehide', hide);
       window.removeEventListener('pageshow', restored);
     };
