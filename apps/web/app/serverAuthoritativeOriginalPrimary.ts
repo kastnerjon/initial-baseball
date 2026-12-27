@@ -16,6 +16,9 @@ import { restorePreparedPrimary } from './serverPreparedPrimary';
 import { decodeOriginalPrimaryReceipt } from './serverOriginalPrimaryStore';
 import { decodeDailyPuzzleRow } from './supabaseDailyPuzzleRowCodec';
 
+export class MissingPreparedDaily extends Error {
+  constructor(readonly day: string) { super('Daily lineup unavailable'); }
+}
 const unavailable = () => new Error('Unable to read authoritative Daily puzzle.');
 const object = (value: unknown): Record<string, unknown> => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw unavailable();
@@ -146,6 +149,10 @@ export function createAuthoritativeOriginalPrimarySource(
     try {
       const state = await readCoherent(client, date, today);
       requireReadablePolicy(state, requiredFrom, preparedFrom, today());
+      if (state.preparedFrom !== null && date >= state.preparedFrom && date === state.observedDate
+          && date === today() && state.raw === null && state.receipt === null) {
+        throw new MissingPreparedDaily(date);
+      }
       const prepared = preparedPuzzle(date, state);
       if (prepared) return prepared;
       if (state.marked) return restoreMarked(date, state);
@@ -154,7 +161,10 @@ export function createAuthoritativeOriginalPrimarySource(
       return await createPublicDailyPuzzleSource({
         repository: { getByDate: async () => state.record }, selectDeterministicPlayers,
       })(date);
-    } catch { throw unavailable(); }
+    } catch (error) {
+      if (error instanceof MissingPreparedDaily) throw error;
+      throw unavailable();
+    }
   };
 }
 

@@ -1,5 +1,8 @@
 # Initial Baseball — Current Work
 
+## Dec 27 deploy recovery
+- #870 worker cannot deploy without a rendered Daily. For verified Dec 27 absence scan the empty state and require the exact prior replay bootstrap in both representations. Verify normal homepage after scheduling. Retire exceptional probe once restored.
+
 ## Dec 27 emergency — missing primary
 - Verify the reviewed first-insert exception on isolated fixtures, then apply only the Dec 27 migration and verify the approved private worker report, exact scheduled record and public GETs. Keep normal released rows immutable. Review coverage alarms, missing-content UX and same-day first scheduling separately.
 

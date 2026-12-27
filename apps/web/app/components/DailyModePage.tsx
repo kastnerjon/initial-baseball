@@ -1,3 +1,4 @@
+import { MissingPreparedDaily } from '../serverAuthoritativeOriginalPrimary';
 import { AccountLineupGate } from './AccountLineupGate';
 import { lineupOpenNeedsAccountVerification } from '../serverLineupOpenHint';
 import { isPrimarySignedCohort } from '../primarySignedCohort';
@@ -45,8 +46,20 @@ export async function DailyModePage({ rulesetVersion, requestedDate }: DailyMode
   if (authoritative || chooser || requestedDate !== undefined) await connection();
   if (requestedDate !== undefined && requestedDate !== getPacificDailyDateString()) await redirectDatedMain(requestedDate);
   const bootstrap = authoritative
-    ? await loadCurrentDailyBootstrap(dailyRuntime, rulesetVersion)
+    ? await loadCurrentDailyBootstrap(dailyRuntime, rulesetVersion).catch((error: unknown) => {
+      if (error instanceof MissingPreparedDaily && rulesetVersion !== CLASSIC_DAILY_RULESET_VERSION) return error;
+      throw error;
+    })
     : await dailyRuntime.getBootstrap(getPacificDailyDateString(), rulesetVersion);
+  if (bootstrap instanceof MissingPreparedDaily) {
+    return <main className="page-shell" data-missing-primary={bootstrap.day}>
+      <section className="daily-card player-library">
+        <header className="library-heading"><h1>Daily Nine</h1></header>
+        <p>Today’s lineup isn’t ready yet. Please check back soon.</p>
+        <a href="/archive">Browse earlier lineups</a>
+      </section>
+    </main>;
+  }
   const mode = getModeConfig(bootstrap.rulesetVersion);
   const howTo = getDailyHowToContent(bootstrap.rulesetVersion);
   const { id, puzzleDate } = bootstrap.puzzle;
