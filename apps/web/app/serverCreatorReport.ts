@@ -43,5 +43,8 @@ export function projectCreatorReport(payload:unknown){
     }
     return {name,points,rank};
   });
-  return {total,players,leaders};
+  const {title,issuedAt,average}=data;
+  if(typeof title!=='string'||typeof issuedAt!=='string'||!Number.isFinite(Date.parse(issuedAt)))return invalid();
+  if(total===0?average!==null:typeof average!=='number'||!Number.isFinite(average)||average<0||average>players.length*4)return invalid();
+  return {title,issuedAt,average:average as number|null,total,players,leaders};
 }

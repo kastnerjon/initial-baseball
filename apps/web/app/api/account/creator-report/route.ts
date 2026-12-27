@@ -22,7 +22,7 @@ export async function GET(request:NextRequest){
     const scope=createHash('sha256').update('initial-baseball:my-creations:v1:'+account.id).digest('hex');
     // Without the results gate the game has no client account context.
     // A session-only read still requires verified ownership of this exact lineup.
-    const sessionOnly=expected==='session' && process.env.ACCOUNT_GAME_RESULTS_ENABLED!=='true';
+    const sessionOnly=expected==='page'||(expected==='session' && process.env.ACCOUNT_GAME_RESULTS_ENABLED!=='true');
     if(!sessionOnly && expected!==scope && expected!==account.id)return auth.finish(fail(409));
     // Only the independently verified session supplies the SQL owner predicate.
     const {data,error}=await createServerSupabaseClient().rpc('custom_creator_report_v1',{
