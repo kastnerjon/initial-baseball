@@ -74,7 +74,6 @@
   padding: 0;
   justify-content: center;
 }
-.custom-nine-creator.custom-lineup-public-creator > section[aria-label="Build your lineup"] { gap: 20px; }
 .custom-nine-creator.custom-lineup-public-creator :is(.custom-lineup-slot-search,.custom-lineup-name) > input,
 .ib-book form.creator-account-search,
 .official-discover .discover-search {

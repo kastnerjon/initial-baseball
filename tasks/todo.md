@@ -1,5 +1,9 @@
 # Initial Baseball — Current Work
 
+## December 27 — Player layout #815
+- [ ] Verify #868 / protected QA #869 against ranked Daily on mobile. Compare navigation positions, signed and themed status spacing, Discover scrolling, Create controls, My Account, My Games and My Creations. Preserve private report access and deferred featured reads.
+- [ ] Verify production deployment of #866 (8348e13), followed by the authorized visual release. #844 stays off.
+
 ## December 25 — #844 account gameplay continuity
 - [x] Verify hosted Chromium, WebKit, interruption recovery, canonical pause and isolated deployment restoration. Evidence in #477 comment 8057779444.
 - [ ] Verify matched Chromium latency, verified legacy-save pause and physical Safari. Reconcile exact final source review, full CI, database race CI and Preview.
