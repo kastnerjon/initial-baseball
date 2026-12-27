@@ -9,7 +9,7 @@ export function createCustomLineupResultShareText(puzzleId:string, origin:string
   const url=creationShareUrl(puzzleId,origin);
   if(!url || !Number.isInteger(atBatCount) || atBatCount<1 || atBatCount>10
     || completedAtBats.length!==atBatCount || completedAtBats.some((b,i)=>b.pitchNumber!==i+1
-      || typeof b.initials!=='string' || !/^[A-Z]{2}$/.test(b.initials))) return null;
+      || typeof b.initials!=='string' || !/^[A-Z0-9]+$/.test(b.initials))) return null;
   const points=createDailyScorecardPoints([...completedAtBats],'points-v4');
   const total=Object.values(points).reduce((sum,p)=>sum+p,0);
   const title=parseCustomLineupTitle(issuedTitle);

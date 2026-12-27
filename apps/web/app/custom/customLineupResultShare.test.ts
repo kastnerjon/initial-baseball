@@ -32,3 +32,8 @@ it('rejects injected labels and preserves duplicate initials in order',()=>{
  }
  expect(createCustomLineupResultShareText(ID,'https://example.test',2,[bats[0]!,{...bats[1]!,initials:'SM'}])).toContain('SM: 4 PTS\nSM: 0.5 PTS');
 });
+it('preserves multi-part initials from completed Custom slots',()=>{
+ const text=createCustomLineupResultShareText(ID,'https://example.test',2,
+  [{...bats[0]!,initials:'HSK'},{...bats[1]!,initials:'EDLC'}]);
+ expect(text).toContain('HSK: 4 PTS\nEDLC: 0.5 PTS');
+});

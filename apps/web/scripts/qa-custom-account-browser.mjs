@@ -566,7 +566,7 @@ try {
   const share=await guestPage.locator('.share-text').innerText();
   assert.ok(share.includes(new URL('/custom/'+id,base).href));
   assert.ok(share.includes('\n11 PTS\n'));
-  assert.equal(share.match(/^[A-Z]{2}: [0-4](?:\.5)? PTS$/gm)?.length,3);
+  assert.equal(share.match(/^[A-Z0-9]+: [0-4](?:\.5)? PTS$/gm)?.length,3);
   assert.ok(share.startsWith(testName+'\nby Initial Baseball'));
   for(const privateValue of ['QA Creator','QA Guest',...fixtureIds]) assert.ok(!share.includes(privateValue));
 
