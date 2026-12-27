@@ -1,4 +1,5 @@
 import 'server-only';
+import {scoreBars} from './atBatBars';
 import {parseCompletionDisplayName} from '@initial-baseball/shared';
 import {getCanonicalDailyPlayer} from './canonicalDailyPlayerLookup';
 
@@ -25,7 +26,8 @@ export function projectCreatorReport(payload:unknown){
     const name=player?.displayName||player?.fullName||'Name unavailable';
     const average=p.average;
     if(average!==null&&(total===0||typeof average!=='number'||!Number.isFinite(average)||average<0||average>4))return invalid();
-    return {name,average:average as number|null};
+    const chart=average===null?null:scoreBars(p.histogram,total);
+    return {name,average:average as number|null,...(chart?{chart}:{})};
   });
   let previous=Infinity,rank=0;
   const leaders=data.leaders.map((item:unknown,index:number)=>{

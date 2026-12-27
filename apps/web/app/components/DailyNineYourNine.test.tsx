@@ -268,7 +268,7 @@ describe('refined completed Your Nine box score', () => {
   const { currentAtBatNumber, currentAtBatInitials, ...completed } = props;
   const box = { ...completed, totalAtBats: 4, completedRefined: true };
 
-  it('uses a static table in batting order with exact scores, averages, percentiles and outcome labels', () => {
+  it('uses a collapsed table in batting order with exact scores, averages, percentiles and outcome labels', () => {
     const html = renderToStaticMarkup(<DailyNineYourNine {...box}
       completedComparison={{ status:'loading', ownPoints:6.5 }} />);
     expect(html).toContain('your-nine-completed');
@@ -295,11 +295,11 @@ describe('refined completed Your Nine box score', () => {
     expect(html).toContain('Final score distribution');
     expect(html).not.toContain('Bryce Harper');
     expect(html).not.toContain('Future answer must not appear');
-    expect((html.match(/aria-expanded="false"/g) ?? []).length).toBe(1);
+    expect((html.match(/aria-expanded="false"/g) ?? []).length).toBe(2);
     expect(html).not.toContain('aria-expanded="true"');
   });
 
-  it('reveals only authorized names instead of initials, with missing-name fallback and no row controls', () => {
+  it('reveals only authorized names instead of initials, with missing-name fallback and controls only for validated rows', () => {
     const html = renderToStaticMarkup(<DailyNineYourNineRows {...box}
       answers={{ 1: 'Bryce Harper', 2: 'Ken Griffey Jr.', 5: 'Future answer must not appear' }}
       revealPlayers initialExpandedAtBat={1} />);
@@ -308,8 +308,9 @@ describe('refined completed Your Nine box score', () => {
     expect(html).toContain('>DS</th>');
     expect(html).not.toContain('>BH</th>');
     expect(html).not.toContain('Future answer must not appear');
-    expect(html).not.toContain('<button');
-    expect(html).not.toContain('score distribution');
+    expect(html.match(/class="ab-toggle"/g)).toHaveLength(1);
+    expect(html).toContain('At-bat 1: Bryce Harper, 2B, score distribution');
+    expect(html).not.toContain('class="ab-chart"');
   });
 
   it('retains only personal points in completed practice', () => {
