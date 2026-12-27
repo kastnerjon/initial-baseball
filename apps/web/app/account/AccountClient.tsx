@@ -118,12 +118,13 @@ export default function AccountClient({ status, emailOtpEnabled = false, oauthPr
             {lineup && lineup.owner === verifiedId && <a className="creator-account-menu-row" href={lineup.path}>
               <span>Back to Custom Lineup<small>Guest progress stays on this device.</small></span><span aria-hidden="true">›</span>
             </a>}
-            <a className="creator-account-menu-row" href="/results"><AccountActionIcon kind="results"/><span>{accountResultsEnabled ? 'My Results & Stats' : 'My Results (this device)'}</span><span aria-hidden="true">›</span></a>
+            <a className="creator-account-menu-row" href="/results"><AccountActionIcon kind="results"/><span>{accountResultsEnabled ? 'My Games' : 'My Games (this device)'}</span><span aria-hidden="true">›</span></a>
             <a className="creator-account-menu-row" href="/account/creations"><AccountActionIcon kind="creations"/><span>My Creations<small>Saved lineups and drafts</small></span><span aria-hidden="true">›</span></a>
           </>}
           <form method="post" action="/api/account/auth/signout"><button className="creator-account-menu-row" type="submit"><AccountActionIcon kind="signout"/><span>Sign out</span><span aria-hidden="true">›</span></button></form>
         </div>
       </div> : !checking && !unavailable && <>
+        <p><a className="creator-account-menu-row" href="/results">My Games <span aria-hidden="true">›</span></a></p>
         <p>Sign in to save and share a Custom Lineup. You can still play Daily Nine and issued Custom games as a guest.</p>
         <form method="post" action="/api/account/auth/start">
           {oauthProviders.map(provider => <button key={provider} className="creator-account-primary" name="provider" value={provider} type="submit">{PROVIDER_LABELS[provider]}</button>)}

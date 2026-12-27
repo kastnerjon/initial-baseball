@@ -1,4 +1,5 @@
 'use client';
+import { useGameEntry } from '../useGameLibrary';
 import { AccountCompletedDailyGame } from './AccountCompletedDailyGame';
 import { restorePrimaryAccountGameOnOwnership } from '../restorePrimaryAccountGame';
 import { useAccountLineupContext, useAccountLineupRefresh } from './AccountLineupGate';
@@ -156,6 +157,11 @@ function DailyInningGameSession({
   }, [savedGameRestoreController]);
   const performanceLayout = isYourNineEnabled(gameState.rulesetVersion);
   const isGameComplete = gameState.points.completed || gameState.score.completed || currentPitchIndex >= puzzle.pitches.length;
+  const started = currentPitchIndex > 0 || pendingAdvance || atBatState.revealCount || atBatState.strikeCount;
+  useGameEntry(accountContext?.accountId ?? null, hasLoadedSavedState && !archive && gameState.rulesetVersion === POINTS_V4_DAILY_RULESET_VERSION && (started || isGameComplete) ? {
+    id:puzzle.id, date:puzzle.puzzleDate, title:editionTitle || 'Daily Nine #' + puzzle.puzzleNumber,
+    total:puzzle.pitches.length, at:Math.min(currentPitchIndex+1,puzzle.pitches.length), state:isGameComplete || pendingAdvance?.points.completed ? 'complete' : 'active',
+  } : null);
   const signedDelivery = useSignedGameCompletion(signedCompletion, progressionToken, hasLoadedSavedState
     && (isGameComplete || pendingAdvance?.points.completed === true || pendingAdvance?.score.completed === true), { puzzleId: puzzle.id, puzzleDate: puzzle.puzzleDate, puzzleNumber: puzzle.puzzleNumber });
   const requestPending = resolutionRequests.pendingAction !== null;
@@ -226,7 +232,6 @@ function DailyInningGameSession({
   const terminalAwardedPoints = pendingAdvance === null
     ? null
     : pendingAdvance.points.points - gameState.points.points;
-
   const progress = gameState.rulesetVersion === POINTS_V4_DAILY_RULESET_VERSION
     ? <AtBatProgressTracker currentAtBat={activePitch.pitchNumber} completedAtBats={displayedCompletedAtBats.map(atBat => atBat.pitchNumber)} />
     : null;
@@ -310,12 +315,10 @@ function DailyInningGameSession({
     </div>,
     performanceLayout ? null : progress,
   );
-
   function withHeader(content: JSX.Element, progress: JSX.Element | null = null): JSX.Element {
     return header ? <><DailyGameplayHeader {...header} progress={progress} hideHelp={performanceLayout} />{content}
       {performanceLayout && <DailyBannerHelp>{header.howTo}</DailyBannerHelp>}</> : content;
   }
-
   async function handleSubmit(): Promise<void> {
     if (atBatState.selectedPlayerId === null) return;
     // Capture the actual selected player before an asynchronous response can arrive.
@@ -329,7 +332,6 @@ function DailyInningGameSession({
         signedDelivery.capture(response);
         setProgressionToken(response.progressionToken);
         const { result } = response;
-
         if (result.kind === 'incorrect') {
           const nextBundle = requireHintBundle(response.hintBundle);
           setHintBundle(nextBundle);
@@ -344,7 +346,6 @@ function DailyInningGameSession({
           ));
           return;
         }
-
         setHintBundle(response.hintBundle);
         if (result.kind === 'correct') {
           resolveTerminalResult(result, requireReveal(response.reveal), 'correct');

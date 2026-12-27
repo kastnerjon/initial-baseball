@@ -1,5 +1,6 @@
 'use client';
 
+import { rememberRank } from '../gameLibrary';
 import React, { useCallback,useEffect,useState,type JSX } from 'react';
 import { useAccountLineupContext } from '../components/AccountLineupGate';
 import type { DailyCompletedAtBat } from '@initial-baseball/shared';
@@ -57,6 +58,10 @@ export function CustomLineupCompletedResults(props:Props): JSX.Element {
     ? verifiedSnapshot === null ? {kind:'unavailable'} : {kind:'ready',snapshot:verifiedSnapshot,
         presentation:createCustomCompetitivePresentation(verifiedSnapshot,atBats.length,score)}
     : read?.identity===identity && read.revision===revision ? read.state : null;
+  const snapshot=state?.kind==='ready'?state.snapshot:null;
+  useEffect(()=>{
+    if(snapshot) rememberRank(expectedAccount ?? null,puzzleId,snapshot.ownRank,snapshot.eligibleCount);
+  },[snapshot,expectedAccount,puzzleId]);
   const presentation=state?.kind==='ready'?state.presentation:null;
   const comparison:DailyNineCompletedComparisonState|undefined=!comparisonEnabled||admission==='private'?undefined:
     presentation?.completed ?? {status:admission==='error'||state?.kind==='unavailable'?'unavailable':'loading',ownPoints:score};
