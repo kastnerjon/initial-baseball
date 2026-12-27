@@ -1,3 +1,4 @@
+import './games-search.css';
 import './my-games.css';
 import type { JSX } from 'react';
 import type { Metadata } from 'next';

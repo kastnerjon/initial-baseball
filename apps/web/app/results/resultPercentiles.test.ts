@@ -78,3 +78,16 @@ describe('Saved results percentile', () => {
     expect(onResult).not.toHaveBeenCalled();
   });
 });
+
+it('reuses reads across searches but refreshes after rereading storage with the same key', async () => {
+  const api = client(payload());
+  const cache = new WeakMap<BrowserCompletedGame, string | null>();
+  const onResult = vi.fn();
+  await readResultPercentiles([game], api, signal, onResult, cache);
+  await readResultPercentiles([game], api, signal, onResult, cache);
+  expect(api.request).toHaveBeenCalledTimes(1);
+  expect(onResult).toHaveBeenLastCalledWith(game.key, '75th');
+  await readResultPercentiles([{ ...game, score: 36 }], api, signal, onResult, cache);
+  expect(api.request).toHaveBeenCalledTimes(2);
+  expect(onResult).toHaveBeenLastCalledWith(game.key, '100th');
+});

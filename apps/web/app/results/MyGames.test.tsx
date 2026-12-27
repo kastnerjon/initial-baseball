@@ -5,6 +5,10 @@ import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import {action, gamePath, library, libraryCompletion, placement, rememberGame, rememberRank, type LibraryGame} from '../gameLibrary';
 import {MyGames} from './MyGames';
 
+vi.mock('./useGameCreators', () => ({
+  useGameCreators: (ids: string[]) => ({names:Object.fromEntries(ids.map(id => [id, 'Casey'])),pending:false}),
+}));
+
 const id='custom-lineup-v2-123e4567-e89b-42d3-a456-426614174099';
 const link:LibraryGame={id,date:null,title:'Lefties',at:1,total:9,state:'opened'};
 beforeEach(()=>{Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true,React});localStorage.clear();});
@@ -45,6 +49,7 @@ it('shows only started games once, and hides saved completions and other ownersâ
   expect(host.querySelector('a')).toBeNull();
   await act(async()=>rememberGame('one',{...link,state:'active',at:3}));
   expect(host.textContent).toContain('At bat 3 of 9');
+  expect(host.textContent).toContain('by Casey');
   expect(host.querySelectorAll('a')).toHaveLength(1);
   expect(host.querySelectorAll('.games-progress > span')).toHaveLength(9);
   expect(host.querySelectorAll('.games-progress > [data-complete=true]')).toHaveLength(2);

@@ -6,6 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AccountGameResultsView, AccountResultsList } from './AccountGameResultsView';
 import type { AccountGameResult, AccountGameResultsPage } from '../accountGameResultsContract';
 
+vi.mock('./useGameCreators', () => ({
+  useGameCreators: (ids: string[]) => ({names:Object.fromEntries(ids.map(id => [id, 'Casey'])),pending:false}),
+}));
+
 const owner = '123e4567-e89b-42d3-a456-426614174099';
 const other = '123e4567-e89b-42d3-a456-426614174098';
 const attempt = '123e4567-e89b-42d3-a456-426614174097';
@@ -65,7 +69,9 @@ describe('unified account Results and Stats', () => {
     expect(host.textContent).toContain('83rd');
     expect(host.textContent).toContain('1 of 2 games');
     expect(host.textContent).toContain('13 of 17 at-bats');
-    expect(host.textContent).toContain('#2 of 15');
+    expect(host.textContent).toContain('#2 of 15 · 93rd Percentile');
+    expect(host.querySelector('.games-score')?.textContent).toBe('Score 4 pts');
+    expect(host.querySelector('.games-completed-row')?.textContent).toContain('by Casey');
     const rows = [...host.querySelectorAll('.account-era-table tbody tr')];
     expect(rows.map(row => [...row.children].map(cell => cell.textContent))).toEqual([
       ['1', '1990s', '8/10', '1.25'], ['—', '1980s', '3/3', '2.67'],
@@ -81,6 +87,39 @@ describe('unified account Results and Stats', () => {
     host.innerHTML = renderToStaticMarkup(<AccountResultsList page={{ results: [], nextCursor: null,
       stats: { games: 0, atBats: 0, strikeouts: 0, points: 0, maximumPoints: 0 } }} />);
     expect([...host.querySelectorAll('dd')].map(dd => dd.textContent)).toEqual(['0', '—', '—', '—']);
+  });
+  it('filters by creator, expands the whole score row, loads older pages once and waits for a manual retry on failure', async () => {
+    const loadOlder = vi.fn(async () => {});
+    const render = async (nextCursor: string | null, olderError = false) => {
+      await act(async () => root.render(<AccountResultsList page={{ ...page, nextCursor }}
+        pagination={{ loadingOlder: false, olderError, loadOlder }} />));
+    };
+    await render('cursor-a');
+    const summary = host.querySelector('summary')!;
+    await act(async () => summary.click());
+    expect(host.querySelector('details')?.open).toBe(true);
+    expect(loadOlder).not.toHaveBeenCalled();
+    const input = host.querySelector('input[type=search]')!;
+    async function search(text: string) {
+      await act(async () => {
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, text);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      });
+    }
+    await search('casey');
+    expect(host.querySelector('summary')?.textContent).toContain('Favorite Mets');
+    expect(loadOlder).toHaveBeenCalledTimes(1);
+    await render('cursor-a', true);
+    await search('missing');
+    expect(host.querySelector('summary')).toBeNull();
+    await render('cursor-a');
+    expect(loadOlder).toHaveBeenCalledTimes(1);
+    await render('cursor-b');
+    expect(loadOlder).toHaveBeenCalledTimes(2);
+    await render(null);
+    expect(host.textContent?.match(/No matching games/g)).toHaveLength(1);
+    await search('');
+    expect(host.textContent).toContain('1 of 2 completed games');
   });
   it('reads server account only, clears private results when account changes, does not join account pages', async () => {
     fetchMock.mockResolvedValueOnce(Response.json({ accountId: owner })).mockResolvedValueOnce(Response.json(page));
