@@ -1,5 +1,6 @@
 // CI_DISPLAY_ONLY
 import type { JSX } from 'react';
+/** @jsxRuntime automatic */
 
 type Props = Readonly<{
   id: string | undefined;
