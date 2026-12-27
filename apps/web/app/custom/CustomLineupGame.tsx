@@ -1,6 +1,7 @@
 'use client';
 
 import { useGameEntry } from '../useGameLibrary';
+import { CreatorReport } from '../components/CreatorReport';
 import React, { useCallback, useEffect, useMemo, useState, type JSX } from 'react';
 import {
   createCustomLineupV2BrowserTransport, CustomLineupV2TransportError,
@@ -262,8 +263,11 @@ function CustomLineupGameSession({ puzzleId, displayTitle, creatorAlias, complet
             {game.attemptMode === 'creator_preview' ? (
               <section className="custom-lineup-panel">
                 <span className="custom-lineup-kicker">Creator preview</span>
-                <h2>Your lineup is locked</h2>
-                <p>You created this lineup. Creator plays are excluded from competitive results.</p>
+                <h2>Your lineup</h2>
+                <p>Creator plays are excluded from competitive results.</p>
+                {expectedAccount !== null ? <CreatorReport key={(expectedAccount ?? 'session') + puzzleId} owner={expectedAccount ?? 'session'}
+                  puzzleId={puzzleId} title={displayTitle ?? 'Custom Lineup'}/> :
+                  <a href="/account">Sign in with the creator account to view your lineup.</a>}
               </section>
             ) : finished ? (
               <CustomLineupCompletedResults puzzleId={puzzleId} displayTitle={displayTitle} atBats={pitches} completedAtBats={facts}

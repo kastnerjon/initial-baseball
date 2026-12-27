@@ -90,11 +90,21 @@ try {
         context.setDefaultTimeout(10_000);
         context.setDefaultNavigationTimeout(15_000);
         try {
+          let reports = 0;
           let firstRequests = 0;
           let olderRequests = 0;
           await context.route('**/*', route => {
             const url = new URL(route.request().url());
             if (url.origin !== base) return route.abort();
+            if (url.pathname === '/api/account/creator-report') {
+              reports++;
+              assert.equal(route.request().headers()['x-creator-context'], 'a'.repeat(64));
+              assert.equal(route.request().headers()['x-creator-lineup'], puzzleId(0));
+              return route.fulfill({ json: {
+                total: 2, players: [{ name: 'Fixture Batter', correct: 1 }],
+                leaders: [{ rank: 1, name: 'Ace', points: 4 }, { rank: 2, name: null, points: 0 }],
+              } });
+            }
             if (url.pathname !== '/api/account/creations') return route.continue();
             assert.equal(route.request().method(), 'GET', 'Pagination must remain read-only');
             const older = url.searchParams.has('cursor');
@@ -116,6 +126,18 @@ try {
           await page.getByRole('button', { name: 'Show older lineups', exact: true }).waitFor();
           assert.equal(await page.locator('li').count(), 40, 'First page must show 40 rows');
           await assertLayout(page);
+          assert.equal(reports, 0);
+          if (!switched && !empty) {
+            await page.getByRole('button', { name: 'View lineup & stats' }).first().click();
+            const dialog = page.getByRole('dialog', { name: 'Private lineup report' });
+            await dialog.getByText('Fixture Batter').waitFor();
+            await dialog.getByText('Anonymous').waitFor();
+            await dialog.getByText('50%').waitFor();
+            assert.ok(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth));
+            assert.equal(reports, 1);
+            await dialog.getByRole('button', { name: 'Close' }).click();
+            await page.getByText('Fixture Batter').waitFor({ state: 'detached' });
+          }
           await page.getByRole('button', { name: 'Show older lineups', exact: true }).click();
           if (switched) {
             await page.getByRole('link', { name: 'Reload your creations', exact: true }).waitFor();
