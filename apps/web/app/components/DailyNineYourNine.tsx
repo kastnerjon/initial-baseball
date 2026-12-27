@@ -1,5 +1,6 @@
 'use client';
 
+import { scoreBars } from '../atBatBars';
 import { useEffect, useId, useState, type JSX } from 'react';
 import { getDailyPointsRange } from '@initial-baseball/engine';
 import { POINTS_V4_DAILY_RULESET_VERSION } from '@initial-baseball/shared';
@@ -124,7 +125,7 @@ function getRowComparison(row: DailyNineScorecardRow, points: DailyScorecardPoin
 /** Keep name authorization and comparison suppression outside the renderer. */
 function createCompletedBoxScoreRows({ rows, answers, points, comparisons, revealPlayers, practiceOnly = false }: YourNineRowsProps): CompletedBoxScoreRow[] {
   return rows.map(row => {
-    const { status, percentile } = getRowComparison(row, points, comparisons, practiceOnly);
+    const { status, percentile, comparison, awardedPoints } = getRowComparison(row, points, comparisons, practiceOnly);
     const answer = revealPlayers ? answers[row.pitchNumber] : undefined;
     const player = answer || row.initials;
     return {
@@ -134,6 +135,8 @@ function createCompletedBoxScoreRows({ rows, answers, points, comparisons, revea
       accessibleLabel: `At-bat ${row.pitchNumber}: ${player}, ${row.outcome}`,
       score: row.score,
       status,
+      distribution: comparison?.status==='success'&&comparison.rulesetVersion==='points-v4'&&awardedPoints!==undefined
+        ? scoreBars(comparison.scoreHistogram,comparison.resolvedAtBatCount,awardedPoints) : null,
       comparison: practiceOnly ? null : { average: row.average, percentile },
     };
   });

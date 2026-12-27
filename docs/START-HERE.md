@@ -1,5 +1,8 @@
 # Initial Baseball — Start Here
 
+## Dec 27 ET — Completed lineup score distributions
+Production baseline 3ef11c1 (#477 comment 8112371120). Candidate for #815 adds inline charts to completed Daily, Custom and private creator reports. Verify both PRs, isolated creator histogram migration and rollback regression, then hosted QA including phone layout. Production migration and release need separate approval. Keep #844 off.
+
 ## Dec 26 ET — Approved account and creator release
 - Integration #862 includes reviewed #858, #860, #862 paths from protected QA e4073057 with Custom share text changes. #477 checkpoint 8111699706 covers the creator schema and QA. Owner approved the release and the two isolated production scorecard reads. Require final review, full CI, exact Preview and production verification.
 - Sign-in return stays on the same device. My Games records prospective visits and offers same-browser resume. Creator-only Lineup shows points per player and a private profile byline. Custom shares use completed initials and points only, never answers or identity. Discover retains sorting.
