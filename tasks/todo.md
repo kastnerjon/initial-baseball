@@ -1,7 +1,7 @@
 # Initial Baseball — Current Work
 
 ## Dec 27 — Completed history search
-- Check date, creator, title, number, paging failures and account switching on the candidate. Preserve the anonymous fallback and signed-in versus device separation. Require owner confirmation before any wider username projection or release. No database migration.
+- Check date, creator, title, number, paging failures and account switching on the candidate. Preserve the anonymous fallback and signed-in versus device separation. Owner approved the public game username on existing and future link-accessible lineups. Check anonymous suppression and the released byline. No database migration.
 
 ## Dec 27 — My Games
 - Verify the deployed My Games summary, decade table, expandable history and compact live distributions after the #477 release checks. Keep game resume on this device. Revisit sharing only with explicit in-game invitations.

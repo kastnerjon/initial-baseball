@@ -1,7 +1,7 @@
 # Initial Baseball — Start Here
 
 ## Dec 27 ET — Searchable My Games (#477, #815)
-Production baseline ac04690 (#874) verified in #477 comment 8126004314. Completed games now follow the resume list layout in this candidate. Search and sort use the existing history reader, with separate device and account lists. Creator labels use only public per-link attribution under the existing gate. Never infer author names from private profile or auth data. Keep #844 off. Verify the newest PR and #477 checkpoint for release state.
+Production baseline ac04690 (#874) verified in #477 comment 8126004314. Completed games now follow the resume list layout in this candidate. Search and sort use the existing history reader, with separate device and account lists. Owner approved current public game usernames for past and future Custom links and release after verification. Use only non-anonymous display aliases with profile, Auth and gameplay enabled. Never expose account keys or email. Legacy attribution remains gated for deployments without profiles. Keep #844 off. Verify the newest PR and #477 checkpoint for release state.
 
 ## Dec 27 ET — My Games and at-bat comparisons (#477, #815)
 Production baseline 93a4204 (#873). Same-browser resume lists each game once. Verified history shows points per nine at-bats, average game percentile, completion ranks and personal decade standings. Live and resolved at-bats use the completed scorecard chart. No friend sharing or #844 activation.
