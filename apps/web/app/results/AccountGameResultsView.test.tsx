@@ -111,6 +111,7 @@ describe('unified account Results and Stats', () => {
     expect(loadOlder).toHaveBeenCalledTimes(1);
     await render('cursor-a', true);
     await search('missing');
+    expect(host.textContent).toContain('Partial results');
     expect(host.querySelector('summary')).toBeNull();
     await render('cursor-a');
     expect(loadOlder).toHaveBeenCalledTimes(1);

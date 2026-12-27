@@ -84,7 +84,7 @@ function ReadyResults({ history, archivePuzzleId, dailySelection, originalPrimar
   const items: GameSearchItem[] = games.map(game => ({
     key: game.key, date: game.puzzleDate,
     title: game.editionTitle ? game.editionTitle + ' Daily #' + game.puzzleNumber : resultTitle(game),
-    type: game.mode === 'Custom' ? 'custom' : game.editionTitle ? 'themed' : 'daily',
+    type: game.mode === 'Custom' ? 'custom' : game.editionTitle ? 'themed' : game.mode === 'Archive' ? 'archive' : game.mode === 'Classic' ? 'classic' : 'daily',
     creator: game.mode === 'Custom' ? creators[game.puzzleId] : undefined,
     score: game.score, percentile: null,
   }));

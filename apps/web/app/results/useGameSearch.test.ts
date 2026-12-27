@@ -19,3 +19,13 @@ it('keeps unranked games below zero percentile and handles half points',()=>{
   expect(searchGames(items,'','all','oldest')).toEqual(['b','c','a']);
   expect(searchGames(items,'','all','newest')).toEqual(['a','c','b']);
 });
+it('distinguishes a numbered puzzle and a complete calendar day from substrings',()=>{
+  for(const q of ['#12','Dec 2, 2026','12/2','12/25/2025','#24'])
+    expect(searchGames(items,q,'all','newest')).toEqual([]);
+  expect(searchGames(items,'Daily Nine #245','all','newest')).toEqual(['a']);
+});
+it('orders account replays by completion but searches the puzzle date',()=>{
+  const replay={...items[0]!,date:'2020-04-01',recordedAt:'2026-12-31T10:00:00Z'};
+  expect(searchGames([items[1]!,replay],'','all','newest')).toEqual(['a','b']);
+  expect(searchGames([items[1]!,replay],'Apr 1','all','oldest')).toEqual(['a']);
+});

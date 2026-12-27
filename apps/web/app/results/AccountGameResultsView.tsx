@@ -128,12 +128,12 @@ export function AccountResultsList({ owner, page, originalPrimaryReplayEnabled =
   const {names:creators,pending} = useGameCreators(page.results.filter(result => result.lineupDate === null).map(result => result.lineupId));
   const items = useMemo(() => page.results.map((result): GameSearchItem => ({
     key: result.resultKey, title: accountGameTitle(result),
-    date: result.lineupDate ?? result.recordedAt, creator: creators[result.lineupId],
+    date: result.lineupDate ?? result.recordedAt, recordedAt: result.recordedAt, creator: creators[result.lineupId],
     type: result.lineupDate === null ? 'custom' : 'daily',
     score: result.points, percentile: accountPercentile(result),
   })), [page.results, creators]);
   const byKey = useMemo(() => new Map(page.results.map(result => [result.resultKey, result])), [page.results]);
-  const { keys, controls, active } = useGameSearch(items, pending || !!page.nextCursor && !!pagination && !pagination.olderError);
+  const { keys, controls, active } = useGameSearch(items, pending || !!page.nextCursor && !!pagination && !pagination.olderError, true, !!pagination?.olderError);
   const requested = useRef(new Set<string>());
   const { nextCursor } = page;
   useEffect(() => {
