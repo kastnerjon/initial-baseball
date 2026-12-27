@@ -11,13 +11,13 @@ const custom = /^custom-lineup-v2-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-
 const prefix = 'ib:my-games:v1:';
 export const changed = 'ib:my-games-changed';
 const key = (owner: string | null) => prefix + (owner === null ? 'guest' : 'account:' + owner);
-export function gamePath(game: LibraryGame, replay = true, today = getPacificDailyDateString()): string | null {
+export function gamePath(game: LibraryGame, replay = true, today = getPacificDailyDateString(), datedMain = false): string | null {
   if (game.date === null) return custom.test(game.id) ? '/custom/' + game.id : null;
   const ref = parseFeaturedLineupReference({kind:game.id.startsWith('daily-ed-v1-') ? 'named' : 'original-primary',
     puzzleId:game.id,puzzleDate:game.date});
   if (!ref) return null;
   if (ref.kind === 'original-primary') {
-    if (ref.puzzleDate === today) return datedMainPath(today);
+    if (ref.puzzleDate === today) return datedMain ? datedMainPath(today) : '/';
     if (!replay || ref.puzzleDate > today) return null;
   }
   return featuredLineupPath(ref);
