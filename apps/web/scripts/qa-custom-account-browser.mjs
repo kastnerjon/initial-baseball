@@ -440,7 +440,14 @@ try {
   assert.equal(ownerSubmit.status(),403,'Creator could submit competitively');
   const ownerGame=await owner.newPage();
   await ownerGame.goto(new URL('/custom/'+id,base).href);
-  await ownerGame.getByText('Your lineup is locked').waitFor();
+  await ownerGame.getByRole('button',{name:'View lineup & stats'}).click();
+  const reportDialog=ownerGame.getByRole('dialog',{name:'Private lineup report'});
+  await reportDialog.getByText('No eligible finishes yet.').waitFor();
+  assert.deepEqual(await reportDialog.locator('tbody th').allTextContents(),battingOrder.map(p=>p.displayName));
+  await reportDialog.getByRole('button',{name:'Close'}).click();
+  const readReport=(context,account)=>context.request.get(new URL('/api/account/creator-report',base).href,{
+    headers:{'x-creator-lineup':id,'x-creator-context':account},
+  });
   const attributionUrl=new URL('/api/account/creations/'+id+'/attribution',base).href;
   const originHeader={origin:base.origin};
   const displayUrl=new URL('/api/custom-lineup/challenges/'+id+'/completion/display',base).href;
@@ -560,6 +567,7 @@ try {
   const friend=await browser.newContext({serviceWorkers:'block'});
   const friendId=await login(friend,base,fixtureEmails.friend);
   assert.notEqual(friendId,ownerId,'QA friend and owner identities must differ');
+  assert.equal((await readReport(friend,friendId)).status(),404);
   const friendProfileHeaders={origin:base.origin,'x-expected-account-id':friendId};
   const friendProfile=await jsonResponse(await friend.request.get(profileUrl,{headers:friendProfileHeaders}),200);
   assert.equal((await friend.request.get(profileUrl,{headers:{'x-expected-account-id':ownerId}})).status(),409);
@@ -698,6 +706,7 @@ try {
     headers:{origin:base.origin},maxRedirects:0,
   });
   assert.equal(signout.status(),303);
+  assert.equal((await readReport(owner2,ownerId)).status(),401);
   assert.deepEqual(await jsonResponse(
     await owner2.request.get(new URL('/api/account/session',base).href),200),{accountId:null});
   assert.equal((await owner2.request.get(new URL('/api/account/creations',base).href)).status(),401);
