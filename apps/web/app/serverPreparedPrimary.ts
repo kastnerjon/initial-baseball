@@ -1,3 +1,4 @@
+import { validPrimaryPreparationDate } from './primaryPreparationDate';
 import 'server-only';
 import { isDeepStrictEqual } from 'node:util';
 import { createEditorialDailyPuzzleId, type DailyPuzzleEditorialRecord } from '@initial-baseball/daily';
@@ -58,9 +59,7 @@ export function restorePreparedPrimary(record: DailyPuzzleEditorialRecord, value
       || row.rulesetVersion !== POINTS_V4_DAILY_RULESET_VERSION
       || typeof row.preparedAt !== 'string' || !/T.*(?:Z|[+-]\d{2}:\d{2})$/.test(row.preparedAt)
       || !Number.isFinite(Date.parse(row.preparedAt)) || Date.parse(row.preparedAt) > Date.parse(observed)
-      || (getPacificDailyDateString(new Date(row.preparedAt)) >= date
-          && !(date === '2026-12-27' && record.revision === 1
-            && getPacificDailyDateString(new Date(row.preparedAt)) === date))
+      || !validPrimaryPreparationDate(date,record.revision,row.preparedAt)
       || Object.keys(row).length !== 8) throw unavailable();
     const ids = [...record.selections].sort((a,b) => a.slot-b.slot).map(s => s.canonicalPlayerId);
     const expected = { puzzleId: createEditorialDailyPuzzleId(date, ids), puzzleDate: date,

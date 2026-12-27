@@ -1,3 +1,4 @@
+import { validPrimaryPreparationDate } from './primaryPreparationDate';
 import 'server-only';
 import { getDailyPuzzleNumber, validateIssuedDailyCalendarDate } from '@initial-baseball/daily';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -107,7 +108,7 @@ function parseRow(value: unknown, today: string, now: Date, includeSealed: boole
       || row.revision < 0 || row.revision > 2147483647
       || typeof preparedAt !== 'string' || !/T.*(?:Z|[+-]\d{2}:\d{2})$/.test(preparedAt)
       || !Number.isFinite(Date.parse(preparedAt)) || Date.parse(preparedAt) > now.getTime()
-      || getPacificDailyDateString(new Date(preparedAt)) >= date) throw new LegacyPrimaryArchiveError('unavailable');
+      || !validPrimaryPreparationDate(date,row.revision,preparedAt)) throw new LegacyPrimaryArchiveError('unavailable');
     return { ...publication, sealedPrimaryPuzzleId: row.prepared_id };
   }
   if (!marked) return publication;
