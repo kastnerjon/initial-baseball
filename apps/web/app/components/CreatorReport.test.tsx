@@ -5,13 +5,15 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {afterEach,it,expect,vi} from 'vitest';
 import {CreatorReport,CreatorReportBody} from './CreatorReport';
 
-const report={title:'Lefties',issuedAt:'2026-12-20',average:2,total:2,players:[{name:'First Batter',correct:1}],leaders:[{rank:1,points:4,name:null},{rank:2,points:0,name:'Ace'}]};
+const report={username:'Yoni',title:'Lefties',issuedAt:'2026-12-20',average:2,total:2,players:[{name:'First Batter',average:2}],leaders:[{rank:1,points:4,name:null},{rank:2,points:0,name:'Ace'}]};
 afterEach(()=>{vi.unstubAllGlobals();});
-it('shows hit rate and anonymous entries, leaving empty rates undefined',()=>{
+it('shows points per at-bat and anonymous entries, leaving empty scores undefined',()=>{
   const html=renderToStaticMarkup(<CreatorReportBody report={report}/>);
-  expect(html).toContain('50%');
+  expect(html).toContain('Lineup');
+  expect(html).toContain('Avg score');
+  expect(html).not.toContain('%');
   expect(html).toContain('Anonymous');
-  const empty=renderToStaticMarkup(<CreatorReportBody report={{...report,average:null,total:0,players:[{name:'First Batter',correct:0}],leaders:[]}}/>);
+  const empty=renderToStaticMarkup(<CreatorReportBody report={{...report,average:null,total:0,players:[{name:'First Batter',average:null}],leaders:[]}}/>);
   expect(empty).toContain('First Batter');
   expect(empty).toContain('No eligible finishes');
   expect(empty).not.toContain('NaN');
@@ -27,6 +29,8 @@ it('reads on the dedicated page, clears on departure and ignores late responses'
   await act(async()=>root.render(<CreatorReport puzzleId="id"/>));
   expect(host.textContent).toContain('First Batter');
   expect(host.textContent).toContain('2.0/4');
+  expect(host.textContent).toContain('Created by Yoni');
+  expect(host.textContent).not.toContain('Creator credit');
   expect(host.querySelector('dialog')).toBeNull();
   await act(async()=>{window.dispatchEvent(new Event('blur'));});
   expect(host.textContent).not.toContain('First Batter');

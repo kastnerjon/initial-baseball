@@ -4,7 +4,6 @@ import { parseCustomLineupTitle } from '@initial-baseball/shared';
 import { parseAccountDraftSummaries, type AccountDraftSummary } from '../../accountCustomDraft';
 import { importGuestAccountDraft, verifyDraftSession, listDraftRecoveries, listDurableGuestDrafts, withAccountDraftDeadline, type DraftRecoverySummary } from '../../accountCustomDraftBrowser';
 import { CUSTOM_LINEUP_DRAFT_KEY, readCustomLineupDraftSummary } from '../../admin/custom-nine/customLineupDraftSession';
-import { CreatorAttributionEditor } from './CreatorAttributionEditor';
 import { creationShareUrl } from '../../customLineupShareUrl';
 export { creationShareUrl } from '../../customLineupShareUrl';
 
@@ -47,7 +46,7 @@ export function appendCreationsPage(
 }
 
 /** Safe, metadata-only row, also independently rendered in privacy regression tests. */
-export function CreationRow({ accountScope, creation, copyStatus, onCopy, attributionEnabled = false }: {
+export function CreationRow({ accountScope, creation, copyStatus, onCopy }: {
   accountScope?: string | null; creation: Creation; copyStatus: CopyStatus; onCopy: (id: string) => void; attributionEnabled?: boolean;
 }): JSX.Element {
   if(accountScope)return <li>
@@ -76,7 +75,6 @@ export function CreationRow({ accountScope, creation, copyStatus, onCopy, attrib
       <span role="status">{copyStatus.ok
         ? ' Link copied.' : ' Copy unavailable; open the friend link and copy its address.'}</span>
     ) : null}
-    {attributionEnabled && <CreatorAttributionEditor puzzleId={creation.puzzleId}/>}
   </li>;
 }
 
