@@ -83,3 +83,25 @@ export function CommunityVisibility({ puzzleId }: { puzzleId: string }) {
     </>}
   </div>;
 }
+
+/** An explicit choice on the final save, never on autosave or guest import. */
+export function CommunityChoice({ publicListing, setPublicListing, disabled }: {
+  publicListing: boolean; setPublicListing: (value: boolean) => void; disabled: boolean;
+}) {
+  return (
+    <fieldset className="custom-lineup-hint-choices" disabled={disabled}>
+      <legend className="custom-lineup-step-heading">Sharing</legend>
+      <div>
+        <label htmlFor="lineup-visibility">Visibility</label>
+        <select id="lineup-visibility" aria-describedby="visibility-note" value={publicListing ? 'public' : 'unlisted'}
+          onChange={event => setPublicListing('value' in event.target && event.target.value === 'public')}>
+          <option value="public">Public</option>
+          <option value="unlisted">Unlisted</option>
+        </select>
+      </div>
+      <small id="visibility-note">{publicListing
+        ? 'After review, anyone can find and play your lineup in Discover under your public username.'
+        : 'Anyone with the link can play. Your lineup stays out of Discover.'}</small>
+    </fieldset>
+  );
+}

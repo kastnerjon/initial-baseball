@@ -104,3 +104,9 @@ group by l.puzzle_id,r.reason order by l.changed_at;
 
 Reject spam, duplicate content, impersonation, links, contact info, abusive names and spoilers. Only after owner approval of the displayed metadata, call
 `select public.moderate_community_v1('<id>', <revision>, 'approve')` or use `'hide'` to block a puzzle. A false result requires refreshing the queue, checking capacity and reviewing again. Never edit the issued challenge, profile, or results. Keep the web gate off until isolated QA, independent review and production authorization. Roll back by disabling the web feature, leaving metadata intact.
+
+## December 27 launch and owner-directed default update
+
+Community launched with manual review. This supersedes the earlier default in Create. For account drafts the final save choice defaults to Public, with visible username disclosure and a Save & submit for review button. Unlisted preserves the existing friend-link flow. This is a final-save setting, not an autosaved draft field. The current editor retains the choice across background refreshes. Reopening the editor starts with the displayed default. Existing links do not migrate when viewed.
+
+Only explicit submission intent on a verified fresh save can request review. Read the current username from the authoritative listing status and submit the exact saved title with revision zero. Recovered receipts, missing intent, disabled Community, nonpublic profiles and previously managed listings never generate a new submission. On uncertain publication, preserve the issued link and direct the creator to check status. Review, withdrawal, report limits and the bounded directory remain unchanged. No additional client HTTP calls. Existing user lineups remain subject to separate permission for retroactive listing.

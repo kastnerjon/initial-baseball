@@ -252,6 +252,11 @@ try{
   await p2.getByText('Draft saved to your account',{exact:true}).waitFor({timeout:25000});
   await wait(async()=>{const value=await draft(b,id,d);return value.payload.slots.length===3&&value.payload.slots.filter(Boolean).length===3;});
   const saved=await draft(b,id,d);assert.equal(saved.payload.title,title+' edited');
+  const visibility=p2.getByRole('combobox',{name:'Visibility',exact:true});
+  if(await visibility.isVisible()){
+    assert.equal(await visibility.inputValue(),'public');
+    await visibility.selectOption('unlisted');
+  }
   const expectedIssue={draftId:d,draftRevision:saved.revision};
   let committed=false;
   await p2.route(ORIGIN+'/api/custom-lineup/create',async route=>{

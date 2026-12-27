@@ -377,3 +377,45 @@ it('issues exact stored draft recipe and returns the same receipt before quota o
   expect((await POST(draftRequest())).status).toBe(409);
   expect(reserve).toHaveBeenCalledOnce();expect(issue).toHaveBeenCalledOnce();
 });
+
+it('submits only a fresh verified draft with public intent, keeping issuance safe on listing failure', async () => {
+  vi.stubEnv('CUSTOM_LINEUP_ACCOUNT_DRAFTS_ENABLED', 'true');
+  vi.stubEnv('ACCOUNT_PROFILE_ENABLED', 'true');
+  vi.stubEnv('COMMUNITY_LINEUPS_ENABLED', 'true');
+  const { createServerSupabaseClient } = await import('../../../serverSupabaseClient');
+  const id = ID.slice('custom-lineup-v2-'.length);
+  const status = { title: 'Mets draft', creator: 'Ace', revision: 0, state: 'unlisted' };
+  const abortSignal = vi.fn().mockResolvedValueOnce({ data: status })
+    .mockResolvedValueOnce({ data: { ...status, state: 'pending', revision: 1 } });
+  const rpc = vi.fn(() => ({ abortSignal }));
+  vi.mocked(createServerSupabaseClient).mockReturnValue({ rpc } as unknown as ReturnType<typeof createServerSupabaseClient>);
+  const draft = { kind: 'saved' as const, id, revision: 2, updatedAt: '2026-12-23T20:00:00Z',
+    payload: { title: status.title, strikeLimit: 3 as const,
+      slots: ['1','2','3'].map(k => ({ playerId: 'ibp_' + k.padStart(20,'0'), displayName: 'Player', label: 'Player' })) } };
+  const save = (community = 'submit') => POST(new NextRequest(request(), {
+    headers: { origin: new URL(BASE_URL).origin, 'content-type': 'application/json', 'x-expected-account-id': ACCOUNT },
+    body: JSON.stringify({draftId: id, draftRevision: 2, community}),
+  }));
+  try {
+    expect((await save('approve')).status).toBe(400);
+    vi.mocked(readAccountCustomDraft).mockResolvedValueOnce(draft);
+    expect(await (await save()).json()).toEqual({puzzleId: ID, community: 'pending'});
+    expect(rpc).toHaveBeenLastCalledWith('community_owner_v1', {
+      p_puzzle: ID, p_owner: ACCOUNT, p_action: 'submit', p_revision: 0, p_title: status.title, p_creator: 'Ace',
+    });
+    vi.mocked(readAccountCustomDraft).mockResolvedValueOnce({kind:'issued',puzzleId:ID,revision:2});
+    expect(await (await save()).json()).toEqual({puzzleId: ID});
+    expect(rpc).toHaveBeenCalledTimes(2);
+    for (const data of [{ ...status, creator: null }, { ...status, revision: 2 }, null]) {
+      vi.mocked(readAccountCustomDraft).mockResolvedValueOnce(draft);
+      abortSignal.mockResolvedValueOnce({data, error: data ? null : 'unavailable'});
+      expect(await (await save()).json()).toEqual({puzzleId: ID, community: 'check'});
+    }
+    vi.stubEnv('COMMUNITY_LINEUPS_ENABLED','false');
+    vi.mocked(readAccountCustomDraft).mockResolvedValueOnce(draft);
+    expect(await (await save()).json()).toEqual({puzzleId: ID});
+    expect(rpc).toHaveBeenCalledTimes(5);
+  } finally {
+    vi.mocked(createServerSupabaseClient).mockReset();
+  }
+});
