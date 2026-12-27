@@ -33,6 +33,7 @@ try {
   await writeFile(entry, [
     'import React from ' + JSON.stringify(require.resolve('react')) + ';',
     'import {createRoot} from ' + JSON.stringify(require.resolve('react-dom/client')) + ';',
+    'import {DiscoverScoreTable} from ' + JSON.stringify(join(web, 'app/archive/DiscoverScoreTable.tsx')) + ';',
     'import {PlayerNavigation} from ' + JSON.stringify(join(web, 'app/components/PlayerNavigation.tsx')) + ';',
     'import {FeaturedLineupIdentityProvider,FeaturedLineupIdentity} from ' + JSON.stringify(join(web, 'app/components/FeaturedLineupNavigation.tsx')) + ';',
     'import {OfficialDateHeading} from ' + JSON.stringify(join(web, 'app/components/OfficialDateHeading.tsx')) + ';',
@@ -41,7 +42,7 @@ try {
     'import {DailyBannerHelp} from ' + JSON.stringify(join(web, 'app/components/DailyBannerHelp.tsx')) + ';',
     'const path=location.pathname; const id=' + JSON.stringify(tiles[0].puzzleId) + ';',
     'const date=' + JSON.stringify(date) + ';',
-    'createRoot(document.getElementById("root")!).render(<FeaturedLineupIdentityProvider><PlayerNavigation chooserAvailable={true} archiveAvailable={true} createAvailable={true} featuredAvailable={true}/>{path==="/" ? <FeaturedLineupIdentity kind="today" puzzleId="fixture-current" puzzleDate={date} path="/"/> : path==="/daily/editions/"+id && new URLSearchParams(location.search).get("date")===date ? <FeaturedLineupIdentity kind="named" puzzleId={id} puzzleDate={date} path={path}/> : null}<main className="page-shell"><section className="daily-card"><div><DailyGameplayHeader identity={<OfficialDateHeading primary={path==="/"} title={path==="/"? "Daily Nine (All Eras)" : "A long synthetic lineup title (2010s/2020s)"} puzzleDate={path==="/"? "2026-12-18":date}/>} hideHelp howTo={<button className="daily-how-to-trigger">How to play</button>}/><DailyNineYourNine rows={[]} answers={{}} points={{}} comparisons={{}} totalPoints={0} totalAtBats={9} currentAtBatNumber={1} currentAtBatInitials="AB" strikeCount={0}/>{(path==="/"||path.startsWith("/daily/editions/"))&&<DailyBannerHelp><button className="daily-how-to-trigger" aria-label="How to play">How to play</button></DailyBannerHelp>}</div></section><button onClick={e=>e.currentTarget.textContent="Playable"}>Play fixture</button></main></FeaturedLineupIdentityProvider>);',
+    'createRoot(document.getElementById("root")!).render(<FeaturedLineupIdentityProvider><PlayerNavigation chooserAvailable={true} archiveAvailable={true} createAvailable={true} featuredAvailable={true}/>{path==="/" ? <FeaturedLineupIdentity kind="today" puzzleId="fixture-current" puzzleDate={date} path="/"/> : path==="/daily/editions/"+id && new URLSearchParams(location.search).get("date")===date ? <FeaturedLineupIdentity kind="named" puzzleId={id} puzzleDate={date} path={path}/> : null}<main className="page-shell"><section className="daily-card"><div><DailyGameplayHeader identity={<OfficialDateHeading primary={path==="/"} title={path==="/"? "Daily Nine (All Eras)" : "A long synthetic lineup title (2010s/2020s)"} puzzleDate={path==="/"? "2026-12-18":date}/>} hideHelp howTo={<button className="daily-how-to-trigger">How to play</button>}/><DailyNineYourNine rows={[]} answers={{}} points={{}} comparisons={{}} totalPoints={0} totalAtBats={9} currentAtBatNumber={1} currentAtBatInitials="AB" strikeCount={0}/>{(path==="/"||path.startsWith("/daily/editions/"))&&<DailyBannerHelp><button className="daily-how-to-trigger" aria-label="How to play">How to play</button></DailyBannerHelp>}</div></section>{path==="/archive"&&<section className="daily-card player-library official-discover"><DiscoverScoreTable history={null} saved={new Set()} rows={[{title:"Daily Nine (All Eras)",href:"/fixture",date:"2026-12-16",status:"Play"}]}/></section>}<button onClick={e=>e.currentTarget.textContent="Playable"}>Play fixture</button></main></FeaturedLineupIdentityProvider>);',
   ].join('\n'));
   const bundle = await build({ entryPoints: [entry], bundle: true, write: false, platform: 'browser',
     format: 'iife', jsx: 'automatic', nodePaths: [join(web, 'node_modules')],
@@ -197,6 +198,12 @@ try {
       const failedRead = page.waitForResponse(r=>new URL(r.url()).pathname==='/api/featured-lineups');
       await page.goto(base+'/archive');
       assert.equal((await failedRead).status(),503);
+      const table = await page.locator('.discover-table-scroll').evaluate(node => {
+        const cols=node.querySelectorAll('th');
+        return {count:cols.length, fits:cols[2].getBoundingClientRect().right<=node.getBoundingClientRect().right+1,
+          bounded:document.documentElement.scrollWidth<=innerWidth+1};
+      });
+      assert.deepEqual(table,{count:7,fits:true,bounded:true},'Discover has three complete leading columns at '+width);
       await open();
       await page.waitForFunction(()=>document.querySelectorAll('.featured-lineup-tile').length===1);
       assert.equal(await strip.locator('[aria-current]').count(),0);
