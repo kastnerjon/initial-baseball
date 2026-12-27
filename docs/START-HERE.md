@@ -1,5 +1,10 @@
 # Initial Baseball — Start Here
 
+## Dec 26 ET — My Games and CPU review
+- #844 merged at 53f62a0 and remains disabled. No production migration or activation authorized. See #477 comments 8107789265 and 8108537239. #858 exact Custom return tested on protected QA, separate from production.
+- My Games candidate reuses /results and its verified history. A bounded, device-only navigation index records opened non-preview Custom games and active issued Daily/Custom games from this build onward. Custom links opened in this browser are the Shared With Me collection. No inbox, recipient tracking, guest claim, cross-device attempt sync or new scoring authority. Placement is last observed, never inferred from points. Storage failure must not block play.
+- Verify exact identity and guest/account separation, shared opens versus hints and guesses, completion, narrow layout, status refresh and the closed featured menu. CPU measurements are request counts only. Hold production for independent review, CI, protected QA and approval.
+
 ## Dec 25 ET — #844 hosted acceptance and release hold
 - Independent source verdict for 51c3489931b49579f2846f66efcd6e4afe55e189 recorded in review 6504410856. The gameplay runtime remains byte-identical to the protected QA candidate a356d18. This reconciliation incorporates trusted operator-only main through #850. Recheck exact integrated review, full CI, database-race CI and matching Preview before any release.
 - Hosted Chromium, WebKit 51732503276 and resilience 51732504114 passed Daily and Custom continuity, stale-device recovery and interruption checks. Canonical admission pause 51732681279 passed with fresh-account denial, active account completion across devices and working guest play. Isolated QA was restored to the original unpaused settings with both continuity readers. Readiness 51735737235 passed on dpl_FYq1UepqBNZr6LYPRaEs7ArKs2a8. Evidence in #477 comment 8057779444.

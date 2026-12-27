@@ -6,7 +6,7 @@ import { creatorAuthEnvironment } from '../serverCreatorAccountAuth';
 import { isOriginalPrimaryArchiveReplayVisible } from '../serverOfficialDailyArchiveSection';
 
 export const metadata: Metadata = {
-  title: 'My Results · Initial Baseball',
+  title: 'My Games · Initial Baseball',
   robots: { index: false, follow: false },
 };
 
@@ -15,8 +15,8 @@ export default function MyResultsPage(): JSX.Element {
   return <main className="page-shell"><section className="daily-card player-library">
     <header className="library-heading">
       <p className="eyebrow">My Baseball</p>
-      <h1>My Results</h1>
-      <p>Your scorecards, all in one place.</p>
+      <h1>My Games</h1>
+      <p>Resume on this device or revisit a scorecard.</p>
     </header>
     <AccountGameResultsView accountOrigin={accountOrigin} signedCutover={accountOrigin === null ? null : primarySignedCutover()} originalPrimaryReplayEnabled={isOriginalPrimaryArchiveReplayVisible()} />
   </section></main>;

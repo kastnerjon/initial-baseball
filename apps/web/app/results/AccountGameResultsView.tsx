@@ -1,4 +1,5 @@
 'use client';
+import { LastPlace, MyGames } from './MyGames';
 import React, { useSyncExternalStore, type JSX } from 'react';
 import type { AccountGameResult, AccountGameStats, AccountGameResultsPage } from '../accountGameResultsContract';
 import { readDailyResultSelection } from '../dailyResultNavigation';
@@ -28,8 +29,10 @@ export function AccountGameResultsView({ accountOrigin, signedCutover = null, or
     && !isPrimarySignedCohort({ ...selection, rulesetVersion: 'points-v4' }, signedCutover));
   const enabled = accountOrigin !== null && accountOrigin === origin && !legacySelection;
   const { state, loadOlder, refresh, loadingOlder, olderError } = useAccountGameHistory(enabled, enabled ? selection : null);
-  if (!enabled) return <DeviceHistory originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />;
+  if (!enabled) return <>{!legacySelection && accountOrigin === null && <><MyGames owner={null}/><h2>Completed</h2></>}
+    <DeviceHistory originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} /></>;
   if (state.kind === 'guest') return <>
+    {!selection && <><MyGames owner={null}/><h2>Completed</h2></>}
     <p className="library-note"><a href="/account">Sign in</a> to see completed games saved to your account across devices.</p>
     <DeviceHistory originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />
   </>;
@@ -48,7 +51,8 @@ export function AccountGameResultsView({ accountOrigin, signedCutover = null, or
     <button className="button-secondary" type="button" onClick={() => { void refresh(); }}>Refresh</button>
   </>;
   return <>
-    <AccountResultsList page={state.page} originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />
+    <MyGames key={state.accountId} owner={state.accountId} completed={state.page.results.map(result=>result.lineupId)}/>
+    <AccountResultsList owner={state.accountId} page={state.page} originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />
     {state.page.nextCursor !== null && <p className="my-results-pagination">
       <button type="button" className="button-secondary" disabled={loadingOlder} onClick={() => { void loadOlder(); }}>
         {loadingOlder ? 'Loading…' : 'Show older games'}
@@ -82,10 +86,10 @@ export function AccountStats({ stats }: { stats: AccountGameStats }): JSX.Elemen
     <p className="my-results-legend">All verified account results, including noncompetitive games. Average score is points earned as a percentage of possible points.</p>
   </section>;
 }
-export function AccountResultsList({ page, originalPrimaryReplayEnabled = false }: { page: AccountGameResultsPage; originalPrimaryReplayEnabled?: boolean }): JSX.Element {
+export function AccountResultsList({ owner, page, originalPrimaryReplayEnabled = false }: { owner?:string; page: AccountGameResultsPage; originalPrimaryReplayEnabled?: boolean }): JSX.Element {
   return <>
     <AccountStats stats={page.stats} />
-    <h2>My Results</h2>
+    <h2>Completed</h2>
     <p className="library-note">Saved to your account · available across devices.</p>
     {page.results.length === 0 ? <p>No completed games saved to your account yet.</p> : <>
       <div className="my-results-count"><strong>{page.results.length} of {page.stats.games} completed games</strong><span>Newest first</span></div>
@@ -93,12 +97,12 @@ export function AccountResultsList({ page, originalPrimaryReplayEnabled = false 
         <span>Lineup</span><span>Score</span><span>Score %</span><span />
       </div>
       <ul className="my-results-list scorebook-list" aria-label="Your account results">
-        {page.results.map(result => <AccountResultCard key={result.resultKey} result={result} originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />)}
+        {page.results.map(result => <AccountResultCard {...(owner ? {owner} : {})} key={result.resultKey} result={result} originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />)}
       </ul>
     </>}
   </>;
 }
-export function AccountResultCard({ result, expanded = false, originalPrimaryReplayEnabled = false }: { result: AccountGameResult; expanded?: boolean; originalPrimaryReplayEnabled?: boolean }): JSX.Element {
+export function AccountResultCard({ owner, result, expanded = false, originalPrimaryReplayEnabled = false }: { owner?:string; result: AccountGameResult; expanded?: boolean; originalPrimaryReplayEnabled?: boolean }): JSX.Element {
   const title = result.lineupNumber === null ? result.lineupTitle : result.lineupTitle + ' #' + result.lineupNumber;
   const date = result.lineupDate ?? result.recordedAt;
   const dateValue = result.lineupDate === null ? new Date(date) : new Date(date + 'T00:00:00Z');
@@ -106,7 +110,7 @@ export function AccountResultCard({ result, expanded = false, originalPrimaryRep
     <summary className="scorebook-row scorebook-results-grid">
       <span className="my-result-title">
         <strong title={title}>{title}</strong>
-        <time dateTime={date}>{dateFormat.format(dateValue)}</time>
+        <time dateTime={date}>{dateFormat.format(dateValue)}</time>{owner && <LastPlace key={owner+result.lineupId} owner={owner} id={result.lineupId}/>}
       </span>
       <span className="my-result-metric"><span className="my-result-label">Score</span><strong>{result.points} / {result.maximumPoints}</strong></span>
       <span className="my-result-metric"><span className="my-result-label">Score percentage</span><strong>{(100 * result.points / result.maximumPoints).toFixed(1)}%</strong></span>

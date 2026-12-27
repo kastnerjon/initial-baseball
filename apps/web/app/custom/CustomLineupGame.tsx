@@ -1,5 +1,6 @@
 'use client';
 
+import { useGameEntry } from '../useGameLibrary';
 import React, { useCallback, useEffect, useMemo, useState, type JSX } from 'react';
 import {
   createCustomLineupV2BrowserTransport, CustomLineupV2TransportError,
@@ -217,6 +218,12 @@ function CustomLineupGameSession({ puzzleId, displayTitle, creatorAlias, complet
     setWrong([]); setTerminal(null); setError(null);
   }
   const finished = game?.attemptMode === 'completed';
+  useGameEntry(expectedAccount ?? null, game?.attemptMode === 'reserved' || game?.attemptMode === 'completed' ? {
+    id:puzzleId, date:null, title:displayTitle ?? 'Custom Lineup', total:pitches.length,
+    at:Math.min(facts.length + 1,pitches.length),
+    state:game.attemptMode === 'completed' ? 'complete'
+      : facts.length || terminal || game.hintBundle.revealedCount || game.attemptProgress.strikeCount ? 'active' : 'opened',
+  } : null);
   const compareDuringPlay = comparisonEnabled && game?.attemptMode === 'reserved';
   const peers = useCustomActiveComparison(puzzleId, compareDuringPlay ? pitches.length : null);
   const terminalPoints = fact ? getDailyAtBatPoints({ ...fact, rulesetVersion: 'points-v4' }) : null;

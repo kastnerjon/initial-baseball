@@ -1,5 +1,7 @@
 'use client';
 
+import { action } from '../gameLibrary';
+import { useGameLibrary } from '../useGameLibrary';
 import React, { useEffect, useState, type JSX } from 'react';
 import { getDailyNineInclusiveFinishPercentile } from '@initial-baseball/daily/comparison';
 import { createBrowserDailyNineComparisonClient } from '../dailyNineComparisonClient';
@@ -63,6 +65,7 @@ export function DiscoverScoreTable({ rows, history, saved, metrics = {}, dateOrd
 }): JSX.Element {
   const [sort, setSort] = useState<DiscoverSort>({ column: 'date', ascending: dateOrder === 'oldest' });
   useEffect(() => setSort({ column: 'date', ascending: dateOrder === 'oldest' }), [dateOrder, rows]);
+  const games = useGameLibrary(true);
   const percentiles = usePercentiles(rows, history);
   const records = rows.map(row => {
     const game = exactDiscoverGame(row, history);
@@ -86,8 +89,9 @@ export function DiscoverScoreTable({ rows, history, saved, metrics = {}, dateOrd
         </th>)}</tr></thead>
         <tbody>{records.map(({ row, game, data }) => {
           const label = fullDate.format(new Date(row.date + 'T00:00:00Z'));
+          const hint = row.identity && games.find(item=>item.id===row.identity?.puzzleId && item.date===row.date);
           const result = game ? String(game.score) : row.status === 'Practice · no competitive score' ? 'Practice'
-            : row.identity && saved.has(row.identity.puzzleId) ? 'Resume' : 'Play';
+            : hint ? action(hint) : row.identity && saved.has(row.identity.puzzleId) ? 'Resume' : 'Play';
           const href = game && row.identity ? dailyResultPath(row.identity) : row.href;
           return <tr key={row.href}>
             <td><time dateTime={row.date} title={label} aria-label={label}>{Number(row.date.slice(5, 7))}/{Number(row.date.slice(8, 10))}</time></td>
@@ -95,7 +99,7 @@ export function DiscoverScoreTable({ rows, history, saved, metrics = {}, dateOrd
             <td>{typeof data.plays === 'number' ? data.plays.toLocaleString('en-US') : 'N/A'}</td>
             <td>{typeof data.average === 'number' ? data.average.toFixed(1) : 'N/A'}</td>
             <td>{data.difficulty ? <span className="discover-difficulty" data-difficulty={data.difficulty}>{data.difficulty}</span> : 'N/A'}</td>
-            <td><a className="discover-result-link" data-result={game ? 'score' : result.toLowerCase()} href={href}
+            <td><a className="discover-result-link" data-result={game ? 'score' : result==='View Results'?'score':result.toLowerCase()} href={href}
               aria-label={game ? 'View result for ' + row.title + ': ' + result : result + ' ' + row.title}
               title={result === 'Practice' ? row.status : undefined}>{result}</a></td>
             <td>{typeof data.percentile === 'number' ? data.percentile + '%' : '—'}</td>
