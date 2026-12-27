@@ -109,12 +109,11 @@ export default function AccountClient({ status, emailOtpEnabled = false, oauthPr
           <form method="post" action="/api/account/auth/signout"><button className="creator-account-menu-row" type="submit"><AccountActionIcon kind="signout"/><span>Sign out</span><span aria-hidden="true">›</span></button></form>
         </div>
       </div> : !checking && !unavailable && <>
-        <p><a className="creator-account-menu-row" href="/results">My Games <span aria-hidden="true">›</span></a></p>
         <p>Sign in to save and share a Custom Lineup. You can still play Daily Nine and issued Custom games as a guest.</p>
         <form method="post" action="/api/account/auth/start">
           {oauthProviders.map(provider => <button key={provider} className="creator-account-primary" name="provider" value={provider} type="submit">{PROVIDER_LABELS[provider]}</button>)}
         </form>
-        <a className="creator-account-secondary" href="/results">My Results (this device)</a>
+        <a className="creator-account-secondary" href="/results">My Games (this device)</a>
         {emailOtpEnabled && <section className="creator-account-email" aria-label="Sign in with email">
           <h2>Or sign in with email</h2>
           <form method="post" action="/api/account/auth/start">
