@@ -1,5 +1,6 @@
 'use client';
 import React, { useEffect, useState, type JSX } from 'react';
+import { takeCustomReturn } from '../customAccountReturn';
 import AccountProfileEditor from './AccountProfileEditor';
 import { importGuestAccountDraft, withAccountDraftDeadline } from '../accountCustomDraftBrowser';
 type AccountIdentity = { accountId: string; email: string | null };
@@ -83,6 +84,17 @@ export default function AccountClient({ status, emailOtpEnabled = false, oauthPr
     };
   }, [retry]);
   const verifiedId=identity?.accountId??null;
+  const [lineup, setLineup] = useState<{owner:string; path:string; expires:number} | null>(null);
+  useEffect(() => {
+    if (!verifiedId) { setLineup(null); return; }
+    const intent = takeCustomReturn();
+    setLineup(intent ? {...intent, owner:verifiedId} : null);
+  }, [verifiedId]);
+  useEffect(() => {
+    if (!lineup) return;
+    const timer = window.setTimeout(() => setLineup(null), Math.max(0, lineup.expires - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [lineup]);
   useEffect(()=>{
     if(!cloudDraftsEnabled||checking||verifiedId===null)return;
     const c=new AbortController();setImportError(false);
@@ -103,6 +115,9 @@ export default function AccountClient({ status, emailOtpEnabled = false, oauthPr
         {importError&&<p role="alert">Your draft could not be synced. Close any other tab editing it, then retry from My Creations. If the draft changed elsewhere, choose the browser copy you want to import.</p>}
         <div className="creator-account-menu">
           {(!profileEnabled || namedAccount === identity.accountId) && <>
+            {lineup && lineup.owner === verifiedId && <a className="creator-account-menu-row" href={lineup.path}>
+              <span>Back to Custom Lineup<small>Guest progress stays on this device.</small></span><span aria-hidden="true">›</span>
+            </a>}
             <a className="creator-account-menu-row" href="/results"><AccountActionIcon kind="results"/><span>{accountResultsEnabled ? 'My Results & Stats' : 'My Results (this device)'}</span><span aria-hidden="true">›</span></a>
             <a className="creator-account-menu-row" href="/account/creations"><AccountActionIcon kind="creations"/><span>My Creations<small>Saved lineups and drafts</small></span><span aria-hidden="true">›</span></a>
           </>}
