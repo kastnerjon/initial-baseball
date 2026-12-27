@@ -77,14 +77,15 @@ export function DiscoverScoreTable({ rows, history, saved, metrics = {}, dateOrd
   }).sort((a, b) => compareDiscoverRows(a.data, b.data, sort));
   return <>
     {hasMore && sort.column !== 'date' && <p className="discover-sort-note" role="status">Sorted on this page.</p>}
+    <p className="discover-swipe">Swipe for more stats →</p>
     <div className="discover-table-scroll" tabIndex={0} role="region" aria-label="Official lineup scores, scroll horizontally if needed">
       <table className="discover-score-table" aria-label="Playable official lineups">
         <thead><tr>{HEADERS.map(([column, title]) => <th key={column} scope="col"
           aria-sort={sort.column === column ? sort.ascending ? 'ascending' : 'descending' : undefined}>
           {column === 'date' && dateSortHref
-            ? <a href={dateSortHref}>{title}<span aria-hidden="true">{sort.column !== 'date' ? '↕' : dateOrder === 'oldest' ? '↑' : '↓'}</span></a>
+            ? <a href={dateSortHref}>{title}<span aria-hidden="true">{sort.column !== 'date' ? '↕︎' : dateOrder === 'oldest' ? '↑' : '↓'}</span></a>
             : <button type="button" onClick={() => setSort(previous => nextDiscoverSort(previous, column))}>
-              {title}<span aria-hidden="true">{sort.column === column ? sort.ascending ? '↑' : '↓' : '↕'}</span>
+              {title}<span aria-hidden="true">{sort.column === column ? sort.ascending ? '↑' : '↓' : '↕︎'}</span>
             </button>}
         </th>)}</tr></thead>
         <tbody>{records.map(({ row, game, data }) => {
