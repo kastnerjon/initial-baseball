@@ -53,13 +53,17 @@ export async function saveAccountCustomDraft(db:SupabaseClient, accountId:string
   if (error) throw new Error('Draft unavailable');
   return decodeRpc(data,id);
 }
-export async function commitAccountCustomDraft(db:SupabaseClient, accountId:string,draft:SavedAccountDraft,challenge:CustomLineupIssuedChallenge,title:string):Promise<DraftResult> {
-  const {data,error}=await db.rpc('issue_account_custom_lineup_draft',{
+export type DraftForIssue = SavedAccountDraft & { expectedByline?: string };
+export async function commitAccountCustomDraft(db:SupabaseClient, accountId:string,draft:DraftForIssue,challenge:CustomLineupIssuedChallenge,title:string):Promise<DraftResult & { submitted?: boolean }> {
+  const {data,error}=await db.rpc(draft.expectedByline ? 'issue_community_draft_v1' : 'issue_account_custom_lineup_draft',{
+    ...(draft.expectedByline ? {p_expected_byline:draft.expectedByline} : {}),
     p_account_id:accountId,p_draft_id:draft.id,p_expected_revision:draft.revision,p_expected_payload:draft.payload,
     p_issued_row:encodeCustomLineupV2IssuedRow(challenge,title,undefined,accountId),
   });
   if (error) throw new Error('Draft issuance unavailable');
-  return decodeRpc(data,draft.id);
+  const receipt=decodeRpc(data,draft.id);
+  return draft.expectedByline && receipt.kind==='issued' && data?.submitted===true
+    ? {...receipt,submitted:true} : receipt;
 }
 
 export async function discardAccountCustomDraft(db:SupabaseClient,accountId:string,id:string,revision:number):Promise<'discarded'|'not_found'|'conflict'>{

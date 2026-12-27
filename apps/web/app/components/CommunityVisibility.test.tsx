@@ -2,7 +2,7 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, expect, it, vi } from 'vitest';
-import { CommunityVisibility } from './CommunityVisibility';
+import { CommunityChoice, CommunityVisibility, useCommunityByline } from './CommunityVisibility';
 
 const puzzleId = 'custom-lineup-v2-11111111-1111-4111-8111-111111111111';
 const preview = { state: 'unlisted', title: 'Mets lefties', creator: 'Ace', revision: 0 };
@@ -68,4 +68,22 @@ it('requires a status check after losing the acknowledgement, never blindly resu
   await click('Check status');
   expect(bodies[2]).toEqual({ puzzleId, action: 'status' });
   expect(host.textContent).toContain('Public in Discover');
+});
+
+it.each(['Ace@Home', '<Ace>', 'Ace'])('previews only Community-eligible names (%s)', async alias => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ alias, showAnonymous: false })));
+  function Editor() {
+    const byline = useCommunityByline('owner', true);
+    return <CommunityChoice byline={byline} publicListing={true} setPublicListing={() => {}} disabled={false} />;
+  }
+  root = createRoot(host);
+  await act(async () => root.render(<Editor />));
+  if (alias === 'Ace') {
+    expect(host.textContent).toContain('Ace');
+    expect(host.querySelectorAll('select')).toHaveLength(1);
+  } else {
+    expect(host.querySelectorAll('select')).toHaveLength(0);
+    expect(host.textContent).toContain('Unlisted');
+  }
 });

@@ -1,5 +1,8 @@
 # Initial Baseball — Start Here
 
+## Dec 27 ET — Community live, Public default candidate (#441)
+The reviewed Community directory is live on c733b3f. Both reviewed migrations and production activation were explicitly approved. Public browser verified. See #441 comment 8129330444. This follow-up defaults the signed-in save control to Public with an explicit submission button and an Unlisted alternative. Moderation remains required. Autosave and opening a draft do not submit anything. Check exact CI, Preview, review and production deployment. Leave cross-device #844 off.
+
 ## Dec 27 ET — Community UI candidate (#441)
 #876 and #877 integrated the isolated publication and directory contracts. Both migrations are installed in isolated QA only. This UI adds an opt-in review request after save and in My Creations, plus a searchable Community tab. No automatic listing. Keep COMMUNITY_LINEUPS_ENABLED off outside the protected QA branch until verified two-account acceptance, explicit approval and production migrations. Search and sorting use one bounded snapshot. See #441 for exact heads, review, latency and rollout evidence. Keep #844 off.
 
