@@ -1,5 +1,6 @@
 'use client';
 import React, { useEffect, useState } from 'react';
+import { getPacificDailyDateString } from '../getPacificDailyDateString';
 import { action, gamePath, placement } from '../gameLibrary';
 import { useGameLibrary } from '../useGameLibrary';
 import { readBrowserCompletedGameHistory } from '../browserCompletedGameHistory';
@@ -10,7 +11,7 @@ export function LastPlace({owner,id}:{owner:string|null;id:string}) {
   useEffect(()=>{setValue(placement(owner,id));},[owner,id]);
   return value ? <small className="games-place">{value}</small> : null;
 }
-export function MyGames({owner,completed=[]}:{owner:string|null;completed?:readonly string[]}) {
+export function MyGames({owner,completed=[],replay=false}:{replay?:boolean;owner:string|null;completed?:readonly string[]}) {
   const games=useGameLibrary(true,owner);
   const [device,setDevice]=useState<string[]>([]);
   useEffect(()=>{
@@ -25,12 +26,13 @@ export function MyGames({owner,completed=[]}:{owner:string|null;completed?:reado
     window.addEventListener('storage',sync);
     return ()=>window.removeEventListener('storage',sync);
   },[owner]);
+  const today=getPacificDailyDateString();
   const done=new Set(owner===null?device:completed);
-  const active=games.filter(game=>game.state==='active'&&!done.has(game.id));
+  const active=games.filter(game=>gamePath(game,replay,today) && game.state==='active'&&!done.has(game.id));
   const shared=games.filter(game=>game.date===null);
   function rows(list:typeof games,empty:string) {
     return list.length ? <ul className="games-list">{list.map(game=>{
-      const href=gamePath(game);
+      const href=gamePath(game,replay,today);
       if(!href)return null;
       const label=done.has(game.id)?'View Results':action(game);
       return <li key={game.id}><a href={href}>

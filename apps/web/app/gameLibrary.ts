@@ -1,3 +1,5 @@
+import { getPacificDailyDateString } from './getPacificDailyDateString';
+import { datedMainPath } from './officialMainNavigation';
 import { featuredLineupPath, parseFeaturedLineupReference } from './featuredLineup';
 
 // Navigation hints only. Never persist a supplied URL, credential, answer or score.
@@ -9,17 +11,22 @@ const custom = /^custom-lineup-v2-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-
 const prefix = 'ib:my-games:v1:';
 export const changed = 'ib:my-games-changed';
 const key = (owner: string | null) => prefix + (owner === null ? 'guest' : 'account:' + owner);
-export function gamePath(game: LibraryGame): string | null {
+export function gamePath(game: LibraryGame, replay = true, today = getPacificDailyDateString()): string | null {
   if (game.date === null) return custom.test(game.id) ? '/custom/' + game.id : null;
   const ref = parseFeaturedLineupReference({kind:game.id.startsWith('daily-ed-v1-') ? 'named' : 'original-primary',
     puzzleId:game.id,puzzleDate:game.date});
-  return ref ? featuredLineupPath(ref) : null;
+  if (!ref) return null;
+  if (ref.kind === 'original-primary') {
+    if (ref.puzzleDate === today) return datedMainPath(today);
+    if (!replay || ref.puzzleDate > today) return null;
+  }
+  return featuredLineupPath(ref);
 }
 function valid(x: LibraryGame): boolean {
   return !!x && typeof x.id === 'string' && x.id.length < 100 && typeof x.title === 'string'
     && x.title.length <= 160 && x.title.length > 0 && Number.isInteger(x.at) && Number.isInteger(x.total)
     && x.at >= 1 && x.total >= x.at && x.total <= 99 && ['opened','active','complete'].includes(x.state)
-    && (x.date === null || (typeof x.date === 'string' && x.state !== 'opened')) && gamePath(x) !== null;
+    && (x.date === null || (typeof x.date === 'string' && x.state !== 'opened')) && gamePath(x,true,x.date ?? '') !== null;
 }
 export function library(owner: string | null): LibraryGame[] {
   try {

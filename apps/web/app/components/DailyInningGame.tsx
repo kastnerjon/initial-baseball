@@ -158,9 +158,9 @@ function DailyInningGameSession({
   const performanceLayout = isYourNineEnabled(gameState.rulesetVersion);
   const isGameComplete = gameState.points.completed || gameState.score.completed || currentPitchIndex >= puzzle.pitches.length;
   const started = currentPitchIndex > 0 || pendingAdvance || atBatState.revealCount || atBatState.strikeCount;
-  useGameEntry(accountContext?.accountId ?? null, hasLoadedSavedState && !archive && (started || isGameComplete) ? {
+  useGameEntry(accountContext?.accountId ?? null, hasLoadedSavedState && !archive && gameState.rulesetVersion === POINTS_V4_DAILY_RULESET_VERSION && (started || isGameComplete) ? {
     id:puzzle.id, date:puzzle.puzzleDate, title:editionTitle || 'Daily Nine #' + puzzle.puzzleNumber,
-    total:puzzle.pitches.length, at:Math.min(currentPitchIndex+1,puzzle.pitches.length), state:isGameComplete ? 'complete' : 'active',
+    total:puzzle.pitches.length, at:Math.min(currentPitchIndex+1,puzzle.pitches.length), state:isGameComplete || pendingAdvance?.points.completed ? 'complete' : 'active',
   } : null);
   const signedDelivery = useSignedGameCompletion(signedCompletion, progressionToken, hasLoadedSavedState
     && (isGameComplete || pendingAdvance?.points.completed === true || pendingAdvance?.score.completed === true), { puzzleId: puzzle.id, puzzleDate: puzzle.puzzleDate, puzzleNumber: puzzle.puzzleNumber });

@@ -38,11 +38,9 @@ export function useGameLibrary(enabled:boolean, owner?:string|null) {
     window.addEventListener(changed,refresh);
     window.addEventListener('pagehide',clear);
     window.addEventListener('pageshow',restored);
-    if(owner===undefined) {
-      window.addEventListener('focus',refresh);
-      window.addEventListener('blur',clear);
-      document.addEventListener('visibilitychange',refresh);
-    }
+    window.addEventListener('focus',refresh);
+    document.addEventListener('visibilitychange',refresh);
+    if (owner===undefined) window.addEventListener('blur',clear);
     return ()=>{
       pending?.abort();
       window.removeEventListener('storage',storage);

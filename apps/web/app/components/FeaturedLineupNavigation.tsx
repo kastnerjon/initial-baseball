@@ -154,7 +154,7 @@ export function FeaturedLineupDropdown({ path }: { path: string }): JSX.Element 
       <a className="featured-lineup-tile" href="/" onClick={closeAfterSelection}
         aria-current={current?.kind === 'today' && path === '/' ? 'page' : undefined}>
         <span>Daily Nine</span>
-        <small>{current?.kind === 'today' ? shortDate(current.puzzleDate) : 'Today'}</small>
+        <small>{current?.kind === 'today' ? shortDate(current.puzzleDate) + ' · ' + action(games.find(game=>game.id===current.puzzleId && game.date===current.puzzleDate)) : 'Today'}</small>
       </a>
       {tiles.map(tile => <a key={tile.puzzleId} className="featured-lineup-tile" href={tile.href} onClick={closeAfterSelection}
         aria-current={current?.kind === tile.kind && current.puzzleId === tile.puzzleId

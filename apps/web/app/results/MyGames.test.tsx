@@ -28,7 +28,7 @@ it('tracks link, hint, at-bat and finish without storing a score or accepting a 
 });
 it('derives exact routes and ignores forged or inaccessible storage',()=>{
   expect(gamePath(link)).toBe('/custom/'+id);
-  expect(gamePath({...link,id:'daily-2026-12-23-editorial-abcdef12',date:'2026-12-23'}))
+  expect(gamePath({...link,id:'daily-2026-12-23-editorial-abcdef12',date:'2026-12-23'},true,'2026-12-24'))
     .toBe('/archive/original/2026-12-23/daily-2026-12-23-editorial-abcdef12');
   localStorage.setItem('ib:my-games:v1:guest',JSON.stringify([{...link,id:'//example.com'},null,{...link,at:10}]));
   expect(library(null)).toEqual([]);
@@ -50,5 +50,27 @@ it('keeps opened links separate from active play and drops them on owner switch'
   expect(host.textContent).toContain('View Results');
   await act(async()=>root.render(<MyGames owner="two"/>));
   expect(host.textContent).not.toContain('Lefties');
+  act(()=>root.unmount());
+});
+
+it('uses the date-pinned live Daily and never routes old games to a different day',()=>{
+  const daily={...link,id:'daily-2026-12-23-editorial-abcdef12',date:'2026-12-23'};
+  expect(gamePath(daily,false,'2026-12-23')).toBe('/daily/main/2026-12-23');
+  expect(gamePath(daily,false,'2026-12-24')).toBeNull();
+  expect(gamePath(daily,true,'2026-12-22')).toBeNull();
+});
+it('restores guest rows on returning to a hidden tab after a storage event',async()=>{
+  const visibility=vi.spyOn(document,'visibilityState','get').mockReturnValue('hidden');
+  const host=document.createElement('div');
+  const root=createRoot(host);
+  await act(async()=>root.render(<MyGames owner={null}/>));
+  await act(async()=>{
+    rememberGame(null,link);
+    window.dispatchEvent(new StorageEvent('storage'));
+  });
+  expect(host.textContent).not.toContain('Lefties');
+  visibility.mockReturnValue('visible');
+  await act(async()=>{document.dispatchEvent(new Event('visibilitychange'));});
+  expect(host.textContent).toContain('Lefties');
   act(()=>root.unmount());
 });

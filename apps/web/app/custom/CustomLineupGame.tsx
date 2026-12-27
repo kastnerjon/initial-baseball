@@ -221,7 +221,7 @@ function CustomLineupGameSession({ puzzleId, displayTitle, creatorAlias, complet
   useGameEntry(expectedAccount ?? null, game?.attemptMode === 'reserved' || game?.attemptMode === 'completed' ? {
     id:puzzleId, date:null, title:displayTitle ?? 'Custom Lineup', total:pitches.length,
     at:Math.min(facts.length + 1,pitches.length),
-    state:game.attemptMode === 'completed' ? 'complete'
+    state:game.attemptMode === 'completed' || terminal?.completed ? 'complete'
       : facts.length || terminal || game.hintBundle.revealedCount || game.attemptProgress.strikeCount ? 'active' : 'opened',
   } : null);
   const compareDuringPlay = comparisonEnabled && game?.attemptMode === 'reserved';

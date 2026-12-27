@@ -29,10 +29,10 @@ export function AccountGameResultsView({ accountOrigin, signedCutover = null, or
     && !isPrimarySignedCohort({ ...selection, rulesetVersion: 'points-v4' }, signedCutover));
   const enabled = accountOrigin !== null && accountOrigin === origin && !legacySelection;
   const { state, loadOlder, refresh, loadingOlder, olderError } = useAccountGameHistory(enabled, enabled ? selection : null);
-  if (!enabled) return <>{!legacySelection && accountOrigin === null && <><MyGames owner={null}/><h2>Completed</h2></>}
+  if (!enabled) return <>{!legacySelection && accountOrigin === null && <><MyGames replay={originalPrimaryReplayEnabled} owner={null}/><h2>Completed</h2></>}
     <DeviceHistory originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} /></>;
   if (state.kind === 'guest') return <>
-    {!selection && <><MyGames owner={null}/><h2>Completed</h2></>}
+    {!selection && <><MyGames replay={originalPrimaryReplayEnabled} owner={null}/><h2>Completed</h2></>}
     <p className="library-note"><a href="/account">Sign in</a> to see completed games saved to your account across devices.</p>
     <DeviceHistory originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />
   </>;
@@ -51,7 +51,7 @@ export function AccountGameResultsView({ accountOrigin, signedCutover = null, or
     <button className="button-secondary" type="button" onClick={() => { void refresh(); }}>Refresh</button>
   </>;
   return <>
-    <MyGames key={state.accountId} owner={state.accountId} completed={state.page.results.map(result=>result.lineupId)}/>
+    <MyGames replay={originalPrimaryReplayEnabled} key={state.accountId} owner={state.accountId} completed={state.page.results.map(result=>result.lineupId)}/>
     <AccountResultsList owner={state.accountId} page={state.page} originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />
     {state.page.nextCursor !== null && <p className="my-results-pagination">
       <button type="button" className="button-secondary" disabled={loadingOlder} onClick={() => { void loadOlder(); }}>
