@@ -1,4 +1,5 @@
 'use client';
+import { useGameEntry } from '../useGameLibrary';
 import React, { createContext, useContext, useCallback, useEffect, useRef, useState, type JSX, type ReactNode } from 'react';
 import { decodeAccountLineupContext, GUEST_LINEUP_CONTEXT, type AccountLineupContext } from '../accountGameResultsContract';
 import { DailyNineLeaderboard } from './DailyNineLeaderboard';
@@ -149,6 +150,11 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
 
   const waiting = checking || context === null;
   const checkpoint = context?.primaryCheckpoint ?? context?.customCheckpoint;
+  const saved = context?.result;
+  useGameEntry(context?.accountId ?? null, saved && saved.lineupId === lineupId && !checking ? {
+    id:lineupId, date:saved.lineupDate, title:saved.lineupTitle, state:'complete',
+    at:saved.lineupLength, total:saved.lineupLength,
+  } : null);
   const gameKey = (context?.saveScope ?? '') + (checkpoint ? ':' + checkpoint.attemptId + ':' + checkpoint.revision : '') + ':' + verifiedRetry;
   return <>
     {waiting && <div className="game-shell">

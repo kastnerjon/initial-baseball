@@ -118,7 +118,7 @@ export default function AccountClient({ status, emailOtpEnabled = false, oauthPr
             {lineup && lineup.owner === verifiedId && <a className="creator-account-menu-row" href={lineup.path}>
               <span>Back to Custom Lineup<small>Guest progress stays on this device.</small></span><span aria-hidden="true">›</span>
             </a>}
-            <a className="creator-account-menu-row" href="/results"><AccountActionIcon kind="results"/><span>{accountResultsEnabled ? 'My Results & Stats' : 'My Results (this device)'}</span><span aria-hidden="true">›</span></a>
+            <a className="creator-account-menu-row" href="/results"><AccountActionIcon kind="results"/><span>{accountResultsEnabled ? 'My Games' : 'My Games (this device)'}</span><span aria-hidden="true">›</span></a>
             <a className="creator-account-menu-row" href="/account/creations"><AccountActionIcon kind="creations"/><span>My Creations<small>Saved lineups and drafts</small></span><span aria-hidden="true">›</span></a>
           </>}
           <form method="post" action="/api/account/auth/signout"><button className="creator-account-menu-row" type="submit"><AccountActionIcon kind="signout"/><span>Sign out</span><span aria-hidden="true">›</span></button></form>
@@ -128,7 +128,7 @@ export default function AccountClient({ status, emailOtpEnabled = false, oauthPr
         <form method="post" action="/api/account/auth/start">
           {oauthProviders.map(provider => <button key={provider} className="creator-account-primary" name="provider" value={provider} type="submit">{PROVIDER_LABELS[provider]}</button>)}
         </form>
-        <a className="creator-account-secondary" href="/results">My Results (this device)</a>
+        <a className="creator-account-secondary" href="/results">My Games (this device)</a>
         {emailOtpEnabled && <section className="creator-account-email" aria-label="Sign in with email">
           <h2>Or sign in with email</h2>
           <form method="post" action="/api/account/auth/start">

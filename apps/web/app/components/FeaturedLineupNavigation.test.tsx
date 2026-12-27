@@ -78,7 +78,7 @@ describe('optional featured navigation', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
-  it('refreshes on focus, coalesces events, clears stale tiles on failure, and excludes private routes', async () => {
+  it('defers closed-menu refresh until open, refreshes on focus, coalesces events, clears stale tiles on failure, and excludes private routes', async () => {
     vi.useFakeTimers();
     fetchMock.mockResolvedValueOnce(response()).mockRejectedValueOnce(new Error('offline'));
     await render('/', <FeaturedLineupIdentity kind="today" puzzleId="daily-current" puzzleDate="2026-12-16" path="/" />);
@@ -86,6 +86,12 @@ describe('optional featured navigation', () => {
     expect(host.textContent).toContain(tile.title);
     await act(async () => { await vi.advanceTimersByTimeAsync(600);
       window.dispatchEvent(new Event('focus')); window.dispatchEvent(new Event('focus')); });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await act(async()=>{
+      const details=host.querySelector('details')!;
+      details.open=true;
+      details.dispatchEvent(new Event('toggle'));
+    });
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(host.textContent).not.toContain(tile.title);
     expect(host.textContent).toContain('Daily Nine');
