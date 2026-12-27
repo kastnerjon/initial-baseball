@@ -187,3 +187,115 @@ begin
   return null;
 end $function$
 ;
+
+CREATE OR REPLACE FUNCTION public.guard_original_primary_date()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+declare d date; today date;
+begin
+  for d in select distinct v from unnest(array[
+    case when tg_op <> 'INSERT' then old.puzzle_date end,
+    case when tg_op <> 'DELETE' then new.puzzle_date end]) v
+    where v is not null order by v
+  loop
+    if d not between date '0001-01-01' and date '9999-12-31'
+      then raise exception 'Invalid primary date' using errcode='22023'; end if;
+    if not pg_try_advisory_xact_lock(736589,d-date '2000-01-01')
+      then raise exception 'Primary date busy' using errcode='40001'; end if;
+  end loop;
+  today := (clock_timestamp() at time zone 'America/Los_Angeles')::date;
+  if tg_op = 'DELETE' then
+    if old.puzzle_date <= today then raise exception 'Released primary date cannot be removed' using errcode='22023'; end if;
+    return old;
+  end if;
+  if tg_op = 'INSERT' then
+    -- The subsequent prepared guard checks the private lease and roster.
+    if today=date '2026-12-27' and new.puzzle_date=today and new.status='scheduled'
+      and new.revision=1 and new.prepared_snapshot is not null and current_user='postgres'
+      and public.original_primary_prepared_cutoff() <= today
+      and nullif(current_setting('ib.dec27_recovery_lease',true),'') is not null then return new; end if;
+    -- Legacy same-day owner reset creates a draft, then explicitly schedules it.
+    if new.puzzle_date < today or (new.puzzle_date=today and new.status<>'draft')
+      then raise exception 'Primary date has rolled over' using errcode='22023'; end if;
+    return new;
+  end if;
+  if new.puzzle_date is distinct from old.puzzle_date
+    and least(new.puzzle_date,old.puzzle_date)<=today
+    then raise exception 'Released primary date cannot move' using errcode='22023'; end if;
+  if old.puzzle_date > today then return new; end if;
+  -- The existing seal guard checks exact receipt, roster, revision and unchanged content.
+  if old.puzzle_date = today and old.puzzle_date >= public.original_primary_release_cutoff()
+    and old.sealed_snapshot_date is null and new.sealed_snapshot_date = old.puzzle_date
+    and new.puzzle_date = old.puzzle_date then return new; end if;
+  -- Preserve existing historical publication/archive audit transitions, but no
+  -- changes to content or a transition from a released lineup to fallback.
+  if ((old.status='scheduled' and new.status='published')
+      or (old.status='published' and new.status='archived'))
+    and (to_jsonb(old)-array['status','revision','updated_at','updated_by','published_at','published_by','archived_at','archived_by'])
+        is not distinct from
+        (to_jsonb(new)-array['status','revision','updated_at','updated_by','published_at','published_by','archived_at','archived_by'])
+    then return new; end if;
+  -- Existing, separately authorized same-day corrections/reset remain legal.
+  -- The trusted application's action timestamp and actual SQL statement must
+  -- both be from today: an old request cannot become a same-day correction
+  -- merely by waiting on a tuple lock. This is a date fence, not authorization.
+  if old.puzzle_date=today and old.sealed_snapshot_date is null
+    and (new.updated_at at time zone 'America/Los_Angeles')::date=today
+    and (statement_timestamp() at time zone 'America/Los_Angeles')::date=today
+    and new.puzzle_date=old.puzzle_date
+    and (to_jsonb(old)-array['status','revision','selections','updated_at','updated_by','scheduled_at','scheduled_by'])
+        is not distinct from
+        (to_jsonb(new)-array['status','revision','selections','updated_at','updated_by','scheduled_at','scheduled_by'])
+    and ((old.status='draft' and new.status in ('draft','scheduled'))
+      or (old.status='scheduled' and new.status='scheduled'))
+    then return new; end if;
+  raise exception 'Primary date has rolled over' using errcode='22023';
+end $function$
+;
+CREATE OR REPLACE FUNCTION public.guard_forward_primary_release_write()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+declare start_date date; today date; d date;
+begin
+  start_date := public.original_primary_release_cutoff();
+  if start_date is null then return null; end if;
+  today := (clock_timestamp() at time zone 'America/Los_Angeles')::date;
+  if tg_op = 'UPDATE' and old.puzzle_date = new.puzzle_date then
+    if old.sealed_snapshot_date is null and new.sealed_snapshot_date = old.puzzle_date then
+      if old.puzzle_date >= start_date and old.puzzle_date <> today
+      then raise exception 'Automatic release date changed' using errcode='22023'; end if;
+      -- The existing immutable seal guard verifies this exact marker transition.
+      return null;
+    end if;
+    if old.sealed_snapshot_date = old.puzzle_date
+      and new.sealed_snapshot_date = old.puzzle_date
+      and ((old.status = 'scheduled' and new.status = 'published')
+        or (old.status = 'published' and new.status = 'archived'))
+      and (to_jsonb(new)-array['status','revision','updated_at','updated_by','published_at','published_by','archived_at','archived_by'])
+        is not distinct from
+          (to_jsonb(old)-array['status','revision','updated_at','updated_by','published_at','published_by','archived_at','archived_by'])
+    then return null; end if;
+  end if;
+  if tg_op <> 'DELETE' and new.puzzle_date >= start_date
+    and new.sealed_snapshot_date is null and new.status not in ('draft','scheduled')
+  then raise exception 'Governed primary must remain scheduled until release' using errcode='22023'; end if;
+  -- The approved insert must pass both immediate and deferred date checks.
+  if tg_op='INSERT' and today=date '2026-12-27' and new.puzzle_date=today and new.status='scheduled'
+    and new.revision=1 and public.original_primary_prepared_cutoff() <= today
+    and ((new.prepared_snapshot->>'preparedAt')::timestamptz at time zone 'America/Los_Angeles')::date=today
+    then return null; end if;
+  for d in select distinct v from unnest(array[
+    case when tg_op <> 'INSERT' then old.puzzle_date end,
+    case when tg_op <> 'DELETE' then new.puzzle_date end]) v
+    where v is not null
+  loop
+    if d >= start_date and d <= today
+    then raise exception 'Permanent primary release boundary' using errcode='22023'; end if;
+  end loop;
+  return null;
+end $function$
+;
