@@ -16,7 +16,7 @@ export default function MyResultsPage(): JSX.Element {
   const accountOrigin = process.env.ACCOUNT_GAME_RESULTS_ENABLED === 'true' ? creatorAuthEnvironment()?.origin ?? null : null;
   return <main className="page-shell"><section className="daily-card player-library">
     <header className="library-heading">
-      <p className="eyebrow">My Baseball</p>
+      
       <h1>My Games</h1>
       <p>Resume on this device or revisit a scorecard.</p>
     </header>

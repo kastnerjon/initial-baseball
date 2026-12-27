@@ -1,0 +1,123 @@
+/* Shared player routes. Leave editor, auth callbacks and gameplay inputs alone. */
+:root {
+  --ib-gutter: clamp(14px, 3vw, 24px);
+  --ib-title: 700 clamp(18px, 4.8vw, 26px)/1.2 var(--display-font);
+  --ib-section: 700 clamp(17px, 4.6vw, 20px)/1.25 var(--body-font);
+  --ib-control-radius: 8px;
+}
+
+/* Preserve the help slot across routes, including before help mounts. */
+.player-navigation .player-navigation-dropdown .player-navigation-help {
+  display: block;
+  flex: 0 0 44px;
+}
+.player-navigation .player-navigation-dropdown > :is(a:not(.player-navigation-brand),.featured-lineup-dropdown) {
+  padding-inline: 3px;
+  min-width: 0;
+}
+.player-navigation .player-navigation-brand { font-size: 24px; }
+@media (max-width: 360px) {
+  .player-navigation .player-navigation-dropdown { padding-inline: 2px; gap: 0; }
+  .player-navigation .player-navigation-brand { padding-inline: 3px; }
+  .player-navigation .player-navigation-dropdown > .featured-lineup-dropdown > summary { padding-inline: 0; }
+}
+
+/* One full-width title band. Keep instructions outside the band. */
+.page-shell:has(> .player-library) {
+  padding-top: 0;
+  border-top: 0;
+}
+.page-shell:has(> .player-library),
+.creator-account-page .creator-account-content,
+.custom-nine-creator.custom-lineup-public-creator { padding-inline: var(--ib-gutter); }
+.creator-account-page .creator-account-masthead,
+.player-library .library-heading h1 {
+  margin: 0;
+  padding-block: 12px;
+  text-align: center;
+  background: var(--surface-sage);
+}
+.player-library .library-heading h1 {
+  box-shadow: 0 0 0 100vmax var(--surface-sage);
+  clip-path: inset(0 -100vmax);
+}
+
+.player-library .library-heading { margin-bottom: 16px; }
+.creator-account-page .creator-account-content { padding-top: 16px; }
+.creator-account-masthead h1,
+.player-library .library-heading h1 {
+  font: var(--ib-title);
+  letter-spacing: -.025em;
+  color: var(--clubhouse-deep);
+}
+.player-library .library-heading > p:not(.eyebrow) { margin: 12px 0; text-align: center; }
+.player-library .discover-controls-heading h2,
+.custom-lineup-public-creator .custom-lineup-step-heading,
+.creator-account-page .ib-book h2,
+.player-library:not(.official-discover) h2 { font: var(--ib-section); }
+.player-library .discover-controls-heading h2 { margin: 0; }
+.creator-account-page .creator-account-content button.creator-account-menu-row {
+  grid-template-columns: 24px 1fr;
+  border-color: transparent;
+  background: transparent;
+  color: var(--ink-soft);
+}
+.creator-account-content button.creator-account-menu-row > span:last-child {
+  justify-self: start;
+  font: 600 14px/1.3 var(--body-font);
+}
+
+.custom-nine-creator.custom-lineup-public-creator { gap: 12px; }
+.custom-nine-creator.custom-lineup-public-creator header p { margin-top: 12px; font-size: 14px; }
+.custom-lineup-public-creator .custom-lineup-draft-status {
+  margin: 0 auto;
+  padding: 0;
+  justify-content: center;
+}
+.custom-nine-creator.custom-lineup-public-creator > section[aria-label="Build your lineup"] { gap: 20px; }
+.custom-nine-creator.custom-lineup-public-creator :is(.custom-lineup-slot-search,.custom-lineup-name) > input,
+.ib-book form.creator-account-search,
+.official-discover .discover-search {
+  min-height: 46px;
+  background: var(--paper-light);
+  border: 1px solid var(--line);
+  border-radius: var(--ib-control-radius);
+  font: 400 16px/1.3 var(--body-font);
+}
+:is(.custom-lineup-public-creator,.creator-account-search,.discover-search) input::placeholder {
+  color: var(--ink-soft);
+  opacity: 1;
+}
+.ib-book form.creator-account-search:focus-within {
+  outline: 2px solid var(--clubhouse);
+  outline-offset: 1px;
+}
+.official-discover .discover-sort select {
+  background: var(--surface-sage);
+  padding-inline: 10px;
+  border-radius: var(--ib-control-radius);
+  font: 600 16px/1.3 var(--body-font);
+}
+
+/* Fit Date / Lineup / Plays before the first swipe. Keep all seven sortable columns. */
+.discover-swipe { display: none; }
+@media (max-width: 700px) {
+  .discover-swipe {
+    display: block;
+    margin: 0 0 6px;
+    text-align: right;
+    color: var(--ink-soft);
+    font-size: 12px;
+  }
+  .discover-table-scroll { border-radius: 12px; }
+  .discover-score-table {
+    table-layout: fixed;
+    min-width: 0;
+    width: calc(100% + 476px);
+  }
+  .discover-score-table th:first-child { width: 60px; }
+  .discover-score-table th:nth-child(3) { width: 68px; }
+  .discover-score-table th:nth-child(n+4) { width: 119px; }
+  .discover-score-table :is(th,td) { white-space: normal; overflow-wrap: anywhere; }
+  .discover-lineup-title { max-width: 100%; }
+}

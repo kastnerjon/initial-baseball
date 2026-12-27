@@ -290,10 +290,10 @@ export default function MyCreationsClient({reportsEnabled=true,attributionEnable
     olderController.current?.abort(); discardController.current?.abort(); setChecking(true); setCreations(null); setCopyStatus(null); setNextCursor(null); setError(null); setSearch(next);
   }
   return <main className="creator-account-page creator-account-creations-page">
+    <header className="creator-account-masthead"><h1>My Creations</h1></header>
     <div className="creator-account-content creator-account-library ib-book">
       <header>
-        <a className="eyebrow" href="/account">My Baseball</a>
-        <div className="ib-between"><h1>My Creations</h1>
+        <div className="ib-between"><a href="/account">‹ My Account</a>
           <a className="ib-action" href={cloudDraftsEnabled?"/create?new=1":"/create"}>{cloudDraftsEnabled?"+ New lineup":"Open builder"}</a>
         </div>
       </header>
