@@ -3,9 +3,10 @@ import React,{useCallback,useEffect,useRef,useState,type JSX} from 'react';
 import {CustomNineCreatorView,type CloudDraftBinding} from '../admin/custom-nine/CustomNineCreatorView';
 import {parseCustomLineupDraft,type CustomLineupDraft} from '../admin/custom-nine/customLineupDraftSession';
 import {isAccountDraftId} from '../accountCustomDraft';
+import {CommunityVisibility} from '../components/CommunityVisibility';
 import {AccountDraftBrowserError,clearDraftRecovery,createAccountDraftSaveQueue,importGuestAccountDraft,loadDraftRecovery,newAccountDraftId,persistDraftRecovery,readBrowserAccountDraft,reconcileDraftRecovery,verifyDraftSession,writeBrowserAccountDraft,type DraftRecovery} from '../accountCustomDraftBrowser';
 
-type Props={gameplayAvailable:boolean;variableStrikesAvailable:boolean};
+type Props={gameplayAvailable:boolean;variableStrikesAvailable:boolean;communityEnabled?:boolean};
 type Loaded={kind:'guest';accountId:null}|{kind:'issued';accountId:string;puzzleId:string}|
   {kind:'account';accountId:string;id:string;editorId:string;recovery:DraftRecovery;conflict:boolean};
 type State=Loaded|{kind:'blocked';message:string};
@@ -173,8 +174,10 @@ function SyncedBuilder({state,visible,...props}:Props&{state:Extract<Loaded,{kin
       intentionalNavigation.current=true;navigate(draftUrl(attempt.id));
     }catch{setCopyError(true);setCopying(false);}
   }
+  const afterIssue=(puzzleId:string)=>props.communityEnabled&&visible?<CommunityVisibility key={puzzleId} puzzleId={puzzleId}/>:null;
   if(issued)return <main className="creator-account-page"><header className="creator-account-masthead"><h1>Lineup saved</h1></header>
-    <div className="creator-account-content"><a className="creator-account-primary" href={'/custom/'+issued}>Open lineup</a><a href="/account/creations">My Creations</a></div></main>;
+    <div className="creator-account-content"><a className="creator-account-primary" href={'/custom/'+issued}>Open lineup</a>
+      {afterIssue(issued)}<a href="/account/creations">My Creations</a></div></main>;
   const notice=<div className="custom-lineup-draft-status" role="status">
     {conflict?<><p>A newer version of this draft exists. Your changes have not overwritten it.</p>
       <button type="button" onClick={()=>void copy()} disabled={copying}>{copyError?'Retry saving copy':'Save a copy'}</button>
@@ -197,7 +200,7 @@ function SyncedBuilder({state,visible,...props}:Props&{state:Extract<Loaded,{kin
     {queue.dirty()&&!localDurable&&<p role="alert">Browser recovery storage is unavailable. Keep this page open until the draft is saved to your account.</p>}
   </div>;
   const binding:CloudDraftBinding={initial:editorInitial,onChange,prepareIssue,onIssued:()=>{issuedLocally.current=true;clearDraftRecovery(accountId,id,editorId);},onStartAnother:()=>{intentionalNavigation.current=true;navigate('/create?new=1');},
-    readOnly:refreshing||leaving||copying||copyAttempt.current!==null||status==='changed',notice};
+    readOnly:refreshing||leaving||copying||copyAttempt.current!==null||status==='changed',notice,afterIssue};
   return <CustomNineCreatorView key={editorGeneration} mode="v2" audience="public" gameplayAvailable={props.gameplayAvailable}
     variableStrikesAvailable={props.variableStrikesAvailable} cloudDraft={binding}/>;
 }
@@ -251,7 +254,8 @@ export default function AccountCustomLineupBuilder(props:Props):JSX.Element{
       {state.kind==='guest'?<CustomNineCreatorView mode="v2" audience="public" durableGuestDraft gameplayAvailable={props.gameplayAvailable} variableStrikesAvailable={props.variableStrikesAvailable}/>
         :state.kind==='account'?<SyncedBuilder key={state.accountId+':'+state.id+':'+state.editorId} state={state} visible={!checking} {...props}/>
         :<main className="creator-account-page"><header className="creator-account-masthead"><h1>Create a Lineup</h1></header><div className="creator-account-content">
-          {state.kind==='issued'?<><p>This draft has already been issued.</p><a className="creator-account-primary" href={'/custom/'+state.puzzleId}>Open lineup</a></>:<p role="alert">{state.message}</p>}
+          {state.kind==='issued'?<><p>This draft has already been issued.</p><a className="creator-account-primary" href={'/custom/'+state.puzzleId}>Open lineup</a>
+            {props.communityEnabled&&!checking&&<CommunityVisibility key={state.puzzleId} puzzleId={state.puzzleId}/>}</>:<p role="alert">{state.message}</p>}
           <a href="/account">My Account</a><a href="/account/creations">My Creations</a>
         </div></main>}
     </div>}

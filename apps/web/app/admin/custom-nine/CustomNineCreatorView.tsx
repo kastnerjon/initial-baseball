@@ -52,6 +52,7 @@ export type CloudDraftBinding = {
   onChange(payload:CustomLineupDraft):void;
   prepareIssue(payload:CustomLineupDraft):Promise<{accountId:string;draftId:string;draftRevision:number}>;
   onIssued(puzzleId:string):void;
+  afterIssue?(puzzleId:string):JSX.Element|null;
   onStartAnother():void;
   readOnly:boolean;
   notice:JSX.Element;
@@ -464,6 +465,7 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
                 : <p>{isV2 ? 'This challenge is issued privately. Gameplay links remain disabled until a separately approved release.' : 'The opaque challenge ID is ready. Playable challenge links are a separate upcoming stage.'}</p>}
               {isPublic ? <>
                 <p>This challenge is now owned by your signed-in account. Use the link above to share it.</p>
+                {cloudDraft?.afterIssue?.(createdId)}
               </> : <>
                 <code>{createdId}</code>
                 <button type="button" onClick={() => { void copyId(); }}>Copy challenge ID</button>

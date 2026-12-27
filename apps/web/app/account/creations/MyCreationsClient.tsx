@@ -65,7 +65,6 @@ export function CreationRow({ accountScope, creation, copyStatus, onCopy, attrib
     <div className="creator-account-creation-heading">
       <strong>{creation.title}</strong>
       <time dateTime={creation.issuedAt}>{new Date(creation.issuedAt).toLocaleDateString()}</time>
-      <small className="creator-account-creation-visibility">Unlisted</small>
     </div>
     <div className="creator-account-creation-actions">
       <a className="creator-account-secondary" href={'/custom/' + encodeURIComponent(creation.puzzleId)}>Open friend link</a>
@@ -365,7 +364,7 @@ export default function MyCreationsClient({initialTab='saved',reportsEnabled=tru
             {(oldestFirst&&!nextCursor?[...creations].reverse():creations).map(creation => <CreationRow accountScope={reportsEnabled?accountScope:null} key={creation.puzzleId} creation={creation} copyStatus={copyStatus}
               attributionEnabled={attributionEnabled} onCopy={id => { void copyFriendLink(id); }} />)}
           </ol>
-          <p className="creator-account-library-note">Only people with a link can play your lineups.</p></>}
+          <p className="creator-account-library-note">Anyone with a friend link can play.</p></>}
           {nextCursor && <p><button className="creator-account-secondary" type="button" disabled={loadingMore} onClick={() => { void loadOlder(); }}>
             {loadingMore ? 'Loading older lineups…' : 'Show older lineups'}
           </button></p>}

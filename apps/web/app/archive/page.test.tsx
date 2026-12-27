@@ -1,8 +1,9 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-const mocked = vi.hoisted(() => ({ beta: vi.fn(), visible: vi.fn(), archive: vi.fn(), practice: vi.fn(), competitive: vi.fn() }));
+const mocked = vi.hoisted(() => ({ community: vi.fn(), beta: vi.fn(), visible: vi.fn(), archive: vi.fn(), practice: vi.fn(), competitive: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
+vi.mock('../serverCommunity', () => ({ isCommunityEnabled: mocked.community }));
 vi.mock('../serverArchiveBetaRuntime', () => ({ listAvailableArchiveBetaPuzzles: mocked.beta }));
 vi.mock('../serverOfficialDailyArchiveSection', () => ({ isOfficialDailyArchiveVisible: mocked.visible }));
 vi.mock('../serverOfficialDailyEditionChoice', () => ({
@@ -28,6 +29,17 @@ beforeEach(() => {
 const render = async (query: Record<string,string|string[]|undefined> = {}) =>
   renderToStaticMarkup(await ArchivePage({ searchParams: Promise.resolve(query) }));
 describe('Discover official library', () => {
+  it('opens Community only when enabled and skips all official reads on that tab', async () => {
+    mocked.community.mockReturnValue(true);
+    const html = await render({ tab: 'community' });
+    expect(html).toContain('href="/archive?tab=community" aria-current="page"');
+    expect(html).not.toContain('Search by title or date');
+    expect(mocked.archive).not.toHaveBeenCalled();
+    expect(mocked.beta).not.toHaveBeenCalled();
+    expect(await render()).toContain('href="/archive" aria-current="page"');
+    mocked.community.mockReturnValue(false);
+    expect(await render({ tab: 'community' })).not.toContain('Community');
+  });
   it('keeps existing rollback fallback without privileged official reads', async () => {
     mocked.visible.mockReturnValue(false);
     expect(await render()).toContain('beta-results');
