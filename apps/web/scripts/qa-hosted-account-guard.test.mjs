@@ -110,3 +110,12 @@ test('comparison alias acknowledgement is bound to owner, run, attempt and pinne
     assert.equal(check({...comment,...altered}),null);
   }
 });
+
+test('community checks bind the exact deployment and current Pacific date without accepting a puzzle selector',()=>{
+  const command=cmd+' community daily-2026-12-27-editorial-12345678';
+  const request=parseRequest(command);
+  assert.equal(request.mode,'community');
+  assert.doesNotThrow(()=>assertQaDay(request,new Date('2026-12-27T18:00:00Z')));
+  assert.throws(()=>assertQaDay(request,new Date('2026-12-28T18:00:00Z')));
+  assert.throws(()=>parseRequest(command+' custom-lineup-v2-123'));
+});
