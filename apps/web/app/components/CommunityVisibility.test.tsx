@@ -1,0 +1,71 @@
+// @vitest-environment jsdom
+import React, { act } from 'react';
+import { createRoot } from 'react-dom/client';
+import { afterEach, expect, it, vi } from 'vitest';
+import { CommunityVisibility } from './CommunityVisibility';
+
+const puzzleId = 'custom-lineup-v2-11111111-1111-4111-8111-111111111111';
+const preview = { state: 'unlisted', title: 'Mets lefties', creator: 'Ace', revision: 0 };
+const host = document.createElement('div');
+let root: ReturnType<typeof createRoot>;
+async function open(...responses: Response[]) {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const bodies: unknown[] = [];
+  vi.stubGlobal('fetch', vi.fn(async (url, {body}) => {
+    expect(url).toBe('/api/community');
+    bodies.push(JSON.parse(body));
+    return responses.shift();
+  }));
+  root = createRoot(host);
+  await act(async () => root.render(<CommunityVisibility puzzleId={puzzleId} />));
+  expect(bodies).toEqual([]);
+  await click('Community listing');
+  return bodies;
+}
+async function click(label: string) {
+  const button = Array.from(host.querySelectorAll('button')).find(b => b.textContent?.includes(label));
+  await act(async () => button!.click());
+}
+afterEach(() => { act(() => root.unmount()); vi.unstubAllGlobals(); });
+
+it('requires explicit consent to the exact public title and username and can withdraw', async () => {
+  const bodies = await open(Response.json(preview), Response.json({ ...preview, state: 'pending', revision: 1 }),
+    Response.json({ ...preview, revision: 2 }));
+  expect(host.textContent).toContain('Mets lefties by Ace');
+  expect(bodies).toEqual([{ puzzleId, action: 'status' }]);
+  await click('Submit for review');
+  expect(host.textContent).toContain('In review');
+  expect(bodies[1]).toEqual({ puzzleId, action: 'submit', title: preview.title, creator: 'Ace', revision: 0 });
+  await click('Withdraw submission');
+  expect(bodies[2]).toEqual({ puzzleId, action: 'unlist', revision: 1 });
+  expect(host.textContent).toContain('Unlisted');
+});
+
+it('discards stale consent after a conflict and offers the new name for review', async () => {
+  const bodies = await open(Response.json({ ...preview, state: 'public', revision: 4 }),
+    new Response(null, { status: 409 }), Response.json({ ...preview, state: 'changed', creator: 'Lefty', revision: 5 }));
+  await click('Unlist');
+  expect(host.textContent).toContain('listing changed');
+  expect(host.textContent).not.toContain('Public in Discover');
+  await click('Check status');
+  expect(bodies[2]).toEqual({ puzzleId, action: 'status' });
+  expect(host.textContent).toContain('Mets lefties by Lefty');
+  expect(host.textContent).toContain('Submit for review');
+});
+
+it.each([{ ...preview, state: 'hidden' }, { ...preview, creator: null }])(
+  'blocks publication when hidden or missing a name', async value => {
+    await open(Response.json(value));
+    expect(host.querySelectorAll('button')).toHaveLength(1);
+  });
+
+it('requires a status check after losing the acknowledgement, never blindly resubmits', async () => {
+  const bodies = await open(Response.json(preview), new Response(null, { status: 503 }),
+    Response.json({ ...preview, state: 'public', revision: 2 }));
+  await click('Submit for review');
+  expect(host.textContent).toContain('Couldn’t confirm');
+  expect(host.textContent).not.toContain('Submit for review');
+  await click('Check status');
+  expect(bodies[2]).toEqual({ puzzleId, action: 'status' });
+  expect(host.textContent).toContain('Public in Discover');
+});

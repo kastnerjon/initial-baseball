@@ -65,7 +65,6 @@ export function CreationRow({ accountScope, creation, copyStatus, onCopy, attrib
     <div className="creator-account-creation-heading">
       <strong>{creation.title}</strong>
       <time dateTime={creation.issuedAt}>{new Date(creation.issuedAt).toLocaleDateString()}</time>
-      <small className="creator-account-creation-visibility">Unlisted</small>
     </div>
     <div className="creator-account-creation-actions">
       <a className="creator-account-secondary" href={'/custom/' + encodeURIComponent(creation.puzzleId)}>Open friend link</a>
@@ -84,10 +83,17 @@ export function CreationRow({ accountScope, creation, copyStatus, onCopy, attrib
   </li>;
 }
 
-export default function MyCreationsClient({reportsEnabled=true,attributionEnabled=false,cloudDraftsEnabled=false}:{reportsEnabled?:boolean;attributionEnabled?:boolean;cloudDraftsEnabled?:boolean}={}): JSX.Element {
+export default function MyCreationsClient({initialTab='saved',reportsEnabled=true,attributionEnabled=false,cloudDraftsEnabled=false}:{initialTab?:'saved'|'drafts';reportsEnabled?:boolean;attributionEnabled?:boolean;cloudDraftsEnabled?:boolean}={}): JSX.Element {
   const [creations, setCreations] = useState<readonly Creation[] | null>(null);
   const [oldestFirst,setOldestFirst]=useState(false);
-  const [tab, setTab] = useState<'saved' | 'drafts'>('saved');
+  const [tab, setTab] = useState<'saved' | 'drafts'>(initialTab);
+  function selectTab(next: 'saved' | 'drafts') {
+    const url = new URL(window.location.href);
+    if (next === 'drafts') url.searchParams.set('tab', next);
+    else url.searchParams.delete('tab');
+    window.history.replaceState(null, '', url);
+    setTab(next);
+  }
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [searchError, setSearchError] = useState(false);
@@ -298,8 +304,8 @@ export default function MyCreationsClient({reportsEnabled=true,attributionEnable
         </div>
       </header>
       <div className="creator-account-tabs" role="group" aria-label="Lineup status">
-        <button type="button" aria-pressed={tab === 'saved'} onClick={() => setTab('saved')}>Saved{!checking&&!error&&creations?' ('+creations.length+(nextCursor?'+':'')+')':''}</button>
-        <button type="button" aria-pressed={tab === 'drafts'} onClick={() => setTab('drafts')}>Drafts{!checking&&error===null?(cloudDraftsEnabled&&accountDrafts.length?' ('+accountDrafts.length+')':draft?' (1)':''):''}</button>
+        <button type="button" aria-pressed={tab === 'saved'} onClick={() => selectTab('saved')}>Saved{!checking&&!error&&creations?' ('+creations.length+(nextCursor?'+':'')+')':''}</button>
+        <button type="button" aria-pressed={tab === 'drafts'} onClick={() => selectTab('drafts')}>Drafts{!checking&&error===null?(cloudDraftsEnabled&&accountDrafts.length?' ('+accountDrafts.length+')':draft?' (1)':''):''}</button>
       </div>
       <form className="creator-account-search" role="search" onSubmit={event => { event.preventDefault(); submitSearch(searchInput); }}>
         <label><span className="creator-account-sr-only">Search lineups</span><input type="search" value={searchInput} maxLength={60} placeholder="Search lineups" onChange={event => { setSearchInput(event.target.value); setSearchError(false); if (!event.target.value.trim()) submitSearch(''); }}/></label>
@@ -358,7 +364,7 @@ export default function MyCreationsClient({reportsEnabled=true,attributionEnable
             {(oldestFirst&&!nextCursor?[...creations].reverse():creations).map(creation => <CreationRow accountScope={reportsEnabled?accountScope:null} key={creation.puzzleId} creation={creation} copyStatus={copyStatus}
               attributionEnabled={attributionEnabled} onCopy={id => { void copyFriendLink(id); }} />)}
           </ol>
-          <p className="creator-account-library-note">Only people with a link can play your lineups.</p></>}
+          <p className="creator-account-library-note">Anyone with a friend link can play.</p></>}
           {nextCursor && <p><button className="creator-account-secondary" type="button" disabled={loadingMore} onClick={() => { void loadOlder(); }}>
             {loadingMore ? 'Loading older lineups…' : 'Show older lineups'}
           </button></p>}

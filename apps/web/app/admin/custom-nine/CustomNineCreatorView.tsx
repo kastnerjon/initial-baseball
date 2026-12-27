@@ -52,6 +52,7 @@ export type CloudDraftBinding = {
   onChange(payload:CustomLineupDraft):void;
   prepareIssue(payload:CustomLineupDraft):Promise<{accountId:string;draftId:string;draftRevision:number}>;
   onIssued(puzzleId:string):void;
+  afterIssue?(puzzleId:string):JSX.Element|null;
   onStartAnother():void;
   readOnly:boolean;
   notice:JSX.Element;
@@ -453,7 +454,7 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
             <p>Fill {openSlots} more {openSlots === 1 ? 'spot' : 'spots'} to continue.</p>
           ) : null}
           {visualOnly ? <p role="status">Visual preview only. Saving is disabled.</p> : null}
-          <p>{isPublic ? 'Sign in to save and share. Friends can play from your link. No account required.' : 'Admin-only staging. Issuing does not activate public competitive participation.'}</p>
+          <p>{isPublic ? <>{!cloudDraft && 'Sign in to save and share. '}Friends can play from your link. No account required.</> : 'Admin-only staging. Issuing does not activate public competitive participation.'}</p>
           {issueError !== null ? <p role="alert">{issueError}</p> : null}
           {isPublic && needsSignIn && createdId === null
             ? <p><a href="/account">Sign in to save this lineup</a></p> : null}
@@ -464,6 +465,7 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
                 : <p>{isV2 ? 'This challenge is issued privately. Gameplay links remain disabled until a separately approved release.' : 'The opaque challenge ID is ready. Playable challenge links are a separate upcoming stage.'}</p>}
               {isPublic ? <>
                 <p>This challenge is now owned by your signed-in account. Use the link above to share it.</p>
+                {cloudDraft?.afterIssue?.(createdId)}
               </> : <>
                 <code>{createdId}</code>
                 <button type="button" onClick={() => { void copyId(); }}>Copy challenge ID</button>
