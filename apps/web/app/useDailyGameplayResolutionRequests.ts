@@ -12,7 +12,7 @@ type DailyGameplayResolutionRequests = {
 };
 
 export function useDailyGameplayResolutionRequests(
-  onErrorChange: (message: string | null) => void,
+  onErrorChange: (message: string | null, code?: string) => void,
   transport?: { path: string; postJson: PostDailyResolutionJson },
 ): DailyGameplayResolutionRequests {
   const [pendingAction, setPendingAction] = useState<PendingDailyResolutionAction | null>(null);

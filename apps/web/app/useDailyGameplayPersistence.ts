@@ -43,6 +43,7 @@ export function useDailyGameplayPersistence({
   serverOwned = false,
   signedCompletion = false,
   signedSaveScope = '',
+  requireFreshOwnerRestore = false,
   hasLoadedSavedState,
   saveInput,
   onRestore,
@@ -55,9 +56,10 @@ export function useDailyGameplayPersistence({
   serverOwned?: boolean;
   signedCompletion?: boolean;
   signedSaveScope?: string;
+  requireFreshOwnerRestore?: boolean;
   hasLoadedSavedState: boolean;
   saveInput: SaveDailyGameInput;
-  onRestore: (loaded: LoadedSavedDailyGame | null) => void;
+  onRestore: (loaded: LoadedSavedDailyGame | null, signal?: AbortSignal) => void | Promise<void>;
   onPersistenceSessionInvalidated: () => void;
   submitCompletedResultCreationIfEligible: (input: {
     allowCreate: boolean;
@@ -89,6 +91,7 @@ export function useDailyGameplayPersistence({
   useEffect(() => {
     if (serverOwned) return;
     let cancelled = false;
+    const restoreAbort = new AbortController();
     const ownedSessionKey = sessionKey;
     persistenceSession.beginSession(ownedSessionKey);
     const storage = gameStorage();
@@ -99,12 +102,13 @@ export function useDailyGameplayPersistence({
     );
 
     if (contributionRulesetVersion === null) {
+      if (requireFreshOwnerRestore) { persistenceSession.setAccess('blocked'); return () => { restoreAbort.abort(); persistenceSession.releaseSession(ownedSessionKey); }; }
       setComparisonExclusion({ sessionKey: ownedSessionKey, resultId: null });
       restoreCompatibility(initialLoaded);
       persistenceSession.markReady(ownedSessionKey);
       persistenceSession.setAccess('compatibility');
       return () => {
-        cancelled = true;
+        cancelled = true; restoreAbort.abort();
         persistenceSession.releaseSession(ownedSessionKey);
       };
     }
@@ -125,7 +129,7 @@ export function useDailyGameplayPersistence({
       // Preserve the existing exclusive gameplay lock, without creating or
       // changing a legacy competitive journal for the signed cohort.
       journal: signedCompletion ? { read: () => ({ kind: 'missing' }), advanceGeneration: () => 'unavailable' } : lifecycle.journal,
-      reloadDurableState: ({ generation, contribution: ownerContribution }) => {
+      reloadDurableState: async ({ generation, contribution: ownerContribution }) => {
         const loaded = loadCompatible(puzzle, rulesetVersion, initialProgressionToken, storage);
         const next = !signedCompletion && ownerContribution === 'enabled'
           && isDailyResultCollectionEnabled(puzzle.id)
@@ -147,8 +151,8 @@ export function useDailyGameplayPersistence({
           sessionKey: ownedSessionKey,
           resultId: signedCompletion ? null : lifecycle.readDurableAttemptId(),
         });
-        restoreRef.current(loaded);
-        persistenceSession.markReady(ownedSessionKey);
+        await restoreRef.current(loaded,restoreAbort.signal);
+        if (!cancelled && persistenceSession.isActiveSession(ownedSessionKey)) persistenceSession.markReady(ownedSessionKey);
       },
     });
     const unsubscribe = coordinator.subscribe((state) => {
@@ -186,6 +190,10 @@ export function useDailyGameplayPersistence({
       } else {
         persistenceSession.replaceDeliverySession(null);
         persistenceSession.clearContribution();
+        if (requireFreshOwnerRestore) {
+          persistenceSession.markNotReady(ownedSessionKey);
+          persistenceSession.setAccess('blocked'); return;
+        }
         setComparisonExclusion({
           sessionKey: ownedSessionKey,
           resultId: signedCompletion ? null : lifecycle.readDurableAttemptId(),
@@ -204,7 +212,7 @@ export function useDailyGameplayPersistence({
     coordinator.start();
 
     return () => {
-      cancelled = true;
+      cancelled = true; restoreAbort.abort();
       persistenceSession.releaseSession(ownedSessionKey);
       unsubscribe();
       coordinator.stop();
@@ -215,7 +223,7 @@ export function useDailyGameplayPersistence({
       persistenceSession.setCompletionPolicy(allow);
       restoreRef.current(loaded);
     }
-  }, [sessionKey, serverOwned, signedCompletion]);
+  }, [sessionKey, serverOwned, signedCompletion, requireFreshOwnerRestore]);
 
   useEffect(() => {
     if (serverOwned || !hasLoadedSavedState || !persistenceSession.canPersist({

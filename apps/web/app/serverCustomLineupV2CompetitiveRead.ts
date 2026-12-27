@@ -1,7 +1,6 @@
 import 'server-only';
 import { validateCustomLineupPuzzleId } from '@initial-baseball/daily';
-import { createCustomLineupV2AttemptBrowserCredential } from './customNineAttemptBrowserCredential';
-import { createCustomLineupV2CreatorBrowserMarker } from './customNineCreatorBrowser';
+import { inspectCustomAttemptAccess, type CustomAttemptAccess } from './serverCanonicalCustomAttempt';
 import { getDailyProgressionSecret } from './dailyProgressionSecret';
 import { createServerSupabaseClient } from './serverSupabaseClient';
 import { decodeCustomActiveComparison, decodeCustomCompetitiveSnapshot,
@@ -33,9 +32,9 @@ type Result<Snapshot> = { kind:'disabled'|'not_found'|'invalid_credential' }
 /** No client-selected ID or score. SQL verifies eligible admitted own result
  * and reads all peer buckets and ranking from one transaction snapshot. */
 export function createServerCustomLineupV2CompetitiveRead({
-  environment=process.env,dependencies=DEFAULT,
-}: { environment?:Environment; dependencies?:Dependencies } = {}) {
-  async function read<Snapshot>(puzzleId: unknown, cookieHeader: string | null,
+  environment=process.env,dependencies=DEFAULT,accountScope,
+}: { environment?:Environment; dependencies?:Dependencies; accountScope?:string|null } = {}) {
+  async function read<Snapshot>(puzzleId: unknown, cookieHeader: CustomAttemptAccess,
     decode: (raw: unknown) => Snapshot, active?: true): Promise<Result<Snapshot>> {
     if (!isCustomLineupV2CompetitiveReadEnabled(environment)) return {kind:'disabled'};
     if (typeof puzzleId!=='string') return {kind:'not_found'};
@@ -43,8 +42,7 @@ export function createServerCustomLineupV2CompetitiveRead({
     catch { return {kind:'not_found'}; }
     try {
       const secret=dependencies.getSecret(environment);
-      const creator=createCustomLineupV2CreatorBrowserMarker(secret).inspect(cookieHeader,puzzleId);
-      const browser=createCustomLineupV2AttemptBrowserCredential(secret).inspect(cookieHeader,puzzleId);
+      const {creator,browser}=inspectCustomAttemptAccess(secret,cookieHeader,puzzleId,accountScope);
       if (creator!=='unmarked' || browser.kind!=='valid') return {kind:'invalid_credential'};
       const data = active
         ? await dependencies.read(puzzleId, browser.browserKeyDigest, environment, true)
@@ -54,9 +52,9 @@ export function createServerCustomLineupV2CompetitiveRead({
     } catch { throw new Error('Private Custom comparisons unavailable.'); }
   }
   return {
-    read: (id: unknown, cookie: string | null): Promise<Result<CustomCompetitiveSnapshot>> =>
+    read: (id: unknown, cookie: CustomAttemptAccess): Promise<Result<CustomCompetitiveSnapshot>> =>
       read(id, cookie, decodeCustomCompetitiveSnapshot),
-    readActive: (id: unknown, cookie: string | null): Promise<Result<CustomActiveComparison>> =>
+    readActive: (id: unknown, cookie: CustomAttemptAccess): Promise<Result<CustomActiveComparison>> =>
       read(id, cookie, decodeCustomActiveComparison, true),
   };
 }

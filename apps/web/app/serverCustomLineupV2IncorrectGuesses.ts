@@ -3,8 +3,7 @@ import { cloneCustomLineupIssuedChallenge, validateCustomLineupPuzzleId, type Cu
 import { normalizeDailyTerminalAtBat } from '@initial-baseball/engine';
 import type { DailyCompletedAtBat, Player } from '@initial-baseball/shared';
 import type { CanonicalPlayerReveal } from '@initial-baseball/baseball-data/runtime';
-import { createCustomLineupV2AttemptBrowserCredential } from './customNineAttemptBrowserCredential';
-import { createCustomLineupV2CreatorBrowserMarker } from './customNineCreatorBrowser';
+import { inspectCustomAttemptAccess, type CustomAttemptAccess } from './serverCanonicalCustomAttempt';
 import type { CustomNineAttemptState } from './customNineAttemptRowCodec';
 import { DailyProgressionTokenError, type DailyProgressionClaims } from './dailyProgressionToken';
 import { getDailyProgressionSecret } from './dailyProgressionSecret';
@@ -69,7 +68,7 @@ export function createServerCustomLineupV2IncorrectGuessService({
 }: { environment?: Record<string, string | undefined>; dependencies?: Dependencies;
   accountScope?: CustomResultAccountScope } = {}) {
   return {
-    async attempt(puzzleId: unknown, cookieHeader: string | null, request: unknown, localHints = false)
+    async attempt(puzzleId: unknown, cookieHeader: CustomAttemptAccess, request: unknown, localHints = false)
       : Promise<CustomLineupV2IncorrectGuessResult> {
       if (typeof puzzleId !== 'string') return { kind: 'not_found' };
       try { validateCustomLineupPuzzleId(puzzleId); }
@@ -95,8 +94,7 @@ export function createServerCustomLineupV2IncorrectGuessService({
       if (challenge.puzzleId !== puzzleId) throw new Error('Custom v2 incorrect challenge identity mismatch.');
       const n = challenge.canonicalPlayerIds.length;
       const secret = dependencies.getSecret(environment);
-      const creator = createCustomLineupV2CreatorBrowserMarker(secret).inspect(cookieHeader, puzzleId);
-      const browser = createCustomLineupV2AttemptBrowserCredential(secret).inspect(cookieHeader, puzzleId);
+      const {creator,browser}=inspectCustomAttemptAccess(secret,cookieHeader,puzzleId,accountScope);
       if (creator !== 'unmarked' || browser.kind !== 'valid') return { kind: 'invalid_credential' };
       const tokens = createCustomLineupV2ProgressionTokens(secret);
       const token = input.progressionToken;
@@ -114,7 +112,9 @@ export function createServerCustomLineupV2IncorrectGuessService({
       const state = await repository.getByKey({
         challengeId: puzzleId, browserKeyDigest: browser.browserKeyDigest,
       });
-      if (state === null || state.creatorSeen === true) return { kind: 'invalid_credential' };
+      if (state === null || state.creatorSeen === true || (typeof cookieHeader==='object' && cookieHeader!==null
+        && (state.attemptId!==cookieHeader.attemptId || state.resultAccount?.id!==accountScope
+          || state.resultAccount?.verifiedRevision!==state.revision))) return { kind: 'invalid_credential' };
       if (state.status === 'completed') return { kind: 'completed' };
       // A Daily current-batter checkpoint may advance only hint depth. Compare
       // it to the actual durable anchor, not merely to a valid signed puzzle.

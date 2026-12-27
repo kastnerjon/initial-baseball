@@ -1,0 +1,116 @@
+name: Account active gameplay transaction races
+
+on:
+  pull_request:
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/drafts/*account*checkpoint*'
+      - 'supabase/drafts/custom_lineup_canonical_account_attempt_regression.sql'
+      - 'scripts/qa-account-active-game-concurrency.cjs'
+      - '.github/workflows/account-active-game-race.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/**'
+      - 'supabase/drafts/*account*checkpoint*'
+      - 'supabase/drafts/custom_lineup_canonical_account_attempt_regression.sql'
+      - 'scripts/qa-account-active-game-concurrency.cjs'
+      - '.github/workflows/account-active-game-race.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  active-game-race:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGUSER: postgres
+      PGPASSWORD: postgres
+      PGDATABASE: postgres
+      IB_DISPOSABLE_RACE_DB: 'yes'
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: '22'
+      - name: Prepare disposable PostgreSQL test port
+        run: |
+          set -euo pipefail
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-client
+          fi
+          psql -v ON_ERROR_STOP=1 <<'SQL'
+          create role anon nologin;
+          create role authenticated nologin;
+          create role service_role nologin bypassrls;
+          create schema auth;
+          create table auth.users(id uuid primary key);
+          grant usage on schema auth to service_role;
+          grant select on auth.users to service_role;
+          SQL
+      - name: Load exact committed prerequisites and candidate
+        run: |
+          set -euo pipefail
+          for file in \
+            20260917132147_create_daily_completed_results.sql \
+            20260918004822_harden_daily_completed_results_privileges.sql \
+            20260918185110_create_daily_at_bat_results.sql \
+            20260925184454_widen_points_v4_result_persistence.sql \
+            20261009004830_create_daily_nine_leaderboard.sql \
+            20261009032000_create_custom_nine_issued_challenges.sql \
+            20261009221405_create_custom_nine_result_populations.sql \
+            20261010235500_create_custom_nine_attempt_states.sql \
+            20261011152000_add_custom_nine_atomic_completed_admission.sql \
+            20261011171500_create_custom_nine_comparison_buckets.sql \
+            20261014160000_prepare_custom_lineup_v2_issued_challenges.sql \
+            20261014161000_prepare_custom_lineup_v2_attempt_lengths.sql \
+            20261014162000_prepare_custom_lineup_v2_result_populations.sql \
+            20261014163000_add_custom_lineup_v2_atomic_completed_admission.sql \
+            20261014164000_create_custom_lineup_v2_comparison_buckets.sql \
+            20261019001500_add_custom_v2_issued_title.sql \
+            20261019023000_add_custom_v2_owner_capability_digest.sql \
+            20261026233000_add_custom_v2_verified_creator_owner.sql \
+            20261027003000_mark_custom_v2_creator_attempt_noncompetitive.sql \
+            20261104032946_add_custom_v2_issued_strike_limit.sql \
+            20261108171500_add_custom_v2_completion_display_identity.sql \
+            20261108173000_add_custom_v2_completion_display_readback.sql \
+            20261220150000_exclude_custom_creators_from_comparisons.sql \
+            20261220160000_add_custom_v2_creator_aliases.sql \
+            20261220170000_allow_custom_v2_first_season_hint.sql \
+            20261222145246_account_profiles.sql \
+            20261222174345_custom_result_account_links.sql \
+            20261223144822_primary_daily_signed_account_results.sql \
+            20261223190349_guard_tombstoned_custom_completion.sql \
+            20261224224433_account_active_game_continuity.sql
+          do
+            psql -v ON_ERROR_STOP=1 -f "supabase/migrations/$file"
+          done
+          for name in primary_daily_account_checkpoints custom_lineup_canonical_account_attempt
+          do
+            { printf 'BEGIN;\n'; cat "supabase/drafts/${name}_regression.sql"; printf '\nROLLBACK;\n'; } | psql -v ON_ERROR_STOP=1
+          done
+      - name: Test actual independent-session lock contention
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/ib-pg-race" --ignore-scripts --no-audit --no-fund pg@8.16.3
+          NODE_PATH="$RUNNER_TEMP/ib-pg-race/node_modules" node scripts/qa-account-active-game-concurrency.cjs

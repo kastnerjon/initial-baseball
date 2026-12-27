@@ -5,6 +5,7 @@ import { CustomNineHintRequestError } from './serverCustomNineHints';
 import { inspectCustomLineupV2AccountCreator } from './serverCustomLineupV2AccountCreatorExclusion';
 import { expectedCustomAccountMatches, scopedCustomAttemptsEnabled, selectCustomAttemptCookie } from './serverCustomScopedAttempt';
 import { permitsCustomAttemptRead } from './serverCustomAttemptOwnerRead';
+import { canonicalCustomAttemptsEnabled, readCanonicalCustomAttempt, type CustomAttemptAccess } from './serverCanonicalCustomAttempt';
 import { createServerCustomV2CompletionDisplayService } from './serverCustomV2CompletionDisplay';
 import { createServerCustomV2CompletionDisplayReadService } from './serverCustomV2CompletionDisplayRead';
 
@@ -80,9 +81,10 @@ export async function handleCustomV2CompletionDisplay(
     catch { return response('not_found', 404); }
 
     const payload: unknown = action === 'record' ? await readCustomNineJsonBody(request) : null;
-    let cookie = request.headers.get('cookie');
+    const rawCookie = request.headers.get('cookie');
+    let cookie:CustomAttemptAccess=rawCookie;
     const access = await inspectCustomLineupV2AccountCreator(
-      request, puzzleId, cookie, nextFinish => { finish = nextFinish; },
+      request, puzzleId, rawCookie, nextFinish => { finish = nextFinish; },
     );
     finish = access.finish;
     if (access.owner) return finish(response('invalid_credential', 403));
@@ -90,19 +92,28 @@ export async function handleCustomV2CompletionDisplay(
       if (process.env.CUSTOM_RESULT_ACCOUNT_LINKS_ENABLED !== 'true') return finish(response('session_unavailable', 503));
       const scope = access.accountId ?? null;
       if (!expectedCustomAccountMatches(request, scope)) return finish(response('account_changed', 409));
-      const selected = await selectCustomAttemptCookie(request, puzzleId, scope, false);
-      if (selected.kind === 'invalid') return finish(response('invalid_credential', 403));
-      cookie = selected.cookie;
+      const canonical=typeof scope==='string' && canonicalCustomAttemptsEnabled()
+        ? await readCanonicalCustomAttempt(scope,puzzleId,rawCookie):null;
+      if (canonical) {
+        if (action==='record') return finish(response('invalid_credential',403));
+        cookie=canonical;
+      } else {
+        const selected = await selectCustomAttemptCookie(request, puzzleId, scope, false);
+        if (selected.kind === 'invalid') return finish(response('invalid_credential', 403));
+        cookie = selected.cookie;
+      }
     }
     if (process.env.CUSTOM_RESULT_ACCOUNT_LINKS_ENABLED === 'true'
       && !await permitsCustomAttemptRead(puzzleId,cookie,access.accountId ?? null)) {
       return finish(response('invalid_credential',403));
     }
     if (action === 'read') {
-      const result = await createServerCustomV2CompletionDisplayReadService()
-        .read(puzzleId, cookie);
+      const result = await (typeof cookie==='object' && cookie!==null
+        ? createServerCustomV2CompletionDisplayReadService({accountScope:access.accountId??null})
+        : createServerCustomV2CompletionDisplayReadService()).read(puzzleId,cookie);
       return finish(readResponse(result));
     }
+    if (typeof cookie==='object' && cookie!==null) return finish(response('invalid_credential',403));
     const result = await createServerCustomV2CompletionDisplayService()
       .record(puzzleId, cookie, payload);
     return finish(writeResponse(result));

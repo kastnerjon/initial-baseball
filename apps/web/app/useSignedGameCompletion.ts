@@ -5,15 +5,36 @@ import type { DailyResolutionResponse } from './dailyRuntimeContracts';
 import { postDailyGameplayJson } from './dailyGameplayRequestController';
 import { deliverSignedGameCompletion, isSignedPrimaryGameToken, type SignedCompletionDelivery } from './signedGameCompletionOutbox';
 
-type BrowserCredentialLock = {
+export type BrowserCredentialLock = {
   request<T>(name: string, options: { mode: 'exclusive' }, task: () => Promise<T>): Promise<T>;
 };
 const BROWSER_CREDENTIAL_LOCK = 'initial-baseball:primary-game-browser:v1';
 const FIRST_ADMISSION_TIMEOUT_MS = 15_000;
 
+export function browserCredentialLocks(): BrowserCredentialLock | null {
+  return typeof navigator === 'undefined' ? null
+    : (navigator as Navigator & { locks?: BrowserCredentialLock }).locks ?? null;
+}
+
+/** Hold the same lock for both initial admission and cross-device resume.
+ * Abort native fetch and body consumption before releasing the lock. */
+export async function withPrimaryBrowserCredential<T>(
+  task: (signal: AbortSignal) => Promise<T>, locks = browserCredentialLocks(), outer?: AbortSignal,
+): Promise<T> {
+  if (typeof locks?.request !== 'function') throw new Error('browser_update_required');
+  return locks.request(BROWSER_CREDENTIAL_LOCK, { mode: 'exclusive' }, async () => {
+    if (outer?.aborted) throw new Error('cancelled');
+    const controller = new AbortController();
+    const abort = () => controller.abort();
+    outer?.addEventListener('abort', abort, { once: true });
+    const timer = setTimeout(abort, FIRST_ADMISSION_TIMEOUT_MS);
+    try { return await task(controller.signal); }
+    finally { clearTimeout(timer); outer?.removeEventListener('abort', abort); }
+  });
+}
+
 export function signedGameResolutionTransport(accountId: string | null, lineup?: DailyResultSelection,
-  locks: BrowserCredentialLock | null = typeof navigator === 'undefined' ? null
-    : (navigator as Navigator & { locks?: BrowserCredentialLock }).locks ?? null) { return {
+  locks: BrowserCredentialLock | null = browserCredentialLocks()) { return {
   path: '/api/daily/resolve',
   postJson: async (path: string, body: Record<string, unknown>) => {
     const post = (signal?: AbortSignal) => postDailyGameplayJson<DailyResolutionResponse>(path, body,
@@ -28,15 +49,7 @@ export function signedGameResolutionTransport(accountId: string | null, lineup?:
       && !isSignedPrimaryGameToken(body.progressionToken);
     let response: DailyResolutionResponse;
     if (firstAction) {
-      if (typeof locks?.request !== 'function') throw new Error('browser_update_required');
-      response = await locks.request(BROWSER_CREDENTIAL_LOCK, { mode: 'exclusive' }, async () => {
-        // Abort native fetch/body consumption before releasing the credential lock.
-        // A Promise.race alone could release while a late Set-Cookie is still possible.
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), FIRST_ADMISSION_TIMEOUT_MS);
-        try { return await post(controller.signal); }
-        finally { clearTimeout(timer); }
-      });
+      response = await withPrimaryBrowserCredential(post, locks);
     } else {
       response = await post();
     }

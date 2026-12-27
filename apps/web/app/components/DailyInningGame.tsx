@@ -1,6 +1,7 @@
 'use client';
 import { AccountCompletedDailyGame } from './AccountCompletedDailyGame';
-import { useAccountLineupContext } from './AccountLineupGate';
+import { restorePrimaryAccountGameOnOwnership } from '../restorePrimaryAccountGame';
+import { useAccountLineupContext, useAccountLineupRefresh } from './AccountLineupGate';
 import { signedGameResultId } from '../signedGameCompletionOutbox';
 import { useSignedGameCompletion, signedGameResolutionTransport } from '../useSignedGameCompletion';
 import { useCompletedEditionHistory } from '../useCompletedEditionHistory';
@@ -79,6 +80,7 @@ function DailyInningGameSession({
   editionTitle, officialEditionPractice = false, competitiveCard, onCompetitiveActionFailure,
 }: DailyInningGameProps): JSX.Element {
   const accountContext = useAccountLineupContext();
+  const refreshAccountGame = useAccountLineupRefresh();
   const archive = isArchiveDailyPuzzleId(puzzle.id);
   const editionPractice = officialEditionPractice && isSecondaryOfficialDailyEditionId(puzzle.id);
   const competitive = competitiveCard !== undefined;
@@ -106,8 +108,9 @@ function DailyInningGameSession({
   const [hasLoadedSavedState, setHasLoadedSavedState] = useState(competitive);
   const [bundlePending, setBundlePending] = useState(false);
   const [requestError, setRequestError] = useState<string | null>(null);
-  const resolutionRequests = useDailyGameplayResolutionRequests(message => {
+  const resolutionRequests = useDailyGameplayResolutionRequests((message, code) => {
     setRequestError(message);
+    if (code === 'game_conflict' && signedCompletion && accountContext?.accountId && refreshAccountGame) refreshAccountGame();
     if (message !== null && competitive) onCompetitiveActionFailure?.();
   }, editionResolution ?? (signedCompletion ? signedGameResolutionTransport(accountContext?.accountId ?? null, { puzzleId: puzzle.id, puzzleDate: puzzle.puzzleDate, puzzleNumber: puzzle.puzzleNumber }) : undefined));
   const [savedGameRestoreController] = useState(() => createDailySavedGameRestoreController(
@@ -124,6 +127,7 @@ function DailyInningGameSession({
     serverOwned: competitive,
     signedCompletion,
     signedSaveScope: accountContext?.saveScope ?? '',
+    requireFreshOwnerRestore: signedCompletion && accountContext?.accountId != null && (accountContext.primaryContinuityEnabled === true || accountContext.primaryCheckpoint !== undefined),
     puzzle,
     rulesetVersion,
     initialProgressionToken,
@@ -200,7 +204,7 @@ function DailyInningGameSession({
     );
   }
   if (isRestoringActiveHints) {
-    return withHeader(<DailyActiveHintsRecovery pending={bundlePending} error={requestError} onReset={handleResetToday} />);
+    return withHeader(<DailyActiveHintsRecovery pending={bundlePending} error={requestError} onReset={handleResetToday} {...(accountContext?.primaryCheckpoint ? {retryLabel:'Refresh saved game'} : {})} />);
   }
   if (currentPitch === null || (hintBundle === null && pendingAdvance === null)) {
     return withHeader(<div className="game-shell" />);
@@ -416,6 +420,7 @@ function DailyInningGameSession({
     setRequestError(null);
   }
   function handleResetToday(): void {
+    if (accountContext?.primaryContinuityEnabled || accountContext?.primaryCheckpoint) { window.location.reload(); return; }
     if (!gameplayPersistence.resetPersistedState()) return;
     completedComparison.invalidate();
     scorecardComparisons.invalidate();
@@ -435,10 +440,18 @@ function DailyInningGameSession({
     setHintBundle(initialHintBundle);
     setRequestError(null);
   }
-  function restoreLoadedGame(loaded: LoadedSavedDailyGame | null): void {
+  async function restoreLoadedGame(loaded: LoadedSavedDailyGame | null, signal?: AbortSignal): Promise<void> {
     completedComparison.invalidate();
     scorecardComparisons.invalidate();
     resolutionRequests.invalidate();
+    if (signedCompletion && accountContext?.accountId != null && (accountContext.primaryContinuityEnabled || accountContext.primaryCheckpoint)) {
+      savedGameRestoreController.invalidate(); setHasLoadedSavedState(false);
+      const resumed = await restorePrimaryAccountGameOnOwnership(accountContext,puzzle,loaded,signal,()=>window.location.reload());
+      if (resumed) {
+        applySavedGame(resumed.savedGame); setHintBundle(resumed.hintBundle);
+        setBundlePending(false); setRequestError(null); setHasLoadedSavedState(true); return;
+      }
+    }
     savedGameRestoreController.restore({
       loaded,
       totalAtBats: puzzle.pitches.length,
