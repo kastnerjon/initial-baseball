@@ -258,7 +258,7 @@ function CustomLineupGameSession({ puzzleId, displayTitle, creatorAlias, complet
                 <span className="custom-lineup-kicker">Creator preview</span>
                 <h2>Your lineup</h2>
                 <p>Creator plays are excluded from competitive results.</p>
-                {expectedAccount ? <CreatorReport key={expectedAccount + puzzleId} owner={expectedAccount}
+                {expectedAccount !== null ? <CreatorReport key={(expectedAccount ?? 'session') + puzzleId} owner={expectedAccount ?? 'session'}
                   puzzleId={puzzleId} title={displayTitle ?? 'Custom Lineup'}/> :
                   <a href="/account">Sign in with the creator account to view your lineup.</a>}
               </section>

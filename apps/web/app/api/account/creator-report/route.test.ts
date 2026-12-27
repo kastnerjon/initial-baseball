@@ -46,3 +46,12 @@ it('fails closed on a foreign lineup and invalid aggregates',async()=>{
   expect(result.status).toBe(503);
   expect(await result.text()).not.toContain('secret');
 });
+it('supports verified preview owners when account results are disabled',async()=>{
+  vi.stubEnv('ACCOUNT_GAME_RESULTS_ENABLED','false');
+  rpc.mockResolvedValue({data:{total:0,players:[{id:'secret-A',correct:0}],leaders:[]}});
+  expect((await read('session')).status).toBe(200);
+  expect(rpc).toHaveBeenCalledWith('custom_creator_report_v1',{p_puzzle_id:id,p_owner:owner});
+  vi.stubEnv('ACCOUNT_GAME_RESULTS_ENABLED','true');
+  expect((await read('session')).status).toBe(409);
+  expect(rpc).toHaveBeenCalledTimes(1);
+});

@@ -20,7 +20,10 @@ export async function GET(request:NextRequest){
     const account=await verifiedCreatorAccount(auth.client);
     if(!account)return auth.finish(fail(401));
     const scope=createHash('sha256').update('initial-baseball:my-creations:v1:'+account.id).digest('hex');
-    if(expected!==scope && expected!==account.id)return auth.finish(fail(409));
+    // Without the results gate the game has no client account context.
+    // A session-only read still requires verified ownership of this exact lineup.
+    const sessionOnly=expected==='session' && process.env.ACCOUNT_GAME_RESULTS_ENABLED!=='true';
+    if(!sessionOnly && expected!==scope && expected!==account.id)return auth.finish(fail(409));
     // Only the independently verified session supplies the SQL owner predicate.
     const {data,error}=await createServerSupabaseClient().rpc('custom_creator_report_v1',{
       p_puzzle_id:puzzle,p_owner:account.id,
