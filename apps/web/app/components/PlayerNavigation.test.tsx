@@ -24,6 +24,15 @@ describe('Shared player navigation', () => {
     expect(on).toContain('href="/create">Create');
   });
 
+  it('keeps navigation on enabled dated primary games without marking them as today', () => {
+    state.path = '/daily/main/2026-12-27';
+    expect(render()).toBe('');
+    expect(render(false, true, true)).toContain('>Discover</a>');
+    expect(render(true)).not.toContain('aria-current');
+    state.path += '/extra';
+    expect(render(true, true)).toBe('');
+  });
+
   it('does not mislabel a dated edition as necessarily today', () => {
     state.path = '/daily/editions/daily-ed-v1-example';
     expect(render(true, true)).not.toContain('aria-current');

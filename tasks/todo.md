@@ -2,7 +2,7 @@
 
 ## Dec 27 — Daily coverage
 - Production #245 restored. Seven upcoming schedules through Jan 3 verified by receipt and exact prepared order. No activation change.
-- Verify the gap PR on the serving deployment. Check that Daily and authenticated Today agree, the next unscheduled date is visible and replay keeps its own identity. Never remove a production row to simulate a gap. Keep the general release cutoff unchanged.
+- Gap PR #872 live at f883da0. Check that Daily and authenticated Today agree, the next unscheduled date is visible and replay keeps its own identity. Never remove a production row to simulate a gap. Keep the general release cutoff unchanged.
 - Deferred editorial work: score calibration against actual outcomes, cross-decade peaks and initials, per private owner notes. Do not change the generator in this fix.
 
 ## Dec 27 deploy recovery (historical)
@@ -12,8 +12,8 @@
 - Verify the reviewed first-insert exception on isolated fixtures, then apply only the Dec 27 migration and verify the approved private worker report, exact scheduled record and public GETs. Keep normal released rows immutable. Review coverage alarms, missing-content UX and same-day first scheduling separately.
 
 ## December 27 — Player layout #815
-- [ ] Verify #868 / protected QA #869 against ranked Daily on mobile. Compare navigation positions, signed and themed status spacing, Discover scrolling, Create controls, My Account, My Games and My Creations. Preserve private report access and deferred featured reads.
-- [ ] Verify production deployment of #866 (8348e13), followed by the authorized visual release. #844 stays off.
+- [x] Shared player layout and #866 are integrated. Dated Daily needs the same navigation as Today. Keep My Games table colors aligned with Discover and creator results.
+- [ ] Verify the final #815 follow-up on main and production. Check Create → Drafts → Resume, unsuccessful saves, narrow screens, switching tabs and same-device refresh. Preserve deferred featured reads and account isolation. #844 stays off.
 
 ## December 25 — #844 account gameplay continuity
 - [x] Verify hosted Chromium, WebKit, interruption recovery, canonical pause and isolated deployment restoration. Evidence in #477 comment 8057779444.

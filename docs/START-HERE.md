@@ -1,5 +1,8 @@
 # Initial Baseball — Start Here
 
+## Dec 27 ET — Player layout and Create drafts (#815)
+Production baseline f883da0 (#872) restored prepared Daily admin parity and missing-day recovery. The earlier player layout and inline distribution work is already in main. Finish visual acceptance with a dated Daily, Discover, My Games, My Account, My Creations and Create. Signed-in Create opens /account/creations?tab=drafts through the existing save check. Verify failed saves stay in the editor, retry, switching tabs, refreshing and resuming. Guest drafts stay browser-local. Check the latest #815 release comment for deployment evidence. Keep #844 off.
+
 ## Dec 27 ET — Completed lineup score distributions
 Production baseline 3ef11c1 (#477 comment 8112371120). Candidate for #815 adds inline charts to completed Daily, Custom and private creator reports. Verify both PRs, isolated creator histogram migration and rollback regression, then hosted QA including phone layout. Production migration and release need separate approval. Keep #844 off.
 

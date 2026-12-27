@@ -1,10 +1,4 @@
 /* Shared player routes. Leave editor, auth callbacks and gameplay inputs alone. */
-:root {
-  --ib-gutter: clamp(14px, 3vw, 24px);
-  --ib-title: 700 clamp(18px, 4.8vw, 26px)/1.2 var(--display-font);
-  --ib-section: 700 clamp(17px, 4.6vw, 20px)/1.25 var(--body-font);
-  --ib-control-radius: 8px;
-}
 
 /* Preserve the help slot across routes, including before help mounts. */
 .player-navigation .player-navigation-dropdown .player-navigation-help {
@@ -33,7 +27,7 @@
 .creator-account-page .creator-account-masthead,
 .player-library .library-heading h1 {
   margin: 0;
-  padding-block: 12px;
+  padding-block: var(--ib-band-padding);
   text-align: center;
   background: var(--surface-sage);
 }
@@ -53,7 +47,7 @@
 .player-library .library-heading > p:not(.eyebrow) { margin: 12px 0; text-align: center; }
 .player-library .discover-controls-heading h2,
 .custom-lineup-public-creator .custom-lineup-step-heading,
-.creator-account-page .ib-book h2,
+.creator-account-page .creator-account-content h2,
 .player-library:not(.official-discover) h2 { font: var(--ib-section); }
 .player-library .discover-controls-heading h2 { margin: 0; }
 .creator-account-page .creator-account-content button.creator-account-menu-row {
@@ -72,7 +66,31 @@
 .custom-lineup-public-creator .custom-lineup-draft-status {
   margin: 0 auto;
   padding: 0;
-  justify-content: center;
+  justify-content: space-between;
+  width: 100%;
+}
+.custom-lineup-public-creator .custom-lineup-draft-status p {
+  flex: 1 1 150px;
+  text-align: left;
+  line-height: 1.4;
+}
+.custom-lineup-draft-status .builder-drafts {
+  padding-inline: 14px;
+  border-radius: var(--ib-control-radius);
+  background: var(--surface-sage);
+  text-decoration: none;
+  font-size: 14px;
+}
+.builder-drafts::after { content: ""; width: 6px; height: 6px; margin-left: 8px; border: solid currentColor; border-width: 2px 2px 0 0; transform: rotate(45deg); }
+.builder-drafts:focus-visible { outline: 2px solid var(--clubhouse); outline-offset: 2px; }
+.custom-nine-creator.custom-lineup-public-creator .custom-lineup-hint-choices legend {
+  font: var(--ib-section);
+}
+.custom-lineup-public-creator > details > summary {
+  display: list-item;
+  padding-block: 12px;
+  font-weight: 600;
+  cursor: pointer;
 }
 .custom-nine-creator.custom-lineup-public-creator :is(.custom-lineup-slot-search,.custom-lineup-name) > input,
 .ib-book form.creator-account-search,

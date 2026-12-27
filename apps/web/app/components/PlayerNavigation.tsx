@@ -24,6 +24,7 @@ export function PlayerNavigation({ chooserAvailable, archiveAvailable, createAva
   const custom = isCustomReturnPath(path);
   if (!path || !(path === '/' || path === '/classic' || path === '/results'
       || path === '/archive' || path.startsWith('/archive/')
+      || ((archiveAvailable || chooserAvailable) && /^\/daily\/main\/\d{4}-\d{2}-\d{2}$/.test(path))
       || path === '/daily/editions' || path.startsWith('/daily/editions/')
       || (createAvailable && path === '/create')
       || (accountAvailable && account) || (customAvailable && custom))) return null;

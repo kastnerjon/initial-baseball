@@ -14,9 +14,21 @@ beforeEach(()=>{
   vi.spyOn(document,'visibilityState','get').mockReturnValue('visible');
   host=document.createElement('div');document.body.append(host);root=createRoot(host);
 });
-afterEach(()=>{act(()=>root.unmount());host.remove();window.sessionStorage.clear();vi.restoreAllMocks();vi.unstubAllGlobals();});
+afterEach(()=>{window.history.replaceState(null,'','/');act(()=>root.unmount());host.remove();window.sessionStorage.clear();vi.restoreAllMocks();vi.unstubAllGlobals();});
 async function render(){await act(async()=>{root.render(<MyCreationsClient/>);});}
 function button(name:string){return [...host.querySelectorAll('button')].find(b=>b.textContent===name)!;}
+it('opens Drafts directly from Create and keeps the selected tab on reload',async()=>{
+  window.history.replaceState(null,'','/account/creations?tab=drafts');
+  mockFetch.mockResolvedValueOnce(response([saved]));
+  await act(async()=>root.render(<MyCreationsClient initialTab="drafts"/>));
+  expect(button('Drafts').getAttribute('aria-pressed')).toBe('true');
+  expect(host.textContent).toContain('No draft in this tab.');
+  await act(async()=>button('Saved (1)').click());
+  expect(window.location.search).toBe('');
+  await act(async()=>button('Drafts').click());
+  expect(window.location.search).toBe('?tab=drafts');
+  expect(mockFetch).toHaveBeenCalledTimes(1);
+});
 it('uses the existing current-tab draft and keeps saved lineup rows image-free',async()=>{
   window.sessionStorage.setItem(CUSTOM_LINEUP_DRAFT_KEY,JSON.stringify({title:'Draft Mets',slots:[null,null,null]}));
   mockFetch.mockResolvedValueOnce(response([saved]));await render();
