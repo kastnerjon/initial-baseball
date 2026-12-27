@@ -83,9 +83,6 @@
 }
 .builder-drafts::after { content: ""; width: 6px; height: 6px; margin-left: 8px; border: solid currentColor; border-width: 2px 2px 0 0; transform: rotate(45deg); }
 .builder-drafts:focus-visible { outline: 2px solid var(--clubhouse); outline-offset: 2px; }
-.custom-nine-creator.custom-lineup-public-creator > section[aria-label="Build your lineup"] {
-  gap: 24px;
-}
 .custom-nine-creator.custom-lineup-public-creator .custom-lineup-hint-choices legend {
   font: var(--ib-section);
 }
