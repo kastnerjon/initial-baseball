@@ -106,3 +106,22 @@ it('searches the account library with a bounded title filter and exact cursor', 
   }
   expect(listVerifiedCreatorCreations).not.toHaveBeenCalled();
 });
+
+it('returns saved links even if the optional stats transport never settles',async()=>{
+  vi.useFakeTimers();
+  vi.stubEnv('CUSTOM_LINEUP_V2_COMPARISON_READ_ENABLED','true');
+  vi.stubEnv('CUSTOM_LINEUP_V2_GAMEPLAY_TRANSPORT_ENABLED','true');
+  try{
+    const creations=[{puzzleId:PUZZLE,title:'NY Lefties',issuedAt:'2026-12-23T00:00:00Z'}];
+    vi.mocked(listVerifiedCreatorCreations).mockResolvedValueOnce({creations,nextCursor:CURSOR});
+    const abortSignal=vi.fn((_signal:AbortSignal)=>new Promise<never>(()=>{}));
+    const rpc=vi.fn(()=>({abortSignal}));
+    vi.mocked(createServerSupabaseClient).mockReturnValueOnce({rpc} as unknown as ReturnType<typeof createServerSupabaseClient>);
+    const pending=GET(request());
+    await vi.advanceTimersByTimeAsync(1201);
+    const response=await pending;
+    expect(rpc).toHaveBeenCalledWith('custom_creator_summaries_v1',{p_owner:UUID,p_ids:[PUZZLE]});
+    expect(abortSignal.mock.calls[0]?.[0].aborted).toBe(true);
+    expect(await response.json()).toMatchObject({creations,nextCursor:CURSOR});
+  }finally{vi.useRealTimers();vi.unstubAllEnvs();}
+});
