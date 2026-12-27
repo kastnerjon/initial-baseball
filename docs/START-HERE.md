@@ -1,5 +1,10 @@
 # Initial Baseball — Start Here
 
+## Dec 26 ET — Creator report candidate
+- Production #844 is integrated and OFF (main 53f62a0). #858 and #860 await separate release decisions. #477 checkpoint 8109199134 covers My Games.
+- Creator request in #441 scope. Verify both private report entry points and anonymous, other-account and sign-out denial. Apply only the standalone custom_creator_report_v1 migration to isolated QA. Service-only execution, server-verified owner equality, no score writes. Explicit production migration and release approval required. Never sweep pending migrations into production.
+- Exclude creator attempts from competition. Show eligible completions, not unique visitors. Use the existing display projection and count correct resolutions across the same verified eligible population.
+
 ## Dec 25 ET — #844 hosted acceptance and release hold
 - Independent source verdict for 51c3489931b49579f2846f66efcd6e4afe55e189 recorded in review 6504410856. The gameplay runtime remains byte-identical to the protected QA candidate a356d18. This reconciliation incorporates trusted operator-only main through #850. Recheck exact integrated review, full CI, database-race CI and matching Preview before any release.
 - Hosted Chromium, WebKit 51732503276 and resilience 51732504114 passed Daily and Custom continuity, stale-device recovery and interruption checks. Canonical admission pause 51732681279 passed with fresh-account denial, active account completion across devices and working guest play. Isolated QA was restored to the original unpaused settings with both continuity readers. Readiness 51735737235 passed on dpl_FYq1UepqBNZr6LYPRaEs7ArKs2a8. Evidence in #477 comment 8057779444.

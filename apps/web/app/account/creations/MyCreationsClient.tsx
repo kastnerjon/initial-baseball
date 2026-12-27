@@ -1,4 +1,5 @@
 'use client';
+import { CreatorReport } from '../../components/CreatorReport';
 import React, { useEffect, useRef, useState, type JSX } from 'react';
 import { parseCustomLineupTitle } from '@initial-baseball/shared';
 import { parseAccountDraftSummaries, type AccountDraftSummary } from '../../accountCustomDraft';
@@ -47,8 +48,8 @@ export function appendCreationsPage(
 }
 
 /** Safe, metadata-only row, also independently rendered in privacy regression tests. */
-export function CreationRow({ creation, copyStatus, onCopy, attributionEnabled = false }: {
-  creation: Creation; copyStatus: CopyStatus; onCopy: (id: string) => void; attributionEnabled?: boolean;
+export function CreationRow({ accountScope, creation, copyStatus, onCopy, attributionEnabled = false }: {
+  accountScope?: string | null; creation: Creation; copyStatus: CopyStatus; onCopy: (id: string) => void; attributionEnabled?: boolean;
 }): JSX.Element {
   return <li className="creator-account-creation">
     <div className="creator-account-creation-heading">
@@ -57,6 +58,7 @@ export function CreationRow({ creation, copyStatus, onCopy, attributionEnabled =
       <small className="creator-account-creation-visibility">Unlisted</small>
     </div>
     <div className="creator-account-creation-actions">
+      {accountScope && <CreatorReport key={accountScope+creation.puzzleId} owner={accountScope} puzzleId={creation.puzzleId} title={creation.title}/>}
       <a className="creator-account-secondary" href={'/custom/' + encodeURIComponent(creation.puzzleId)}>Open friend link</a>
       <button className="creator-account-primary" type="button" onClick={() => onCopy(creation.puzzleId)}>
         Copy friend link
@@ -331,7 +333,7 @@ export default function MyCreationsClient({attributionEnabled=false,cloudDraftsE
           <p className="creator-account-library-note">Your saved lineups are unlisted and playable through their friend links.</p>
           {creations?.length === 0 && <p>{search ? 'No matching lineups.' : 'No saved lineups yet.'}</p>}
           {creations && creations.length > 0 && <ol className="creator-account-creation-list">
-            {creations.map(creation => <CreationRow key={creation.puzzleId} creation={creation} copyStatus={copyStatus}
+            {creations.map(creation => <CreationRow accountScope={accountScope} key={creation.puzzleId} creation={creation} copyStatus={copyStatus}
               attributionEnabled={attributionEnabled} onCopy={id => { void copyFriendLink(id); }} />)}
           </ol>}
           {nextCursor && <p><button className="creator-account-secondary" type="button" disabled={loadingMore} onClick={() => { void loadOlder(); }}>

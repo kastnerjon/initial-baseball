@@ -83,3 +83,22 @@
 .custom-lineup-draft-status p { margin:0; }
 .custom-lineup-draft-status a,.custom-lineup-draft-status button { min-height:44px; display:inline-flex; align-items:center; color:var(--clubhouse-deep); font-weight:700; }
 .custom-lineup-draft-status button { background:var(--paper-light); border:1px solid var(--line); border-radius:7px; padding:6px 10px; cursor:pointer; }
+
+.creator-report {
+  width: min(94vw, 32rem); max-height: 85dvh; box-sizing: border-box;
+  padding: 0 1rem 1rem; border: 1px solid #b1bea9; border-radius: 1rem;
+  background: #faf9ef; color: #153828; text-align: left; overflow-y: auto;
+}
+.creator-report::backdrop { background: rgb(10 33 22 / 54%); }
+.creator-report header { position: sticky; top: 0; display: flex; align-items: center;
+  justify-content: space-between; padding-block: .45rem; background: #faf9ef; border-bottom: 1px solid #ccd6c6; }
+.creator-report header strong { font-size: .78rem; text-transform: uppercase; letter-spacing: .07em; }
+.creator-report h2 { font: bold 1.45rem Georgia,serif; overflow-wrap: anywhere; margin: .8rem 0; }
+.creator-report h3 { margin: 1.2rem 0 .5rem; }
+.creator-report table { width: 100%; border-collapse: collapse; font-size: .94rem; font-variant-numeric: tabular-nums; }
+.creator-report :is(th,td) { padding: .6rem .3rem; border-bottom: 1px solid #dce2d6; text-align:left; overflow-wrap:anywhere; }
+.creator-report thead { background: #e4ebdc; }
+.creator-report :is(th,td):last-child { text-align:right; white-space:nowrap; }
+.creator-report small { display:block; color:#435948; }
+.creator-report header button,.custom-lineup-panel .creator-account-secondary { min-height:44px; padding:.5rem .8rem; background:#e4ebdc; color:#153828; border:0; border-radius:.6rem; font:inherit; cursor:pointer; }
+.creator-account-creation-actions > button[aria-haspopup="dialog"] { grid-column:1/-1; }
