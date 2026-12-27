@@ -1,4 +1,5 @@
 'use client';
+import { useGameCreators } from './useGameCreators';
 import React, { useEffect, useState } from 'react';
 import { getPacificDailyDateString } from '../getPacificDailyDateString';
 import { action, gamePath, libraryCompletion, placement } from '../gameLibrary';
@@ -30,6 +31,7 @@ export function MyGames({owner,completed=[],replay=false,datedMain=false}:{dated
   const active=games.filter(game=>gamePath(game,replay,today,datedMain) && game.state==='active'&&!done.has(game.id));
   const localFinish=games.filter(game=>game.state==='complete' && !done.has(game.id)
     && gamePath(game,replay,today,datedMain));
+  const {names:creators}=useGameCreators([...active,...localFinish].filter(game=>game.date===null).map(game=>game.id));
   function rows(list:typeof games,empty:string) {
     return list.length ? <ul className="games-list">{list.map(game=>{
       const href=gamePath(game,replay,today,datedMain);
@@ -38,6 +40,7 @@ export function MyGames({owner,completed=[],replay=false,datedMain=false}:{dated
       const content=<>
         <span className="games-info">
           <strong>{game.title}</strong>
+          {game.date === null && creators[game.id] && <small>by {creators[game.id]}</small>}
           {label==='Resume' && <>
             <small>At bat {game.at} of {game.total}</small>
             <span className="games-progress" aria-hidden="true">

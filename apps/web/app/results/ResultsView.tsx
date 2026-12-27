@@ -1,6 +1,8 @@
 'use client';
 
 import { libraryCompletion } from '../gameLibrary';
+import { useGameSearch, type GameSearchItem } from './useGameSearch';
+import { useGameCreators } from './useGameCreators';
 import { LastPlace } from './MyGames';
 import React, { useEffect, useMemo, useState, type JSX } from 'react';
 import {
@@ -71,71 +73,101 @@ function ReadyResults({ history, archivePuzzleId, dailySelection, originalPrimar
   dailySelection: DailyResultSelection | null;
   originalPrimaryReplayEnabled: boolean;
 }): JSX.Element {
-  const [page, setPage] = useState(0);
+  const [cache] = useState(() => new WeakMap<BrowserCompletedGame, string | null>());
   const games = useMemo(() => dailySelection !== null ? history.games.filter(game =>
     matchesDailyResultSelection(game, dailySelection))
     : archivePuzzleId === null ? history.games
     : history.games.filter(game => game.mode === 'Archive' && game.puzzleId === archivePuzzleId), [history, archivePuzzleId, dailySelection]);
-  const pageCount = Math.ceil(games.length / RESULTS_PAGE_SIZE);
-  const currentPage = Math.min(page, Math.max(0, pageCount - 1));
-  const first = currentPage * RESULTS_PAGE_SIZE;
-  const visible = useMemo(() => games.slice(first, first + RESULTS_PAGE_SIZE), [games, first]);
-  const ranks = useResultPercentiles(visible);
+  const selected = archivePuzzleId !== null || dailySelection !== null;
+  const customIds = useMemo(() => games.filter(game => game.mode === 'Custom').map(game => game.puzzleId), [games]);
+  const {names:creators,pending} = useGameCreators(customIds);
+  const items: GameSearchItem[] = games.map(game => ({
+    key: game.key, date: game.puzzleDate,
+    title: game.editionTitle ? game.editionTitle + ' Daily #' + game.puzzleNumber : resultTitle(game),
+    type: game.mode === 'Custom' ? 'custom' : game.editionTitle ? 'themed' : game.mode === 'Archive' ? 'archive' : game.mode === 'Classic' ? 'classic' : 'daily',
+    creator: game.mode === 'Custom' ? creators[game.puzzleId] : undefined,
+    score: game.score, percentile: null,
+  }));
+  // Comparison reads are limited to the visible page. Never request older
+  // percentiles to sort browser history or expose the opaque storage keys.
+  const search = useGameSearch(items, pending, false);
+  const byKey = useMemo(() => new Map(games.map(game => [game.key, game])), [games]);
+  const ordered = selected ? games : search.keys.map(key => byKey.get(key)!);
   return <>
     {archivePuzzleId !== null || dailySelection !== null ? <p><a href="/results">Show all saved results</a></p> : null}
     {history.unreadableRecords > 0 ? <p>Some saved results couldn’t be read.</p> : null}
     {games.length === 0 ? <p>{dailySelection !== null ? 'No completed result is saved here for this Daily lineup.' : archivePuzzleId === null
       ? 'No completed games are saved here yet.'
       : 'No completed result is saved here for this archive puzzle.'}</p> : <>
-      <div className="my-results-count"><strong>{games.length} completed {games.length === 1 ? 'lineup' : 'lineups'}</strong><span>Newest first</span></div>
-      <p className="my-results-legend">Percentile compares your score with other completed games for the same lineup. A dash means unavailable.</p>
-      <div className="scorebook-header scorebook-results-grid" aria-hidden="true">
-        <span>Lineup</span><span>Score</span><span>Percentile</span><span />
-      </div>
-      <ul className="my-results-list scorebook-list" aria-label="Your completed games">
-        {visible.map(game => <ResultCard key={game.key} game={game} percentile={ranks?.get(game.key)}
-          originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} expanded={dailySelection !== null} />)}
-      </ul>
-      {pageCount > 1 && <nav className="my-results-pagination" aria-label="Results pages">
-        <button type="button" className="button-secondary" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Previous</button>
-        <span aria-live="polite">{first + 1}–{Math.min(first + RESULTS_PAGE_SIZE, games.length)} of {games.length}</span>
-        <button type="button" className="button-secondary" disabled={currentPage + 1 >= pageCount} onClick={() => setPage(currentPage + 1)}>Next</button>
-      </nav>}
+      {!selected && search.controls}
+      {!selected && !search.active &&
+        <p className="library-note">{games.length} completed {games.length === 1 ? 'game' : 'games'}</p>}
+      {ordered.length > 0 &&
+        <PagedResults key={search.resetKey} games={ordered} creators={creators} cache={cache}
+          expanded={dailySelection !== null} originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />}
     </>}
+  </>;
+}
+
+function resultTitle(game: BrowserCompletedGame) {
+  const label = game.mode === 'Daily' ? 'Daily Nine' : game.mode;
+  return game.customTitle ?? game.editionTitle ?? (game.puzzleNumber === null ? label : label + ' #' + game.puzzleNumber);
+}
+
+function PagedResults({ games, creators, cache, expanded, originalPrimaryReplayEnabled }: {
+  games: BrowserCompletedGame[];
+  cache: WeakMap<BrowserCompletedGame, string | null>;
+  creators: Readonly<Record<string, string | undefined>>;
+  expanded: boolean;
+  originalPrimaryReplayEnabled: boolean;
+}) {
+  const [page, setPage] = useState(0);
+  const pageCount = Math.ceil(games.length / RESULTS_PAGE_SIZE);
+  const currentPage = Math.min(page, Math.max(0, pageCount - 1));
+  const first = currentPage * RESULTS_PAGE_SIZE;
+  const visible = useMemo(() => games.slice(first, first + RESULTS_PAGE_SIZE), [games, first]);
+  const ranks = useResultPercentiles(visible, cache);
+  return <>
+    <ul className="games-completed" aria-label="Your completed games">
+      {visible.map(game => <ResultCard key={game.key} game={game} percentile={ranks?.get(game.key)}
+        originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} expanded={expanded}
+        creator={game.mode === 'Custom' ? creators[game.puzzleId] : undefined} />)}
+    </ul>
+    {pageCount > 1 && <nav className="my-results-pagination" aria-label="Results pages">
+      <button type="button" className="button-secondary" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}>Previous</button>
+      <span aria-live="polite">{first + 1}–{Math.min(first + RESULTS_PAGE_SIZE, games.length)} of {games.length}</span>
+      <button type="button" className="button-secondary" disabled={currentPage + 1 >= pageCount} onClick={() => setPage(currentPage + 1)}>Next</button>
+    </nav>}
   </>;
 }
 
 const resultDateFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
-export function ResultCard({ game, percentile, originalPrimaryReplayEnabled = false, expanded = false }: {
-  game: BrowserCompletedGame; percentile?: string | null | undefined; originalPrimaryReplayEnabled?: boolean; expanded?: boolean;
+export function ResultCard({ game, creator, percentile, originalPrimaryReplayEnabled = false, expanded = false }: {
+  game: BrowserCompletedGame; creator?: string | undefined; percentile?: string | null | undefined; originalPrimaryReplayEnabled?: boolean; expanded?: boolean;
 }): JSX.Element {
   const pending = percentile === undefined && resultComparisonKey(game) !== null;
-  const rank = percentile ?? (pending ? '…' : '—');
-  const title = game.customTitle ?? game.editionTitle ?? game.mode + ' #' + game.puzzleNumber;
+  const title = resultTitle(game);
   return (
     <li>
       <details className="my-result" open={expanded || undefined}>
-        <summary className="scorebook-row scorebook-results-grid">
-          <span className="my-result-title">
-            <strong title={title}>{title}</strong>
-            <time dateTime={game.puzzleDate}>{resultDateFormat.format(new Date(game.puzzleDate + 'T00:00:00Z'))}{game.editionTitle && ' · Daily #' + game.puzzleNumber}</time>{libraryCompletion(game) && <LastPlace owner={null} id={game.puzzleId}/>}
+        <summary className="games-completed-row">
+          <span className="games-info">
+            <strong>{title}</strong>
+            <small><time dateTime={game.puzzleDate}>{resultDateFormat.format(new Date(game.puzzleDate + 'T00:00:00Z'))}</time>
+              {game.editionTitle && ' · Daily #' + game.puzzleNumber}{creator && ' · by ' + creator}</small>
+            {percentile != null ? <small>{percentile} percentile</small> :
+              <small className="sr-only">{pending ? 'Loading percentile' : 'Percentile unavailable'}</small>}
           </span>
-          <span className="my-result-metric">
-            <span className="my-result-label">Score</span>
-            <strong className="my-result-score">{game.maximum === null
-              ? game.score + ' runs' : game.score + ' / ' + game.maximum}</strong>
-          </span>
-          <span className="my-result-metric my-result-percentile">
-            <span className="my-result-label">Percentile</span>
-            <strong>{percentile == null ? <><span className="sr-only">{pending ? 'Loading percentile' : 'Percentile unavailable'}</span><span aria-hidden="true">{rank}</span></> : percentile}</strong>
-          </span>
-          <span className="my-result-open" aria-hidden="true">⌄</span>
+          <span className="games-score"><span className="my-result-label">Score </span>
+            {game.score + (game.maximum === null ? ' runs' : ' pts')}</span>
+          <span className="games-chevron" aria-hidden="true" />
         </summary>
         <div className="my-result-detail">
-          {(game.editionTitle || game.customTitle) && <p className="my-result-full-title">{game.editionTitle ?? game.customTitle}</p>}
-          <p className="my-result-status">{game.submissionStatus === 'submitted'
+          <p className="my-result-status">{game.maximum !== null && game.score + ' / ' + game.maximum + ' pts · '}
+            {game.submissionStatus === 'submitted'
             ? (game.populationAdmitted === false ? 'Saved result · Noncompetitive result' : 'Saved result') : 'Saved locally · not confirmed as submitted'}</p>
+          {libraryCompletion(game) && <LastPlace owner={null} id={game.puzzleId}/>}
           {game.mode === 'Custom' && <p><a href={'/custom/' + game.puzzleId}>Open lineup</a></p>}
           {game.editionTitle && <p><a href={`/daily/editions/${game.puzzleId}?date=${game.puzzleDate}`}>Open scorecard</a></p>}
           {originalPrimaryReplayEnabled && game.originalPrimaryReplay === true && game.mode === 'Daily'
