@@ -1,5 +1,7 @@
 'use client';
 
+import { action } from '../gameLibrary';
+import { useGameLibrary } from '../useGameLibrary';
 import React, { createContext, useContext, useEffect, useMemo, useRef, useState, type Dispatch,
   type JSX, type ReactNode, type SetStateAction } from 'react';
 import { readFeaturedTiles, type FeaturedLineupTile } from '../featuredLineup';
@@ -41,7 +43,7 @@ const REQUEST_MS = 2000;
 const FOCUS_COALESCE_MS = 500;
 
 /** One mounted public nav request stream; abort on route exit/change or timeout. */
-function useFeaturedTiles(path: string): FeaturedLineupTile[] {
+function useFeaturedTiles(path: string, disclosure: { current: HTMLDetailsElement | null }): FeaturedLineupTile[] {
   const [state, setState] = useState<TileState | null>(null);
   useEffect(() => {
     let disposed = false;
@@ -74,13 +76,23 @@ function useFeaturedTiles(path: string): FeaturedLineupTile[] {
         if (pending === controller) pending = null;
       }
     }
-    const focus = () => { void refresh(); };
+    const node = disclosure.current;
+    let stale = false;
+    function focus() {
+      if (node?.open) void refresh();
+      else if (Date.now() - started >= FOCUS_COALESCE_MS) stale = true;
+    }
+    function opened() {
+      if (stale && node?.open) { stale = false; void refresh(); }
+    }
+    node?.addEventListener('toggle', opened);
     const visible = () => { if (document.visibilityState === 'visible') focus(); };
     void refresh();
     window.addEventListener('focus', focus);
     window.addEventListener('pageshow', focus);
     document.addEventListener('visibilitychange', visible);
     return () => {
+      node?.removeEventListener('toggle', opened);
       disposed = true;
       pending?.abort();
       if (timer !== undefined) clearTimeout(timer);
@@ -88,16 +100,18 @@ function useFeaturedTiles(path: string): FeaturedLineupTile[] {
       window.removeEventListener('pageshow', focus);
       document.removeEventListener('visibilitychange', visible);
     };
-  }, [path]);
+  }, [path, disclosure]);
   return state?.path === path ? state.tiles : [];
 }
 
 /** Native disclosure of ordinary navigation links; never a separate game selector state. */
 export function FeaturedLineupDropdown({ path }: { path: string }): JSX.Element {
-  const tiles = useFeaturedTiles(path);
+  const disclosure = useRef<HTMLDetailsElement>(null);
+  const tiles = useFeaturedTiles(path, disclosure);
+  const [open,setOpen] = useState(false);
+  const games = useGameLibrary(open);
   const admitted = useContext(Context)?.current;
   const current = admitted?.path === path ? admitted : null;
-  const disclosure = useRef<HTMLDetailsElement>(null);
   const trigger = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -125,7 +139,7 @@ export function FeaturedLineupDropdown({ path }: { path: string }): JSX.Element 
   const closeAfterSelection = () => {
     if (disclosure.current) disclosure.current.open = false;
   };
-  return <details ref={disclosure} className="featured-lineup-dropdown" onKeyDown={event => {
+  return <details ref={disclosure} onToggle={event=>setOpen(event.currentTarget.open)} className="featured-lineup-dropdown" onKeyDown={event => {
     if (event.key !== 'Escape' || !event.currentTarget.open) return;
     event.preventDefault();
     event.stopPropagation();
@@ -140,13 +154,13 @@ export function FeaturedLineupDropdown({ path }: { path: string }): JSX.Element 
       <a className="featured-lineup-tile" href="/" onClick={closeAfterSelection}
         aria-current={current?.kind === 'today' && path === '/' ? 'page' : undefined}>
         <span>Daily Nine</span>
-        <small>{current?.kind === 'today' ? shortDate(current.puzzleDate) : 'Today'}</small>
+        <small>{current?.kind === 'today' ? shortDate(current.puzzleDate) + ' · ' + action(games.find(game=>game.id===current.puzzleId && game.date===current.puzzleDate)) : 'Today'}</small>
       </a>
       {tiles.map(tile => <a key={tile.puzzleId} className="featured-lineup-tile" href={tile.href} onClick={closeAfterSelection}
         aria-current={current?.kind === tile.kind && current.puzzleId === tile.puzzleId
           && current.puzzleDate === tile.puzzleDate ? 'page' : undefined}>
         <span>{tile.title}</span>
-        <small><time dateTime={tile.puzzleDate}>{shortDate(tile.puzzleDate)}</time>{tile.practice ? ' · Practice' : ''}</small>
+        <small><time dateTime={tile.puzzleDate}>{shortDate(tile.puzzleDate)}</time>{tile.practice ? ' · Practice' : ' · ' + action(games.find(game=>game.id===tile.puzzleId && game.date===tile.puzzleDate))}</small>
       </a>)}
     </div>
   </details>;

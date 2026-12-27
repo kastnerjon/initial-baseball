@@ -565,8 +565,10 @@ try {
   await guestPage.getByRole('button',{name:'Share Result',exact:true}).click();
   const share=await guestPage.locator('.share-text').innerText();
   assert.ok(share.includes(new URL('/custom/'+id,base).href));
-  assert.ok(share.includes('11/12 PTS'));
-  for(const privateValue of ['QA Creator','QA Guest',testName,...fixtureIds]) assert.ok(!share.includes(privateValue));
+  assert.ok(share.includes('\n11 PTS\n'));
+  assert.equal(share.match(/^[A-Z]{2}: [0-4](?:\.5)? PTS$/gm)?.length,3);
+  assert.ok(share.startsWith(testName+'\nby Initial Baseball'));
+  for(const privateValue of ['QA Creator','QA Guest',...fixtureIds]) assert.ok(!share.includes(privateValue));
 
   // Different authenticated account remains eligible as a player, not an owner.
   const friend=await browser.newContext({serviceWorkers:'block'});

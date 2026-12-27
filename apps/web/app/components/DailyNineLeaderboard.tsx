@@ -1,6 +1,7 @@
 'use client';
 import type { SignedCompletionDelivery } from '../signedGameCompletionOutbox';
 import type { JSX } from 'react';
+import { rememberRank } from '../gameLibrary';
 import { useEffect, useState } from 'react';
 import type { DailyCompletedAtBat, DailyPublicPuzzle } from '@initial-baseball/shared';
 import { submitCompletedDailyResultIfNeeded } from '../dailyCompletedResultClient';
@@ -84,6 +85,9 @@ export function DailyNineLeaderboard({ puzzle, showHeading = true, expectedAccou
   }, [puzzle.id, puzzle.puzzleDate, puzzle.puzzleNumber, attemptId, officialEdition, canName, signedPrimary, signedDelivery, readGeneration, submission.viewOnly, expectedAccountId]);
 
   const own = signedPrimary && signedDelivery !== 'saved' ? null : view?.ownEntry ?? null;
+  useEffect(()=>{
+    if (own && view && !submission.viewOnly) rememberRank(expectedAccountId,puzzle.id,own.rank,view.totalEntries);
+  },[expectedAccountId,own,puzzle.id,view,submission.viewOnly]);
   const automatic = view?.automaticEntries === true;
   // Do not present the legacy score opt-in while the server mode/eligibility is unknown.
   const canShowName = canName && !loading && !unavailable && view !== null

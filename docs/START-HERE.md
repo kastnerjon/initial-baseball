@@ -1,10 +1,9 @@
 # Initial Baseball — Start Here
 
-## Dec 26 ET — Creator scorecards and Discover
-- #862 supersedes the popup in QA #863. Recheck exact CI and review, then transfer to isolated QA. Check the owner page, player denial, share target, aggregate points, saved links, mobile table layout and Discover sorting. QA already has the original creator report. Apply only 20261227030000_creator_scorecards followed by 20261227040000_creator_lineup_averages for fresh production after approval. QA #864 has the former. Verify per-player awarded points including zeros, profile name in private view and removal of legacy public names under Share. No production approval.
-- Production #844 is integrated and OFF (main 53f62a0). #858 and #860 await separate release decisions. #477 checkpoint 8109199134 covers My Games.
-- Creator request in #441 scope. Verify both private report entry points and anonymous, other-account and sign-out denial. Use the scorecards migration above. Service-only execution, server-verified owner equality, no score writes. Explicit production migration and release approval required. Never sweep pending migrations into production.
-- Exclude creator attempts from competition. Show eligible completions, not unique visitors. Use the existing display projection and count correct resolutions across the same verified eligible population.
+## Dec 26 ET — Approved account and creator release
+- Integration #862 includes reviewed #858, #860, #862 paths from protected QA e4073057 with Custom share text changes. #477 checkpoint 8111699706 covers the creator schema and QA. Owner approved the release and the two isolated production scorecard reads. Require final review, full CI, exact Preview and production verification.
+- Sign-in return stays on the same device. My Games records prospective visits and offers same-browser resume. Creator-only Lineup shows points per player and a private profile byline. Custom shares use completed initials and points only, never answers or identity. Discover retains sorting.
+- Apply only 20261227030000_creator_scorecards then 20261227040000_creator_lineup_averages. Never apply unrelated pending migrations. #844 remains OFF in production.
 
 ## Dec 25 ET — #844 hosted acceptance and release hold
 - Independent source verdict for 51c3489931b49579f2846f66efcd6e4afe55e189 recorded in review 6504410856. The gameplay runtime remains byte-identical to the protected QA candidate a356d18. This reconciliation incorporates trusted operator-only main through #850. Recheck exact integrated review, full CI, database-race CI and matching Preview before any release.
