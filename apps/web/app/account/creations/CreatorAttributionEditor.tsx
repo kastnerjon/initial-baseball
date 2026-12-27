@@ -41,7 +41,9 @@ export function CreatorAttributionEditor({puzzleId}:{puzzleId:string}):JSX.Eleme
         setMessage('Name removed.');}
     }catch{if(!c.signal.aborted){setStatus('unavailable');setMessage('Could not confirm the change. Reopen to check your saved choice.');}}
   }
-  if(!saved)return message?<p role="status">{message}</p>:null;
+  if(status==='unavailable')return <p role="alert">{message??'Could not check the public name on this friend link. Close and reopen sharing to retry.'}</p>;
+  if(status==='loading')return <p role="status">Checking sharing settings…</p>;
+  if(!saved)return <p role="status">{message??'No public name on the friend link.'}</p>;
   return <div className="custom-creator-attribution">
     <p>Friend link shows {saved}</p>
     <button type="button" className="button-secondary" disabled={status!=='ready'} onClick={()=>void remove()}>Remove public name</button>

@@ -100,7 +100,7 @@ export function CreatorReport({puzzleId,attributionEnabled=false}:{puzzleId:stri
           <a href={'/custom/'+puzzleId}>Open friend link</a>
           <button type="button" onClick={()=>void copy()}>Copy friend link</button>
         </div><span role="status">{copied}</span>
-          {report&&attributionEnabled&&<CreatorAttributionEditor puzzleId={puzzleId}/>}</div>}
+          {attributionEnabled&&<CreatorAttributionEditor puzzleId={puzzleId}/>}</div>}
         {!report?<p role="status">{status}</p>:<>
         <CreatorReportBody report={report}/>
       </>}

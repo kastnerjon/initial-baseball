@@ -43,10 +43,25 @@ it('keeps the public friend link available when stats fail',async()=>{
   vi.stubGlobal('fetch',vi.fn().mockResolvedValue(new Response(null,{status:503})));
   const host=document.createElement('div');
   const root=createRoot(host);
-  await act(async()=>root.render(<CreatorReport puzzleId="fixture"/>));
+  await act(async()=>root.render(<CreatorReport puzzleId="fixture" attributionEnabled/>));
   expect(host.textContent).toContain('Lineup unavailable');
   await act(async()=>host.querySelector('button')!.click());
   expect(host.querySelector('a[href="/custom/fixture"]')).toBeTruthy();
   expect(host.textContent).toContain('Copy friend link');
+  expect(host.textContent).toContain('Could not check the public name');
+  act(()=>root.unmount());
+});
+it('lets an owner remove an earlier public name independently of stats',async()=>{
+  const request=vi.fn().mockResolvedValueOnce(new Response(null,{status:503}))
+    .mockResolvedValueOnce(Response.json({alias:'Old Name'}))
+    .mockResolvedValueOnce(Response.json({alias:null}));
+  vi.stubGlobal('fetch',request);
+  const host=document.createElement('div');
+  const root=createRoot(host);
+  await act(async()=>root.render(<CreatorReport puzzleId="fixture" attributionEnabled/>));
+  await act(async()=>host.querySelector('button')!.click());
+  expect(host.textContent).toContain('Friend link shows Old Name');
+  await act(async()=>host.querySelector<HTMLButtonElement>('.custom-creator-attribution button')!.click());
+  expect(host.textContent).toContain('Name removed.');
   act(()=>root.unmount());
 });

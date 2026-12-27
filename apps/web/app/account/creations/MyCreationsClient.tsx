@@ -1,4 +1,5 @@
 'use client';
+import { CreatorAttributionEditor } from './CreatorAttributionEditor';
 import React, { useEffect, useRef, useState, type JSX } from 'react';
 import { parseCustomLineupTitle } from '@initial-baseball/shared';
 import { parseAccountDraftSummaries, type AccountDraftSummary } from '../../accountCustomDraft';
@@ -46,9 +47,10 @@ export function appendCreationsPage(
 }
 
 /** Safe, metadata-only row, also independently rendered in privacy regression tests. */
-export function CreationRow({ accountScope, creation, copyStatus, onCopy }: {
+export function CreationRow({ accountScope, creation, copyStatus, onCopy, attributionEnabled }: {
   accountScope?: string | null; creation: Creation; copyStatus: CopyStatus; onCopy: (id: string) => void; attributionEnabled?: boolean;
 }): JSX.Element {
+  const [sharing,setSharing]=useState(false);
   if(accountScope)return <li>
     <a className="ib-line" href={'/account/creations/'+creation.puzzleId}>
       <span><strong>{creation.title}</strong>
@@ -71,6 +73,10 @@ export function CreationRow({ accountScope, creation, copyStatus, onCopy }: {
         Copy friend link
       </button>
     </div>
+    {attributionEnabled&&<>
+      <button className="creator-account-secondary" type="button" aria-expanded={sharing} onClick={()=>setSharing(!sharing)}>Sharing settings</button>
+      {sharing&&<CreatorAttributionEditor puzzleId={creation.puzzleId}/>}
+    </>}
     {copyStatus?.id === creation.puzzleId ? (
       <span role="status">{copyStatus.ok
         ? ' Link copied.' : ' Copy unavailable; open the friend link and copy its address.'}</span>
