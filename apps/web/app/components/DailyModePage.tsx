@@ -1,3 +1,4 @@
+import { latestDailyReplay } from '../serverDailyGapReplay';
 import { MissingPreparedDaily } from '../missingPreparedDaily';
 import { AccountLineupGate } from './AccountLineupGate';
 import { lineupOpenNeedsAccountVerification } from '../serverLineupOpenHint';
@@ -52,11 +53,15 @@ export async function DailyModePage({ rulesetVersion, requestedDate }: DailyMode
     })
     : await dailyRuntime.getBootstrap(getPacificDailyDateString(), rulesetVersion);
   if (bootstrap instanceof MissingPreparedDaily) {
+    if (requestedDate !== undefined && requestedDate !== bootstrap.day) await redirectDatedMain(requestedDate);
+    const replay = await latestDailyReplay(bootstrap.day);
     return <main className="page-shell" data-missing-primary={bootstrap.day}>
-      <section className="daily-card player-library">
+      <section className="daily-card player-library daily-gap">
         <header className="library-heading"><h1>Daily Nine</h1></header>
         <p>Today’s lineup isn’t ready yet. Please check back soon.</p>
-        <a href="/archive">Browse earlier lineups</a>
+        {replay && <p><a href={replay.path}>Play Daily Nine from {replay.date}</a></p>}
+        <p><a href="/">Check again</a></p>
+        {isOfficialDailyArchiveVisible() && <a href="/archive">Browse earlier lineups</a>}
       </section>
     </main>;
   }

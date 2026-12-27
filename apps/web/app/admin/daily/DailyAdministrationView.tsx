@@ -1,4 +1,4 @@
-import { requiredPrimaryStart } from '../../forwardPrimaryPolicy';
+import { requiredPreparedPrimaryStart, requiredPrimaryStart } from '../../forwardPrimaryPolicy';
 import PrimaryPlayerEditor from './PrimaryPlayerEditor';
 import { ArchiveBetaIssuanceForm } from './ArchiveBetaIssuanceForm';
 import type { DailyEditorialHorizonPuzzle, DailyEditorialHorizonSlot } from '@initial-baseball/daily';
@@ -44,6 +44,13 @@ export function DailyAdministrationView({
   historyWindow,
 }: DailyAdministrationViewProps): JSX.Element {
   const cutoff = requiredPrimaryStart();
+  const preparedFrom = requiredPreparedPrimaryStart();
+  const scheduled = new Set(puzzles.filter(p => p.status === 'scheduled').map(p => p.puzzleDate));
+  const nextGap = preparedFrom && Array.from({ length: 30 }, (_, index) => {
+    const day = new Date(currentDate + 'T00:00:00Z');
+    day.setUTCDate(day.getUTCDate() + index + 1);
+    return day.toISOString().slice(0, 10);
+  }).find(day => day >= preparedFrom && !scheduled.has(day));
   const selectedPuzzle = selection === null
     ? undefined
     : puzzles.find(puzzle => puzzle.puzzleDate === selection.puzzleDate);
@@ -88,7 +95,8 @@ export function DailyAdministrationView({
       <section aria-label="Today's Daily lineup" style={{ ...cardStyle, marginTop: 28 }}>
         <p className="eyebrow">Primary Daily · {currentDate}</p>
         <h2 style={{ marginTop: 0 }}>Today's lineup · Daily #{todayLineup.puzzleNumber}</h2>
-        <p style={{ marginTop: 0 }}>Current lineup · {formatLineupStatus(todayLineup.status)}</p>
+        <p style={{ marginTop: 0 }}>{todayLineup.status === 'scheduled' ? 'Live · Scheduled lineup' : formatLineupStatus(todayLineup.status)}</p>
+        {nextGap && <p><strong>Next unscheduled Daily Nine · {nextGap}</strong></p>}
         <ReadOnlyLineupPlayers lineup={todayLineup} />
       </section>
 
@@ -131,7 +139,8 @@ export function DailyAdministrationView({
   );
 }
 
-function ReadOnlyLineupPlayers({ lineup }: { lineup: DailyAdminHistoricalLineup }): JSX.Element {
+function ReadOnlyLineupPlayers({ lineup }: { lineup: DailyAdminHistoricalLineup }): JSX.Element | null {
+  if (lineup.status === 'missing' || lineup.status === 'unverified') return null;
   return <ol style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 12, paddingLeft: 24, marginBottom: 0 }}>
     {lineup.players.map(player => (
       <li key={player.slot} value={player.slot}>
@@ -143,6 +152,8 @@ function ReadOnlyLineupPlayers({ lineup }: { lineup: DailyAdminHistoricalLineup 
 }
 
 function formatLineupStatus(status: DailyAdminHistoricalLineup['status']): string {
+  if (status === 'missing') return 'No scheduled lineup for this date';
+  if (status === 'unverified') return 'Unable to verify this lineup. Refresh to retry.';
   return status === 'fallback' ? 'Original generated lineup' : status;
 }
 

@@ -8,7 +8,7 @@ export function checkPayload(label, content) {
   }
 }
 
-export async function checkRenderedHome(handler) {
+export async function checkRenderedHome(handler, now = new Date()) {
   const server = createServer(handler);
   server.listen(0, '127.0.0.1');
   try {
@@ -26,17 +26,27 @@ export async function checkRenderedHome(handler) {
       checkPayload(type, body);
       return body;
     }
+    const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Los_Angeles',
+      year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+    let expectedPath;
     for (const flight of [false, true]) {
       let body = await read('', flight);
-      // A confirmed empty Dec 27 must still pass both home scans AND an actual
-      // fully signed gameplay render. No synthetic bootstrap or skipped checks.
-      const marker = flight ? '"data-missing-primary":"2026-12-27"' : 'data-missing-primary="2026-12-27"';
-      if (body.includes(marker) && body.includes('Browse earlier lineups')
-          && !body.includes('initialProgressionToken') && !body.includes('initialHintBundle')) {
-        const id = 'daily-2026-12-26-editorial-35173ae0';
-        body = await read('archive/original/2026-12-26/' + id, flight);
-        if (!body.includes(id)) throw new Error('Unexpected recovery replay');
+      // A gap must still exercise signed gameplay in both representations.
+      let path = '';
+      if (body.includes('data-missing-primary')) {
+        const marker = flight ? '"data-missing-primary":"' + day + '"' : 'data-missing-primary="' + day + '"';
+        const link = (flight ? /"href":"(\/archive\/original\/(\d{4}-\d{2}-\d{2})\/(daily-\2-editorial-[a-f0-9]{8}))"/
+          : /href="(\/archive\/original\/(\d{4}-\d{2}-\d{2})\/(daily-\2-editorial-[a-f0-9]{8}))"/).exec(body);
+        if (!body.includes(marker) || !body.includes('Browse earlier lineups') || !link || link[2] >= day
+          || body.includes('initialProgressionToken') || body.includes('initialHintBundle')) {
+          throw new Error('Invalid missing Daily response');
+        }
+        path = link[1];
+        body = await read(path.slice(1), flight);
+        if (!body.includes(link[3])) throw new Error('Unexpected recovery replay');
       }
+      if (flight && path !== expectedPath) throw new Error('Inconsistent Daily responses');
+      expectedPath = path;
       if (!body.includes('initialProgressionToken') || !body.includes('initialHintBundle')) {
         throw new Error('Missing Daily bootstrap in rendered home');
       }

@@ -148,7 +148,8 @@ export function createAuthoritativeOriginalPrimarySource(
       const state = await readCoherent(client, date, today);
       requireReadablePolicy(state, requiredFrom, preparedFrom, today());
       if (state.preparedFrom !== null && date >= state.preparedFrom && date === state.observedDate
-          && date === today() && state.raw === null && state.receipt === null) {
+          && date === today() && state.receipt === null && !state.marked
+          && (state.raw === null || (state.record?.status === 'draft' && state.raw.prepared_snapshot === null))) {
         throw new MissingPreparedDaily(date);
       }
       const prepared = preparedPuzzle(date, state);
