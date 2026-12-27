@@ -1,4 +1,5 @@
 'use client';
+import {ScoreBreakdownRow} from './ScoreBreakdownRow';
 import React, {useEffect,useState} from 'react';
 import type {projectCreatorReport} from '../serverCreatorReport';
 import {CreatorAttributionEditor} from '../account/creations/CreatorAttributionEditor';
@@ -8,6 +9,7 @@ type Report=ReturnType<typeof projectCreatorReport>;
 export function CreatorReportBody({report}:{report:Report}){
   const {players,total,leaders,average}=report;
   const [expanded,setExpanded]=useState(false);
+  const [active,select]=useState<number|null>(null);
   const max=players.length*4;
   return <>
     <div className="ib-stats">
@@ -18,10 +20,11 @@ export function CreatorReportBody({report}:{report:Report}){
     <h2>Lineup</h2>
     <table className="ib-table" aria-label="Lineup">
       <thead><tr><th>AB</th><th>Player</th><th>Avg score</th></tr></thead>
-      <tbody>{players.map((p,i)=><tr key={i}>
-        <td>{i+1}</td><th scope="row">{p.name}</th>
+      <tbody>{players.map((p,i)=><ScoreBreakdownRow key={i} number={i+1} columns={3}
+        label={'At-bat '+(i+1)+': '+p.name} before={<td>{i+1}</td>} name={p.name}
+        data={p.chart??null} active={active} select={select}>
         <td>{p.average==null?'—':p.average.toFixed(1)+'/4'}</td>
-      </tr>)}</tbody>
+      </ScoreBreakdownRow>)}</tbody>
     </table>
     <div className="ib-between"><h2>Leaderboard</h2>
       {leaders.length>3&&<button type="button" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>

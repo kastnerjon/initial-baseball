@@ -1,5 +1,8 @@
 # Web visual system
 
+## Completed lineup rows
+Daily, Custom and creator reports share one disclosure per eligible at-bat. Tap anywhere on the row or use the player button with Enter or Space. Only one panel opens at once. Preserve the stripe by lineup slot. Show points-v4 frequencies and sample size from the existing response, with gold and You only for a personal score. Missing, empty or inconsistent counts leave rows static. Creator counts use the same eligible finishes as the average. Do not fetch on expansion.
+
 ## Creator report
 My Creations links to a dedicated creator-only page at /account/creations/[puzzleId]. Creator preview uses the same link. Fetch the roster only after verified access. Share only the friend URL. Plays are eligible finishes and AVG PTS uses their points. The Lineup table shows each at-bat’s average awarded points out of four, including zero scores. Show the profile username in the private byline, falling back to “you”. Share allows removal of previously published names only. Use #306047 headers with white labels, alternating paper and #e7efe5 rows, no grid lines and 12px outer corners on these tables and Discover. Keep wide Discover tables scrollable.
 
