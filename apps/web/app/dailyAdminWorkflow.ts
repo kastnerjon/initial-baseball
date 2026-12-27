@@ -1,4 +1,5 @@
 import 'server-only';
+import { requiredPreparedPrimaryStart } from './forwardPrimaryPolicy';
 import { baseballPlayers, dailyEligiblePlayers } from '@initial-baseball/baseball-data';
 import type { CanonicalPlayerReveal } from '@initial-baseball/baseball-data/runtime';
 import {
@@ -43,7 +44,7 @@ export interface DailyAdminWorkflowDependencies {
 export type DailyAdminHistoricalLineup = {
   puzzleDate: string;
   puzzleNumber: number;
-  status: DailyPuzzleStatus | 'fallback';
+  status: DailyPuzzleStatus | 'fallback' | 'missing' | 'unverified';
   players: readonly { slot: number; displayName: string; yearsPlayedDisplay: string }[];
 };
 
@@ -166,9 +167,14 @@ export function createDailyAdminWorkflow(
         ? DAILY_PUZZLE_EPOCH
         : addDays(endDate, -(days - 1));
       const records = await repository.listByDateRange(startDate, endDate);
+      const cutoff = requiredPreparedPrimaryStart();
       const recordsByDate = new Map(records.map(record => [record.puzzleDate, record]));
       return enumerateDates(startDate, endDate).reverse().map(puzzleDate => {
         const record = recordsByDate.get(puzzleDate) ?? null;
+        if (cutoff && puzzleDate >= cutoff && record?.status !== 'scheduled') {
+          return { puzzleDate, puzzleNumber: getDailyPuzzleNumber(puzzleDate), players: [],
+            status: !record || record.status === 'draft' ? 'missing' as const : 'unverified' as const };
+        }
         const decision = resolvePublicDailyPuzzleSelection(puzzleDate, record);
         // Drafts and pre-editorial-era records were never the public lineup.
         const useEditorial = record !== null && (
@@ -419,8 +425,9 @@ async function getUsageHistory(
   const historyEndDate = addDays(startDate, -1);
   const persistedRecords = await repository.listByDateRange(historyStartDate, historyEndDate);
   const persistedDates = new Set(persistedRecords.map(record => record.puzzleDate));
+  const cutoff = requiredPreparedPrimaryStart();
   const baseline = enumerateDates(historyStartDate, historyEndDate)
-    .filter(date => !persistedDates.has(date))
+    .filter(date => !persistedDates.has(date) && (!cutoff || date < cutoff))
     .flatMap(date => dependencies.selectProductionLineup(date).map(selection => ({
       canonicalPlayerId: selection.canonicalPlayerId,
       dailyDate: date,

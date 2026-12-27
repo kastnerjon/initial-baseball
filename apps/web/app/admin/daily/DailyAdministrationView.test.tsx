@@ -1,6 +1,6 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { DailyEditorialHorizonPuzzle } from '@initial-baseball/daily';
 import { DailyAdministrationView } from './DailyAdministrationView';
 
@@ -65,4 +65,22 @@ describe('Daily administration listing', () => {
     expect(html).not.toContain('>Rank<');
     expect(html).not.toContain('10–100');
   });
+});
+
+it('shows the first uncovered day, ignores drafts and never shows a phantom lineup', () => {
+  vi.stubEnv('ORIGINAL_PRIMARY_AUTHORITATIVE_READ_ENABLED', 'true');
+  vi.stubEnv('ORIGINAL_PRIMARY_REQUIRED_FROM', '2026-11-23');
+  vi.stubEnv('ORIGINAL_PRIMARY_RELEASE_MODE', 'prepared');
+  try {
+    const html = renderToStaticMarkup(<DailyAdministrationView
+      puzzles={[futurePuzzle, { ...futurePuzzle, status: 'draft', puzzleDate: '2026-11-25' }]}
+      selection={null} replacementComplete={false} lifecycleActionComplete={null}
+      archiveBetaStartDate="2026-10-01" currentDate="2026-11-23"
+      todayLineup={{ puzzleDate: '2026-11-23', puzzleNumber: 211, status: 'missing', players: [] }}
+      historyLineups={[]} historyWindow={{ startDate: '2026-10-24', endDate: '2026-11-22',
+        olderEndDate: null, newerEndDate: null }} />);
+    expect(html).toContain('No scheduled lineup');
+    expect(html).toContain('Next unscheduled Daily Nine · 2026-11-25');
+    expect(html).not.toContain('Original generated lineup');
+  } finally { vi.unstubAllEnvs(); }
 });

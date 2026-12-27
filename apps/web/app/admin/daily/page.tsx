@@ -1,3 +1,4 @@
+import { readAdminToday } from '../../serverAdminToday';
 import { ARCHIVE_BETA_EPOCH } from '../../archiveBetaActivation';
 import { getPacificDailyDateString } from '../../getPacificDailyDateString';
 import type { JSX } from 'react';
@@ -35,9 +36,9 @@ export default async function DailyAdministrationPage({
     const params = await searchParams;
     const currentDate = getPacificDailyDateString();
     const historyWindow = getDailyAdminHistoryWindow(currentDate, readString(params.historyEnd));
-    const [puzzles, todayLineups, historyLineups] = await Promise.all([
+    const [puzzles, todayLineup, historyLineups] = await Promise.all([
       workflow.getHorizon(undefined, UPCOMING_DAILY_ADMIN_DAYS),
-      workflow.getHistory(currentDate, 1),
+      readAdminToday(currentDate, workflow),
       workflow.getHistory(historyWindow.endDate, DAILY_ADMIN_HISTORY_PAGE_DAYS),
     ]);
     const selection = resolveSelection(params, puzzles);
@@ -49,7 +50,7 @@ export default async function DailyAdministrationPage({
         archiveBetaStartDate={ARCHIVE_BETA_EPOCH.startDate}
         currentDate={currentDate}
         puzzles={puzzles}
-        todayLineup={todayLineups[0]!}
+        todayLineup={todayLineup}
         historyLineups={historyLineups}
         historyWindow={historyWindow}
         selection={selection}

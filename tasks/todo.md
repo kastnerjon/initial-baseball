@@ -1,6 +1,11 @@
 # Initial Baseball — Current Work
 
-## Dec 27 deploy recovery
+## Dec 27 — Daily coverage
+- Production #245 restored. Seven upcoming schedules through Jan 3 verified by receipt and exact prepared order. No activation change.
+- Verify the gap PR on the serving deployment. Check that Daily and authenticated Today agree, the next unscheduled date is visible and replay keeps its own identity. Never remove a production row to simulate a gap. Keep the general release cutoff unchanged.
+- Deferred editorial work: score calibration against actual outcomes, cross-decade peaks and initials, per private owner notes. Do not change the generator in this fix.
+
+## Dec 27 deploy recovery (historical)
 - #870 worker cannot deploy without a rendered Daily. For verified Dec 27 absence scan the empty state and require the exact prior replay bootstrap in both representations. Verify normal homepage after scheduling. Retire exceptional probe once restored.
 
 ## Dec 27 emergency — missing primary
