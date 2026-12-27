@@ -1,5 +1,8 @@
 # Initial Baseball — Start Here
 
+## Dec 27 ET — Community UI candidate (#441)
+#876 and #877 integrated the isolated publication and directory contracts. Both migrations are installed in isolated QA only. This UI adds an opt-in review request after save and in My Creations, plus a searchable Community tab. No automatic listing. Keep COMMUNITY_LINEUPS_ENABLED off outside the protected QA branch until verified two-account acceptance, explicit approval and production migrations. Search and sorting use one bounded snapshot. See #441 for exact heads, review, latency and rollout evidence. Keep #844 off.
+
 ## Dec 27 ET — Community publishing (#441)
 Searchable My Games shipped on 699990c (#875, verification in #477 comment 8127440072). Community publication is a separate opt-in metadata contract. No release or backfill in this slice. Check #441 for independent review, isolated QA and activation state. Next come bounded discovery reads, server admission, creator controls and the Community tab. Keep #844 off.
 

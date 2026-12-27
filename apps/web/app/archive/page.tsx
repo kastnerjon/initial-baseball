@@ -8,6 +8,8 @@ import { getPacificDailyDateString } from '../getPacificDailyDateString';
 import { readPrivateOfficialDiscover } from '../serverUnifiedOfficialDailyArchiveSection';
 import { discoverMainMatches, discoverPath, parseDiscoverFilter, type DiscoverFilter } from '../officialDiscoverQuery';
 import type { UnifiedArchivePage } from '../unifiedOfficialDailyArchiveMerge';
+import { isCommunityEnabled } from '../serverCommunity';
+import { CommunityDiscover } from './CommunityDiscover';
 import { ArchiveLocalResults } from './ArchiveLocalResults';
 import { DiscoverSearchControls } from './DiscoverSearchControls';
 import { readDiscoverMetrics } from './serverDiscoverMetrics';
@@ -19,12 +21,25 @@ type ArchivePageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
-/** Discover is one official library. Retain the old beta list only for the
- * existing gated-off rollback path; direct beta links/results are untouched. */
 export default async function ArchivePage({ searchParams }: ArchivePageProps): Promise<JSX.Element> {
   if (!isOfficialDailyArchiveVisible()) return LegacyBetaLibrary();
-  const now = new Date();
   const query = await searchParams;
+  const enabled = isCommunityEnabled();
+  const community = enabled && query.tab === 'community';
+  return <main className="page-shell">
+    <section className="daily-card player-library official-discover">
+      <header className="library-heading"><h1>Discover</h1></header>
+      {enabled && <nav className="discover-tabs" aria-label="Discover lineups">
+        <a href="/archive" aria-current={!community ? 'page' : undefined}>Official</a>
+        <a href="/archive?tab=community" aria-current={community ? 'page' : undefined}>Community</a>
+      </nav>}
+      {community ? <CommunityDiscover /> : await officialLibrary(query)}
+    </section>
+  </main>;
+}
+
+async function officialLibrary(query: Awaited<ArchivePageProps['searchParams']>): Promise<JSX.Element> {
+  const now = new Date();
   const firstPage = query.afterDate === undefined && query.afterEdition === undefined;
   const today = getPacificDailyDateString(now);
   let filter: DiscoverFilter = { order: 'newest' };
@@ -44,29 +59,22 @@ export default async function ArchivePage({ searchParams }: ArchivePageProps): P
     console.error('official-daily-archive-read-failed', { kind });
   }
   const metrics = official === null ? undefined : await readDiscoverMetrics(official);
-  return (
-    <main className="page-shell">
-      <section className="daily-card player-library official-discover">
-        <header className="library-heading">
-          <h1>Discover</h1>
-        </header>
-        <DiscoverSearchControls initialText={filter.title ?? filter.date ?? ''}
-          initialOrder={filter.order} initialLiteralTitle={filter.title !== undefined} fixedDate={filter.title && filter.date ? filter.date : undefined} />
-        {invalid && <p role="status" className="library-note">Invalid search. <a className="discover-reset" href="/archive">Clear filters</a> and try again.</p>}
-        {!invalid && <UnifiedOfficialDailyArchiveSection
-          page={official ?? { dates: [], nextCursor: null }}
-          practiceAvailable={isOfficialDailyEditionPracticeVisible()}
-          competitiveAvailable={getOfficialDailyEditionPlayMode}
-          today={unavailable && firstPage && discoverMainMatches(filter, today) ? today : null}
-          officialUnavailable={unavailable}
-          discoverFilter={filter}
-          metrics={metrics}
-          paginated={!firstPage}
-        />}
-        {!firstPage && <p><a href={discoverPath(filter)}>Back to first page</a></p>}
-      </section>
-    </main>
-  );
+  return <>
+    <DiscoverSearchControls initialText={filter.title ?? filter.date ?? ''}
+      initialOrder={filter.order} initialLiteralTitle={filter.title !== undefined} fixedDate={filter.title && filter.date ? filter.date : undefined} />
+    {invalid && <p role="status" className="library-note">Invalid search. <a className="discover-reset" href="/archive">Clear filters</a> and try again.</p>}
+    {!invalid && <UnifiedOfficialDailyArchiveSection
+      page={official ?? { dates: [], nextCursor: null }}
+      practiceAvailable={isOfficialDailyEditionPracticeVisible()}
+      competitiveAvailable={getOfficialDailyEditionPlayMode}
+      today={unavailable && firstPage && discoverMainMatches(filter, today) ? today : null}
+      officialUnavailable={unavailable}
+      discoverFilter={filter}
+      metrics={metrics}
+      paginated={!firstPage}
+    />}
+    {!firstPage && <p><a href={discoverPath(filter)}>Back to first page</a></p>}
+  </>;
 }
 
 async function LegacyBetaLibrary(): Promise<JSX.Element> {

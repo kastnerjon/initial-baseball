@@ -4,6 +4,7 @@ import React, {useEffect,useState} from 'react';
 import type {projectCreatorReport} from '../serverCreatorReport';
 import {CreatorAttributionEditor} from '../account/creations/CreatorAttributionEditor';
 import {creationShareUrl} from '../customLineupShareUrl';
+import {CommunityVisibility} from './CommunityVisibility';
 
 type Report=ReturnType<typeof projectCreatorReport>;
 export function CreatorReportBody({report}:{report:Report}){
@@ -39,7 +40,9 @@ export function CreatorReportBody({report}:{report:Report}){
   </>;
 }
 
-export function CreatorReport({puzzleId,attributionEnabled=false}:{puzzleId:string;attributionEnabled?:boolean}){
+export function CreatorReport({puzzleId,attributionEnabled=false,communityEnabled=false}:{
+  puzzleId:string;attributionEnabled?:boolean;communityEnabled?:boolean;
+}){
   const [report,setReport]=useState<Report|null>(null);
   const [status,setStatus]=useState('Loading lineup…');
   const [sharing,setSharing]=useState(false);
@@ -98,13 +101,14 @@ export function CreatorReport({puzzleId,attributionEnabled=false}:{puzzleId:stri
       <a href="/account/creations">‹ My Creations</a>
       <div className="ib-between"><h1>{report?.title??'Custom lineup'}</h1>
           <button type="button" className="ib-action" aria-expanded={sharing} onClick={()=>setSharing(!sharing)}>Share</button></div>
-        {report&&<small>{new Date(report.issuedAt).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})} · Unlisted · Created by {report.username??'you'}</small>}
+        {report&&<small>{new Date(report.issuedAt).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})} · Created by {report.username??'you'}</small>}
         {sharing&&<div><div className="ib-between">
           <a href={'/custom/'+puzzleId}>Open friend link</a>
           <button type="button" onClick={()=>void copy()}>Copy friend link</button>
         </div><span role="status">{copied}</span>
           {attributionEnabled&&<CreatorAttributionEditor puzzleId={puzzleId}/>}</div>}
         {!report?<p role="status">{status}</p>:<>
+        {communityEnabled&&<CommunityVisibility key={puzzleId} puzzleId={puzzleId}/>}
         <CreatorReportBody report={report}/>
       </>}
     </div>
