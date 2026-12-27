@@ -1,5 +1,8 @@
 # Initial Baseball — Start Here
 
+## Dec 27 ET — Community publishing (#441)
+Searchable My Games shipped on 699990c (#875, verification in #477 comment 8127440072). Community publication is a separate opt-in metadata contract. No release or backfill in this slice. Check #441 for independent review, isolated QA and activation state. Next come bounded discovery reads, server admission, creator controls and the Community tab. Keep #844 off.
+
 ## Dec 27 ET — Searchable My Games (#477, #815)
 Production baseline ac04690 (#874) verified in #477 comment 8126004314. Completed games now follow the resume list layout in this candidate. Search and sort use the existing history reader, with separate device and account lists. Owner approved current public game usernames for past and future Custom links and release after verification. Use only non-anonymous display aliases with profile, Auth and gameplay enabled. Never expose account keys or email. Legacy attribution remains gated for deployments without profiles. Keep #844 off. Verify the newest PR and #477 checkpoint for release state.
 
