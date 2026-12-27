@@ -440,11 +440,12 @@ try {
   assert.equal(ownerSubmit.status(),403,'Creator could submit competitively');
   const ownerGame=await owner.newPage();
   await ownerGame.goto(new URL('/custom/'+id,base).href);
-  await ownerGame.getByRole('button',{name:'View lineup & stats'}).click();
-  const reportDialog=ownerGame.getByRole('dialog',{name:'Private lineup report'});
-  await reportDialog.getByText('No eligible finishes yet.').waitFor();
-  assert.deepEqual(await reportDialog.locator('tbody th').allTextContents(),battingOrder.map(p=>p.displayName));
-  await reportDialog.getByRole('button',{name:'Close'}).click();
+  await ownerGame.getByRole('link',{name:'View lineup & stats'}).click();
+  await ownerGame.waitForURL(new URL('/account/creations/'+id,base).href);
+  const ownerReport=ownerGame.getByRole('main');
+  await ownerReport.getByText('No eligible finishes yet.').waitFor();
+  assert.deepEqual(await ownerReport.locator('tbody th').allTextContents(),battingOrder.map(p=>p.displayName));
+  await ownerGame.close();
   const readReport=(context,account)=>context.request.get(new URL('/api/account/creator-report',base).href,{
     headers:{'x-creator-lineup':id,'x-creator-context':account},
   });
@@ -471,8 +472,12 @@ try {
   await creationsPage.getByRole('heading',{name:'My Creations'}).waitFor();
   await creationsPage.getByRole('searchbox',{name:'Search lineups'}).fill(testName);
   await creationsPage.getByRole('button',{name:'Search',exact:true}).click();
-  const savedLineup=creationsPage.getByRole('listitem')
+  const savedRow=creationsPage.getByRole('listitem')
     .filter({has:creationsPage.getByText(testName,{exact:true})});
+  await savedRow.getByRole('link').click();
+  await creationsPage.waitForURL(new URL('/account/creations/'+id,base).href);
+  const savedLineup=creationsPage.getByRole('main');
+  await savedLineup.getByRole('button',{name:'Share',exact:true}).click();
   assert.equal(await savedLineup.getByRole('link',{name:'Open friend link'}).getAttribute('href'),
     new URL(friendLink).pathname);
   await owner2.grantPermissions(['clipboard-read','clipboard-write'],{origin:base.origin});
@@ -635,10 +640,10 @@ try {
     await friendContent.getByText('No saved lineups yet.',{exact:true}).waitFor();
   } else {
     for (const creation of friendCreations.creations) {
-      await friendContent.locator('a[href="/custom/'+encodeURIComponent(creation.puzzleId)+'"]').waitFor();
+      await friendContent.locator('a[href="/account/creations/'+encodeURIComponent(creation.puzzleId)+'"]').waitFor();
     }
   }
-  assert.equal(await friendContent.getByRole('link',{name:'Open friend link'}).count(),
+  assert.equal(await friendContent.locator('li a[href^="/account/creations/"]').count(),
     friendCreations.creations.length,'My Creations did not render the verified account results');
   assert.equal(await friendContent.getByText(testName,{exact:true}).count(),0,
     'My Creations displayed a lineup from a different account');
@@ -680,6 +685,9 @@ try {
   assert.equal(ranked.ownPoints,0);
   assert.equal(ranked.ownRank,2);
   assert.equal(ranked.eligibleCount,2);
+  await creationsPage.reload();
+  await savedLineup.getByText('5.5/12',{exact:true}).waitFor();
+  await savedLineup.getByRole('button',{name:'Creator credit',exact:true}).click();
   await savedLineup.getByRole('button',{name:'Remove credit'}).click();
   await savedLineup.getByText('Creator credit removed.',{exact:true}).waitFor();
   assert.deepEqual(await jsonResponse(await owner.request.get(attributionUrl),200),{alias:null});

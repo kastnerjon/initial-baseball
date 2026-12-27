@@ -1,82 +1,101 @@
 'use client';
-import React, {useEffect,useRef,useState} from 'react';
+import React, {useEffect,useState} from 'react';
 import type {projectCreatorReport} from '../serverCreatorReport';
+import {CreatorAttributionEditor} from '../account/creations/CreatorAttributionEditor';
+import {creationShareUrl} from '../customLineupShareUrl';
 
 type Report=ReturnType<typeof projectCreatorReport>;
 export function CreatorReportBody({report}:{report:Report}){
-  const {total,players,leaders}=report;
+  const {players,total,leaders,average}=report;
+  const [expanded,setExpanded]=useState(false);
+  const max=players.length*4;
   return <>
-    <p>{total.toLocaleString()} eligible {total===1?'finish':'finishes'} · Creator plays excluded</p>
-    <h3>Batting order</h3>
-    <table>
-      <thead><tr><th>AB</th><th>Player</th><th>Correct</th></tr></thead>
-      <tbody>{players.map((player,i)=><tr key={i}>
-        <td>{i+1}</td><th scope="row">{player.name}</th>
-        <td>{total===0?'—':<>{Math.round(player.correct*100/total)}%<small>{player.correct} of {total}</small></>}</td>
+    <div className="ib-stats">
+      <div>Plays<strong>{total}</strong></div>
+      <div>Avg score<strong>{average==null?'—':average.toFixed(1)+'/'+max}</strong></div>
+      <div>High score<strong>{leaders.length?leaders[0].points+'/'+max:'—'}</strong></div>
+    </div>
+    <h2>Batting order</h2>
+    <table className="ib-table" aria-label="Batting order">
+      <thead><tr><th>AB</th><th>Player</th><th>Correct</th><th>%</th></tr></thead>
+      <tbody>{players.map((p,i)=><tr key={i}>
+        <td>{i+1}</td><th scope="row">{p.name}</th>
+        <td>{total?p.correct+'/'+total:'—'}</td>
+        <td>{total?Math.round(p.correct*100/total)+'%':'—'}</td>
       </tr>)}</tbody>
     </table>
-    <h3>Leaderboard</h3>
-    {!total?<p>No eligible finishes yet.</p>:<>
-      {total>10&&<p>Top 10 of {total.toLocaleString()}</p>}
-      <table>
-        <thead><tr><th>Rank</th><th>Player</th><th>Points</th></tr></thead>
-        <tbody>{leaders.map((entry,i)=><tr key={i}>
-          <td>{entry.rank}</td><th scope="row">{entry.name??'Anonymous'}</th><td>{entry.points}</td>
-        </tr>)}</tbody>
-      </table>
-    </>}
+    <div className="ib-between"><h2>Leaderboard</h2>
+      {leaders.length>3&&<button type="button" aria-expanded={expanded} onClick={()=>setExpanded(!expanded)}>
+        {expanded?'Show less':total>10?'Top 10':'View all'}</button>}</div>
+    {!total?<p>No eligible finishes yet.</p>:<table className="ib-table" aria-label="Leaderboard">
+      <thead><tr><th>Rank</th><th>Player</th><th>Points</th></tr></thead>
+      <tbody>{leaders.slice(0,expanded?10:3).map((p,i)=><tr key={i}>
+        <td>{p.rank}</td><th scope="row">{p.name??'Anonymous'}</th><td>{p.points}</td>
+      </tr>)}</tbody>
+    </table>}
+    <small>Plays count eligible finishes. Creator plays are excluded.</small>
   </>;
 }
 
-export function CreatorReport({puzzleId,owner,title}:{puzzleId:string;owner:string;title:string}){
-  const dialog=useRef<HTMLDialogElement>(null);
-  const [opened,setOpened]=useState(false);
+export function CreatorReport({puzzleId,attributionEnabled=false}:{puzzleId:string;attributionEnabled?:boolean}){
   const [report,setReport]=useState<Report|null>(null);
-  const [failed,setFailed]=useState(false);
+  const [status,setStatus]=useState('Loading lineup…');
+  const [sharing,setSharing]=useState(false);
+  const [copied,setCopied]=useState('');
   useEffect(()=>{
-    if(!opened)return;
-    const node=dialog.current;
-    const controller=new AbortController();
-    let live=true;
-    function close(){
-      live=false;
-      controller.abort();
-      node?.close();
-      setOpened(false);setReport(null);
+    let controller:AbortController|undefined;
+    let timer:number|undefined;
+    function hide(){
+      controller?.abort();window.clearTimeout(timer);
+      setReport(null);setSharing(false);setCopied('');setStatus('Loading lineup…');
     }
-    function visibility(){if(document.visibilityState!=='visible')close();}
-    node?.addEventListener('close',close);
-    window.addEventListener('blur',close);
-    window.addEventListener('pagehide',close);
-    document.addEventListener('visibilitychange',visibility);
-    const timer=window.setTimeout(()=>controller.abort(),10000);
-    void (async()=>{
+    async function refresh(){
+      hide();
+      if(document.hidden)return;
+      controller=new AbortController();
+      const request=controller;
+      timer=window.setTimeout(()=>{request.abort();setStatus('Request timed out. Reload to retry.');},12000);
       try{
-        const response=await fetch('/api/account/creator-report',{cache:'no-store',credentials:'same-origin',
-          signal:controller.signal,headers:{'x-creator-lineup':puzzleId,'x-creator-context':owner}});
+        const response=await fetch('/api/account/creator-report',{credentials:'same-origin',cache:'no-store',
+          signal:request.signal,headers:{'x-creator-context':'page','x-creator-lineup':puzzleId}});
         if(!response.ok)throw new Error();
         const data:Report=await response.json();
-        if(live&&!controller.signal.aborted&&node?.open)setReport(data);
-      }catch{if(live)setFailed(true);}
-      finally{window.clearTimeout(timer);}
-    })();
-    return ()=>{
-      live=false;controller.abort();window.clearTimeout(timer);
-      node?.removeEventListener('close',close);
-      window.removeEventListener('blur',close);
-      window.removeEventListener('pagehide',close);
-      document.removeEventListener('visibilitychange',visibility);
-    };
-  },[opened,puzzleId,owner]);
-  return <>
-    <button className="creator-account-secondary" type="button" aria-haspopup="dialog" onClick={()=>{
-      setReport(null);setFailed(false);dialog.current?.showModal();setOpened(true);
-    }}>View lineup &amp; stats</button>
-    <dialog ref={dialog} className="creator-report" aria-label="Private lineup report">
-      <header><strong>Creator only</strong><button type="button" className="creator-account-secondary"
-        onClick={()=>dialog.current?.close()}>Close</button></header>
-      <h2>{title}</h2>
-      {report?<CreatorReportBody report={report}/>:failed?<p role="alert">Report unavailable. Check that you’re signed in as the creator and reopen the report.</p>:<p role="status">Loading lineup…</p>}
-    </dialog>
-  </>;
+        if(!request.signal.aborted)setReport(data);
+      }catch{
+        if(!request.signal.aborted)setStatus('Lineup unavailable. Check that you’re signed in as the creator.');
+      }finally{if(controller===request)window.clearTimeout(timer);}
+    }
+    function restore(event:PageTransitionEvent){if(event.persisted)void refresh();}
+    document.addEventListener('visibilitychange',refresh);
+    window.addEventListener('pagehide',hide);
+    window.addEventListener('pageshow',restore);
+    void refresh();
+    return ()=>{controller?.abort();window.clearTimeout(timer);
+      document.removeEventListener('visibilitychange',refresh);
+      window.removeEventListener('pagehide',hide);
+      window.removeEventListener('pageshow',restore);};
+  },[puzzleId]);
+  async function copy(){
+    try{
+      const url=creationShareUrl(puzzleId,location.origin);
+      if(!url)throw new Error();
+      await navigator.clipboard.writeText(url);setCopied('Link copied.');
+    }catch{setCopied('Open the friend link and copy its address.');}
+  }
+  return <main className="creator-account-page creator-account-creations-page">
+    <div className="creator-account-content ib-book">
+      <a href="/account/creations">‹ My Creations</a>
+      {!report?<p role="status">{status}</p>:<>
+        <div className="ib-between"><h1>{report.title}</h1>
+          <button type="button" className="ib-action" aria-expanded={sharing} onClick={()=>setSharing(!sharing)}>Share</button></div>
+        <small>{new Date(report.issuedAt).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})} · Unlisted · Creator view</small>
+        {sharing&&<div><div className="ib-between">
+          <a href={'/custom/'+puzzleId}>Open friend link</a>
+          <button type="button" onClick={()=>void copy()}>Copy friend link</button>
+        </div><span role="status">{copied}</span></div>}
+        <CreatorReportBody report={report}/>
+        {attributionEnabled&&<CreatorAttributionEditor puzzleId={puzzleId}/>}
+      </>}
+    </div>
+  </main>;
 }

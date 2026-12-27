@@ -33,14 +33,14 @@ it('rejects missing session, owner changes, malformed ID and disabled reads befo
 });
 it('binds owner from session, retains ties and hides private fields',async()=>{
   const leaders=[{rank:1,name:null,points:4},{rank:1,name:'Ace',points:4}];
-  rpc.mockResolvedValue({data:{total:2,players:[{id:'secret-B',correct:2},{id:'secret-A',correct:0}],leaders,private:'secret'}});
+  rpc.mockResolvedValue({data:{title:'Team',issuedAt:'2026-12-23',average:4,total:2,players:[{id:'secret-B',correct:2},{id:'secret-A',correct:0}],leaders,private:'secret'}});
   const result=await read(createHash('sha256').update('initial-baseball:my-creations:v1:'+owner).digest('hex'));
   expect(rpc).toHaveBeenCalledWith('custom_creator_report_v1',{p_puzzle_id:id,p_owner:owner});
   expect(result.headers.get('cache-control')).toContain('no-store');
-  expect(await result.json()).toEqual({total:2,players:[{name:'Beta',correct:2},{name:'Alpha',correct:0}],leaders});
+  expect(await result.json()).toEqual({title:'Team',issuedAt:'2026-12-23',average:4,total:2,players:[{name:'Beta',correct:2},{name:'Alpha',correct:0}],leaders});
 });
 it('fails closed on a foreign lineup and invalid aggregates',async()=>{
-  rpc.mockResolvedValueOnce({data:null}).mockResolvedValueOnce({data:{total:0,players:[{id:'secret-A',correct:1}],leaders:[]}});
+  rpc.mockResolvedValueOnce({data:null}).mockResolvedValueOnce({data:{title:'Team',issuedAt:'2026-12-23',average:null,total:0,players:[{id:'secret-A',correct:1}],leaders:[]}});
   expect((await read()).status).toBe(404);
   const result=await read();
   expect(result.status).toBe(503);
@@ -48,7 +48,7 @@ it('fails closed on a foreign lineup and invalid aggregates',async()=>{
 });
 it('supports verified preview owners when account results are disabled',async()=>{
   vi.stubEnv('ACCOUNT_GAME_RESULTS_ENABLED','false');
-  rpc.mockResolvedValue({data:{total:0,players:[{id:'secret-A',correct:0}],leaders:[]}});
+  rpc.mockResolvedValue({data:{title:'Team',issuedAt:'2026-12-23',average:null,total:0,players:[{id:'secret-A',correct:0}],leaders:[]}});
   expect((await read('session')).status).toBe(200);
   expect(rpc).toHaveBeenCalledWith('custom_creator_report_v1',{p_puzzle_id:id,p_owner:owner});
   vi.stubEnv('ACCOUNT_GAME_RESULTS_ENABLED','true');
