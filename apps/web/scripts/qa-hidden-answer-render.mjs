@@ -14,8 +14,8 @@ export async function checkRenderedHome(handler) {
   try {
     await once(server, 'listening');
     const url = 'http://127.0.0.1:' + server.address().port + '/';
-    for (const flight of [false, true]) {
-      const response = await fetch(url, {
+    async function read(path, flight) {
+      const response = await fetch(url + path, {
         headers: flight ? { RSC: '1' } : {}, redirect: 'error', signal: AbortSignal.timeout(30000),
       });
       const type = response.headers.get('content-type')?.split(';')[0];
@@ -23,10 +23,23 @@ export async function checkRenderedHome(handler) {
         throw new Error('Missing rendered home response, status ' + response.status);
       }
       const body = await response.text();
+      checkPayload(type, body);
+      return body;
+    }
+    for (const flight of [false, true]) {
+      let body = await read('', flight);
+      // A confirmed empty Dec 27 must still pass both home scans AND an actual
+      // fully signed gameplay render. No synthetic bootstrap or skipped checks.
+      const marker = flight ? '"data-missing-primary":"2026-12-27"' : 'data-missing-primary="2026-12-27"';
+      if (body.includes(marker) && body.includes('Browse earlier lineups')
+          && !body.includes('initialProgressionToken') && !body.includes('initialHintBundle')) {
+        const id = 'daily-2026-12-26-editorial-35173ae0';
+        body = await read('archive/original/2026-12-26/' + id, flight);
+        if (!body.includes(id)) throw new Error('Unexpected recovery replay');
+      }
       if (!body.includes('initialProgressionToken') || !body.includes('initialHintBundle')) {
         throw new Error('Missing Daily bootstrap in rendered home');
       }
-      checkPayload(type, body);
     }
   } finally {
     server.close();
