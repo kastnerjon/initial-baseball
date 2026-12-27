@@ -20,8 +20,7 @@
 .my-result-table th, .my-result-table td { padding: 10px 5px; text-align: left; overflow-wrap: anywhere; }
 .my-result-table thead { background: var(--ib-table-head); color: white; text-transform: uppercase; font-size: clamp(10px, 2.75vw, 12px); letter-spacing: .04em; }
 .my-result-table tbody tr:nth-child(even) { background: var(--ib-row-tint); }
-.my-result-table th:first-child { text-align: center; }
-.my-result-table th:first-child { width: 12%; }
+.my-result-table th:first-child { text-align: center; width: 12%; }
 .my-result-table td:last-child, .my-result-table th:last-child { text-align: right; }
 .my-results-pagination { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 16px 0; font-size: 12px; color: var(--ink-soft); }
 @media (max-width: 480px) {
