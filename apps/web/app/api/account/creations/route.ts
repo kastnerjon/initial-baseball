@@ -39,10 +39,18 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     let creations = page.creations;
     if (creations.length && process.env.CUSTOM_LINEUP_V2_COMPARISON_READ_ENABLED==='true'
       && process.env.CUSTOM_LINEUP_V2_GAMEPLAY_TRANSPORT_ENABLED==='true') {
+      const controller=new AbortController();
+      let timer:ReturnType<typeof setTimeout>|undefined;
       try {
-        const {data,error}=await db.rpc('custom_creator_summaries_v1',{
+        const summary=db.rpc('custom_creator_summaries_v1',{
           p_owner:account.id,p_ids:creations.map(item=>item.puzzleId),
-        });
+        }).abortSignal(controller.signal);
+        const {data,error}=await Promise.race([summary,new Promise<never>((_,reject)=>{
+          timer=setTimeout(()=>{
+            reject(new Error('Optional statistics timed out'));
+            controller.abort();
+          },1200);
+        })]);
         if(!error && Array.isArray(data)) creations=creations.map(item=>{
           const row=data.find(entry=>entry.id===item.puzzleId);
           if(!row || !Number.isSafeInteger(row.plays)||row.plays<0||
@@ -50,6 +58,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
           return {...item,plays:row.plays,average:row.average};
         });
       } catch { /* Keep saved links available if statistics are offline. */ }
+      finally { clearTimeout(timer); }
     }
     return auth.finish(NextResponse.json({ ...page, creations, accountScope }));
   } catch {

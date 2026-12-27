@@ -1,0 +1,100 @@
+import { NextRequest } from 'next/server';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+const { rpc, user } = vi.hoisted(() => ({ rpc: vi.fn(), user: vi.fn() }));
+vi.mock('server-only', () => ({}));
+vi.mock('../../serverSupabaseClient', () => ({ createServerSupabaseClient: () => ({ rpc }) }));
+vi.mock('@supabase/ssr', () => ({
+  createServerClient: () => ({ auth: { getUser: user } }),
+}));
+import { GET, POST } from './route';
+
+const origin = 'https://example.test';
+const url = origin + '/api/community';
+const puzzleId = 'custom-lineup-v2-629e3661-2b75-4fba-9c67-d068565efae4';
+const preview = { title: 'Mets lefties', creator: 'Yaakov' };
+const submit = { action: 'submit', puzzleId, revision: 0, ...preview };
+const asOf = '2026-12-27T00:00:00.000Z';
+const item = { puzzleId, ...preview, atBats: 9, publishedAt: asOf, plays: 0, weekPlays: 0, average: null };
+
+function post(body: unknown, from = origin) {
+  return POST(new NextRequest(url, {
+    method: 'POST', body: JSON.stringify(body), headers: { 'content-type': 'application/json', origin: from },
+  }));
+}
+const respond = (data: unknown) => rpc.mockReturnValueOnce({ abortSignal: async () => ({ data }) });
+beforeEach(() => {
+  for (const flag of ['COMMUNITY_LINEUPS_ENABLED', 'CREATOR_AUTH_ENABLED', 'ACCOUNT_PROFILE_ENABLED',
+    'CUSTOM_LINEUP_PUBLIC_CREATION_ENABLED', 'CUSTOM_LINEUP_V2_GAMEPLAY_TRANSPORT_ENABLED']) vi.stubEnv(flag, 'true');
+  vi.stubEnv('CREATOR_AUTH_SITE_URL', origin);
+  vi.stubEnv('SUPABASE_URL', 'https://example.supabase.co');
+  vi.stubEnv('SUPABASE_PUBLISHABLE_KEY', 'test');
+  user.mockResolvedValue({ data: { user: { id: 'verified', email_confirmed_at: asOf } } });
+});
+afterEach(() => { vi.unstubAllEnvs(); vi.resetAllMocks(); });
+
+it('keeps both routes closed by default and checks the binding', async () => {
+  expect((await GET(new NextRequest('https://wrong.test/api/community'))).status).toBe(404);
+  vi.stubEnv('COMMUNITY_LINEUPS_ENABLED', '');
+  expect((await GET(new NextRequest(url))).status).toBe(404);
+  expect((await post(submit)).status).toBe(404);
+  expect(rpc).not.toHaveBeenCalled();
+});
+it('projects only public aggregates from one bounded read with no sign-in or public cache', async () => {
+  respond({ asOf, items: [{ ...item, answers: ['secret'], owner_id: 'secret' }] });
+  const response = await GET(new NextRequest(url));
+  expect(await response.json()).toEqual({ asOf, items: [item] });
+  expect(response.headers.get('cache-control')).toContain('no-store');
+  expect(rpc).toHaveBeenCalledTimes(1);
+  expect(user).not.toHaveBeenCalled();
+});
+it('fails closed on malformed metadata, impossible scores, large responses or failed reads', async () => {
+  for (const items of [[{ ...item, creator: 'mail@example.test' }], [{ ...item, average: 37, plays: 1 }],
+    [{ ...item, puzzleId: '../spoiler' }], Array(51).fill(item), null]) {
+    respond({ asOf, items });
+    expect((await GET(new NextRequest(url))).status).toBe(503);
+  }
+});
+it('rejects spoofed, cross-origin, malformed and oversized commands before auth', async () => {
+  expect((await post(submit, 'https://other.test')).status).toBe(403);
+  for (const input of [{ ...submit, accountId: 'spoof' }, { ...submit, action: 'approve' },
+    { ...submit, creator: 'foo@bar' }, { ...submit, revision: -1 }, { ...submit, title: 'a'.repeat(1200) },
+    { action: 'report', puzzleId, reason: 'other' }]) expect((await post(input)).status).toBe(400);
+  expect(user).not.toHaveBeenCalled();
+  expect(rpc).not.toHaveBeenCalled();
+});
+it('requires a verified session, binds preview to server identity and strips private fields', async () => {
+  user.mockResolvedValueOnce({ data: { user: null } });
+  expect((await post(submit)).status).toBe(401);
+  expect(rpc).not.toHaveBeenCalled();
+  const pending = { state: 'pending', revision: 1, ...preview };
+  respond({ ...pending, owner_id: 'never returned' });
+  expect(await (await post(submit)).json()).toEqual(pending);
+  expect(rpc).toHaveBeenCalledWith('community_owner_v1', {
+    p_puzzle: puzzleId, p_owner: 'verified', p_action: 'submit', p_revision: 0,
+    p_title: preview.title, p_creator: preview.creator,
+  });
+});
+it('preserves withdrawal conflicts, report limits and retry states', async () => {
+  respond({ error: 'stale' });
+  expect((await post({ action: 'unlist', puzzleId, revision: 1 })).status).toBe(409);
+  respond('limit');
+  expect((await post({ action: 'report', puzzleId, reason: 'spam' })).status).toBe(429);
+  expect(rpc).toHaveBeenLastCalledWith('report_community_v1', {
+    p_puzzle: puzzleId, p_reporter: 'verified', p_reason: 'spam',
+  });
+  respond(null);
+  expect((await post({ action: 'status', puzzleId })).status).toBe(404);
+});
+it('bounds platform bursts before Auth and clears the short-lived limit', async () => {
+  vi.stubEnv('VERCEL', '1');
+  vi.useFakeTimers();
+  try {
+    const request = () => GET(new NextRequest(url, { headers: { 'x-vercel-forwarded-for': '192.0.2.1' } }));
+    rpc.mockReturnValue({ abortSignal: async () => ({ data: { asOf, items: [] } }) });
+    for (let i = 0; i < 60; i++) expect((await request()).status).toBe(200);
+    expect((await request()).status).toBe(429);
+    vi.advanceTimersByTime(60001);
+    expect((await request()).status).toBe(200);
+  } finally { vi.useRealTimers(); }
+});
