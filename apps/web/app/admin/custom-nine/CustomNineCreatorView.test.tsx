@@ -1,3 +1,4 @@
+import { CommunityChoice } from '../../components/CommunityVisibility';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
@@ -48,4 +49,21 @@ describe('Custom Nine creator initial view', () => {
     expect(html).not.toContain('canonicalPlayerIds');
     expect(html).not.toContain('SECRET_SIGNED_TOKEN');
   });
+});
+
+it('defaults to Public with disclosure only in the enabled account editor', () => {
+  const cloudDraft = {
+    initial: { title: '', slots: Array(3).fill(null), strikeLimit: 3 as const },
+    prepareIssue: async () => { throw new Error('unexpected save'); },
+    onChange() {}, onIssued() {}, onStartAnother() {}, readOnly: false, notice: <span />,
+  };
+  const view = (communityEnabled: boolean) => renderToStaticMarkup(
+    <CustomNineCreatorView audience="public" mode="v2" cloudDraft={{ ...cloudDraft, ...(communityEnabled ? { sharing: { byline:'Ace', control:(disabled:boolean) => <CommunityChoice byline="Ace" publicListing={true} setPublicListing={()=>{}} disabled={disabled} /> } } : {}) }} />);
+  expect(view(false)).not.toContain('lineup-visibility');
+  expect(renderToStaticMarkup(<CustomNineCreatorView audience="public" mode="v2" />)).not.toContain('lineup-visibility');
+  const html = view(true);
+  expect(html).toContain('value="public" selected=""');
+  expect(html).toContain('value="unlisted"');
+  expect(html).toContain('<strong>Ace</strong>');
+  expect(html).toContain('Save &amp; publish');
 });

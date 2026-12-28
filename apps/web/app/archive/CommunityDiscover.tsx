@@ -133,7 +133,7 @@ export function CommunityDiscover(): JSX.Element {
     {rows.length > 0 && <table className="discover-score-table community-table" aria-label="Community lineups">
       <thead><tr>
         <th scope="col">Lineup</th><th scope="col">{order === 'This Week' ? '7 days' : 'Plays'}</th>
-        <th scope="col">Avg Score</th><th scope="col"><span className="sr-only">Report</span></th>
+        <th scope="col">Avg Score</th><th scope="col" aria-label="Report" />
       </tr></thead>
       <tbody>{rows.map(item => {
         const perAB = averagePerAB(item);
@@ -147,8 +147,8 @@ export function CommunityDiscover(): JSX.Element {
           <td>{order === 'This Week' ? <>{item.weekPlays}<small>{item.plays} total</small></> : item.plays}</td>
           <td>{item.average === null ? '—' : item.average.toFixed(1) + ' / ' + item.atBats * 4}
             {difficulty && <span className="discover-difficulty" data-difficulty={difficulty}>{difficulty}</span>}</td>
-          <td><button type="button" aria-label={'Report ' + item.title} onClick={() => setTarget(item)}>
-            <svg width="16" height="16" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8" fill="none" aria-hidden="true">
+          <td><button type="button" aria-label={'Report ' + item.title} title="Report lineup" aria-haspopup="dialog" onClick={() => setTarget(item)}>
+            <svg width="13" height="13" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" fill="none" aria-hidden="true">
               <path d="M5 22V4c5-5 9 4 15 0v10c-6 4-10-5-15 0" />
             </svg>
           </button></td>

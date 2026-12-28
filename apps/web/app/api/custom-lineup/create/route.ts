@@ -1,3 +1,4 @@
+import { isCommunityEnabled, parseCommunityCommand } from '../../../serverCommunity';
 import { parseCustomLineupTitle } from '@initial-baseball/shared';
 import { readCustomLineupHints, usesDefaultCustomLineupHints, validCreationLength } from '../../../customCreationRules';
 import { NextRequest, NextResponse } from 'next/server';
@@ -30,7 +31,7 @@ function fail(error: string, status: number): NextResponse {
   return NextResponse.json({ error }, { status, headers: HEADERS });
 }
 
-/** New unlisted issuance requires a verified account; guest gameplay stays separate.
+/** New issuance requires a verified account; guest gameplay stays separate.
  * OFF by default; never changes existing authenticated admin or legacy issued records.
  */
 export async function POST(request: NextRequest): Promise<NextResponse> {
@@ -61,12 +62,15 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
   // A public/unlisted puzzle must be named even though old admin v1/v2
   // challenges can still be read and old private test issuers are compatible.
   let payload = body.value;
+  let expectedByline: string | null = null;
   let draft: SavedAccountDraft | undefined;
   if (payload && typeof payload === 'object' && !Array.isArray(payload) && Object.hasOwn(payload,'draftId')) {
     const input = payload as Record<string,unknown>;
     if (!accountCustomDraftsEnabled()) return auth.finish(fail('not_found',404));
     if (request.headers.get('x-expected-account-id') !== account.id) return auth.finish(fail('account_changed',409));
-    if (Object.keys(input).length !== 2 || !isAccountDraftId(input.draftId) || !isAccountDraftRevision(input.draftRevision))
+    // The old communityByline consented only to review. The strict key count rejects it.
+    const listingRequested = Object.hasOwn(input,'publishByline');
+    if (Object.keys(input).length !== (listingRequested ? 3 : 2) || !isAccountDraftId(input.draftId) || !isAccountDraftRevision(input.draftRevision))
       return auth.finish(fail('invalid_selection',400));
     try {
       const observed = await readAccountCustomDraft(createServerSupabaseClient(),account.id,input.draftId);
@@ -80,6 +84,15 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
         return finished;
       }
       if (observed.revision !== input.draftRevision) return auth.finish(fail('draft_conflict',409));
+      if (listingRequested) {
+        // The confirmed revision must explicitly lose its opt-out before publishing.
+        if (observed.payload.unlisted) return auth.finish(fail('draft_conflict',409));
+        const preview = parseCustomLineupTitle(observed.payload.title);
+        const command = preview.ok && parseCommunityCommand({ action:'publish', revision:0,
+          puzzleId:'custom-lineup-v2-'+observed.id, title:preview.title, creator:input.publishByline });
+        if (!command || command.action !== 'publish') return auth.finish(fail('invalid_selection',400));
+        expectedByline = command.creator;
+      }
       draft = observed;
       const variable = process.env.CUSTOM_LINEUP_VARIABLE_STRIKES_ENABLED === 'true';
       if (draft.payload.slots.some(slot=>slot===null) || (!variable && draft.payload.strikeLimit!==3))
@@ -138,9 +151,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const selection = { canonicalPlayerIds,
         ...(usesDefaultCustomLineupHints(hints) ? {} : { hintTypes: hints }),
         ...(hasExplicitLimit ? { strikeLimit: cap } : {}) };
-    const issued = draft ? await service.issueForAccount(selection,title.title,account.id,draft)
+    const submit = !!draft && !!expectedByline && isCommunityEnabled();
+    const issued = draft ? await service.issueForAccount(selection,title.title,account.id,
+      submit && expectedByline ? {...draft, expectedByline} : draft)
       : await service.issueForAccount(selection,title.title,account.id);
-    const response = NextResponse.json({ puzzleId: issued.puzzleId }, {
+    const community = submit ? (issued.submitted ? 'public' : 'check') : undefined;
+    const response = NextResponse.json({ puzzleId: issued.puzzleId, community }, {
       status: 201, headers: HEADERS,
     });
     const finished = auth.finish(response);

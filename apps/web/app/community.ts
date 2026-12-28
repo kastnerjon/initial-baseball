@@ -1,3 +1,11 @@
+import { parseCompletionDisplayName } from '@initial-baseball/shared';
+
+export function isCommunityByline(value: unknown): value is string {
+  const parsed = parseCompletionDisplayName(value);
+  return parsed.ok && parsed.displayName === value && !/[@<>\p{C}\p{Zl}\p{Zp}]/u.test(value)
+    && value.toLowerCase() !== 'anonymous';
+}
+
 /** Browser-safe projections only. No account IDs or submitted answers. */
 export type CommunityListing = Readonly<{
   puzzleId: string;
