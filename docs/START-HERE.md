@@ -1,3 +1,9 @@
+## Dec 28 ET — #815 L03a · public creator identity
+
+#898 live on db14cadf, main CI 52234649058 passed. See [verification](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8140854485). The owner approved persistent creator links across renames, including potential correlation of usernames. See [owner decision and boundaries](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8154410466). The database candidate adds a random creator key and a 20-item service-only read. No caller, production installation, public key exposure, cap change or migration approval implied. Verify supabase/tests/community_browse.sql in isolated QA, independent review, full CI and Preview. Check #815 for subsequent deployment evidence before any operation.
+
+Next verify the exact production schema, size, grants and short lock budget and obtain separate installation approval. Keep the existing Community snapshot live until the new service and pages are verified. Recheck current listing eligibility on every request. Include link persistence in username and publishing copy before exposing keys. Keep #844 off, leagues deferred and protected QA gates intact.
+
 ## Dec 28 ET — #815 L04b · account games and stats
 
 [#815 design and verification scope](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8140347896). #896 main CI 52231196595 passed. #897 merged at 3c58c09c after full CI 52232811768 and independent final review. It integrates the same scorecard action into signed selection. This change separates signed Games from My Stats. Test returning to an open game summary, state after an account switch, decade sample sizes and widths. No change to calculations, eligibility or the existing verified account query. Guest and exact selections stay distinct.
