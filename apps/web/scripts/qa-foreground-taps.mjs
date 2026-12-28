@@ -63,7 +63,9 @@ export async function verifyForegroundTaps(engines) {
       await page.addScriptTag({content:bundle.outputFiles[0].text});
       const hint = page.locator('.button-hint');
       await hint.tap();
+      await page.locator('.hint-slot.revealed-hint').first().waitFor();
       await hint.tap();
+      await page.locator('.hint-slot.revealed-hint').nth(1).waitFor();
       const depth = () => page.locator('.hint-slot.revealed-hint').count();
       assert.equal(await depth(),2);
       const contextRead = response => new URL(response.url()).pathname === '/api/account/game-context';
@@ -72,7 +74,7 @@ export async function verifyForegroundTaps(engines) {
       // Recreate the mobile window sequence during a real touch gesture.
       await page.evaluate(() => {
         window.dispatchEvent(new Event('blur'));
-        window.addEventListener('pointerdown', () => window.dispatchEvent(new Event('focus')), {once:true});
+        window.addEventListener('pointerdown', () => window.dispatchEvent(new Event('focus')));
       });
       try {
         await hint.tap();
@@ -82,10 +84,10 @@ export async function verifyForegroundTaps(engines) {
         await page.locator('.button-give-up').tap();
         await page.getByRole('button',{name:'Cancel',exact:true}).tap();
         assert.equal(await page.locator('.give-up-confirmation-yes').count(),0);
+        await page.locator('.your-nine-header').tap();
+        await page.locator('.your-nine-header[aria-expanded=true]').waitFor();
       } finally { release(); }
       await checked;
-      await page.locator('.your-nine-header').tap();
-      await page.locator('.your-nine-header[aria-expanded=true]').waitFor();
       assert.equal(await depth(),3);
       assert.equal(reads,2);
       assert.equal(opens,1);

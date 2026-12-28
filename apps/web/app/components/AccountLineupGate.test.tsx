@@ -2,6 +2,7 @@
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
+import { AtBatCard } from './AtBatCard';
 import { AccountLineupGate, useAccountLineupContext, useAccountLineupRefresh } from './AccountLineupGate';
 import type { AccountGameResult } from '../accountGameResultsContract';
 const owner = '123e4567-e89b-42d3-a456-426614174099';
@@ -353,4 +354,60 @@ describe('foreground gameplay controls', () => {
     expect(host.querySelector('[data-active-lineup]')).toBeNull();
     expect(host.textContent).toContain('Could not verify your saved game');
   });
+});
+
+it('delivers each enabled at-bat action just once during an incidental focus check', async () => {
+  const session = {accountId:owner,saveScope:'a'.repeat(64),result:null};
+  mockFetch.mockResolvedValueOnce(Response.json(session));
+  const submit = vi.fn(), giveUp = vi.fn(), advance = vi.fn(), select = vi.fn();
+  const card = (mode: 'search' | 'ready' | 'next' | 'finish') => {
+    const terminal = mode === 'next' || mode === 'finish';
+    return <AccountLineupGate lineupId={id} initiallyGuest={false}>
+      <div data-active-lineup="">
+        <AtBatCard atBat={{pitchNumber:1,initials:'AB'}} rulesetVersion="points-v4"
+          state={{query:'Fixture',selectedPlayerId:mode === 'search' ? null : 'fixture',
+            revealCount:0,revealedHints:[],strikeCount:0,reveal:null,
+            submittedResult:terminal ? {kind:'strikeout',outcome:'K',source:'strikeout',strikeCount:3,revealedCount:0} : null}}
+          terminalAwardedPoints={terminal ? 0 : null} requestPending={false} giveUpPending={false}
+          nextActionLabel={mode === 'finish' ? 'View results' : 'Next At Bat'}
+          comparison={{status:'idle'}} requestError={null} onQueryChange={vi.fn()}
+          onSelectPlayer={select} onRevealHint={vi.fn()} onSubmit={submit} onGiveUp={giveUp} onNextPitch={advance}/>
+      </div>
+    </AccountLineupGate>;
+  };
+  mockFetch.mockResolvedValueOnce(Response.json({results:[{playerId:'fixture',displayName:'Fixture'}]}));
+  vi.useFakeTimers({toFake:['setTimeout','clearTimeout']});
+  try {
+    await act(async () => { root.render(card('search')); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(150); });
+  } finally { vi.useRealTimers(); }
+  let reply!: (response:Response) => void;
+  mockFetch.mockImplementationOnce(() => new Promise(resolve => { reply = resolve; }));
+  async function tap(selector:string) {
+    const target = host.querySelector<HTMLElement>(selector)!;
+    await act(async () => {
+      target.dispatchEvent(new Event('pointerdown',{bubbles:true}));
+      window.dispatchEvent(new Event('focus'));
+    });
+    expect(target.closest('[hidden],[inert]')).toBeNull();
+    await act(async () => { target.click(); });
+  }
+  await tap('.result-option span');
+  expect(select).toHaveBeenCalledTimes(1);
+  await act(async () => { root.render(card('ready')); });
+  await tap('.refined-guess-bar button');
+  await tap('.button-give-up');
+  await tap('.refined-give-up-buttons .button-secondary');
+  expect(giveUp).not.toHaveBeenCalled();
+  await tap('.button-give-up');
+  await tap('.give-up-confirmation-yes');
+  await act(async () => { root.render(card('next')); });
+  await tap('.button-next-at-bat');
+  await act(async () => { root.render(card('finish')); });
+  await tap('.button-next-at-bat');
+  await act(async () => { reply(Response.json(session)); });
+  expect(submit).toHaveBeenCalledTimes(1);
+  expect(giveUp).toHaveBeenCalledTimes(1);
+  expect(advance).toHaveBeenCalledTimes(2);
+  expect(mockFetch).toHaveBeenCalledTimes(3); // Opening, search, one coalesced check.
 });
