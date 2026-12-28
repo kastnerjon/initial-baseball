@@ -13,7 +13,7 @@ const origin = 'https://example.test';
 const url = origin + '/api/community';
 const puzzleId = 'custom-lineup-v2-629e3661-2b75-4fba-9c67-d068565efae4';
 const preview = { title: 'Mets lefties', creator: 'Yaakov' };
-const submit = { action: 'submit', puzzleId, revision: 0, ...preview };
+const submit = { action: 'publish', puzzleId, revision: 0, ...preview };
 const asOf = '2026-12-27T00:00:00.000Z';
 const item = { puzzleId, ...preview, atBats: 9, publishedAt: asOf, plays: 0, weekPlays: 0, average: null };
 
@@ -57,7 +57,7 @@ it('fails closed on malformed metadata, impossible scores, large responses or fa
 });
 it('rejects spoofed, cross-origin, malformed and oversized commands before auth', async () => {
   expect((await post(submit, 'https://other.test')).status).toBe(403);
-  for (const input of [{ ...submit, accountId: 'spoof' }, { ...submit, action: 'approve' },
+  for (const input of [{ ...submit, accountId: 'spoof' }, { ...submit, action: 'approve' }, { ...submit, action: 'submit' },
     { ...submit, creator: 'foo@bar' }, { ...submit, revision: -1 }, { ...submit, title: 'a'.repeat(1200) },
     { action: 'report', puzzleId, reason: 'other' }]) expect((await post(input)).status).toBe(400);
   expect(user).not.toHaveBeenCalled();
@@ -67,10 +67,10 @@ it('requires a verified session, binds preview to server identity and strips pri
   user.mockResolvedValueOnce({ data: { user: null } });
   expect((await post(submit)).status).toBe(401);
   expect(rpc).not.toHaveBeenCalled();
-  const pending = { state: 'pending', revision: 1, ...preview };
-  respond({ ...pending, owner_id: 'never returned' });
-  expect(await (await post(submit)).json()).toEqual(pending);
-  expect(rpc).toHaveBeenCalledWith('community_owner_v1', {
+  const published = { state: 'public', revision: 1, ...preview };
+  respond({ ...published, owner_id: 'never returned' });
+  expect(await (await post(submit)).json()).toEqual(published);
+  expect(rpc).toHaveBeenCalledWith('community_owner_v2', {
     p_puzzle: puzzleId, p_owner: 'verified', p_action: 'submit', p_revision: 0,
     p_title: preview.title, p_creator: preview.creator,
   });

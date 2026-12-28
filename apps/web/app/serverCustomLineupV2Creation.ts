@@ -14,7 +14,7 @@ import { materializeCustomLineupV2IssuedClueSnapshot } from './materializePerman
 import { createServerSupabaseClient } from './serverSupabaseClient';
 import { createSupabaseCustomLineupV2IssuedWriter } from './supabaseCustomLineupV2IssuedWriter';
 import { commitAccountCustomDraft } from './serverAccountCustomDrafts';
-import type { SavedAccountDraft } from './accountCustomDraft';
+import type { DraftForIssue } from './serverAccountCustomDrafts';
 
 export type ServerCustomLineupV2CreationErrorKind =
   'invalid_selection' | 'unsupported_players' | 'immutable_conflict' | 'draft_conflict' | 'draft_not_found';
@@ -57,8 +57,8 @@ export function createServerCustomLineupV2CreationService({
 } = {}) {
   async function issueInternal(
     payload: unknown, displayTitle: string | undefined,
-    ownerMode: 'none' | 'capability' | 'account', creatorAccountId?: string, draft?: SavedAccountDraft,
-  ): Promise<{ puzzleId: string; ownerCapability: string | null }> {
+    ownerMode: 'none' | 'capability' | 'account', creatorAccountId?: string, draft?: DraftForIssue,
+  ): Promise<{ puzzleId: string; ownerCapability: string | null; submitted?: boolean }> {
       if (ownerMode === 'account' && (!creatorAccountId
         || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(creatorAccountId))) {
         throw new ServerCustomLineupV2CreationError('invalid_selection');
@@ -119,7 +119,7 @@ export function createServerCustomLineupV2CreationService({
         if (committed.kind === 'not_found') throw new ServerCustomLineupV2CreationError('draft_not_found');
         if (committed.kind === 'conflict') throw new ServerCustomLineupV2CreationError('draft_conflict');
         if (committed.kind !== 'issued' || committed.puzzleId !== requested.puzzleId || committed.revision !== draft.revision) throw new Error('Draft issuance unavailable');
-        return { puzzleId: committed.puzzleId, ownerCapability: null };
+        return { puzzleId: committed.puzzleId, ownerCapability: null, ...(committed.submitted ? {submitted:true} : {}) };
       }
       const repository = dependencies.createRepository(client);
       const result = ownerMode === 'account'
@@ -143,10 +143,10 @@ export function createServerCustomLineupV2CreationService({
      * Internal trusted service. HTTP callers MUST obtain creatorAccountId from
      * verifiedCreatorAccount(getUser()), never from submitted payload or email.
      */
-    async issueForAccount(payload: unknown, displayTitle: string, creatorAccountId: string, draft?: SavedAccountDraft):
-      Promise<{ puzzleId: string }> {
+    async issueForAccount(payload: unknown, displayTitle: string, creatorAccountId: string, draft?: DraftForIssue):
+      Promise<{ puzzleId: string; submitted?: boolean }> {
       const result = await issueInternal(payload, displayTitle, 'account', creatorAccountId, draft);
-      return { puzzleId: result.puzzleId };
+      return { puzzleId: result.puzzleId, ...(result.submitted ? {submitted:true} : {}) };
     },
     async issueAnonymous(payload: unknown, displayTitle: string): Promise<{
       puzzleId: string; ownerCapability: string;
