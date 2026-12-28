@@ -1,3 +1,6 @@
+## Dec 27 ET — Immediate Community publication (#441)
+#880 live on 665ec39, six public listings verified (441 comment 8131037839). Owner approved immediate listing and administrator removal after checks. First stage adds inactive v2 and service-only admin functions. Verify isolated rollback, independent review, exact CI, Preview and migration grants before wiring Admin and then creator saves. Keep #844 off. See #441 comment 8134557314 and tasks/plans/community-custom-lineups.md for the new policy.
+
 # Initial Baseball — Start Here
 
 ## Dec 27 ET — Community live, Public default candidate (#441)
