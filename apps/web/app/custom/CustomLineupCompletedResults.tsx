@@ -85,7 +85,7 @@ export function CustomLineupCompletedResults(props:Props): JSX.Element {
     {completionDisplayEnabled && admission==='saved' &&
       <CustomLineupCompletionDisplay key={puzzleId} puzzleId={puzzleId} onSaved={refresh}/>}
     {shareText!==null && <ResultsDisclosure title="Share Result" defaultOpen={false}>
-      <div><p>Includes the private friend link. Anyone with that link can play.</p>
+      <div><p>Your result includes a link to the lineup. Anyone with the link can play.</p>
         <DailyShareCard shareText={shareText} showHeading={false} compact/>
       </div>
     </ResultsDisclosure>}

@@ -1,3 +1,7 @@
+## Dec 27 ET — Custom link access and browser discard (#815 V-010)
+
+The map landed in #887 at ce366a94. The owner selected V-010 first. Custom result sharing explains that anyone with the link can play. Confirm the named browser copy before clearing it. Check cancel, competing tabs, retry and unaffected drafts with synthetic data. Keep account deletion, visibility, share payload and #844 unchanged. Other audit findings remain in #815 for triage.
+
 ## Dec 27 ET — Player experience map and audit (#815)
 
 [Production checkpoint for #886](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8136403685) supersedes the older release notes below. Players can expand the same at-bat table during play and after finishing. Main 2771e8ae passed run 52206887933. Keep #844 off.
