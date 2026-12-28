@@ -20,9 +20,10 @@ import {
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
-vi.mock('./serverCanonicalData', () => ({
-  resolveCanonicalPlayerId: (id: string) => id === 'unmapped' ? null : `canonical:${id}`,
-}));
+vi.mock('./serverCanonicalData', () => {
+  const resolveCanonicalPlayerId = (id: string) => id === 'unmapped' ? null : `canonical:${id}`;
+  return { resolveCanonicalPlayerId, createDailyPlayerIdResolver: () => resolveCanonicalPlayerId };
+});
 vi.mock('@initial-baseball/baseball-data', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@initial-baseball/baseball-data')>();
   const template = actual.dailyEligiblePlayers.find(player => player.careerStats !== null)!;
