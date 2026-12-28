@@ -39,13 +39,18 @@ export function searchGames(items:GameSearchItem[],query:string,type:string,sort
 }
 
 export function useGameSearch(items:GameSearchItem[],pending=false,allowPercentile=true,partial=false) {
+  const input = React.useRef<HTMLInputElement>(null);
+  function clearQuery() {
+    setQuery('');
+    input.current?.focus();
+  }
   const [query,setQuery]=useState('');
   const [type,setType]=useState('all');
   const [sort,setSort]=useState('newest');
   const active=!!query.trim() || type!=='all' || sort!=='newest';
   const keys=searchGames(items,query,type,sort);
   const controls=<div className="games-search">
-    <input type="search" aria-label="Search games by lineup, creator or date" placeholder="Search by lineup, creator or date"
+    <input ref={input} type="search" aria-label="Search games by lineup, creator or date" placeholder="Search by lineup, creator or date"
       value={query} onChange={event=>setQuery(event.target.value)}/>
     <select aria-label="Filter games" value={type} onChange={event=>setType(event.target.value)}>
       <option value="all">All games</option><option value="daily">Daily Nine</option>
@@ -59,8 +64,11 @@ export function useGameSearch(items:GameSearchItem[],pending=false,allowPercenti
       <option value="score">Highest score</option>
       {allowPercentile && <option value="percentile">Highest percentile</option>}
     </select>
-    {active && <div role="status">{partial?'Partial results · retry below':pending?'Searching…':keys.length?keys.length+' matching '+(keys.length===1?'game':'games'):'No matching games'}
-      <button type="button" onClick={()=>{setQuery('');setType('all');setSort('newest');}}>Reset</button></div>}
+    {(active || query.length > 0) && <div className="games-search-feedback"><span role="status">{partial?'Partial results · retry below':pending?'Searching…':keys.length?keys.length+' matching '+(keys.length===1?'game':'games'): 'No matching games'}</span>
+      {query && <button type="button" onClick={clearQuery}>Clear search</button>}
+      {(type!=='all' || sort!=='newest') && <button type="button"
+        onClick={()=>{clearQuery();setType('all');setSort('newest');}}>Reset all</button>}
+    </div>}
   </div>;
   return {keys,controls,active,sort,resetKey:JSON.stringify([query,type,sort])};
 }

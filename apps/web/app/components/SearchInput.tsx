@@ -16,6 +16,7 @@ export function SearchInput({ value, onChange, compact = false }: SearchInputPro
         value={value}
         placeholder={compact ? "Guess the player" : "Type a player name"}
         autoComplete="off"
+        maxLength={100}
         onChange={(event: ChangeEvent<HTMLInputElement>) => {
           const nextValue = 'value' in event.target && typeof event.target.value === 'string'
             ? event.target.value

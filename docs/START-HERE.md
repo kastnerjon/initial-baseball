@@ -1,3 +1,7 @@
+## Dec 27 ET — #815 search and editor recovery
+
+Check the [index](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8137830242) for pending decisions. V-012 shares player lookup status and cancellation across guessing and creation. V-013 and V-021 keep the unsaved editor open while managing drafts and confirm before conflict discard. V-016a uses a separate Clear search action in My Games and My Creations. Preserve the queue, identity, draft journal and account checks. Test with synthetic data. Keep #844 off.
+
 ## Dec 27 ET — #815 Batch 1 sharing and chart controls
 
 #890 removes repeated progress and corrects comparisons and board context. The owner chose immediate inline Share Result on every eligible result, including reopened games. Preserve Custom link access wording and share eligibility. Inspect the last-column chart control on creator and player rows. Next is search and draft recovery. Check [#815](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8137830242) for evidence and remaining decisions. Keep #844 disabled.

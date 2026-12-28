@@ -94,6 +94,7 @@ export default function MyCreationsClient({initialTab='saved',reportsEnabled=tru
     window.history.replaceState(null, '', url);
     setTab(next);
   }
+  const searchField = useRef<HTMLInputElement>(null);
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [searchError, setSearchError] = useState(false);
@@ -308,7 +309,10 @@ export default function MyCreationsClient({initialTab='saved',reportsEnabled=tru
         <button type="button" aria-pressed={tab === 'drafts'} onClick={() => selectTab('drafts')}>Drafts{!checking&&error===null?(cloudDraftsEnabled&&accountDrafts.length?' ('+accountDrafts.length+')':draft?' (1)':''):''}</button>
       </div>
       <form className="creator-account-search" role="search" onSubmit={event => { event.preventDefault(); submitSearch(searchInput); }}>
-        <label><span className="creator-account-sr-only">Search lineups</span><input type="search" value={searchInput} maxLength={60} placeholder="Search lineups" onChange={event => { setSearchInput(event.target.value); setSearchError(false); if (!event.target.value.trim()) submitSearch(''); }}/></label>
+        {searchInput && <button type="button" aria-label="Clear search" onClick={() => {
+          setSearchInput(''); submitSearch(''); searchField.current?.focus();
+        }}>Clear</button>}
+        <label><span className="creator-account-sr-only">Search lineups</span><input ref={searchField} type="search" value={searchInput} maxLength={60} placeholder="Search lineups" onChange={event => { setSearchInput(event.target.value); setSearchError(false); if (!event.target.value.trim()) submitSearch(''); }}/></label>
         <button type="submit" aria-label="Search"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
       </form>
       {searchError && <p role="alert">Use a title search without asterisks or control characters.</p>}
