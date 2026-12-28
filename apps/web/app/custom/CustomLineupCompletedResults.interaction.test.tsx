@@ -74,7 +74,8 @@ it('aborts a superseded read and leaves the first score visible if comparison fa
   expect(host.textContent).toContain('Leaderboard unavailable');
   await act(async()=>complete(Response.json(snapshot('Old name'))));
   expect(host.textContent).not.toContain('Old name');
-  expect(host.textContent).toContain('4 / 4 pts');
+  expect(host.querySelector('.completed-comparison-score')?.textContent).toBe('4');
+  expect(host.querySelector('.refined-results-summary')?.textContent).not.toContain('4 / 4 pts');
  }finally{act(()=>root.unmount());host.remove();}
 });
 
@@ -121,7 +122,8 @@ it('retains the private duplicate score without a second leaderboard entry or na
    completedAtBats={completedAtBats} answers={{}} strikeLimit={3} admission="private"
    retryAdmission={()=>{}} comparisonEnabled completionDisplayEnabled/>));
   expect(host.textContent).toContain('Your first eligible score remains on the leaderboard.');
-  expect(host.textContent).toContain('4 / 4 pts');
+  expect(host.querySelector('.completed-comparison-score')?.textContent).toBe('4');
+  expect(host.querySelector('.refined-results-summary')?.textContent).not.toContain('4 / 4 pts');
   expect(host.querySelector('form')).toBeNull();
   expect(fetchMock).not.toHaveBeenCalled();
  }finally{act(()=>root.unmount());host.remove();}

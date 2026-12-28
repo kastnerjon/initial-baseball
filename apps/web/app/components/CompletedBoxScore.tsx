@@ -13,7 +13,7 @@ export type CompletedBoxScoreRow = Readonly<{
   revealed: boolean;
   accessibleLabel: string;
   score: string;
-  status: 'pending' | 'above' | 'at-or-below';
+  status: 'pending' | 'above' | 'tied' | 'below';
   distribution?: ScoreBars | null;
   liveDetail?: DailyNineDistributionPresentation | string;
   comparison: Readonly<{ average: string; percentile: string }> | null;
@@ -40,12 +40,12 @@ export function CompletedBoxScore({ rows, practiceOnly, initialExpandedAtBat = n
       </thead>
       <tbody>
         {rows.map(row => (
-          <ScoreBreakdownRow key={row.pitchNumber} number={row.pitchNumber} columns={practiceOnly ? 2 : 4}
+          <ScoreBreakdownRow peers key={row.pitchNumber} number={row.pitchNumber} columns={practiceOnly ? 2 : 4}
             active={active} select={select} data={practiceOnly ? null : row.distribution ?? null}
             detail={practiceOnly || row.liveDetail === undefined ? null : typeof row.liveDetail === 'string'
               ? <p className="your-nine-distribution-unavailable" role="status">{row.liveDetail}</p>
               : <DailyNineAtBatDistribution presentation={row.liveDetail} />}
-            className={`your-nine-stat-row your-nine-row-${row.status}`} label={row.accessibleLabel}
+            className={`your-nine-stat-row your-nine-row-${practiceOnly ? 'pending' : row.status}`} label={row.accessibleLabel}
             name={row.revealed ? <span className="your-nine-answer">{row.player}</span> : row.player}>
             <td className="your-nine-stat-points">{row.score}</td>
             {!practiceOnly && <>
