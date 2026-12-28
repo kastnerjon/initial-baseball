@@ -3,7 +3,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { assertQaDay, comparisonAcknowledgement } from './qa-hosted-account-guard.mjs';
 import {
   RESOLVE, active, attempt, customPath, dismissFirstDailyTutorial, gameResponse, gameplayStageReporter,
-  issueGameplayFixture, next, resolved, statePath, terminalResult,
+  issueGameplayFixture, next, resolved, statePath, terminalResult, waitForCompletedContext,
 } from './qa-hosted-gameplay.mjs';
 
 export async function awaitComparisonAlias({request,phase,run,attempt,github,binding,proveProtection}){
@@ -114,8 +114,7 @@ export async function runAccountComparison({
     assert.equal(verified.primaryCheckpoint,undefined);
     await navigate(dailyPage,'/');
     await doAtBats(dailyPage,RESOLVE,9,9,9,wait,[]);
-    await wait(async()=>!!(await read(browser,owner,daily)).result);
-    const complete=await read(browser,owner,daily);
+    const complete=await waitForCompletedContext(wait,()=>read(browser,owner,daily));
     assert.equal(complete.result.atBats.length,9);
     assert.equal(complete.primaryCheckpoint,undefined);
 
@@ -123,7 +122,7 @@ export async function runAccountComparison({
     await navigate(customPage,customPath(custom));
     assert.equal((await boot).status(),200);
     await doAtBats(customPage,attempt(custom,'resolve'),3,3,3,wait,[]);
-    await wait(async()=>!!(await read(browser,owner,custom)).result);
+    await waitForCompletedContext(wait,()=>read(browser,owner,custom));
     const {data,error}=await admin.from('custom_nine_attempt_states').select('attempt_id,status,canonical_account_attempt')
       .eq('challenge_id',custom).eq('result_account_id',owner);
     assert.ok(!error);
