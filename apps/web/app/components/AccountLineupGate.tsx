@@ -18,6 +18,7 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
   lineupId: string; initiallyGuest: boolean; children: ReactNode; restoreCompleted?: boolean;
 }): JSX.Element {
   const [context, setContext] = useState<AccountLineupContext | null>(initiallyGuest ? GUEST_LINEUP_CONTEXT : null);
+  const board = useRef<HTMLDivElement>(null);
   const verifiedContext = useRef(context);
   const [checking, setChecking] = useState(!initiallyGuest);
   const [unavailable, setUnavailable] = useState(false);
@@ -28,8 +29,7 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
     let active: AbortController | null = null;
     let departed = false;
     let blurred = false;
-    let tappedGuessField: Element | null = null;
-    let guessTapUntil = 0;
+    let tap: { control: Element; until: number } | null = null;
     const guessInput = '[data-lineup-guess-input]';
     function cancel() {
       active?.abort();
@@ -41,8 +41,7 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
     }
     function blurWindow() {
       blurred = true;
-      tappedGuessField = null;
-      guessTapUntil = 0;
+      clearTap();
       cancel();
     }
     function blockGame() {
@@ -53,11 +52,11 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
       leave();
       blockGame();
     }
-    function refresh(keepEditing = false) {
+    function refresh(keepPlaying = false) {
       if (document.visibilityState === 'hidden') { hide(); return; }
       // A real foreground transition always blocks account content, even if
       // an incidental focus event already started the request.
-      if (!keepEditing) blockGame();
+      if (!keepPlaying) blockGame();
       if (active !== null) return;
       const controller = new AbortController();
       active = controller;
@@ -103,34 +102,39 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
         }
       })();
     }
-    function rememberGuessTap(event: PointerEvent) {
-      if (event.target instanceof Element && event.target.matches(guessInput)) {
-        tappedGuessField = event.target;
-        guessTapUntil = performance.now() + 500;
-      }
+    function clearTap() { tap = null; }
+    function rememberTap(event: PointerEvent) {
+      clearTap();
+      const target = event.target;
+      if (!(target instanceof Element) || !board.current?.contains(target) || board.current.hidden) return;
+      const control = target.closest('button, summary, input, label');
+      if (!control || control.matches(':disabled, [aria-disabled="true"]')) return;
+      if (!control.matches(guessInput) && !control.closest('[data-active-lineup]')) return;
+      tap = { control, until: performance.now() + 500 };
     }
     function focus() {
-      // After window blur require a fresh tap, never just a retained activeElement.
-      // Mobile keyboard focus can accompany tapping the guess field while the
-      // same verified game stays in the foreground. Keep the field mounted
-      // and editable while checking. A real departure or completed view
-      // always follows the usual blocking verification path.
-      const keepEditing = !departed && lineupId.startsWith('custom-lineup-v2-')
-        && verifiedContext.current !== null && verifiedContext.current.saveScope !== 'guest'
-        && verifiedContext.current.result === null
-        && ((!blurred && document.activeElement?.matches(guessInput)) || (tappedGuessField?.isConnected && performance.now() < guessTapUntil));
-      departed = false;
+      // Mobile focus can land between pointerdown and click. Making the board
+      // inert here drops the click. Keep verifying, never replay the action.
+      // Blur invalidates the gesture. Only the Custom keyboard path may use
+      // retained input focus, and never after blur or a real departure.
+      const freshTap = tap !== null && performance.now() < tap.until
+        && board.current?.contains(tap.control) && !tap.control.matches(':disabled, [aria-disabled="true"]');
+      const editing = !blurred && lineupId.startsWith('custom-lineup-v2-')
+        && board.current?.contains(document.activeElement) && document.activeElement?.matches(guessInput);
+      const keepPlaying = !departed && verifiedContext.current !== null
+        && verifiedContext.current.saveScope !== 'guest' && verifiedContext.current.result === null
+        && (freshTap || editing);
       blurred = false;
-      tappedGuessField = null;
-      guessTapUntil = 0;
-      refresh(Boolean(keepEditing));
+      refresh(Boolean(keepPlaying));
     }
     function visibility() { if (document.visibilityState === 'visible') refresh(); else hide(); }
     function reconnect() { leave(); refresh(); }
     function restored(event: PageTransitionEvent) { if (event.persisted) reconnect(); }
     if (!initiallyGuest || retry > 0) refresh();
     document.addEventListener('visibilitychange', visibility);
-    document.addEventListener('pointerdown', rememberGuessTap, true);
+    document.addEventListener('pointerdown', rememberTap, true);
+    document.addEventListener('pointercancel', clearTap, true);
+    document.addEventListener('click', clearTap, true);
     window.addEventListener('focus', focus);
     window.addEventListener('blur', blurWindow);
     window.addEventListener('online', reconnect);
@@ -139,7 +143,9 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
     return () => {
       cancel();
       document.removeEventListener('visibilitychange', visibility);
-      document.removeEventListener('pointerdown', rememberGuessTap, true);
+      document.removeEventListener('pointerdown', rememberTap, true);
+      document.removeEventListener('pointercancel', clearTap, true);
+      document.removeEventListener('click', clearTap, true);
       window.removeEventListener('focus', focus);
       window.removeEventListener('blur', blurWindow);
       window.removeEventListener('online', reconnect);
@@ -164,7 +170,7 @@ export function AccountLineupGate({ lineupId, initiallyGuest, children, restoreC
       </section>
     </div>}
     {!waiting && unavailable && context?.saveScope === 'guest' && <p role="status">Account check unavailable. Your guest game is still available. <button type="button" className="button-secondary" onClick={() => setRetry(value => value + 1)}>Try again</button></p>}
-    {context !== null && <div hidden={waiting} inert={waiting}>
+    {context !== null && <div ref={board} hidden={waiting} inert={waiting}>
       {context.primaryCheckpoint?.kind === 'expired' ? <div className="game-shell"><section className="at-bat-card">
         <h2>Game expired</h2><p>This Daily’s 30-day play window has ended. Your saved progress is preserved.</p>
         <a className="button-secondary" href="/">Play today’s Daily</a>

@@ -295,7 +295,7 @@ function DailyInningGameSession({
     />
   ) : null;
   return withHeader(
-    <div className={performanceLayout ? "game-shell game-shell-refined" : "game-shell"}>
+    <div data-active-lineup="" className={performanceLayout ? "game-shell game-shell-refined" : "game-shell"}>
       {!performanceLayout && !header && headerProgressTarget === undefined && progress}
       {!performanceLayout && renderDailyHeaderProgress(progress, headerProgressTarget)}
       {performanceLayout ? null : inningScoreboard === null ? (
