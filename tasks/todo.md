@@ -1,5 +1,9 @@
 # Initial Baseball — Current Work
 
+## Dec 27 ET — #815 design initiative (active)
+
+Use the assessment in AGENTS.md at proposal time. Track decisions and evidence by ID in #815. Complete scorecards → search and recovery → navigation and history → visual standards, then independent final UX audit. Preserve the planned Discover redesign for a separate owner decision. The older Community notes below are historical.
+
 ## Dec 27 — Community server contract (#441)
 - #876 publication schema installed in isolated QA. This candidate adds one bounded directory read and a server-only account boundary. COMMUNITY_LINEUPS_ENABLED must equal true alongside the existing account, profile, creation and gameplay gates. Default off. Keep #844 off.
 - After UI integration, run the protected operator with community and the exact prepared QA Daily ID. Confirm the synthetic owner has an unlisted QA hosted draft and username QA Community. Verify owner submission, private pending state, withdrawal, guest directory and foreign-user denial. Recheck alias and database after execution. No production fixture or automatic backfill.
