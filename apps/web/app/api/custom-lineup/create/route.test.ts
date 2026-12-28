@@ -399,6 +399,9 @@ it('submits only a fresh verified draft with public intent, keeping issuance saf
   expect(issue).not.toHaveBeenCalled();
   vi.mocked(readAccountCustomDraft).mockResolvedValueOnce(draft);
   expect((await save('anonymous')).status).toBe(400);
+  vi.mocked(readAccountCustomDraft).mockResolvedValueOnce({...draft, payload:{...draft.payload, unlisted:true}});
+  expect((await save()).status).toBe(409);
+  expect(issue).not.toHaveBeenCalled();
   vi.mocked(readAccountCustomDraft).mockResolvedValueOnce(draft);
   issue.mockResolvedValueOnce({puzzleId: ID, submitted:true});
   expect(await (await save()).json()).toEqual({puzzleId: ID, community: 'public'});

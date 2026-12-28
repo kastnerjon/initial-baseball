@@ -85,6 +85,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       }
       if (observed.revision !== input.draftRevision) return auth.finish(fail('draft_conflict',409));
       if (listingRequested) {
+        // The confirmed revision must explicitly lose its opt-out before publishing.
+        if (observed.payload.unlisted) return auth.finish(fail('draft_conflict',409));
         const preview = parseCustomLineupTitle(observed.payload.title);
         const command = preview.ok && parseCommunityCommand({ action:'publish', revision:0,
           puzzleId:'custom-lineup-v2-'+observed.id, title:preview.title, creator:input.publishByline });

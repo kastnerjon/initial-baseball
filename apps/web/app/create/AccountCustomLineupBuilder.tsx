@@ -1,7 +1,7 @@
 'use client';
 import React,{useCallback,useEffect,useRef,useState,type JSX} from 'react';
 import {CustomNineCreatorView,type CloudDraftBinding} from '../admin/custom-nine/CustomNineCreatorView';
-import {parseCustomLineupDraft,type CustomLineupDraft} from '../admin/custom-nine/customLineupDraftSession';
+import {parseCustomLineupDraft,withDraftVisibility,type CustomLineupDraft} from '../admin/custom-nine/customLineupDraftSession';
 import {isAccountDraftId} from '../accountCustomDraft';
 import {CommunityChoice,CommunityVisibility,useCommunityByline} from '../components/CommunityVisibility';
 import {AccountDraftBrowserError,clearDraftRecovery,createAccountDraftSaveQueue,importGuestAccountDraft,loadDraftRecovery,newAccountDraftId,persistDraftRecovery,readBrowserAccountDraft,reconcileDraftRecovery,verifyDraftSession,writeBrowserAccountDraft,type DraftRecovery} from '../accountCustomDraftBrowser';
@@ -73,7 +73,6 @@ function SyncedBuilder({state,visible,...props}:Props&{state:Extract<Loaded,{kin
   const [auto,setAuto]=useState(true);
   const [status,setStatus]=useState<'idle'|'saving'|'saved'|'unavailable'|'limit'|'changed'>('idle');
   const byline=useCommunityByline(accountId,props.communityEnabled===true);
-  const [publicListing,setPublicListing]=useState(true);
   const [submitted,setSubmitted]=useState<boolean>();
   const [issued,setIssued]=useState<string|null>(null);
   const [copying,setCopying]=useState(false);
@@ -151,12 +150,20 @@ function SyncedBuilder({state,visible,...props}:Props&{state:Extract<Loaded,{kin
     window.addEventListener('pagehide',flushHidden);window.addEventListener('online',online);
     return()=>{document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pagehide',flushHidden);window.removeEventListener('online',online);};
   },[visible,queue,conflict,save]);
-  const onChange=useCallback((payload:CustomLineupDraft)=>{
-    const parsed=parseCustomLineupDraft(payload);
-    if(!parsed||JSON.stringify(queue.snapshot().current)===JSON.stringify(parsed))return;
-    setDraftUrl(id,editorId);queue.update(parsed);
+  // Keep visibility in the same revision and recovery journal as every other edit.
+  const publicListing=!queue.snapshot().current.unlisted;
+  const updateDraft=useCallback((payload:CustomLineupDraft)=>{
+    if(JSON.stringify(queue.snapshot().current)===JSON.stringify(payload))return;
+    setDraftUrl(id,editorId);queue.update(payload);
     if(!conflict)setAuto(true);
   },[id,editorId,queue,conflict]);
+  const onChange=useCallback((payload:CustomLineupDraft)=>{
+    const parsed=parseCustomLineupDraft(payload);
+    if(parsed)updateDraft(withDraftVisibility(parsed,!queue.snapshot().current.unlisted));
+  },[queue,updateDraft]);
+  function setPublicListing(value:boolean){
+    updateDraft(withDraftVisibility(queue.snapshot().current,value));
+  }
   async function prepareIssue(payload:CustomLineupDraft){
     onChange(payload);
     if(refreshing||!await save()||queue.snapshot().revision===0||queue.dirty())throw new Error('Draft not confirmed');
