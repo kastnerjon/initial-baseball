@@ -57,11 +57,36 @@ export function searchCanonicalPlayers(
   return searchPlayerCandidates(query, players, false, options?.preferExactNames === true);
 }
 
+function normalizedFields(player: PlayerSearchCandidate) {
+  const fields = [{ normalizedField: normalizeGuess(player.displayName), matchSourcePriority: 0 }];
+  // The identical fallback full name can never outrank the display name.
+  if (player.fullName && player.fullName !== player.displayName) {
+    fields.push({ normalizedField: normalizeGuess(player.fullName), matchSourcePriority: 1 });
+  }
+  for (const alias of player.aliases) {
+    fields.push({ normalizedField: normalizeGuess(alias), matchSourcePriority: 2 });
+  }
+  return fields;
+}
+
+type PreparedSearch = {
+  fields: ReturnType<typeof normalizedFields>[];
+  counts: Map<string, number>;
+};
+
+/** Bind to one immutable roster. Never retain queries, results or user state. */
+export function prepareCanonicalPlayerSearch(players: readonly PlayerSearchCandidate[]) {
+  const prepared = { fields: players.map(normalizedFields), counts: buildPlayerCountsByVisibleName(players) };
+  return (query: string, options?: { preferExactNames?: boolean }) =>
+    searchPlayerCandidates(query, players, false, options?.preferExactNames === true, prepared);
+}
+
 function searchPlayerCandidates(
   query: string,
   players: readonly PlayerSearchCandidate[],
   collapseSameVisibleName: boolean,
   preferExactNames = false,
+  prepared?: PreparedSearch,
 ): PlayerSearchResult[] {
   const normalizedQuery = normalizeGuess(query);
 
@@ -73,15 +98,16 @@ function searchPlayerCandidates(
   const acceptedPlayerIdsByVisibleName = collapseSameVisibleName
     ? buildAcceptedPlayerIdsByVisibleName(players)
     : new Map<string, string[]>();
-  const playerCountsByVisibleName = buildPlayerCountsByVisibleName(players);
+  const playerCountsByVisibleName = prepared?.counts ?? buildPlayerCountsByVisibleName(players);
   const rankedResults = players
-    .map((player) => rankPlayerSearchResult(
+    .map((player, index) => rankPlayerSearchResult(
       normalizedQuery,
       player,
       acceptedPlayerIdsByVisibleName,
       playerCountsByVisibleName,
       collapseSameVisibleName,
       preferExactNames,
+      prepared?.fields[index] ?? normalizedFields(player),
     ))
     .filter((result): result is RankedPlayerSearchResult => result !== null)
     .sort(compareRankedResults);
@@ -97,13 +123,10 @@ function rankPlayerSearchResult(
   playerCountsByVisibleName: Map<string, number>,
   collapseSameVisibleName: boolean,
   preferExactNames: boolean,
+  fields: ReturnType<typeof normalizedFields>,
 ): RankedPlayerSearchResult | null {
   const fullName = player.fullName ?? player.displayName;
-  const bestMatch = getBestSearchMatch(query, [
-    { field: player.displayName, matchSourcePriority: 0 },
-    { field: fullName, matchSourcePriority: 1 },
-    ...player.aliases.map((alias) => ({ field: alias, matchSourcePriority: 2 as const })),
-  ], preferExactNames);
+  const bestMatch = getBestSearchMatch(query, fields, preferExactNames);
 
   if (bestMatch === null) {
     return null;
@@ -139,16 +162,12 @@ function rankPlayerSearchResult(
 
 function getBestSearchMatch(
   query: string,
-  searchableFields: readonly {
-    field: string;
-    matchSourcePriority: 0 | 1 | 2;
-  }[],
+  searchableFields: ReturnType<typeof normalizedFields>,
   preferExactNames: boolean,
 ): PlayerSearchMatch | null {
   let bestMatch: PlayerSearchMatch | null = null;
 
-  for (const { field, matchSourcePriority } of searchableFields) {
-    const normalizedField = normalizeGuess(field);
+  for (const { normalizedField, matchSourcePriority } of searchableFields) {
     // Alternate names must not make a hidden middle name look like a given name.
     // Keep one-word nicknames searchable; displayed names retain normal matching.
     if (matchSourcePriority > 0 && query.includes(' ')) {
@@ -187,7 +206,8 @@ function getSearchMatchIndex(query: string, field: string): number | null {
     return directIndex;
   }
 
-  return getTokenOrderMatchIndex(query, field);
+  // A single token prefix would already have matched indexOf above.
+  return query.includes(' ') ? getTokenOrderMatchIndex(query, field) : null;
 }
 
 function getTokenOrderMatchIndex(query: string, field: string): number | null {
