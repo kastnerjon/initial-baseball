@@ -2,6 +2,7 @@ import { dailyEligiblePlayers } from '@initial-baseball/baseball-data';
 import { describe, expect, it } from 'vitest';
 import {
   createCanonicalDailyEditorialCandidates,
+  createCanonicalDailyPlayerLookup,
   createCanonicalDailyLineupCandidates,
   createLegacySourceRankCanonicalDailyLineupCandidates,
 } from './dailyLineupCandidates';
@@ -133,5 +134,37 @@ describe('canonical Daily lineup candidates', () => {
       [unavailablePlayer],
       resolveCanonicalPlayerId,
     )).toEqual([]);
+  });
+});
+describe('unranked Daily player lookup', () => {
+  it('retains ranked winners, first ties and manual eligibility in editorial order', () => {
+    const base = dailyEligiblePlayers.find(player => player.careerStats !== null
+      && player.firstYear !== null && player.lastYear !== null && player.primaryPosition.trim() !== '');
+    if (!base) throw new Error('Missing reveal-ready fixture.');
+    const lower = { ...base, id: 'lower', lastYear: 1980 };
+    const higher = { ...base, id: 'higher', lastYear: 2000 };
+    const tied = { ...higher };
+    const manual = { ...base, id: 'manual' };
+    const missing = { ...base, id: 'missing' };
+    const excluded = { ...base, id: 'excluded', careerStats: null };
+    const absent = { ...base, id: 'absent' };
+    const resolve = (id: string) => {
+      if (id === 'missing') return null;
+      if (id === 'higher' || id === 'lower') return 'redirected';
+      return id;
+    };
+
+    for (const eligible of [[lower, higher, tied, missing, absent], [tied, higher, lower]]) {
+      const editorial = [manual, lower, higher, missing, excluded];
+      const expected = createCanonicalDailyEditorialCandidates(
+        createCanonicalDailyLineupCandidates(rankPlayersByRecognizability(eligible), resolve),
+        editorial, resolve,
+      );
+      const lookup = createCanonicalDailyPlayerLookup(eligible, editorial, resolve);
+      expect([...lookup.keys()]).toEqual(['manual', 'redirected']);
+      expect(lookup.get('manual')).toBe(manual);
+      expect(lookup.get('redirected')).toBe(eligible[0] === lower ? higher : tied);
+      for (const candidate of expected) expect(lookup.get(candidate.canonicalPlayerId)).toBe(candidate.player);
+    }
   });
 });

@@ -1,10 +1,6 @@
 import 'server-only';
 import { baseballPlayers, dailyEligiblePlayers } from '@initial-baseball/baseball-data';
-import {
-  createCanonicalDailyEditorialCandidates,
-  createCanonicalDailyLineupCandidates,
-  rankPlayersByRecognizability,
-} from '@initial-baseball/daily';
+import { createCanonicalDailyPlayerLookup } from '@initial-baseball/daily';
 import type { Player } from '@initial-baseball/shared';
 import { resolveCanonicalPlayerId } from './serverCanonicalData';
 
@@ -19,21 +15,8 @@ let cachedPlayersByCanonicalId: ReadonlyMap<string, Player> | null = null;
 export function getCanonicalDailyPlayer(
   canonicalPlayerId: string,
 ): Player | null {
-  cachedPlayersByCanonicalId ??= buildPlayersByCanonicalId();
+  cachedPlayersByCanonicalId ??= createCanonicalDailyPlayerLookup(
+    dailyEligiblePlayers, baseballPlayers, resolveCanonicalPlayerId,
+  );
   return cachedPlayersByCanonicalId.get(canonicalPlayerId) ?? null;
-}
-
-function buildPlayersByCanonicalId(): ReadonlyMap<string, Player> {
-  const automaticCandidates = createCanonicalDailyLineupCandidates(
-    rankPlayersByRecognizability(dailyEligiblePlayers),
-    resolveCanonicalPlayerId,
-  );
-
-  return new Map(
-    createCanonicalDailyEditorialCandidates(
-      automaticCandidates,
-      baseballPlayers,
-      resolveCanonicalPlayerId,
-    ).map(candidate => [candidate.canonicalPlayerId, candidate.player]),
-  );
 }

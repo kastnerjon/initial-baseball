@@ -1,6 +1,8 @@
 ## Dec 28 ET — #815 · CPU and game opening
 
-[Production checkpoint](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8165994521). Search #904 and hosted checks #905 passed main. Scorecard SQL #906 installed and verified. #907 shipped at 4911b174 and passed main CI. Next verify the startup changes, count real requests and CPU per route, then resume the Discover filters and creator retirement work. Keep #844 off.
+[Verified production checkpoint and remaining work](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8166952450). Search #904, hosted checks #905, server-only scorecard SQL #906 and batched comparisons #907 verified. Startup #908 at 714a69d0 passed main CI 52401706327. A guest opening showed the active at-bat average without fetching the whole-game distribution or the unopened featured list.
+
+Check [#909](https://github.com/kastnerjon/initial-baseball/pull/909) and the latest #815 checkpoint for search release status. Owner authorized release after final checks. For the separate Daily player lookup, verify the full real-roster comparison before release. Keep the ranked generator and historical authority intact. Measure production separately from Preview. Then resume Discover filters and creator retirement. Keep #844 off.
 
 ## Dec 28 ET — #815 L03b · public creator collections
 

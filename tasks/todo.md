@@ -2,8 +2,8 @@
 
 ## Dec 28 ET — #815 CPU and comparison snapshots
 
-- #904 and #905 verified, #906 installed server-only. #907 live, main CI 52395693407 passed. [Release and follow-up](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8165994521).
-- Verify game opening without eager menu, unused full-game comparisons or unused deterministic ranking. Preserve editing, legacy averages, authorized editions and self-exclusion. Measure production and Preview separately. Keep #844 disabled.
+- #904 through #908 verified. [CPU evidence](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8166952450) includes the change from five to three requests on an active opening. Use representative traffic before forecasting monthly spend.
+- Finish #909, then compare unranked player lookup against every generated canonical identity on the final base. Verify approval, CI, Preview and production separately. Keep signed submissions, history, permissions and #844 unchanged.
 
 ## Dec 28 ET — #815 resolved at-bat priority and game library
 
