@@ -106,15 +106,27 @@ describe('PlayerRevealCard sourced single-season highs', () => {
 });
 
 describe('Refined Daily career tiles', () => {
-  it('retains all ordered batting and pitching fields and the original season tables', () => {
+  it('orders both eight-stat summaries and keeps additional career stats in the disclosure', () => {
     const html = renderToStaticMarkup(<PlayerRevealCard reveal={reveal} refined />);
     const grids = [...html.matchAll(/<dl class="refined-career-grid">(.*?)<\/dl>/g)];
     expect(grids.map(grid => [...grid[1]!.matchAll(/<abbr title="[^"]+">([^<]+)<\/abbr>/g)].map(m => m[1])))
-      .toEqual([DEFAULT_REVEAL_COLUMNS.hitter, DEFAULT_REVEAL_COLUMNS.pitcher]);
+      .toEqual([['R','H','HR','RBI','SB','AVG','OBP','OPS'], ['W','L','SV','K','ERA','WHIP','IP','K/9']]);
+    const detail = html.slice(html.indexOf('<details'), html.indexOf('<table>'));
+    expect(detail).toContain('AB</abbr> AB');
+    expect(detail).toContain('SLG</abbr> SLG');
     expect(html).toContain('<dt><abbr title="Innings pitched">IP</abbr></dt><dd>IP</dd>');
     expect(html.match(/<thead>/g)).toHaveLength(2);
     expect(html).toContain('Season-by-season pitching statistics');
     expect(html).toContain('Season-by-season batting statistics');
+  });
+
+  it.each([
+    [2212, '3948.0', '5.04'], [10, '6.2', '13.50'], [1, '0.1', '27.00'],
+    [0, '1.0', '0.00'], [5, '0.0', '—'], [1, '2.3', '—'], ['—', '9.0', '—'], [5, '—', '—'],
+  ] as const)('renders K/9 for %s strikeouts in %s innings', (K, IP, expected) => {
+    const html = renderToStaticMarkup(<PlayerRevealCard refined reveal={{ ...reveal, playerType: 'pitcher',
+      seasons: [], career: { lines: [{kind:'pitcher', stats:{K, IP}}] } }} />);
+    expect(html).toContain('K/9</abbr></dt><dd>' + expected + '</dd>');
   });
 
   it('keeps zero distinct from unavailable and all ordered team history in the refined view', () => {

@@ -1,6 +1,12 @@
-## Dec 27 ET — #815 search and editor recovery
+## Dec 27 ET — #815 resumed · search and editor recovery
+
+Owner resumed the game library redesign. #893 career summaries shipped at f364d8c4. Integrate recovery first, then shared library rows. See #815 for the active scope. Leagues deferred.
 
 Check the [index](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8137830242) for pending decisions. V-012 shares player lookup status and cancellation across guessing and creation. V-013 and V-021 keep the unsaved editor open while managing drafts and confirm before conflict discard. V-016a uses a separate Clear search action in My Games and My Creations. Preserve the queue, identity, draft journal and account checks. Test with synthetic data. Keep #844 off.
+
+## Dec 27 ET — #815 V-024 only
+
+#891 deployed at 49eb03fd. [Pause](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8138429180) remains for other work including #892. Owner resumed only [resolved career summaries](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8138661341). Check both four-column grids, restored data, fractional innings, expanded batting stats and mobile fit. Follow #815 for final release evidence. Keep #844 disabled.
 
 ## Dec 27 ET — #815 Batch 1 sharing and chart controls
 

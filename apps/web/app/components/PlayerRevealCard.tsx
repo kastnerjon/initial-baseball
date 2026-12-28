@@ -4,6 +4,7 @@ import type {
   CanonicalRevealViewModel,
   RevealStatKind,
 } from '../canonicalRevealViewModel';
+import { careerSummary } from '../careerSummary';
 import { normalizeCanonicalRevealViewModel } from '../normalizeCanonicalRevealViewModel';
 import {
   getRevealColumns,
@@ -42,26 +43,25 @@ export function PlayerRevealCard({
       </div>
       {refined ? <CareerStatTiles reveal={viewModel} columnOverrides={columns} />
         : <CareerStatStrip reveal={viewModel} columnOverrides={columns} />}
-      <SeasonStatsDisclosure key={viewModel.playerId} reveal={viewModel} columnOverrides={columns} />
+      <SeasonStatsDisclosure refined={refined} key={viewModel.playerId} reveal={viewModel} columnOverrides={columns} />
     </section>
   );
 }
 
-/** Same authorized career fields and column ordering as the legacy strip.
- * The season detail disclosure remains the full original table. */
+/** Current summary fields are independent of the full season tables. */
 function CareerStatTiles({ reveal, columnOverrides }: {
   reveal: CanonicalRevealViewModel;
   columnOverrides: RevealColumnOverrides | undefined;
 }): JSX.Element {
   return <div className="player-reveal-stat-lines">
     {reveal.career.lines.map(line => {
-      const columns = getRevealColumns(line.kind, columnOverrides);
+      const fields = careerSummary(line, columnOverrides?.[line.kind]);
       return <section key={line.kind} className="refined-career-tile" aria-label={`Career ${getStatLineLabel(line.kind).toLowerCase()} summary`}>
         <h3>{reveal.career.lines.length > 1 ? `Career ${getStatLineLabel(line.kind).toLowerCase()}` : 'Career stats'}</h3>
         <dl className="refined-career-grid">
-          {columns.map(column => <div key={column}>
-            <dt><abbr title={STAT_LABELS[column] ?? column}>{column}</abbr></dt>
-            <dd>{line.stats[column] ?? EMPTY_VALUE}</dd>
+          {fields.map(({ label, value }) => <div key={label}>
+            <dt><abbr title={STAT_LABELS[label] ?? label}>{label}</abbr></dt>
+            <dd>{value}</dd>
           </div>)}
         </dl>
       </section>;
@@ -128,14 +128,20 @@ function CareerSeasonPeaks({ reveal }: { reveal: CanonicalRevealViewModel }): JS
 
 function SeasonStatsDisclosure({
   reveal,
+  refined,
   columnOverrides,
 }: {
+  refined: boolean;
   reveal: CanonicalRevealViewModel;
   columnOverrides: RevealColumnOverrides | undefined;
 }): JSX.Element {
+  const batting = refined && !columnOverrides?.hitter
+    ? reveal.career.lines.find(line => line.kind === 'hitter')?.stats : undefined;
   return (
     <details className="player-season-stats">
       <summary>Career highs &amp; season-by-season stats</summary>
+      {batting && <p>Career batting · <abbr title="At bats">AB</abbr> {batting.AB ?? EMPTY_VALUE}
+        {' · '}<abbr title="Slugging percentage">SLG</abbr> {batting.SLG ?? EMPTY_VALUE}</p>}
       <CareerSeasonPeaks reveal={reveal} />
       {reveal.seasons.length === 0 ? <p>No season stats available.</p> : (
         <SeasonStatTables reveal={reveal} columnOverrides={columnOverrides} />
@@ -267,6 +273,7 @@ function formatRole(role: CanonicalRevealViewModel['playerType']): string {
 }
 
 const STAT_LABELS: Record<string, string> = {
+  AVG: 'Batting average', 'K/9': 'Strikeouts per nine innings',
   AB: 'At bats', H: 'Hits', HR: 'Home runs', BA: 'Batting average',
   R: 'Runs', RBI: 'Runs batted in', SB: 'Stolen bases',
   OBP: 'On-base percentage', SLG: 'Slugging percentage', OPS: 'On-base plus slugging',
