@@ -9,7 +9,9 @@ export const resolvedFixture = `
     highlights:['Wins','K','Saves','IP','Lowest ERA','Lowest WHIP'].map((label,i) =>
       ({label,year:1975,display:['23','190','0','323.0','2.09','1.03'][i]})),
     primaryPosition:'P',yearsPlayedDisplay:'1965–1984',teamIds:['BAL'],
-    career:{lines:[line]},seasons:[{season:1975,teamIds:['BAL'],lines:[line]}]};
+    career:{lines:[line]},seasons:[
+      {season:1974,teamIds:['CIN'],lines:[line]},
+      {season:1975,teamIds:['BAL','CIN','NYM'],lines:[line]}]};
   const comparison = {status:'success',ownPoints:0,resolvedAtBatCount:2,
     averagePoints:1.5,strictLowerAtBatRate:0,rulesetVersion:'points-v4',
     scoreHistogram:[0,0,1,0,1,0,0,0,0]};
@@ -58,9 +60,28 @@ export async function verifyResolvedDetails(page) {
     assert.equal(await details.locator('.reveal-career-total').count(),1);
     const strip = details.locator('.player-reveal-stat-strip');
     assert.ok(await strip.evaluate(el => {
+      el.scrollLeft = 0;
+      const cells = [...el.querySelectorAll('.stat-team')];
+      const expected = ['Team','CIN','BAL, CIN, NYM'];
+      if (!expected.every(label => cells.some(cell => cell.textContent === label))) return false;
+      const left = cells.map(cell => cell.getBoundingClientRect().left);
+      const readable = () => cells.every((cell,i) => {
+        const box = cell.getBoundingClientRect();
+        if (Math.abs(box.left-left[i]) > 1) return false;
+        for (const token of cell.textContent.matchAll(/[A-Z0-9]+/gi)) {
+          const range = document.createRange();
+          range.setStart(cell.firstChild,token.index);
+          range.setEnd(cell.firstChild,token.index+token[0].length);
+          const lines = [...range.getClientRects()].filter(rect => rect.width > 0);
+          if (!lines.length || lines.some(rect => Math.abs(rect.top-lines[0].top) > 1
+            || rect.left < box.left-1 || rect.right > box.right+1)) return false;
+        }
+        return true;
+      });
+      if (!readable()) return false;
       el.scrollLeft = el.scrollWidth;
-      return el.scrollWidth <= el.clientWidth || el.scrollLeft > 0;
-    }));
+      return (el.scrollWidth <= el.clientWidth || el.scrollLeft > 0) && readable();
+    }), 'Team header and club codes stay intact and pinned at '+width+'px');
     await scores.tap();
     await check(career,details,false);
     await check(scores,chart,true);

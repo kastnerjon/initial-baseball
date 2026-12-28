@@ -458,6 +458,11 @@
   color: var(--clubhouse-deep); font-weight: 700;
 }
 .at-bat-card-resolved-tiles .player-reveal-stat-strip .stat-team {
-  position: sticky; left: 72px; max-width: 82px; white-space: normal; overflow-wrap: anywhere;
+  position: sticky; left: 72px;
+  /* Traded seasons wrap at spaces between clubs, never inside a code. */
+  width: 5em; min-width: 5em;
+  white-space: normal; overflow-wrap: normal; word-break: normal;
 }
-.at-bat-card-resolved-tiles .player-reveal-stat-strip thead .stat-team { z-index: 3; }
+.at-bat-card-resolved-tiles .player-reveal-stat-strip thead .stat-team {
+  z-index: 3; white-space: nowrap;
+}

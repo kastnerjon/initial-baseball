@@ -1,3 +1,7 @@
+## Dec 28 ET — #815 V-024d · phone season table
+
+[#901 shipped](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8157198167). The owner then found Team and CIN stacking letter by letter. [Regression scope](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8157320047). Verify whole team codes on single and multi-club rows before and after scrolling in both browser engines. Confirm #902 review, CI, Preview and production in #815 before returning to creator pages. Physical iPhone retest remains separate.
+
 ## Dec 28 ET — #815 V-024c · expanded player cards
 
 [#900 shipped](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8155848564). [Approved card extension](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8156246556) adds Hall recognition, season highs, richer tables and career totals from authorized reveals only. Verify exact head, CI, Preview, main and production per #815 before resuming creator pages. Physical phone acceptance remains separate.
