@@ -116,25 +116,89 @@
   font: 600 16px/1.3 var(--body-font);
 }
 
-/* Fit Date / Lineup / Plays before the first swipe. Keep all seven sortable columns. */
-.discover-swipe { display: none; }
-@media (max-width: 700px) {
-  .discover-swipe {
-    display: block;
-    margin: 0 0 6px;
-    text-align: right;
-    color: var(--ink-soft);
-    font-size: 12px;
-  }
-  .discover-table-scroll { border-radius: 12px; }
-  .discover-score-table {
-    table-layout: fixed;
-    min-width: 0;
-    width: calc(100% + 476px);
-  }
-  .discover-score-table th:first-child { width: 60px; }
-  .discover-score-table th:nth-child(3) { width: 68px; }
-  .discover-score-table th:nth-child(n+4) { width: 119px; }
-  .discover-score-table :is(th,td) { white-space: normal; overflow-wrap: anywhere; }
-  .discover-lineup-title { max-width: 100%; }
+/* Shared library rows. Main action and auxiliary controls are sibling targets. */
+:root {
+  --lineup-easy: #cfdfc2;
+  --lineup-medium: #ffebac;
+  --lineup-hard: #facbc2;
+  --lineup-neutral: #e0e1df;
+}
+.lineup-list {
+  margin: 0 0 1rem;
+  padding: 0;
+  list-style: none;
+  color: var(--clubhouse-deep);
+}
+.lineup-list > li {
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid var(--line-soft);
+}
+.lineup-list > li:first-child { border-top: 1px solid var(--line-soft); }
+.lineup-list .lineup-row {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(8px, 3vw, 16px);
+  padding-block: 12px;
+  text-decoration: none;
+  color: inherit;
+}
+.lineup-badge {
+  display: grid;
+  place-items: center;
+  width: clamp(40px, 12vw, 56px);
+  aspect-ratio: 1.15;
+  background: var(--lineup-neutral);
+  border-radius: 9px;
+  font: 700 clamp(1rem, 4vw, 1.25rem)/1.1 var(--display-font);
+}
+.lineup-badge[data-difficulty="Easy"] { background: var(--lineup-easy); }
+.lineup-badge[data-difficulty="Medium"] { background: var(--lineup-medium); }
+.lineup-badge[data-difficulty="Hard"] { background: var(--lineup-hard); }
+.lineup-copy {
+  display: grid;
+  gap: 2px;
+  overflow-wrap: anywhere;
+  color: var(--ink-soft);
+  font: 400 .875rem/1.35 var(--body-font);
+}
+.lineup-copy strong {
+  color: var(--clubhouse-deep);
+  font: 700 clamp(1.0625rem, 4.5vw, 1.25rem)/1.2 var(--display-font);
+}
+.lineup-action { display: flex; gap: 5px; align-items: center; font: 650 .9375rem/1.3 var(--body-font); }
+.lineup-action > span { font-size: 1.3rem; }
+.lineup-row:hover strong { text-decoration: underline; }
+.lineup-list > li > button, .lineup-order :is(button, a) {
+  display: inline-grid;
+  place-items: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+}
+.lineup-order {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+}
+.lineup-order label { gap: 8px; font-size: .875rem; flex-wrap: wrap; max-width: 100%; }
+.lineup-order :is(button, a) { text-decoration: none; font-size: 1.25rem; }
+:is(.lineup-list, .lineup-order) :is(a, button, select):focus-visible {
+  outline: 2px solid var(--clubhouse);
+  outline-offset: -2px;
+}
+@media (max-width: 374px) {
+  .lineup-list .lineup-row { gap: 7px; }
+  .lineup-action { grid-column: 2 / -1; font-size: .875rem; }
+  .lineup-copy { grid-column: 2 / -1; }
+  .lineup-badge { grid-row: span 2; }
 }

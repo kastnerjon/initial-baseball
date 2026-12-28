@@ -177,11 +177,11 @@ try{
       const view=await guest.newPage();
       await navigate(view,'/archive?tab=community');
       await view.getByRole('link',{name:'Community',exact:true}).waitFor({timeout:15000});
-      await view.locator('table.community-table, p[role="status"]:has-text("No community lineups yet")')
+      await view.locator('ul[aria-label="Community lineups"], p[role="status"]:has-text("No community lineups yet")')
         .first().waitFor({timeout:15000});
       assert.equal(await view.locator('a[href="/custom/'+puzzleId+'"]').count(),1);
       stage='community report control';
-      const row=view.getByRole('row').filter({has:view.locator('a[href="/custom/'+puzzleId+'"]')});
+      const row=view.getByRole('listitem').filter({has:view.locator('a[href="/custom/'+puzzleId+'"]')});
       const flag=row.getByRole('button',{name:/^Report /});
       const target=await flag.boundingBox(), icon=await flag.locator('svg').boundingBox();
       assert.ok(target?.height>=44 && target?.width>=44 && icon?.width<=16 && icon?.height<=16);

@@ -54,7 +54,7 @@ describe('Discover official library', () => {
     expect(html).toContain('href="/daily/editions/' + ID + '?date=2026-12-06"');
     expect(html).toContain('name="search"'); expect(html).not.toContain('type="date"');
     expect(html).toContain('Search by title or date'); expect(html).toContain('Oldest');
-    expect(html).toContain('>12/7</time>'); expect(html).toContain('>12/6</time>');
+    expect(html).toContain('Dec 7, 2026'); expect(html).toContain('Dec 6, 2026');
     expect(html).not.toContain('Discover includes playable official lineups from');
     expect(html).not.toContain('Archive beta'); expect(html).not.toContain('Daily #224');
     expect(mocked.beta).not.toHaveBeenCalled();
