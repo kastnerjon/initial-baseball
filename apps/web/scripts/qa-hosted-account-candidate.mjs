@@ -164,29 +164,37 @@ try{
     await json(other,path,foreign,404,{method:'POST',data});
     await json(guest,path,null,401,{method:'POST',data});
     const page=await c.newPage();
-    stage='community owner review';
+    stage='community immediate publication';
     await navigate(page,'/account/creations/'+puzzleId);
     await page.getByRole('button',{name:/Community listing/}).click({timeout:15000});
-    await page.getByRole('button',{name:'Submit for review'}).click({timeout:15000});
     try {
-      await page.getByRole('button',{name:'Withdraw submission'}).waitFor({timeout:15000});
-      assert.equal((await status()).state,'pending');
-      stage='community private directory';
+      await page.getByRole('button',{name:'Publish now'}).click({timeout:15000});
+      await page.getByRole('button',{name:'Unlist'}).waitFor({timeout:15000});
+      assert.equal((await status()).state,'public');
+      stage='community public directory';
       const directory=await json(guest,path,null);
-      assert.ok(!directory.items.some(row=>row.puzzleId===puzzleId));
+      assert.ok(directory.items.some(row=>row.puzzleId===puzzleId && row.creator===initial.creator));
       const view=await guest.newPage();
       await navigate(view,'/archive?tab=community');
       await view.getByRole('link',{name:'Community',exact:true}).waitFor({timeout:15000});
       await view.locator('table.community-table, p[role="status"]:has-text("No community lineups yet")')
         .first().waitFor({timeout:15000});
-      assert.equal(await view.locator('a[href="/custom/'+puzzleId+'"]').count(),0);
+      assert.equal(await view.locator('a[href="/custom/'+puzzleId+'"]').count(),1);
+      stage='community report control';
+      const row=view.getByRole('row').filter({has:view.locator('a[href="/custom/'+puzzleId+'"]')});
+      const flag=row.getByRole('button',{name:/^Report /});
+      const target=await flag.boundingBox(), icon=await flag.locator('svg').boundingBox();
+      assert.ok(target?.height>=44 && target?.width>=44 && icon?.width<=16 && icon?.height<=16);
+      await flag.click({timeout:5000});
+      await view.getByRole('dialog',{name:'Report lineup'}).getByRole('button',{name:'Cancel'}).click({timeout:5000});
       stage='community withdrawal';
-      await page.getByRole('button',{name:'Withdraw submission'}).click();
-      await page.getByRole('button',{name:'Submit for review'}).waitFor({timeout:15000});
+      await page.getByRole('button',{name:'Unlist'}).click();
+      await page.getByRole('button',{name:'Publish now'}).waitFor({timeout:15000});
       assert.equal((await status()).state,'unlisted');
+      assert.ok(!(await json(guest,path,null)).items.some(row=>row.puzzleId===puzzleId));
     } finally {
       const current=await status();
-      if(current.state==='pending' && current.revision===initial.revision+1)
+      if(current.state==='public' && current.revision===initial.revision+1)
         await json(c,path,id,200,{method:'POST',data:{action:'unlist',puzzleId,revision:current.revision}});
     }
   } else if(request.mode==='comparison') {
@@ -257,8 +265,9 @@ try{
   if(await visibility.isVisible()){
     assert.equal(await visibility.inputValue(),'public');
     await visibility.selectOption('unlisted');
+    await wait(async()=> (await draft(b,id,d)).payload.unlisted===true);
   }
-  const expectedIssue={draftId:d,draftRevision:saved.revision};
+  const expectedIssue={draftId:d,draftRevision:(await draft(b,id,d)).revision};
   let committed=false;
   await p2.route(ORIGIN+'/api/custom-lineup/create',async route=>{
     try{
@@ -278,7 +287,7 @@ try{
   await p2.getByText('Could not confirm issuance. Retry safely; this draft can only be issued once.',{exact:true}).waitFor({timeout:25000});
   assert.ok(committed);
   const receipt=await draft(b,id,d);
-  assert.deepEqual(receipt,{kind:'issued',puzzleId:'custom-lineup-v2-'+d,revision:saved.revision});
+  assert.deepEqual(receipt,{kind:'issued',puzzleId:'custom-lineup-v2-'+d,revision:expectedIssue.draftRevision});
   assert.ok(!(await list(b,id)).some(x=>x.id===d));
   const [retry]=await Promise.all([p2.waitForResponse(r=>new URL(r.url()).pathname==='/api/custom-lineup/create'&&r.request().method()==='POST'),p2.getByRole('button',{name:'Save & share'}).click()]);
   assert.equal(retry.status(),201);

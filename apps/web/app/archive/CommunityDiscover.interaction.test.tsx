@@ -78,7 +78,10 @@ describe('Community Discover', () => {
     const show = HTMLDialogElement.prototype.showModal;
     HTMLDialogElement.prototype.showModal = vi.fn();
     try {
-      act(() => host.querySelector<HTMLButtonElement>('[aria-label="Report Long"]')!.click());
+      const flag = host.querySelector<HTMLButtonElement>('[aria-label="Report Long"]')!;
+      expect(flag.getAttribute('aria-haspopup')).toBe('dialog');
+      expect(flag.querySelector('svg')?.getAttribute('width')).toBe('13');
+      act(() => flag.click());
       const form = host.querySelector('dialog form')!;
       form.querySelector('select')!.value = 'spoiler';
       request.mockResolvedValueOnce(new Response(null, { status: 401 }));
