@@ -148,18 +148,25 @@ describe('unified account Results and Stats', () => {
   });
 });
 
-it('opens an exact signed Daily result rather than the first page of account history',async()=>{
+it.each([true, false])('uses the exact signed Daily result with replay enabled=%s', async (replay) => {
   const date='2026-12-23',id='daily-'+date+'-editorial-abcdef12';
   const atBats=Array.from({length:9},(_,i)=>({pitchNumber:i+1,initials:'P'+(i+1),outcome:'HR' as const,
     hintsRevealed:0 as const,wrongGuesses:0,resolution:'correct' as const,score:4}));
-  const exact={...result,resultKey:'primary_signed:primary-signed-'+attempt,lineupId:id,lineupTitle:'Daily Nine',
+  const exact: AccountGameResult={...result,resultKey:'primary_signed:primary-signed-'+attempt,lineupId:id,lineupTitle:'Daily Nine',
     lineupNumber:240,lineupDate:date,points:36,maximumPoints:36,lineupLength:9,atBats};
   const previous=window.location.pathname+window.location.search;
   window.history.replaceState(null,'','/results?dailyPuzzleId='+id+'&date='+date+'&puzzleNumber=240');
   try {
     fetchMock.mockResolvedValueOnce(Response.json({accountId:owner}))
       .mockResolvedValueOnce(Response.json({accountId:owner,saveScope:'a'.repeat(64),result:exact}));
-    await act(async()=>{root.render(<AccountGameResultsView accountOrigin={window.location.origin} signedCutover={date}/>);});
+    await act(async()=>{root.render(<AccountGameResultsView accountOrigin={window.location.origin} signedCutover={date} originalPrimaryReplayEnabled={replay}/>);});
+    const path = '/archive/original/'+date+'/'+id;
+    expect(host.querySelector('a[href^="/archive/original/"]')?.getAttribute('href')).toBe(replay ? path : undefined);
+    expect(host.querySelectorAll('a[href="/results"]')).toHaveLength(1);
+    expect(host.textContent).toContain('Back to My Games');
+    const list = renderToStaticMarkup(<AccountResultsList page={{ ...page, results: [exact] }}
+      originalPrimaryReplayEnabled={replay} />);
+    expect(list.includes('href="'+path+'">Open scorecard')).toBe(replay);
     expect(host.textContent).toContain('Daily Nine #240');
     expect(host.textContent).toContain('36 / 36');
     expect(host.textContent).not.toContain('My Stats');
@@ -168,6 +175,23 @@ it('opens an exact signed Daily result rather than the first page of account his
       .mockResolvedValueOnce(Response.json({accountId:owner,saveScope:'a'.repeat(64),result:exact}));
     await act(async()=>{window.dispatchEvent(new Event('focus'));});
     expect(host.textContent).not.toContain('36 / 36');
+    expect(host.querySelector('a[href^="/archive/original/"]')).toBeNull();
+    expect(host.querySelectorAll('a[href="/results"]')).toHaveLength(1);
     expect(host.textContent).toContain('Your account changed');
   } finally {window.history.replaceState(null,'',previous);}
+});
+
+it('keeps one return path when an exact account result falls back to device history', async () => {
+  const date='2026-12-23', id='daily-'+date+'-editorial-abcdef12';
+  const previous=window.location.pathname+window.location.search;
+  window.history.replaceState(null,'','/results?dailyPuzzleId='+id+'&date='+date+'&puzzleNumber=240');
+  try {
+    fetchMock.mockResolvedValueOnce(Response.json({accountId:owner}))
+      .mockResolvedValueOnce(Response.json({accountId:owner,saveScope:'a'.repeat(64),result:null}));
+    await act(async () => { root.render(<AccountGameResultsView accountOrigin={window.location.origin}
+      signedCutover={date} originalPrimaryReplayEnabled />); });
+    expect(host.textContent).toContain('No completed result is saved to your account');
+    expect(host.querySelectorAll('a[href="/results"]')).toHaveLength(1);
+    expect(host.querySelector('a[href^="/archive/original/"]')).toBeNull();
+  } finally { window.history.replaceState(null,'',previous); }
 });

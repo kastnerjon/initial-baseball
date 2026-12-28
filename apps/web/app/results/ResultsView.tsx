@@ -55,16 +55,24 @@ export function ResultsView({ originalPrimaryReplayEnabled = false }: { original
   return <ResultsList history={history} archivePuzzleId={archivePuzzleId} dailySelection={dailySelection} originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />;
 }
 
+export function BackToMyGames(): JSX.Element {
+  return <p><a href="/results">Back to My Games</a></p>;
+}
+
 export function ResultsList({ history, archivePuzzleId = null, dailySelection = null, originalPrimaryReplayEnabled = false }: {
   history: BrowserCompletedGameHistory | null;
   archivePuzzleId?: string | null;
   dailySelection?: DailyResultSelection | null;
   originalPrimaryReplayEnabled?: boolean;
 }): JSX.Element {
-  if (history === null) return <p role="status">Loading your saved results…</p>;
-  if (history.status === 'unavailable') return <p role="status">Saved results aren’t available in this browser right now.</p>;
-  return <ReadyResults key={dailySelection ? JSON.stringify(dailySelection) : archivePuzzleId ?? 'all'} history={history} archivePuzzleId={archivePuzzleId} dailySelection={dailySelection}
-    originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />;
+  return <>
+    {(dailySelection !== null || archivePuzzleId !== null) && <BackToMyGames />}
+    {history === null ? <p role="status">Loading your saved results…</p>
+      : history.status === 'unavailable' ? <p role="status">Saved results aren’t available in this browser right now.</p>
+      : <ReadyResults key={dailySelection ? JSON.stringify(dailySelection) : archivePuzzleId ?? 'all'}
+          history={history} archivePuzzleId={archivePuzzleId} dailySelection={dailySelection}
+          originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />}
+  </>;
 }
 
 function ReadyResults({ history, archivePuzzleId, dailySelection, originalPrimaryReplayEnabled }: {
@@ -83,7 +91,7 @@ function ReadyResults({ history, archivePuzzleId, dailySelection, originalPrimar
   const {names:creators,pending} = useGameCreators(customIds);
   const items: GameSearchItem[] = games.map(game => ({
     key: game.key, date: game.puzzleDate,
-    title: game.editionTitle ? game.editionTitle + ' Daily #' + game.puzzleNumber : resultTitle(game),
+    title: resultTitle(game),
     type: game.mode === 'Custom' ? 'custom' : game.editionTitle ? 'themed' : game.mode === 'Archive' ? 'archive' : game.mode === 'Classic' ? 'classic' : 'daily',
     creator: game.mode === 'Custom' ? creators[game.puzzleId] : undefined,
     score: game.score, percentile: null,
@@ -94,7 +102,6 @@ function ReadyResults({ history, archivePuzzleId, dailySelection, originalPrimar
   const byKey = useMemo(() => new Map(games.map(game => [game.key, game])), [games]);
   const ordered = selected ? games : search.keys.map(key => byKey.get(key)!);
   return <>
-    {archivePuzzleId !== null || dailySelection !== null ? <p><a href="/results">Show all saved results</a></p> : null}
     {history.unreadableRecords > 0 ? <p>Some saved results couldn’t be read.</p> : null}
     {games.length === 0 ? <p>{dailySelection !== null ? 'No completed result is saved here for this Daily lineup.' : archivePuzzleId === null
       ? 'No completed games are saved here yet.'
@@ -155,7 +162,7 @@ export function ResultCard({ game, creator, percentile, originalPrimaryReplayEna
           <span className="games-info">
             <strong>{title}</strong>
             <small><time dateTime={game.puzzleDate}>{resultDateFormat.format(new Date(game.puzzleDate + 'T00:00:00Z'))}</time>
-              {game.editionTitle && ' · Daily #' + game.puzzleNumber}{creator && ' · by ' + creator}</small>
+              {creator && ' · by ' + creator}</small>
             {percentile != null ? <small>{percentile} percentile</small> :
               <small className="sr-only">{pending ? 'Loading percentile' : 'Percentile unavailable'}</small>}
           </span>

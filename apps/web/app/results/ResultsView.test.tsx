@@ -63,7 +63,7 @@ describe('My Results presentation', () => {
         games: [game, another, target] }} />);
     expect(html).not.toContain('Filter games');
     expect(html).toContain('22 / 36');
-    expect(html).toContain('Show all saved results');
+    expect(html).toContain('Back to My Games');
     expect(html).not.toContain('19 / 36');
     expect(html).not.toContain('3.5 / 36');
     expect(html).not.toContain('archive-target');
@@ -83,6 +83,7 @@ it('names the edition and reopens its exact dated scorecard', () => {
   const html = renderToStaticMarkup(<ResultsList history={{ status: 'ready', unreadableRecords: 0,
     games: [{ ...game, puzzleId, editionTitle: 'Night game' }] }} />);
   expect(html).toContain('Night game');
+  expect(html).not.toContain('Daily #');
   expect(html).toContain('href="/daily/editions/' + puzzleId + '?date=2026-10-01"');
 });
 
@@ -109,6 +110,9 @@ it('deep links the exact retained Daily scorecard even when gameplay is reset', 
   const puzzleId = 'daily-ed-v1-907f33db-c38f-43c3-8e6b-a3aaf19bbd08';
   const selected = { puzzleId, puzzleDate: game.puzzleDate, puzzleNumber: game.puzzleNumber! };
   const target = { ...game, ...selected, key: 'target', score: 22 };
+  const unavailable = renderToStaticMarkup(<ResultsList history={{status:'unavailable'}} dailySelection={selected} />);
+  expect(unavailable).toContain('Back to My Games');
+  expect(unavailable).not.toContain('Open scorecard');
   const history = { status: 'ready' as const, unreadableRecords: 0, games: [target,
     { ...target, key: 'sibling', puzzleId: 'sibling', score: 19 },
     { ...target, key: 'wrong-date', puzzleDate: '2026-10-02', score: 15 },
@@ -118,7 +122,7 @@ it('deep links the exact retained Daily scorecard even when gameplay is reset', 
   expect(html).toContain('22 / 36');
   expect(html).not.toContain('Filter games');
   expect(html).toContain('<details class="my-result" open="">');
-  expect(html).toContain('Show all saved results');
+  expect(html).toContain('Back to My Games');
   for (const score of [19, 15, 10, 8]) expect(html).not.toContain(score + ' / 36');
   expect(renderToStaticMarkup(<ResultsList history={history} dailySelection={{ ...selected, puzzleId: 'missing' }} />))
     .toContain('No completed result is saved here for this Daily lineup.');

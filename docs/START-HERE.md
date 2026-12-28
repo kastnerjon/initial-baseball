@@ -1,3 +1,9 @@
+## Dec 28 ET — #815 L04a · return to the scorecard
+
+[#896 live checks and current work](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8140266688). The Official landing strip and monthly archive are live at ba54394a. Verify this read-only follow-up for exact signed selection, device fallback, one return link, unavailable history, replay disabled and account changes. Preserve the original receipt requirement. Do not start a production game to test a link.
+
+Next resume [L03a](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8140127109). A rollback-only paging test passed with stand-in IDs. No creator migration is approved. Confirm the cross-rename decision before adding identity behavior. Keep #844 off. Leagues deferred.
+
 ## Dec 28 ET — #815 L02b · Daily dates
 
 [#815 release evidence](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8140012032). #894 live on both Discover tabs. #895 merged at af609e56, QA assertions passed and the owner approved only its production function. Applied and verified body and permissions. This change connects the Official strip, themed preview, full Official results and monthly archive. Confirm exact-head tests, review, Preview and main, then inspect the public routes without playing. Signed-in and device acceptance remain separate.
