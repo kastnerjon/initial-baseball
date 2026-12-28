@@ -30,6 +30,7 @@ export {
 } from './dailyLineupQuality';
 export {
   createCanonicalDailyEditorialCandidates,
+  createCanonicalDailyPlayerLookup,
   createCanonicalDailyLineupCandidates,
 } from './dailyLineupCandidates';
 export {

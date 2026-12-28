@@ -4,7 +4,7 @@ import { defineConfig } from 'vitest/config';
 // The ordinary web Vitest suite intentionally runs before that generation.
 export default defineConfig({
   test: {
-    include: ['app/customLineupCanonicalIssuability.qa.ts'],
+    include: ['app/customLineupCanonicalIssuability.qa.ts', 'app/canonicalDailyPlayerLookup.qa.ts'],
     testTimeout: 45_000,
   },
 });
