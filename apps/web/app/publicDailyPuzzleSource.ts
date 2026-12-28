@@ -14,6 +14,15 @@ import { getCanonicalDailyPlayer } from './canonicalDailyPlayerLookup';
 import { createCanonicalDailyPuzzleForDate } from './createDailyPuzzleForDate';
 import { createDailyPuzzlePitch } from './dailyPuzzleAdapters';
 
+/** Published lineups never need the ranked roster or generation history. */
+export function deferDailyFallback(build: () => ProductionCanonicalDailySelector): ProductionCanonicalDailySelector {
+  let selector: ProductionCanonicalDailySelector | undefined;
+  return date => {
+    selector ??= build();
+    return selector(date);
+  };
+}
+
 export function createPublicDailyPuzzleSource(input: {
   repository: Pick<DailyPuzzleRepository, 'getByDate'> | null;
   selectDeterministicPlayers: ProductionCanonicalDailySelector;

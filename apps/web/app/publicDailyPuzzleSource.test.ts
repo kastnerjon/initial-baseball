@@ -48,7 +48,7 @@ vi.mock('@initial-baseball/baseball-data', async (importOriginal) => {
   };
 });
 
-import { createPublicDailyPuzzleSource } from './publicDailyPuzzleSource';
+import { createPublicDailyPuzzleSource, deferDailyFallback } from './publicDailyPuzzleSource';
 
 const date = '2026-07-24';
 const actor = { actorId: 'test-editor', occurredAt: '2026-07-23T12:00:00.000Z' };
@@ -75,6 +75,21 @@ function buildSource(record: DailyPuzzleEditorialRecord | null, withoutRepositor
 }
 
 describe('public Daily puzzle source editorial candidates', () => {
+  it('constructs the deterministic selector only on fallback and reuses it across dates', async () => {
+    const { selectDeterministicPlayers } = buildSource(null);
+    const build = vi.fn(() => selectDeterministicPlayers);
+    const select = deferDailyFallback(build);
+    const source = createPublicDailyPuzzleSource({
+      repository: { getByDate: async () => published }, selectDeterministicPlayers: select,
+    });
+    expect((await source(date)).id).toBe(createEditorialDailyPuzzleId(date, ids));
+    expect(build).not.toHaveBeenCalled();
+    select(date);
+    select('2026-07-25');
+    expect(build).toHaveBeenCalledOnce();
+    expect(selectDeterministicPlayers).toHaveBeenLastCalledWith('2026-07-25');
+  });
+
   it.each([scheduled, published])('loads exact ordered manual selections for $status', async (record) => {
     const { source, selectDeterministicPlayers } = buildSource(record);
     const puzzle = await source(date);

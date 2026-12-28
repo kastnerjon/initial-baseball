@@ -1,6 +1,7 @@
 'use client';
 import { isSecondaryOfficialDailyEditionId } from './dailyGameplayPersistenceAuthority';
 import { useDailyScorecardSnapshot } from './useDailyScorecardSnapshot';
+import { isYourNineEnabled } from './dailyNineYourNineLayout';
 import { useMemo } from 'react';
 import type { DailyGameState, DailyPublicPuzzle, DailyGuessResult } from '@initial-baseball/shared';
 import type { PendingAtBatAdvance } from './dailyAtBatResolution';
@@ -27,7 +28,10 @@ export function useDailyGameComparisons({ puzzle, gameState, pendingAdvance, cur
     terminalPoints: pendingAdvance?.points ?? null,
     excludedResultId: comparisonExcludedResultId,
   });
-  const completedComparison = useDailyNineCompletedComparison(input);
+  // Only the legacy in-game scoreboard shows a full-game comparison before the final out.
+  const completedComparison = useDailyNineCompletedComparison(
+    input?.ownPoints === null && isYourNineEnabled(gameState.rulesetVersion) ? null : input,
+  );
   const secondary = isSecondaryOfficialDailyEditionId(puzzle.id);
   const snapshot = useDailyScorecardSnapshot(secondary ? null : input);
   const requestedPitchNumbers = useMemo(
