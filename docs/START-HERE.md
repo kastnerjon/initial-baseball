@@ -1,3 +1,6 @@
+## Dec 27 ET — Community removal and reports (#441)
+After the #881 schema, add Manage community lineups under /admin/daily. A first-party authenticated confirmation hides the selected revision only. Reports are advisory. The small flag retains a 44px target. Existing games and scores remain reachable by link. QA runner community mode now targets the upcoming immediate Publish UI and is only for that matching protected transfer, never the older approval UI. Creator activation follows protected verification. Keep #844 off.
+
 ## Dec 27 ET — Immediate Community publication (#441)
 #880 live on 665ec39, six public listings verified (441 comment 8131037839). Owner approved immediate listing and administrator removal after checks. First stage adds inactive v2 and service-only admin functions. Verify isolated rollback, independent review, exact CI, Preview and migration grants before wiring Admin and then creator saves. Keep #844 off. See #441 comment 8134557314 and tasks/plans/community-custom-lineups.md for the new policy.
 
