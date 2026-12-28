@@ -1,12 +1,10 @@
 # Initial Baseball — Current Work
 
-## Dec 27 ET — #815 paused except V-024
+## Dec 27 ET — #815 game library
 
-Only the resolved career grids have resumed. See #815 for verification and the Discover design hold. Leave #892 and other queued work paused.
-
-### Backlog after resumption
-
-Use the assessment in AGENTS.md at proposal time. Track decisions and evidence by ID in #815. Complete scorecards → search and recovery → navigation and history → visual standards, then independent final UX audit. Preserve the planned Discover redesign for a separate owner decision. The older Community notes below are historical.
+#893 career summaries shipped. #892 search and draft recovery merged. Track release evidence in [#815](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8139578864).
+- L01 shared browsing rows first. L02 Daily strip, calendar and mixed previews. L03 bounded global query, public creator ID and search. Preserve publication capacity until authorized. Require separate consequential review.
+- L04 personal games, stats, Saved and Drafts. L05 navigation, creation and management. L06 remaining audit and independent check, including V-023. Keep #844 disabled. Leagues deferred.
 
 ## Dec 27 — Community server contract (#441)
 - #876 publication schema installed in isolated QA. This candidate adds one bounded directory read and a server-only account boundary. COMMUNITY_LINEUPS_ENABLED must equal true alongside the existing account, profile, creation and gameplay gates. Default off. Keep #844 off.

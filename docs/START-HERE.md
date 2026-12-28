@@ -1,3 +1,7 @@
+## Dec 27 ET — #815 game library · L01
+
+Search and recovery #892 merged into dbf7de3c. Owner resumed the existing game redesign. See [decisions and scope](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8139578864). L01 introduces the shared row on Official and Community. Verify scan, open, return, sort, report and keyboard flow before building the Daily strip and archive. Preserve eligibility, immutable links, server capacity and rollback. Keep #844 off. Leagues deferred.
+
 ## Dec 27 ET — #815 resumed · search and editor recovery
 
 Owner resumed the game library redesign. #893 career summaries shipped at f364d8c4. Integrate recovery first, then shared library rows. See #815 for the active scope. Leagues deferred.

@@ -37,25 +37,41 @@ describe('Community Discover', () => {
   afterEach(() => { act(() => root.unmount()); host.remove(); vi.unstubAllGlobals(); });
   it('loads once, then searches titles and creators, filters and sorts locally', async () => {
     await act(async () => root.render(<React.StrictMode><CommunityDiscover /></React.StrictMode>));
-    expect(host.textContent).toContain('10.0 / 12');
-    expect([...host.querySelectorAll('tbody tr')].map(row => row.querySelector('.discover-difficulty')?.textContent))
-      .toEqual([undefined, 'Easy', 'Hard']);
+    expect(host.textContent).not.toContain('10.0 / 12');
+    expect(host.textContent).toContain('by José · 4 plays · Easy');
+    expect([...host.querySelectorAll('.lineup-list > li')].map(row => row.querySelector('.lineup-badge')?.getAttribute('data-difficulty')))
+      .toEqual(['Unrated', 'Easy', 'Hard']);
     const input = host.querySelector('input')!;
     const type = (value: string) => act(() => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
       input.dispatchEvent(new Event('input', { bubbles: true }));
     });
     type(' JOSE ');
-    expect(host.querySelectorAll('tbody tr')).toHaveLength(2);
+    expect(host.querySelectorAll('.lineup-list > li')).toHaveLength(2);
     type('long');
-    expect(host.querySelector('td a')?.getAttribute('href')).toBe('/custom/long');
+    expect(host.querySelector('.lineup-row')?.getAttribute('href')).toBe('/custom/long');
     type('missing');
     expect(host.textContent).toContain('No lineups match');
     act(() => host.querySelector<HTMLButtonElement>('.discover-clear')!.click());
     const sort = host.querySelectorAll('select')[1]!;
     act(() => { sort.value = 'This Week'; sort.dispatchEvent(new Event('change', { bubbles: true })); });
-    expect(host.querySelector('td a')?.textContent).toContain('Long');
+    expect(host.querySelector('.lineup-row')?.textContent).toContain('Long');
     expect(request).toHaveBeenCalledOnce();
+  });
+  it('renders progress only for matching Custom IDs and keeps reporting separate', async () => {
+    const id = 'custom-lineup-v2-907f33db-c38f-43c3-8e6b-a3aaf19bbd08';
+    const key = 'ib:my-games:v1:guest';
+    localStorage.setItem(key, JSON.stringify([{id, title:'Private local title', date:null, at:2, total:3, state:'active'}]));
+    try {
+      request.mockResolvedValueOnce(Response.json({ asOf, items: [{ ...short, puzzleId: id }, long] }));
+      await act(async () => root.render(<CommunityDiscover />));
+      const links = host.querySelectorAll('.lineup-row');
+      expect(links[0]?.textContent).toContain('At bat 2 of 3');
+      expect(links[0]?.textContent).toContain('Resume');
+      expect(links[1]?.textContent).toContain('Play');
+      expect(host.textContent).not.toContain('Private local title');
+      expect(request).toHaveBeenCalledOnce();
+    } finally { localStorage.removeItem(key); }
   });
   it('distinguishes zero weekly finishes from missing score data', async () => {
     request.mockResolvedValueOnce(Response.json({ asOf, items: [{ ...long, weekPlays: 0 }, idle] }));
@@ -64,8 +80,8 @@ describe('Community Discover', () => {
     act(() => { sort.value = 'This Week'; sort.dispatchEvent(new Event('change', { bubbles: true })); });
     expect(host.textContent).toContain('No finishes in the last 7 days.');
     expect(host.textContent).toContain('4 total');
-    expect(host.textContent).toContain('12.0 / 40');
-    expect(host.textContent).toContain('—');
+    expect(host.textContent).not.toContain('12.0 / 40');
+    expect(host.textContent).toContain('Unrated');
   });
   it('does not treat a failed request as an empty library or reveal its response', async () => {
     request.mockResolvedValueOnce(new Response('PRIVATE', { status: 503 }));
@@ -79,6 +95,7 @@ describe('Community Discover', () => {
     HTMLDialogElement.prototype.showModal = vi.fn();
     try {
       const flag = host.querySelector<HTMLButtonElement>('[aria-label="Report Long"]')!;
+      expect(flag.closest('a')).toBeNull();
       expect(flag.getAttribute('aria-haspopup')).toBe('dialog');
       expect(flag.querySelector('svg')?.getAttribute('width')).toBe('13');
       act(() => flag.click());

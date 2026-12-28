@@ -1,6 +1,9 @@
 'use client';
 
 import React, { useEffect, useRef, useState, type JSX } from 'react';
+import { LineupRow } from '../components/presentation/LineupRow';
+import { lineupInitials, playCount } from '../lineupIdentity';
+import { useGameLibrary } from '../useGameLibrary';
 import type { CommunityListing } from '../community';
 import { discoverDifficulty } from './discoverTableModel';
 
@@ -78,6 +81,7 @@ export function CommunityDiscover(): JSX.Element {
   const [length, setLength] = useState('');
   const [search, setSearch] = useState('');
   const [target, setTarget] = useState<CommunityListing | null>(null);
+  const games = useGameLibrary(!!data && data !== 'error' && data.items.length > 0);
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const controller = new AbortController();
@@ -126,35 +130,33 @@ export function CommunityDiscover(): JSX.Element {
       </div>
     </div>
     <p className="discover-sort-note" role="status">{!rows.length ? 'No lineups match these filters.' :
-      order === 'This Week' ? (rows[0]?.weekPlays ? 'Finishes in the last 7 days. Averages include all finishes.' :
-        'No finishes in the last 7 days. Averages include all finishes.') :
+      order === 'This Week' ? (rows[0]?.weekPlays ? 'Finishes in the last 7 days.' :
+        'No finishes in the last 7 days.') :
       order === 'New Today' ? 'First published today (UTC).' : order === 'Difficulty' ? 'Hardest first, based on points per at-bat.' :
       'Plays count eligible finishes.'}</p>
-    {rows.length > 0 && <table className="discover-score-table community-table" aria-label="Community lineups">
-      <thead><tr>
-        <th scope="col">Lineup</th><th scope="col">{order === 'This Week' ? '7 days' : 'Plays'}</th>
-        <th scope="col">Avg Score</th><th scope="col" aria-label="Report" />
-      </tr></thead>
-      <tbody>{rows.map(item => {
+    {rows.length > 0 && <ul role="list" className="lineup-list" aria-label="Community lineups">
+      {rows.map(item => {
         const perAB = averagePerAB(item);
         // Compare with the Official tiers on a nine-at-bat scale.
         const difficulty = discoverDifficulty(perAB === null ? null : perAB * 9);
-        return <tr key={item.puzzleId}>
-          <td><a className="discover-lineup-title" href={'/custom/' + encodeURIComponent(item.puzzleId)}>
-            <span>{item.title}</span>
-            <small>by {item.creator} · {item.atBats}&nbsp;AB · <time dateTime={item.publishedAt}>{published.format(Date.parse(item.publishedAt))}</time></small>
-          </a></td>
-          <td>{order === 'This Week' ? <>{item.weekPlays}<small>{item.plays} total</small></> : item.plays}</td>
-          <td>{item.average === null ? '—' : item.average.toFixed(1) + ' / ' + item.atBats * 4}
-            {difficulty && <span className="discover-difficulty" data-difficulty={difficulty}>{difficulty}</span>}</td>
-          <td><button type="button" aria-label={'Report ' + item.title} title="Report lineup" aria-haspopup="dialog" onClick={() => setTarget(item)}>
+        const hint = games.find(game => game.date === null && game.id === item.puzzleId);
+        const active = hint?.state === 'active';
+        const plays = order === 'This Week' ? item.weekPlays + ' this week · ' + item.plays + ' total' : playCount(item.plays);
+        const summary = ['by ' + item.creator, plays, difficulty ?? 'Unrated'].join(' · ');
+        const detail = active ? 'At bat ' + hint.at + ' of ' + hint.total
+          : item.atBats + ' AB · ' + published.format(Date.parse(item.publishedAt));
+        return <li key={item.puzzleId}>
+          <LineupRow title={item.title} href={'/custom/' + encodeURIComponent(item.puzzleId)}
+            badge={lineupInitials(item.title)} difficulty={difficulty} summary={summary} detail={detail}
+            action={active ? 'Resume' : hint?.state === 'complete' ? 'Results' : 'Play'} />
+          <button type="button" aria-label={'Report ' + item.title} title="Report lineup" aria-haspopup="dialog" onClick={() => setTarget(item)}>
             <svg width="13" height="13" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" fill="none" aria-hidden="true">
               <path d="M5 22V4c5-5 9 4 15 0v10c-6 4-10-5-15 0" />
             </svg>
-          </button></td>
-        </tr>;
-      })}</tbody>
-    </table>}
+          </button>
+        </li>;
+      })}
+    </ul>}
     {target && <Report item={target} close={() => setTarget(null)} />}
   </>;
 }

@@ -1,6 +1,8 @@
 'use client';
 
-import { action } from '../gameLibrary';
+import { formatDailyNinePercentileOrdinal } from '../formatDailyNinePercentileOrdinal';
+import { LineupRow } from '../components/presentation/LineupRow';
+import { lineupInitials, playCount } from '../lineupIdentity';
 import { useGameLibrary } from '../useGameLibrary';
 import React, { useEffect, useState, type JSX } from 'react';
 import { getDailyNineInclusiveFinishPercentile } from '@initial-baseball/daily/comparison';
@@ -11,7 +13,7 @@ import { compareDiscoverRows, discoverDifficulty, nextDiscoverSort, type Discove
   type DiscoverMetrics, type DiscoverSort, type DiscoverSortRow } from './discoverTableModel';
 import type { OfficialDiscoverRow } from './OfficialDiscoverRows';
 
-const HEADERS: readonly [DiscoverColumn, string][] = [
+const SORTS: readonly [DiscoverColumn, string][] = [
   ['date', 'Date'], ['title', 'Lineup'], ['plays', 'Plays'], ['average', 'Avg Score'],
   ['difficulty', 'Difficulty'], ['result', 'Your Result'], ['percentile', 'Percentile'],
 ];
@@ -71,42 +73,49 @@ export function DiscoverScoreTable({ rows, history, saved, metrics = {}, dateOrd
     const game = exactDiscoverGame(row, history);
     const stats = row.identity ? metrics[row.identity.puzzleId] : undefined;
     const average = stats?.average ?? null;
+    const difficulty = discoverDifficulty(average);
     const data: DiscoverSortRow = { date: row.date, title: row.title, plays: stats?.plays ?? null, average,
-      difficulty: discoverDifficulty(average), result: game?.score ?? null, percentile: game ? percentiles[game.key] ?? null : null };
-    return { row, game, data };
+      difficulty, result: game?.score ?? null, percentile: game ? percentiles[game.key] ?? null : null };
+    return { row, game, data, difficulty };
   }).sort((a, b) => compareDiscoverRows(a.data, b.data, sort));
   return <>
-    {hasMore && sort.column !== 'date' && <p className="discover-sort-note" role="status">Sorted on this page.</p>}
-    <p className="discover-swipe">Swipe for more stats →</p>
-    <div className="discover-table-scroll" tabIndex={0} role="region" aria-label="Official lineup scores, scroll horizontally if needed">
-      <table className="discover-score-table" aria-label="Playable official lineups">
-        <thead><tr>{HEADERS.map(([column, title]) => <th key={column} scope="col"
-          aria-sort={sort.column === column ? sort.ascending ? 'ascending' : 'descending' : undefined}>
-          {column === 'date' && dateSortHref
-            ? <a href={dateSortHref}>{title}<span aria-hidden="true">{sort.column !== 'date' ? '↕︎' : dateOrder === 'oldest' ? '↑' : '↓'}</span></a>
-            : <button type="button" onClick={() => setSort(previous => nextDiscoverSort(previous, column))}>
-              {title}<span aria-hidden="true">{sort.column === column ? sort.ascending ? '↑' : '↓' : '↕︎'}</span>
-            </button>}
-        </th>)}</tr></thead>
-        <tbody>{records.map(({ row, game, data }) => {
-          const label = fullDate.format(new Date(row.date + 'T00:00:00Z'));
-          const hint = row.identity && games.find(item=>item.id===row.identity?.puzzleId && item.date===row.date);
-          const result = game ? String(game.score) : row.status === 'Practice · no competitive score' ? 'Practice'
-            : hint ? action(hint) : row.identity && saved.has(row.identity.puzzleId) ? 'Resume' : 'Play';
-          const href = game && row.identity ? dailyResultPath(row.identity) : row.href;
-          return <tr key={row.href}>
-            <td><time dateTime={row.date} title={label} aria-label={label}>{Number(row.date.slice(5, 7))}/{Number(row.date.slice(8, 10))}</time></td>
-            <td><a className="discover-lineup-title" href={href} title={row.title}>{row.title}</a></td>
-            <td>{typeof data.plays === 'number' ? data.plays.toLocaleString('en-US') : 'N/A'}</td>
-            <td>{typeof data.average === 'number' ? data.average.toFixed(1) : 'N/A'}</td>
-            <td>{data.difficulty ? <span className="discover-difficulty" data-difficulty={data.difficulty}>{data.difficulty}</span> : 'N/A'}</td>
-            <td><a className="discover-result-link" data-result={game ? 'score' : result==='View Results'?'score':result.toLowerCase()} href={href}
-              aria-label={game ? 'View result for ' + row.title + ': ' + result : result + ' ' + row.title}
-              title={result === 'Practice' ? row.status : undefined}>{result}</a></td>
-            <td>{typeof data.percentile === 'number' ? data.percentile + '%' : '—'}</td>
-          </tr>;
-        })}</tbody>
-      </table>
+    <div className="lineup-order">
+      <label className="discover-sort">
+        {hasMore ? 'Order this page' : 'Order by'}
+        <select value={sort.column} onChange={event => {
+          const column = event.target.value as DiscoverColumn;
+          setSort(column === 'date' ? { column, ascending: dateOrder === 'oldest' } : nextDiscoverSort(sort, column));
+        }}>
+          {SORTS.map(([column, title]) => <option key={column} value={column}>{title}</option>)}
+        </select>
+      </label>
+      {sort.column === 'date' && dateSortHref
+        ? <a href={dateSortHref} aria-label={sort.ascending ? 'Show newest first' : 'Show oldest first'}>{sort.ascending ? '↑' : '↓'}</a>
+        : <button type="button" aria-label={sort.ascending ? 'Sort descending' : 'Sort ascending'}
+            onClick={() => setSort(nextDiscoverSort(sort, sort.column))}>{sort.ascending ? '↑' : '↓'}</button>}
     </div>
+    <span className="sr-only" role="status">{sort.ascending ? 'Ascending. ' : 'Descending. '}
+      {hasMore && sort.column !== 'date' && 'Sorted on this page.'}</span>
+    <ul role="list" className="lineup-list" aria-label="Playable official lineups">
+      {records.map(({ row, game, data, difficulty }) => {
+        const label = fullDate.format(new Date(row.date + 'T00:00:00Z'));
+        const hint = row.identity && games.find(item => item.id === row.identity?.puzzleId && item.date === row.date);
+        const practice = row.status === 'Practice · no competitive score';
+        const active = hint?.state === 'active';
+        const result = game || hint?.state === 'complete';
+        const resume = active || (row.identity && saved.has(row.identity.puzzleId));
+        const action = practice ? 'Practice' : result ? 'Results' : resume ? 'Resume' : 'Play';
+        const href = !practice && game && row.identity ? dailyResultPath(row.identity) : row.href;
+        const summary = [label, typeof data.plays === 'number' ? playCount(data.plays) : null, difficulty ?? 'Unrated'];
+        const score = game ? game.score + ' pts' + (typeof data.percentile === 'number'
+          ? ' · ' + formatDailyNinePercentileOrdinal(data.percentile) + ' percentile' : '') : '';
+        return <li key={row.href}>
+          <LineupRow title={row.title} href={href} badge={row.status === 'Play / resume'
+            ? String(Number(row.date.slice(8))) : lineupInitials(row.title)}
+            difficulty={difficulty} summary={summary.filter(Boolean).join(' · ')} action={action}
+            detail={practice ? row.status : result ? score : active ? 'At bat ' + hint.at + ' of ' + hint.total : ''} />
+        </li>;
+      })}
+    </ul>
   </>;
 }
