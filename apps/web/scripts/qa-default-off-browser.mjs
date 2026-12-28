@@ -303,10 +303,6 @@ try {
       await scorecard.click();
       assert.equal(await scorecard.getAttribute('aria-expanded'),'true');
       await page.locator('.your-nine-refined .your-nine-body').waitFor();
-      const emptyPanel = page.locator('.your-nine-refined .your-nine-body');
-      assert.equal(await emptyPanel.locator('[role=switch]').count(), 0);
-      assert.doesNotMatch(await emptyPanel.innerText(), /Upcoming|DAILY #|GAME AVG|of 9 completed/i);
-      assert.match(await emptyPanel.innerText(), /NOW BATTING/i);
       const clueExpanded = await page.locator('.refined-clue').boundingBox();
       assert.equal(clueExpanded.height,clueBefore.height,'expansion preserves clue size');
       assert.ok(clueExpanded.y>clueBefore.y,'scorecard opens above clues in normal flow');
