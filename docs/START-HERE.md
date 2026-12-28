@@ -1,3 +1,7 @@
+## Dec 28 ET — #815 · CPU and game opening
+
+[Production checkpoint](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8165994521). Search #904 and hosted checks #905 passed main. Scorecard SQL #906 installed and verified. #907 shipped at 4911b174 and passed main CI. Next verify the startup changes, count real requests and CPU per route, then resume the Discover filters and creator retirement work. Keep #844 off.
+
 ## Dec 28 ET — #815 L03b · public creator collections
 
 #902 shipped. [Creator page scope and evidence](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8161015897). #899 is installed. No migrations or cap changes. Require independent review, CI, matching Preview and owner approval before exposing persistent links in production. Verify rename, withdrawal and navigation. Keep #844 off.
