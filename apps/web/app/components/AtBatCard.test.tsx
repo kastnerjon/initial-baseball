@@ -105,7 +105,7 @@ describe('AtBatCard pending resolution feedback', () => {
       },
     });
     expect(html).toContain('Miguel Tejada');
-    expect(html).toContain('1997–2013 · Hitter · SS');
+    expect(html).toContain('1997–2013 · SS');
     expect(html).not.toContain('Career highs &amp; season-by-season stats');
     const order = ['Miguel Tejada', 'Career stats', 'Your Score', 'Avg Score', 'Percentile',
       'Full career stats', 'How others scored', 'Next At Bat'];

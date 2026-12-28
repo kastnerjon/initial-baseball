@@ -1,3 +1,7 @@
+## Dec 28 ET — #815 V-024c · expanded player cards
+
+[#900 shipped](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8155848564). [Approved card extension](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8156246556) adds Hall recognition, season highs, richer tables and career totals from authorized reveals only. Verify exact head, CI, Preview, main and production per #815 before resuming creator pages. Physical phone acceptance remains separate.
+
 ## Dec 28 ET — #815 V-024b · resolved at-bat correction
 
 [Owner priority and acceptance](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8155149355). #893 shipped the 4×2 grids. The companion change pairs the two disclosures beneath the scores, shortens pitcher metadata, tightens the outcome spacing and labels Avg Score in shared points-v4 play. Verify review, exact CI, Preview, main and deployment against the latest #815 checkpoint. Real iPhone acceptance remains separate.

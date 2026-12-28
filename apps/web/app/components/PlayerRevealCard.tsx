@@ -4,7 +4,7 @@ import type {
   CanonicalRevealViewModel,
   RevealStatKind,
 } from '../canonicalRevealViewModel';
-import { careerSummary } from '../careerSummary';
+import { careerSummary, detailFields, displayStat, statValue } from '../careerSummary';
 import { normalizeCanonicalRevealViewModel } from '../normalizeCanonicalRevealViewModel';
 import {
   getRevealColumns,
@@ -29,9 +29,11 @@ export function PlayerRevealCard({
 }: PlayerRevealCardProps): JSX.Element {
   const viewModel = normalizeCanonicalRevealViewModel(reveal);
   const role = formatRole(viewModel.playerType);
-  const position = refined && viewModel.playerType === 'pitcher' && viewModel.primaryPosition === 'P'
-    ? null : viewModel.primaryPosition;
-  const meta = [viewModel.yearsPlayedDisplay, role, position]
+  const position = viewModel.primaryPosition;
+  const identity = refined
+    ? [position === 'P' ? (viewModel.playerType === 'two-way' ? 'Two-way · P' : 'Pitcher') : position ?? (viewModel.playerType === 'pitcher' ? role : null)]
+    : [role, position];
+  const meta = [viewModel.yearsPlayedDisplay, ...identity]
     .filter((value) => value !== null)
     .join(' · ') || EMPTY_VALUE;
   const teamsDisplay = viewModel.teamIds.join(', ');
@@ -43,6 +45,9 @@ export function PlayerRevealCard({
       <div className="player-reveal-heading">
         {!refined && <span className="player-reveal-kicker">Player Reveal</span>}
         <h2 className="player-reveal-name">{viewModel.displayName}</h2>
+        {refined && typeof viewModel.hallOfFame === 'string' && viewModel.hallOfFame && (
+          <p className="reveal-hall"><span aria-hidden="true">★ </span>{viewModel.hallOfFame}</p>
+        )}
         <p className="player-reveal-meta">{meta}</p>
         <p className="player-reveal-teams">
           {teamsDisplay.length === 0 ? 'Teams unavailable' : teamsDisplay}
@@ -74,7 +79,7 @@ function CareerStatTiles({ reveal, columnOverrides }: {
         <dl className="refined-career-grid">
           {fields.map(({ label, value }) => <div key={label}>
             <dt><abbr title={STAT_LABELS[label] ?? label}>{label}</abbr></dt>
-            <dd>{value}</dd>
+            <dd>{displayStat(value)}</dd>
           </div>)}
         </dl>
       </section>;
@@ -148,15 +153,29 @@ function SeasonStatsContent({
   reveal: CanonicalRevealViewModel;
   columnOverrides: RevealColumnOverrides | undefined;
 }): JSX.Element {
-  const batting = refined && !columnOverrides?.hitter
-    ? reveal.career.lines.find(line => line.kind === 'hitter')?.stats : undefined;
+  const highs = refined && Array.isArray(reveal.highlights) ? reveal.highlights.filter(item =>
+    item && typeof item.label === 'string' && typeof item.display === 'string' && Number.isInteger(item.year)) : [];
   return (
     <>
-      {batting && <p>Career batting · <abbr title="At bats">AB</abbr> {batting.AB ?? EMPTY_VALUE}
-        {' · '}<abbr title="Slugging percentage">SLG</abbr> {batting.SLG ?? EMPTY_VALUE}</p>}
-      <CareerSeasonPeaks reveal={reveal} />
-      {reveal.seasons.length === 0 ? <p>No season stats available.</p> : (
-        <SeasonStatTables reveal={reveal} columnOverrides={columnOverrides} />
+      {highs.length ? (
+        <section className="reveal-highs" aria-label="Single-season highs">
+          <h3>Single-season highs</h3>
+          <dl>{highs.map(item => (
+            <div key={item.label}>
+              <dt>{item.label}</dt>
+              <dd>{item.display} <span>({item.year})</span></dd>
+            </div>
+          ))}</dl>
+          {highs.some(item => ['AVG','OPS'].includes(item.label)) && <small>AVG and OPS · 400+ AB</small>}
+          {highs.some(item => item.label.startsWith('Lowest')) && <small>ERA and WHIP · 50+ IP</small>}
+        </section>
+      ) : <CareerSeasonPeaks reveal={reveal} />}
+      {refined && reveal.seasons.length > 0 && (
+        <div className="reveal-season-heading"><h3>Season by season</h3><span>Scroll for more →</span></div>
+      )}
+      {reveal.seasons.length === 0 && <p>No season stats available.</p>}
+      {(refined || reveal.seasons.length > 0) && (
+        <SeasonStatTables refined={refined} reveal={reveal} columnOverrides={columnOverrides} />
       )}
     </>
   );
@@ -165,21 +184,28 @@ function SeasonStatsContent({
 function SeasonStatTables({
   reveal,
   columnOverrides,
+  refined,
 }: {
+  refined: boolean;
   reveal: CanonicalRevealViewModel;
   columnOverrides: RevealColumnOverrides | undefined;
 }): JSX.Element {
   return (
     <div className="player-reveal-stat-lines">
       {reveal.career.lines.map((careerLine) => {
-        const columns = getRevealColumns(careerLine.kind, columnOverrides);
+        const columns = refined && !columnOverrides?.[careerLine.kind]
+          ? detailFields[careerLine.kind] : getRevealColumns(careerLine.kind, columnOverrides);
+        const values = (line?: CanonicalRevealStatLine) => columns.map(column => {
+          if (!line) return EMPTY_VALUE;
+          return refined ? displayStat(statValue(line.stats, column)) : line.stats[column] ?? EMPTY_VALUE;
+        });
         return (
           <StatLineGroup
             key={careerLine.kind}
             line={careerLine}
             columns={columns}
             showHeading={reveal.career.lines.length > 1}
-            rows={reveal.seasons.map((season) => {
+            rows={[...reveal.seasons.map((season) => {
               const line = season.lines.find(
                 (candidate) => candidate.kind === careerLine.kind,
               );
@@ -187,9 +213,9 @@ function SeasonStatTables({
                 key: `${season.season}:${season.teamIds.join(',')}:${careerLine.kind}`,
                 label: String(season.season),
                 team: season.teamIds.join(', ') || EMPTY_VALUE,
-                values: columns.map((column) => line?.stats[column] ?? EMPTY_VALUE),
+                values: values(line),
               };
-            })}
+            }), ...(refined ? [{ key: 'career', label: 'Career', team: EMPTY_VALUE, values: values(careerLine) }] : [])]}
             ariaLabel={`Season-by-season ${getStatLineLabel(careerLine.kind).toLowerCase()} statistics`}
           />
         );
@@ -255,7 +281,7 @@ function StatTable({
         </thead>
         <tbody>
           {rows.map((row) => (
-            <tr key={row.key}>
+            <tr key={row.key} className={row.key === 'career' ? 'reveal-career-total' : undefined}>
               <th scope="row">{row.label}</th>
               {isSeasonTable ? <td className="stat-team">{row.team}</td> : null}
               {row.values.map((value, index) => (
@@ -285,6 +311,9 @@ function formatRole(role: CanonicalRevealViewModel['playerType']): string {
 }
 
 const STAT_LABELS: Record<string, string> = {
+  G: 'Games', '2B': 'Doubles', '3B': 'Triples', BB: 'Walks', ER: 'Earned runs',
+  TB: 'Total bases', XBH: 'Extra-base hits', 'K/BB': 'Strikeouts per walk',
+  'BB/9': 'Walks per nine innings', 'H/9': 'Hits per nine innings',
   AVG: 'Batting average', 'K/9': 'Strikeouts per nine innings',
   AB: 'At bats', H: 'Hits', HR: 'Home runs', BA: 'Batting average',
   R: 'Runs', RBI: 'Runs batted in', SB: 'Stolen bases',

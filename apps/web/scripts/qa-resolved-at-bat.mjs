@@ -5,6 +5,9 @@ import { readFileSync } from 'node:fs';
 export const resolvedFixture = `
   const line = {kind:'pitcher',stats:{W:268,L:152,SV:4,K:2212,ERA:'2.86',WHIP:'1.18',IP:'3948.0'}};
   const reveal = {playerId:'fixture',displayName:'Jim Palmer',playerType:'pitcher',
+    hallOfFame:'Hall of Fame · 1990',
+    highlights:['Wins','K','Saves','IP','Lowest ERA','Lowest WHIP'].map((label,i) =>
+      ({label,year:1975,display:['23','190','0','323.0','2.09','1.03'][i]})),
     primaryPosition:'P',yearsPlayedDisplay:'1965–1984',teamIds:['BAL'],
     career:{lines:[line]},seasons:[{season:1975,teamIds:['BAL'],lines:[line]}]};
   const comparison = {status:'success',ownPoints:0,resolvedAtBatCount:2,
@@ -41,6 +44,8 @@ export async function verifyResolvedDetails(page) {
   };
   await career.waitFor();
   assert.equal(await page.locator('.player-reveal-meta').textContent(),'1965–1984 · Pitcher');
+  assert.equal(await page.locator('.reveal-hall').innerText().then(t=>t.includes('1990')),true);
+  assert.equal(await page.locator('.refined-career-grid dd').last().innerText(),'5.04');
   for (const width of [320,390,430,768,1280]) {
     await page.setViewportSize({width,height:800});
     const left = await career.boundingBox(), right = await scores.boundingBox();
@@ -49,6 +54,13 @@ export async function verifyResolvedDetails(page) {
     await check(scores,chart,false);
     await career.tap();
     await check(career,details,true);
+    assert.equal(await details.locator('.reveal-highs dt').count(),6);
+    assert.equal(await details.locator('.reveal-career-total').count(),1);
+    const strip = details.locator('.player-reveal-stat-strip');
+    assert.ok(await strip.evaluate(el => {
+      el.scrollLeft = el.scrollWidth;
+      return el.scrollWidth <= el.clientWidth || el.scrollLeft > 0;
+    }));
     await scores.tap();
     await check(career,details,false);
     await check(scores,chart,true);
