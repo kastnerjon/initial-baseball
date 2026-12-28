@@ -6,6 +6,9 @@ export async function verifyCreators(page,puzzleId) {
   await page.addStyleTag({content:readFileSync(new URL('../app/archive/discover.css',import.meta.url),'utf8')});
   let name = 'José';
   let count = 0;
+  // The preceding Custom fixture left a signed-in attempt in this browser.
+  let accountId = '123e4567-e89b-42d3-a456-426614174099';
+  await page.route('**/api/account/session',route => route.fulfill({json:{accountId}}));
   await page.route('**/api/community?*',route => {
     count++;
     const creator = new URL(route.request().url()).searchParams.get('creator');
@@ -17,6 +20,7 @@ export async function verifyCreators(page,puzzleId) {
   await page.evaluate(() => window.showDirectory(null));
   const link = page.locator('.lineup-creator');
   await link.waitFor();
+  await page.locator('.lineup-action').filter({hasText:'Resume'}).waitFor();
   assert.equal(await link.getAttribute('href'),'/archive?tab=community&creator='+key);
   assert.equal(await page.locator('.lineup-primary').getAttribute('href'),'/custom/'+puzzleId);
   const input = page.locator('.community-filters input');
@@ -45,10 +49,12 @@ export async function verifyCreators(page,puzzleId) {
   await link.press('Enter');
   assert.equal(await page.evaluate(() => window.destination),'/archive?tab=community&creator='+key);
   assert.equal(count,1);
+  accountId = null;
   name = 'Renamed';
   await page.evaluate(k => window.showDirectory(k),key);
   await page.getByRole('heading',{name:'Lineups by Renamed'}).waitFor();
   assert.equal(await link.count(),0);
+  await page.locator('.lineup-action').filter({hasText:'Play'}).waitFor();
   name = '';
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
   await page.getByText('No public lineups available.',{exact:false}).first().waitFor();
