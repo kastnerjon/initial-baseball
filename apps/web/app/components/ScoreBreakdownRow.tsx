@@ -5,11 +5,11 @@ import type {ScoreBars} from '../atBatBars';
 
 type Props={
   data:ScoreBars|null; label:string; name:ReactNode; before?:ReactNode; children:ReactNode;
-  detail?:ReactNode; className?:string; columns:number; number:number;
+  peers?:boolean; detail?:ReactNode; className?:string; columns:number; number:number;
   active:number|null; select:(value:number|null)=>void;
 };
 
-export function ScoreBreakdownRow({data,label,name,before,children,detail,className,columns,number,active,select}:Props){
+export function ScoreBreakdownRow({data,label,name,before,children,peers=false,detail,className,columns,number,active,select}:Props){
   const id=useId();
   const expandable = data != null || detail != null;
   const open = expandable && active === number;
@@ -26,7 +26,7 @@ export function ScoreBreakdownRow({data,label,name,before,children,detail,classN
       {children}
     </tr>
     {open&&<tr className="ab-detail"><td colSpan={columns}>
-      {data ? <ScoreBreakdownChart id={id} data={data} label={label+' score distribution'} />
+      {data ? <ScoreBreakdownChart peers={peers} id={id} data={data} label={label+' score distribution'} />
         : <div id={id} role="region" aria-label={`At-bat ${number} score distribution`}>{detail}</div>}
     </td></tr>}
   </>;

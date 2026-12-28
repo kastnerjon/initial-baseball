@@ -28,7 +28,8 @@ describe('Custom v2 responsive scorecard 1–10 presentations',()=>{
   });
   it.each([1,5,9,10])('shows N=%i completed earned points using engine rules',n=>{
     const html=render(n,n,null);
-    expect(html).toContain(4*n+' / '+4*n+' pts · 100%');
+    expect(html).toContain('class="completed-comparison-score">'+4*n+'</strong>');
+    expect(html).not.toContain('pts · 100%');
     expect(html).not.toContain('aria-current="step"');
     expect(html).toContain('HR');
     expect(html).not.toContain('At bat</span>');
@@ -38,7 +39,8 @@ describe('Custom v2 responsive scorecard 1–10 presentations',()=>{
     expect(html).toContain('aria-current="step"');
     expect(html).toContain('16 PTS');
     expect(html).toContain('P5');
-    expect(html).toContain('06–10');
+    expect(html).not.toContain('Upcoming');
+    expect(html).not.toContain('Reveal players');
     expect(html).not.toContain('P10');
   });
 });

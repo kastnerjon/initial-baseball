@@ -39,7 +39,7 @@ describe('Daily Nine Your Nine presentation', () => {
   it('uses the final box score columns for terminal at-bats while retaining progress and outcomes', () => {
     const html = renderToStaticMarkup(<DailyNineYourNine {...props} />);
     expect(html).not.toContain('<span class="your-nine-heading">Your Nine</span>');
-    expect(html).toContain('DAILY #164');
+    expect(html).not.toContain('DAILY #164');
     expect(html).toContain('6.5');
     expect(html).toContain('4 of 9 completed');
     expect(html).toContain('2B');
@@ -60,7 +60,7 @@ describe('Daily Nine Your Nine presentation', () => {
     expect(html).not.toContain('daily-nine-detail-card');
     expect(html).toContain('NOW BATTING');
     expect(html).toContain('AR');
-    expect(html).toContain('06–09');
+    expect(html).not.toContain('06–09');
   });
 
   it('uses compact at-bat text as the default-collapsed keyboard-operable scorecard toggle', () => {
@@ -83,7 +83,7 @@ describe('Daily Nine Your Nine presentation', () => {
     expect(css).toContain('.your-nine-body[hidden] { display: none; }');
   });
 
-  it('preserves authoritative pregame completed-game AVG while showing no made-up percentile', () => {
+  it('keeps the current at-bat AVG but hides game AVG and reveal before the first result', () => {
     const html = renderToStaticMarkup(<DailyNineYourNine {...props}
       rows={[]} points={{}} totalPoints={0} currentAtBatNumber={1}
       completedComparison={{
@@ -92,7 +92,9 @@ describe('Daily Nine Your Nine presentation', () => {
       }} />);
     expect(html).toContain('aria-label="Current at-bat average: 1.3 points"');
     expect(html).toContain('At bat 1 of 9');
-    expect(html).toContain('GAME AVG 18.4');
+    expect(html).not.toContain('GAME AVG');
+    expect(html).not.toContain('Reveal players');
+    expect(html).not.toContain('Upcoming');
     expect(html).not.toContain('0th Percentile');
     expect(html).toContain('0 of 9 completed');
     expect(html).not.toContain('your-nine-stat-sheet');
@@ -166,7 +168,7 @@ describe('Daily Nine Your Nine presentation', () => {
     expect(cells(active)).toEqual(cells(finished));
     expect(cells(active).slice(0, 8)).toEqual(['Player', 'PTS', 'AVG', 'PCT', 'BH', '2', '1.3', '100th']);
     expect(active).not.toContain('NOW BATTING');
-    expect(active).toContain('05–09');
+    expect(active).not.toContain('05–09');
     expect(finished).not.toContain('Upcoming');
   });
 
@@ -241,7 +243,7 @@ describe('Daily Nine Your Nine presentation', () => {
     expect(html).not.toContain('Answer unavailable');
   });
 
-  it('renders current batting and upcoming without disclosing future players or preemptively granting points', () => {
+  it('renders only the current batter without disclosing future players or preemptively granting points', () => {
     const html = renderToStaticMarkup(
       <DailyNineYourNine {...props} rows={[]} points={{}} totalPoints={0}
         currentAtBatNumber={1} currentAtBatInitials="BH" />,
@@ -249,7 +251,7 @@ describe('Daily Nine Your Nine presentation', () => {
     expect(html).toContain('0 of 9 completed');
     expect(html).not.toContain('your-nine-stat-sheet');
     expect(html).toContain('NOW BATTING');
-    expect(html).toContain('02–09');
+    expect(html).not.toContain('02–09');
     expect(html).not.toContain('2B');
     expect(html).not.toContain('Bryce Harper');
     expect(html).not.toContain('KGJ');
@@ -264,7 +266,21 @@ describe('Daily Nine Your Nine presentation', () => {
         revealPlayers={false} />,
     );
     expect(html).toContain('your-nine-row-above');
-    expect(html).not.toContain('your-nine-row-at-or-below');
+    expect(html).not.toContain('your-nine-row-below');
+  });
+
+  it('keeps perfect ties neutral and never treats a future name as a resolved one', () => {
+    const html = renderToStaticMarkup(<DailyNineYourNine {...props}
+      answers={{ 5: 'Future' }} comparisons={{
+        2: { status: 'success', resolvedAtBatCount: 1, averagePoints: 4,
+          rulesetVersion: 'points-v4', scoreHistogram: [0,0,0,0,0,0,0,0,1] },
+        4: { status: 'success', resolvedAtBatCount: 1, averagePoints: 1 },
+      }} />);
+    expect(html).not.toContain('Reveal players');
+    expect(html).not.toContain('Future');
+    expect(html).toMatch(/your-nine-row-tied[^]*?4<\/td>[^]*?100th<\/td>/);
+    expect(html.match(/your-nine-row-below/g)).toHaveLength(1);
+    expect(html.match(/4 of 9 completed/g)).toHaveLength(1);
   });
 
   it('shows all nine results at completion without an active or upcoming row', () => {
@@ -307,7 +323,7 @@ describe('refined completed At-bat scores', () => {
     expect(html).toContain('class="your-nine-beat">100th</td>');
     expect(html).toContain('class="your-nine-beat">—</td>');
     expect(html).toContain('your-nine-row-above');
-    expect(html).toContain('your-nine-row-at-or-below');
+    expect(html).toContain('your-nine-row-tied');
     expect(html).toContain('your-nine-row-pending');
     for (const removed of ['your-nine-ab"', 'your-nine-total', 'your-nine-track', 'your-nine-fill',
       'your-nine-average-marker', 'your-nine-row-toggle', 'your-nine-expand-icon', 'your-nine-distribution', 'Show score distribution']) {

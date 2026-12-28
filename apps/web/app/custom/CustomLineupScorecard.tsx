@@ -36,7 +36,6 @@ export function CustomLineupScorecard({
     {complete && <section className="refined-results-summary" aria-label="Summary">
       <h2 className="your-nine-heading">Summary</h2>
       <DailyNineCompletedComparison points={score} currentPointsV4 state={completedComparison ?? { status: 'idle' }} />
-      <p>{score} / {maximum} pts · {Math.round(100 * score / maximum)}%</p>
     </section>}
     <DailyNineYourNine rows={createDailyNineScorecardRows(facts, points, comparisons)}
       answers={answers} points={points} comparisons={comparisons} totalPoints={score}

@@ -69,7 +69,7 @@ describe('Completed scorecard section order', () => {
     expect(html).toContain('your-nine-completed');
     expect(html).toContain('<span class="your-nine-heading">Your results</span>');
     expect(html).not.toContain('Result saved.');
-    expect(html).toContain("Today&#x27;s Top 10");
+    expect(html).toContain('>Top 10</h2>');
     expect(html).not.toContain('your-nine-ab');
     expect(html).not.toContain('your-nine-total');
     expect(html).not.toContain('completed-comparison-extra');

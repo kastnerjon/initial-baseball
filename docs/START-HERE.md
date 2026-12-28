@@ -1,3 +1,7 @@
+## Dec 27 ET — #815 Batch 1 scorecard corrections
+
+#889 established design impact review. Check the [live index](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8137830242) and newer comments. This slice removes repeated active details, gates Reveal, separates points color from percentile, removes Custom percent of maximum, differentiates chart samples and fixes leaderboard context. No changes to sharing, #844, scoring or data. Compare Daily, themed, Custom, creator charts and reopened results. Next handle remaining V-009 choices and search recovery.
+
 ## Dec 27 ET — Cross-site design decisions (#815)
 
 #888 live at e1619c70, main 52212800103 passed. The owner approved four batches and the permanent [design assessment](engineering/web-visual-system.md#design-decisions). Check #815 for the latest decisions before each batch. Start with active through reopened scorecards, then search and recovery, navigation and history, then visual standards. Defer Discover redesign and any material unapproved treatment. Keep #844 off. This foundation changes engineering guidance and inventory checks only.

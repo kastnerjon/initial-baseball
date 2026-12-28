@@ -2,7 +2,6 @@
 
 import { scoreBars } from '../atBatBars';
 import { useId, useState, type JSX } from 'react';
-import { createDailyNineCompletedComparisonPresentation } from '../dailyNineCompletedComparisonPresentation';
 import type { DailyNineCompletedComparisonState } from '../useDailyNineCompletedComparison';
 import { createDailyNineScorecardAtBatAverage, createDailyNineScorecardAtBatPercentile, type DailyNineScorecardRow } from '../dailyNineScorecardComparisonPresentation';
 import { formatDailyScorecardPoints, type DailyScorecardAnswers, type DailyScorecardPoints } from '../dailyScorecard';
@@ -42,8 +41,7 @@ export function DailyNineYourNine(props: DailyNineYourNineProps): JSX.Element {
   const current = props.currentAtBatNumber ?? props.rows.at(-1)?.pitchNumber ?? 1;
   const currentAverage = props.practiceOnly || props.currentAtBatNumber == null
     ? null : createDailyNineScorecardAtBatAverage(props.comparisons[props.currentAtBatNumber]);
-  const gameAverage = props.practiceOnly || props.completedComparison === undefined || props.completedComparison.status === 'idle'
-    ? null : createDailyNineCompletedComparisonPresentation(props.completedComparison).average;
+  const canReveal = props.rows.some(row => Boolean(props.answers[row.pitchNumber]));
   return (
     <section className={active ? "your-nine your-nine-refined" : props.completedRefined ? "your-nine your-nine-completed" : "your-nine"} aria-label={finished ? heading : heading + ' at-bat results'}>
       <h2 className="your-nine-header-heading">
@@ -75,14 +73,9 @@ export function DailyNineYourNine(props: DailyNineYourNineProps): JSX.Element {
       {active && props.currentAtBatNumber !== null && !props.practiceOnly && <span className="your-nine-current-average" aria-label={`Current at-bat average: ${currentAverage === null ? 'unavailable' : currentAverage + ' points'}`}>AVG <strong>{currentAverage ?? '—'}</strong></span>}
       {active && props.currentAtBatNumber !== null && props.strikeCount !== undefined && <CountIndicator label="Strikes" filledCount={props.strikeCount} total={props.strikeLimit ?? 3} />}
       <div id={bodyId} className="your-nine-body" hidden={!expanded}>
-        {active && <div className="your-nine-expanded-summary">
-          {props.puzzleNumber !== undefined && <span>{`DAILY #${props.puzzleNumber}`}</span>}
-          <span>{`${props.rows.length} of ${props.totalAtBats} completed`}</span>
-          {gameAverage !== null && <span>{`GAME AVG ${gameAverage}`}</span>}
-          <strong>{formatDailyScorecardPoints(props.totalPoints)} PTS</strong>
-        </div>}
-        {(!props.heading || Object.keys(props.answers).length > 0) && <div className="your-nine-controls">
-          <label className="daily-nine-detail-reveal">
+        {(active || canReveal) && <div className="your-nine-controls">
+          {active && <strong>{formatDailyScorecardPoints(props.totalPoints)} PTS</strong>}
+          {canReveal && <label className="daily-nine-detail-reveal">
             <span>Reveal players</span>
             <input
               type="checkbox"
@@ -90,7 +83,7 @@ export function DailyNineYourNine(props: DailyNineYourNineProps): JSX.Element {
               checked={revealPlayers}
               onChange={() => setRevealPlayers(current => !current)}
             />
-          </label>
+          </label>}
         </div>}
         <DailyNineYourNineRows {...props} revealPlayers={revealPlayers} />
         {finished && !props.practiceOnly && props.completedComparison !== undefined
@@ -103,10 +96,8 @@ export function DailyNineYourNine(props: DailyNineYourNineProps): JSX.Element {
 type YourNineRowsProps = DailyNineYourNineProps & { revealPlayers: boolean; initialExpandedAtBat?: number | null };
 
 export function DailyNineYourNineRows(props: YourNineRowsProps): JSX.Element {
-  const { rows, totalAtBats, currentAtBatNumber, currentAtBatInitials, practiceOnly = false } = props;
+  const { rows, currentAtBatNumber, currentAtBatInitials, practiceOnly = false } = props;
   const finished = props.completedRefined && currentAtBatNumber === undefined;
-  const remainingStart = Math.max(rows.length + 1, (currentAtBatNumber ?? 0) + 1);
-  const remaining = Math.max(0, totalAtBats - remainingStart + 1);
   return (
     <>
       {rows.length > 0 && <CompletedBoxScore
@@ -114,21 +105,13 @@ export function DailyNineYourNineRows(props: YourNineRowsProps): JSX.Element {
         practiceOnly={practiceOnly}
         initialExpandedAtBat={finished || practiceOnly ? null : props.initialExpandedAtBat ?? null}
       />}
-      {!finished && <>
-        {currentAtBatNumber !== undefined && currentAtBatNumber !== null ? (
-          <div className="your-nine-active" aria-current="step">
-            <span className="your-nine-ab">{String(currentAtBatNumber).padStart(2, '0')}</span>
-            <strong>{currentAtBatInitials ?? 'Now batting'}</strong>
-            <span>NOW BATTING</span>
-          </div>
-        ) : null}
-        {remaining > 0 ? (
-          <p className="your-nine-upcoming">
-            <span>{`${String(remainingStart).padStart(2, '0')}${remaining > 1 ? `–${String(totalAtBats).padStart(2, '0')}` : ''}`}</span>
-            <span>Upcoming</span>
-          </p>
-        ) : null}
-      </>}
+      {currentAtBatNumber != null && (
+        <div className="your-nine-active" aria-current="step">
+          <span className="your-nine-ab">{String(currentAtBatNumber).padStart(2, '0')}</span>
+          <strong>{currentAtBatInitials ?? 'Now batting'}</strong>
+          <span>NOW BATTING</span>
+        </div>
+      )}
     </>
   );
 }
@@ -139,7 +122,7 @@ function getRowComparison(row: DailyNineScorecardRow, points: DailyScorecardPoin
   const rawAverage = comparison?.status === 'success' && comparison.resolvedAtBatCount > 0
     ? comparison.averagePoints : null;
   const status: CompletedBoxScoreRow['status'] = rawAverage === null || awardedPoints === undefined ? 'pending'
-    : awardedPoints > rawAverage ? 'above' : 'at-or-below';
+    : awardedPoints === rawAverage ? 'tied' : awardedPoints > rawAverage ? 'above' : 'below';
   const percentile = createDailyNineScorecardAtBatPercentile(awardedPoints, comparison) ?? '—';
   return { awardedPoints, comparison, status, percentile };
 }

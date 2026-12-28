@@ -95,13 +95,17 @@ export function DailyNineLeaderboard({ puzzle, showHeading = true, expectedAccou
     && (!signedPrimary || expectedAccountId === null)
     && (automatic ? own?.hasStoredName === false : own === null);
   return (
-    <section className="daily-nine-leaderboard" aria-label="Daily Nine leaderboard">
+    <section className="daily-nine-leaderboard" aria-label="Top scores">
       <div className="daily-nine-leaderboard-heading">
         <div>
-          <p className="daily-nine-leaderboard-eyebrow">Daily #{puzzle.puzzleNumber}</p>
-          {showHeading ? <h2>Today's Top 10</h2> : null}
+          {!officialEdition && <p className="daily-nine-leaderboard-eyebrow">Daily #{puzzle.puzzleNumber}</p>}
+          {showHeading ? <h2>Top 10</h2> : null}
         </div>
-        <span className="daily-nine-leaderboard-count">{view?.totalEntries ?? 0} {automatic ? 'entries' : 'named entries'}</span>
+        {!loading && !unavailable && view !== null && (
+          <span className="daily-nine-leaderboard-count">
+            {view.totalEntries} {automatic ? '' : 'named '}{view.totalEntries === 1 ? 'entry' : 'entries'}
+          </span>
+        )}
       </div>
       {loading ? <p className="daily-nine-leaderboard-status" role="status">Loading leaderboard…</p>
         : unavailable ? <p className="daily-nine-leaderboard-status">Leaderboard unavailable right now.</p>
