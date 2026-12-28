@@ -4,7 +4,7 @@
 
 #893 career summaries shipped. #892 search and draft recovery merged. Track release evidence in [#815](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8139578864).
 - L01 rows live. L02a server function approved and verified. L02b Daily strip, archive and Official preview. [Release evidence](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8140012032). Mixed previews still need the directory. L03 bounded global query, public creator ID and search. Preserve publication capacity until authorized. Require separate consequential review.
-- L04a scorecard access from Discover and My Games ([scope](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8140266688)). L04 personal rows, hiding, stats, Saved and Drafts remain. L05 navigation, creation and management. L06 remaining audit and independent check, including V-023. Keep #844 disabled. Leagues deferred.
+- L04a scorecard access from Discover and My Games ([scope](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8140266688)). L04b Games and My Stats views ([scope](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8140347896)). L04 personal rows, hiding, Saved and Drafts remain. L05 navigation, creation and management. L06 remaining audit and independent check, including V-023. Keep #844 disabled. Leagues deferred.
 
 ## Dec 27 — Community server contract (#441)
 - #876 publication schema installed in isolated QA. This candidate adds one bounded directory read and a server-only account boundary. COMMUNITY_LINEUPS_ENABLED must equal true alongside the existing account, profile, creation and gameplay gates. Default off. Keep #844 off.

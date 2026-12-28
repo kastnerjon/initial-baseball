@@ -39,10 +39,65 @@
 .account-result-stat-grid dd { margin: 4px 0 0; font: 700 clamp(16px, 4.6vw, 22px)/1.2 var(--display-font); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .account-result-stats h2 { margin: 22px 0 8px; }
 .account-era-table { table-layout: auto; margin: 8px 0; font-size: .9rem; }
-.account-era-table th:first-child { width: 16%; }
 .account-era-table td:first-child { text-align: center; }
 .account-era-table :is(td,th):nth-child(3) { text-align: right; }
-.account-era-table :is(td,th):last-child { padding-right: 12px; }
+.account-era-table :is(td,th):last-child { width: 42%; padding-right: 12px; }
 .account-game-rank strong { white-space: normal; overflow-wrap: anywhere; }
 .account-device-history { margin-top: 28px; border-top: 1px solid var(--line-soft); padding-top: 12px; }
 .account-device-history summary { cursor: pointer; min-height: 44px; font-size: 14px; font-weight: 600; }
+
+.library-views {
+  display: flex;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 16px;
+}
+.library-views button {
+  appearance: none;
+  padding: 8px 18px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  min-height: 46px;
+  font: 600 1rem/1.3 var(--body-font);
+  color: var(--ink-soft);
+  background: transparent;
+  cursor: pointer;
+}
+.library-views [aria-pressed="true"] {
+  color: var(--clubhouse-deep);
+  border-bottom-color: currentColor;
+  font-weight: 700;
+}
+.library-views button:focus-visible, .stats-explainer summary:focus-visible {
+  outline: 2px solid var(--clubhouse);
+  outline-offset: -2px;
+}
+.stats-explainer {
+  border-block: 1px solid var(--line);
+  margin-top: 18px;
+  font-size: .9375rem;
+}
+.stats-explainer summary {
+  color: var(--clubhouse-deep);
+  font: 700 1.125rem/1.3 var(--display-font);
+  cursor: pointer;
+  min-height: 46px;
+  padding-block: 12px;
+}
+.stats-explainer p { margin: 0 0 12px; line-height: 1.5; }
+.account-era-table th:first-child { width: auto; }
+.decade-average {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) 4ch;
+  gap: .5rem;
+  align-items: center;
+}
+.decade-track { height: 10px; background: var(--surface-sage); border-radius: 3px; }
+.decade-track > span { display: block; background: var(--clubhouse-deep); height: 100%; border-radius: inherit; }
+@media (max-width: 440px) {
+  .account-era-table :is(td,th) { padding-inline: 3px; }
+  .account-era-table :is(td,th):last-child { width: 35%; padding-right: 5px; }
+  .account-result-stat-grid { grid-template-columns: repeat(2,minmax(0,1fr)); row-gap: 14px; }
+  .account-result-stat-grid div:nth-child(3) { border-left: none; }
+  .account-result-stat-grid dt { font-size: .8rem; }
+  .account-result-stat-grid dd { font-size: 1.375rem; }
+}
