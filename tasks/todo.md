@@ -2,8 +2,8 @@
 
 ## Dec 28 ET — #815 CPU and comparison snapshots
 
-- Player search #904 and hosted test deduplication #905 merged and verified on main. Scorecard SQL #906 merged. Track subscriber #907 and see #815 for rollout evidence.
-- Approved Daily comparison cadence in docs/spec/api.md. SQL #906 and application integration have separate verification gates. Confirm installed SQL, application CI, Preview, interaction checks and approval before release. Preserve official edition authorization and exclusion. Keep #844 disabled.
+- #904 and #905 verified, #906 installed server-only. #907 live, main CI 52395693407 passed. [Release and follow-up](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8165994521).
+- Verify game opening without eager menu, unused full-game comparisons or unused deterministic ranking. Preserve editing, legacy averages, authorized editions and self-exclusion. Measure production and Preview separately. Keep #844 disabled.
 
 ## Dec 28 ET — #815 resolved at-bat priority and game library
 

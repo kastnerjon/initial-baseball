@@ -72,9 +72,8 @@ async function buildMaterializedPublicDailyPuzzleSource(): Promise<MaterializedP
     import('@initial-baseball/daily'),
     import('./publicDailyPuzzleSource'),
   ]);
-  const selectCanonicalDailyPlayers = daily.createProductionCanonicalDailySelector(
-    DAILY_PUZZLE_OVERRIDES,
-    resolveCanonicalPlayerId,
+  const selectCanonicalDailyPlayers = publicSource.deferDailyFallback(() =>
+    daily.createProductionCanonicalDailySelector(DAILY_PUZZLE_OVERRIDES, resolveCanonicalPlayerId),
   );
 
   if (authoritativePrimaryRead) {
