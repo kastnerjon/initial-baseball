@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { Player } from '@initial-baseball/shared';
 import { normalizeGuess } from './normalizeGuess.js';
-import { searchCanonicalPlayers, searchPlayers } from './searchPlayers.js';
+import { prepareCanonicalPlayerSearch, searchCanonicalPlayers, searchPlayers } from './searchPlayers.js';
 
 it.each(['jd davis', 'J.D. Davis', 'J. D. Davis', 'j d davis', 'Jonathan Gregory Davis'])(
   'finds the compact canonical name from %s without changing its answer ID', query => {
@@ -271,4 +271,23 @@ it('limits and stabilizes results for deterministic ordering', () => {
 
 it.each(['d o', 'D / W', 'c c s', 'l r a'])('rejects initials-only legacy search %s', (query) => {
   expect(searchPlayers(query, players)).toEqual([]);
+});
+
+it('reuses only roster data across guess and lineup lookups', () => {
+  const roster = [
+    { id: 'a', displayName: 'José Smith', aliases: ['Joey'], firstYear: 1980 },
+    { id: 'b', displayName: 'Jose Smith', aliases: [], firstYear: 1990 },
+    { id: 'c', displayName: 'Joey Jones', fullName: 'Joseph James Jones', aliases: [] },
+  ];
+  const search = prepareCanonicalPlayerSearch(roster);
+  for (const preferExactNames of [true, false, true]) {
+    for (const query of ['joey', 'j s', 'jose', 'jose s', 'joseph j', 'zzz', '']) {
+      expect(search(query, { preferExactNames })).toEqual(searchCanonicalPlayers(query, roster, { preferExactNames }));
+    }
+  }
+  expect(search('j s')).toEqual([]);
+  expect(search('jose')[0]?.requiresYearDisambiguation).toBe(true);
+  search('jose')[0]?.acceptedPlayerIds.push('other');
+  expect(search('jose')[0]?.acceptedPlayerIds).toHaveLength(1);
+  expect(prepareCanonicalPlayerSearch(roster.slice(0, 1))('jose')[0]?.requiresYearDisambiguation).toBe(undefined);
 });
