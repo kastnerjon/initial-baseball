@@ -358,7 +358,9 @@ The winning beta game is explicitly chosen; permanent numbering/launch epoch is 
 
 Implementation and canonical docs change together. Approved future behavior must be labeled rather than presented as live.
 
-## Resolved career summaries (#815 V-024)
+## Resolved career summaries (#815 V-024 and V-024b)
+
+Group the outcome closely with the name. Omit P when the role already says Pitcher. Show the career summary before Your Score, Avg Score and Percentile. Place Full career stats and How others scored side by side below those tiles and before Next At Bat or the final action. Start each at-bat with both closed. Each opens across the full width and closes the other. Show the career control only with a reveal and the distribution control only with eligible peer data. Keep loading, empty and unavailable messages accurate. Practice shows only the earned score and available career detail.
 
 For points-v4 Daily, themed and Custom games use two rows of four per discipline. Hitters show R, H, HR, RBI then SB, AVG, OBP, OPS. Keep career AB and SLG in the disclosure. Pitchers show W, L, SV, K then ERA, WHIP, IP, K/9. Derive K/9 as 27 times strikeouts divided by outs pitched. Show two decimals or a dash for missing inputs or zero outs. Preserve separate two-way lines, season details, older strips and all pre-resolution hints.
 

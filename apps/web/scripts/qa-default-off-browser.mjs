@@ -486,11 +486,17 @@ try {
       assert.equal(await revealCard.locator('.refined-reveal-outcome').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(238, 214, 208)');
       assert.equal(await revealCard.locator('.refined-reveal-outcome').evaluate(e=>getComputedStyle(e).textTransform),'uppercase');
       const season = revealCard.locator('.player-season-stats');
-      await season.locator('summary').click();
-      assert.notEqual(await season.getAttribute('open'), null);
-      await season.locator('summary').focus();
+      const career = revealCard.getByRole('button', {name:'Full career stats',exact:true});
+      assert.deepEqual(await revealCard.locator('.completed-comparison-label').allTextContents(),
+        ['Your Score','Avg Score','Percentile']);
+      assert.equal(await career.getAttribute('aria-expanded'), 'false');
+      await career.click();
+      await season.waitFor({state:'visible'});
+      assert.equal(await career.getAttribute('aria-expanded'), 'true');
+      await career.focus();
       await page.keyboard.press('Enter');
-      assert.equal(await season.getAttribute('open'), null);
+      await season.waitFor({state:'hidden'});
+      assert.equal(await career.getAttribute('aria-expanded'), 'false');
       const revealViewport = page.viewportSize();
       for (const width of [320,390,430,768,1280]) {
         await page.setViewportSize({width,height:700});
@@ -498,8 +504,15 @@ try {
           const card = document.querySelector('.at-bat-card-resolved-tiles');
           const header = document.querySelector('.your-nine-refined .your-nine-header');
           const grids = [...card.querySelectorAll('.refined-career-grid')];
+          const badge = card.querySelector('.refined-reveal-outcome').getBoundingClientRect();
+          const name = card.querySelector('.player-reveal-name').getBoundingClientRect();
+          const controls = card.querySelector('.at-bat-detail-controls').getBoundingClientRect();
+          const scores = card.querySelector('.at-bat-summary-metrics').getBoundingClientRect();
           return document.documentElement.scrollWidth <= innerWidth + 1
             && header.getBoundingClientRect().bottom <= card.getBoundingClientRect().top + 1
+            && name.top >= badge.bottom && name.top - badge.bottom < 12
+            && controls.height >= 44 && controls.top >= scores.bottom
+            && card.querySelector('.button-next-at-bat').getBoundingClientRect().top >= controls.bottom
             && grids.length > 0 && grids.every(grid => {
               const stats = [...grid.children];
               return stats.length === 8 && new Set(stats.map(e=>e.offsetTop)).size === 2

@@ -15,6 +15,8 @@ type PlayerRevealCardProps = {
   reveal: CanonicalRevealViewModel;
   columns?: RevealColumnOverrides;
   refined?: boolean;
+  /** Resolved games can group the normalized career detail with the score distribution. */
+  renderResult?: (careerStats?: JSX.Element) => JSX.Element;
 };
 
 const EMPTY_VALUE = '—';
@@ -23,15 +25,20 @@ export function PlayerRevealCard({
   reveal,
   columns,
   refined = false,
+  renderResult,
 }: PlayerRevealCardProps): JSX.Element {
   const viewModel = normalizeCanonicalRevealViewModel(reveal);
   const role = formatRole(viewModel.playerType);
-  const meta = [viewModel.yearsPlayedDisplay, role, viewModel.primaryPosition]
+  const position = refined && viewModel.playerType === 'pitcher' && viewModel.primaryPosition === 'P'
+    ? null : viewModel.primaryPosition;
+  const meta = [viewModel.yearsPlayedDisplay, role, position]
     .filter((value) => value !== null)
     .join(' · ') || EMPTY_VALUE;
   const teamsDisplay = viewModel.teamIds.join(', ');
 
-  return (
+  const careerStats = <SeasonStatsContent refined={refined} reveal={viewModel} columnOverrides={columns} />;
+  const paired = refined && renderResult !== undefined;
+  const card = (
     <section className="player-reveal-card" aria-label={`Player reveal: ${viewModel.displayName}`}>
       <div className="player-reveal-heading">
         {!refined && <span className="player-reveal-kicker">Player Reveal</span>}
@@ -43,9 +50,15 @@ export function PlayerRevealCard({
       </div>
       {refined ? <CareerStatTiles reveal={viewModel} columnOverrides={columns} />
         : <CareerStatStrip reveal={viewModel} columnOverrides={columns} />}
-      <SeasonStatsDisclosure refined={refined} key={viewModel.playerId} reveal={viewModel} columnOverrides={columns} />
+      {!paired && (
+        <details key={viewModel.playerId} className="player-season-stats">
+          <summary>Career highs &amp; season-by-season stats</summary>
+          {careerStats}
+        </details>
+      )}
     </section>
   );
+  return <>{card}{renderResult?.(paired ? careerStats : undefined)}</>;
 }
 
 /** Current summary fields are independent of the full season tables. */
@@ -126,7 +139,7 @@ function CareerSeasonPeaks({ reveal }: { reveal: CanonicalRevealViewModel }): JS
   );
 }
 
-function SeasonStatsDisclosure({
+function SeasonStatsContent({
   reveal,
   refined,
   columnOverrides,
@@ -138,15 +151,14 @@ function SeasonStatsDisclosure({
   const batting = refined && !columnOverrides?.hitter
     ? reveal.career.lines.find(line => line.kind === 'hitter')?.stats : undefined;
   return (
-    <details className="player-season-stats">
-      <summary>Career highs &amp; season-by-season stats</summary>
+    <>
       {batting && <p>Career batting · <abbr title="At bats">AB</abbr> {batting.AB ?? EMPTY_VALUE}
         {' · '}<abbr title="Slugging percentage">SLG</abbr> {batting.SLG ?? EMPTY_VALUE}</p>}
       <CareerSeasonPeaks reveal={reveal} />
       {reveal.seasons.length === 0 ? <p>No season stats available.</p> : (
         <SeasonStatTables reveal={reveal} columnOverrides={columnOverrides} />
       )}
-    </details>
+    </>
   );
 }
 

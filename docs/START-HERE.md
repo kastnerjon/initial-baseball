@@ -1,8 +1,10 @@
+## Dec 28 ET — #815 V-024b · resolved at-bat correction
+
+[Owner priority and acceptance](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8155149355). #893 shipped the 4×2 grids. The companion change pairs the two disclosures beneath the scores, shortens pitcher metadata, tightens the outcome spacing and labels Avg Score in shared points-v4 play. Verify review, exact CI, Preview, main and deployment against the latest #815 checkpoint. Real iPhone acceptance remains separate.
+
 ## Dec 28 ET — #815 L03a · public creator identity
 
-#898 live on db14cadf, main CI 52234649058 passed. See [verification](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8140854485). The owner approved persistent creator links across renames, including potential correlation of usernames. See [owner decision and boundaries](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8154410466). The database candidate adds a random creator key and a 20-item service-only read. No caller, production installation, public key exposure, cap change or migration approval implied. Verify supabase/tests/community_browse.sql in isolated QA, independent review, full CI and Preview. Check #815 for subsequent deployment evidence before any operation.
-
-Next verify the exact production schema, size, grants and short lock budget and obtain separate installation approval. Keep the existing Community snapshot live until the new service and pages are verified. Recheck current listing eligibility on every request. Include link persistence in username and publishing copy before exposing keys. Keep #844 off, leagues deferred and protected QA gates intact.
+[#899 database-only release](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8155003664) installed and verified on production after main 2139f820 passed. Do not replay the migration. [Owner decision and boundaries](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8154410466). Resume the service projection, creator links and collection after V-024b. Keep the existing Community snapshot live until integrated and verified. Recheck listing eligibility on every request. Explain persistent links across renames before exposing keys. Keep #844 off, leagues deferred and protected QA gates intact.
 
 ## Dec 28 ET — #815 L04b · account games and stats
 

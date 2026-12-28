@@ -105,9 +105,15 @@ describe('AtBatCard pending resolution feedback', () => {
       },
     });
     expect(html).toContain('Miguel Tejada');
-    expect(html.indexOf('Miguel Tejada')).toBeLessThan(html.indexOf('Your Score'));
-    expect(html.indexOf('Miguel Tejada')).toBeLessThan(html.indexOf('How everyone scored on this at-bat'));
-    expect(html.indexOf('How everyone scored on this at-bat')).toBeLessThan(html.indexOf('Next At Bat'));
+    expect(html).toContain('1997–2013 · Hitter · SS');
+    expect(html).not.toContain('Career highs &amp; season-by-season stats');
+    const order = ['Miguel Tejada', 'Career stats', 'Your Score', 'Avg Score', 'Percentile',
+      'Full career stats', 'How others scored', 'Next At Bat'];
+    let previous = -1;
+    for (const label of order) {
+      expect(html.indexOf(label)).toBeGreaterThan(previous);
+      previous = html.indexOf(label);
+    }
   });
 
   it('uses spacing instead of decorative dividers and responsive adjacent actions', () => {
@@ -185,11 +191,12 @@ describe('AtBatCard pending resolution feedback', () => {
     expect(html).toContain('at-bat-card-resolved-tiles');
     expect(html).toContain('completed-comparison-metrics at-bat-summary-metrics');
     expect(html).toContain('Your Score');
-    expect(html).toContain('>AVG<');
+    expect(html).toContain('>Avg Score<');
+    expect(html).not.toContain('Full career stats');
     expect(html).toContain('Percentile');
     expect(html).toContain('>2.0</strong>');
     expect(html).toContain('>0th</strong>');
-    expect(html).toContain('How everyone scored on this at-bat');
+    expect(html).toContain('How others scored');
     expect(html).toContain('0 points (K): 0 results, 0%, your score');
     expect(html).toContain('2 points (2B): 2 results, 100%');
     expect(html).toContain('0 pts<b> · You</b>');
@@ -240,7 +247,7 @@ describe('AtBatCard pending resolution feedback', () => {
   it('shows only earned points for official edition practice without peer-stat placeholders', () => {
     const html = renderCard({
       requestPending: false, giveUpPending: false, rulesetVersion: 'points-v4',
-      practiceOnly: true,
+      practiceOnly: true, reveal: sampleReveal,
       submittedResult: {
         kind: 'strikeout', revealedCount: 0,
         strikeCount: 3, outcome: 'K', source: 'strikeout',
@@ -250,9 +257,10 @@ describe('AtBatCard pending resolution feedback', () => {
     expect(html).toContain('Your Score');
     expect(html).toContain('aria-label="At-bat score"');
     expect(html).not.toContain('Loading comparison');
-    expect(html).not.toContain('>AVG<');
+    expect(html).toContain('Full career stats');
+    expect(html).not.toContain('>Avg Score<');
     expect(html).not.toContain('>Percentile<');
-    expect(html).not.toContain('How everyone scored');
+    expect(html).not.toContain('How others scored');
   });
 
   it('uses the supplied terminal action label after a resolved at-bat', () => {
@@ -303,7 +311,7 @@ describe('AtBatCard pending resolution feedback', () => {
       },
     });
     expect(html).not.toContain('at-bat-distribution');
-    expect(html).not.toContain('How everyone scored');
+    expect(html).not.toContain('How others scored');
   });
 
   it('renders terminal YOU / AVG loading without changing the next action', () => {

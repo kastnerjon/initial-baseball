@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { resolvedFixture, verifyResolvedDetails } from './qa-resolved-at-bat.mjs';
 
 export async function verifyForegroundTaps(engines) {
   const web = fileURLToPath(new URL('../', import.meta.url));
@@ -14,8 +15,11 @@ export async function verifyForegroundTaps(engines) {
       import {createRoot} from 'react-dom/client';
       import {AccountLineupGate} from './app/components/AccountLineupGate';
       import {CustomLineupGame} from './app/custom/CustomLineupGame';
+      import {AtBatCard} from './app/components/AtBatCard';
       const id = '${id}';
-      createRoot(document.getElementById('root')).render(
+      const root = createRoot(document.getElementById('root'));
+      ${resolvedFixture}
+      root.render(
         <AccountLineupGate lineupId={id} initiallyGuest={false}>
           <CustomLineupGame puzzleId={id}/>
         </AccountLineupGate>);` },
@@ -93,6 +97,11 @@ export async function verifyForegroundTaps(engines) {
       assert.equal(opens,1);
       assert.deepEqual(unexpected,[]);
       console.log('PASS '+engine.name()+' active Custom AB9 pointer/focus, local hint, cancel and scorecard');
+      await verifyResolvedDetails(page);
+      assert.equal(reads,2);
+      assert.equal(opens,1);
+      assert.deepEqual(unexpected,[]);
+      console.log('PASS '+engine.name()+' resolved career and score disclosures');
     } finally { await browser.close(); }
   }
 }
