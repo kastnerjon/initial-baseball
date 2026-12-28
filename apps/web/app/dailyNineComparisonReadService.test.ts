@@ -340,3 +340,17 @@ function comparisonService(): DailyNineComparisonService {
     getCompletedGames: vi.fn(),
   };
 }
+
+it('authorizes the requested scorecard once before projecting its nine slots', async () => {
+  const comparison = comparisonService();
+  const loadAuthoritativePuzzle = vi.fn(async () => PUZZLE);
+  const service = createService({ comparison, loadAuthoritativePuzzle });
+  const input = { puzzleDate: PUZZLE.puzzleDate, rulesetVersion: 'points-v4', excludedResultId: 'own' };
+  await expect(service.readScorecard({ ...input, puzzleDate: '2099-01-01' })).rejects.toThrow();
+  expect(comparison.getAtBat).not.toHaveBeenCalled();
+  await expect(service.readScorecard(input)).resolves.toHaveLength(9);
+  expect(loadAuthoritativePuzzle).toHaveBeenCalledOnce();
+  expect(comparison.getAtBat).toHaveBeenCalledTimes(9);
+  expect(comparison.getAtBat).toHaveBeenLastCalledWith({ ...input, puzzleNumber: PUZZLE.puzzleNumber,
+    puzzleId: PUZZLE.id, pitchNumber: 9 });
+});

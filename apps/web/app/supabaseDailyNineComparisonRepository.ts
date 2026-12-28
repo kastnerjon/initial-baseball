@@ -113,6 +113,20 @@ export async function readDiscoverCompletedSources(
   });
 }
 
+/** One immutable cohort per call. Missing slots are genuinely empty. */
+export async function readScorecardSources(client: SupabaseClient, key: DailyNineComparisonKey) {
+  const { data, error } = await client.rpc('daily_nine_scorecard_buckets_v1', completedParams(key));
+  if (error !== null) throwQueryError('read Daily Nine scorecard', error);
+  const slots = Array.from({ length: 9 }, (): unknown[] => []);
+  for (const candidate of rowArray(data, 'Daily Nine scorecard')) {
+    const row = record(candidate, 'scorecard row');
+    const slot = slots[positiveSafeInteger(row.pitch_number, 'pitch_number') - 1];
+    if (!slot) invalid('Unexpected scorecard slot.');
+    slot.push(row);
+  }
+  return slots.map(decodeAtBatSource);
+}
+
 function atBatParams(query: DailyNineAtBatComparisonQuery) {
   return {
     p_puzzle_id: query.puzzleId,
