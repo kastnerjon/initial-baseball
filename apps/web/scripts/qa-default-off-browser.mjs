@@ -17,7 +17,7 @@ const playwrightPath = process.env.IB_DEFAULT_OFF_SMOKE_PLAYWRIGHT_MODULE;
 assert.ok(playwrightPath && isAbsolute(playwrightPath)
   && playwrightPath.endsWith('/playwright/index.mjs'),
 'IB_DEFAULT_OFF_SMOKE_PLAYWRIGHT_MODULE must be an absolute QA-only Playwright module');
-const { chromium } = await import(pathToFileURL(playwrightPath).href);
+const { chromium, webkit } = await import(pathToFileURL(playwrightPath).href);
 const webRoot = fileURLToPath(new URL('../', import.meta.url));
 const nextBinary = fileURLToPath(new URL('../node_modules/next/dist/bin/next', import.meta.url));
 
@@ -904,3 +904,7 @@ try {
   await browser?.close();
   stop(child);
 }
+
+// Isolated mounted UI, separate from the real default-OFF checks above.
+const { verifyForegroundTaps } = await import('./qa-foreground-taps.mjs');
+await verifyForegroundTaps([chromium, webkit]);

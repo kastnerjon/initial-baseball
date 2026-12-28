@@ -284,3 +284,73 @@ it('explicit recovery remounts only after the verified response, even for the sa
   await act(async()=>{finish(Response.json(state));});
   expect(mounts).toBe(2);expect(host.querySelector('[inert]')).toBeNull();
 });
+
+describe('foreground gameplay controls', () => {
+  const session = {accountId:owner,saveScope:'a'.repeat(64),result:null};
+  async function mount(lineupId = id) {
+    mockFetch.mockResolvedValueOnce(Response.json(session));
+    await act(async () => {
+      root.render(<AccountLineupGate lineupId={lineupId} initiallyGuest={false}>
+        <div data-active-lineup="">
+          <button><span>Hint</span></button><summary>Leaderboard</summary>
+          <label><span>Reveal</span><input type="checkbox" /></label>
+          <button disabled>Submit</button>
+        </div>
+        <button className="outside">Other</button>
+      </AccountLineupGate>);
+    });
+    let reply!: (response: Response) => void;
+    mockFetch.mockImplementationOnce(() => new Promise(resolve => { reply = resolve; }));
+    return async (response: Response) => act(async () => { reply(response); });
+  }
+  const tap = (selector: string) => host.querySelector(selector)!.dispatchEvent(new Event('pointerdown',{bubbles:true}));
+  const signal = (name: string) => window.dispatchEvent(new Event(name));
+  it.each([id,'daily-2026-12-24-editorial-abcdef01'])('keeps controls usable while rechecking %s', async lineupId => {
+    const finish = await mount(lineupId);
+    const button = host.querySelector('button')!;
+    const click = vi.fn();
+    button.addEventListener('click', click);
+    await act(async () => { signal('blur'); tap('button span'); signal('focus'); signal('focus'); });
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(button.closest('[hidden],[inert]')).toBeNull();
+    expect(click).not.toHaveBeenCalled();
+    button.click();
+    await finish(Response.json(session));
+    expect(host.querySelector('button')).toBe(button);
+    expect(click).toHaveBeenCalledTimes(1);
+  });
+  it.each(['summary','label span','input'])('clears the prior board on account change after tapping %s', async selector => {
+    const finish = await mount();
+    const target = host.querySelector(selector)!;
+    await act(async () => { tap(selector); signal('focus'); });
+    expect(target.closest('[hidden],[inert]')).toBeNull();
+    await finish(Response.json({accountId:other,saveScope:'b'.repeat(64),result:null}));
+    expect(target.isConnected).toBe(false);
+  });
+  it.each(['disabled','outside','blur','cancel','expired','unmounted','pagehide','online','clicked'])(
+    'blocks stale or unrelated touches during verification (%s)', async reason => {
+      const finish = await mount();
+      const button = host.querySelector('button')!;
+      await act(async () => {
+        tap('button');
+        if (reason === 'disabled') tap('button:disabled');
+        if (reason === 'outside') tap('.outside');
+        if (reason === 'cancel') button.dispatchEvent(new Event('pointercancel',{bubbles:true}));
+        if (reason === 'clicked') button.click();
+        if (reason === 'expired') vi.spyOn(performance,'now').mockReturnValue(performance.now()+1000);
+        if (reason === 'unmounted') button.remove();
+        if (reason === 'blur' || reason === 'pagehide' || reason === 'online') signal(reason);
+        signal('focus');
+      });
+      expect(host.querySelector('[hidden][inert]')).not.toBeNull();
+      await finish(Response.json(session));
+      expect(host.querySelector('[hidden]')).toBeNull();
+    });
+  it('fails closed if an in-place check fails', async () => {
+    const finish = await mount();
+    await act(async () => { tap('button'); signal('focus'); });
+    await finish(new Response(null,{status:503}));
+    expect(host.querySelector('[data-active-lineup]')).toBeNull();
+    expect(host.textContent).toContain('Could not verify your saved game');
+  });
+});
