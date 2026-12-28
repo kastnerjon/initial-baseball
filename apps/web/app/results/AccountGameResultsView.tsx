@@ -7,7 +7,7 @@ import { formatDailyNinePercentileOrdinal } from '../formatDailyNinePercentileOr
 import { readDailyResultSelection } from '../dailyResultNavigation';
 import { originalPrimaryReplayPath } from '../originalPrimaryReplayIdentity';
 import { isPrimarySignedCohort } from '../primarySignedCohort';
-import { ResultsView } from './ResultsView';
+import { BackToMyGames, ResultsView } from './ResultsView';
 import { useGameSearch, type GameSearchItem } from './useGameSearch';
 import { useAccountGameHistory } from './useAccountGameHistory';
 
@@ -41,15 +41,18 @@ export function AccountGameResultsView({ datedMain = false, accountOrigin, signe
   </>;
   if (state.kind === 'checking') return <p role="status">Checking your account…</p>;
   if (state.kind === 'selected') return <>
-    <p><a href="/results">Show all saved results</a></p>
-    {state.result ? <ul className="games-completed" aria-label="Selected account result">
-      <AccountResultCard result={state.result} expanded />
-    </ul> : <>
+    {state.result ? <>
+      <BackToMyGames />
+      <ul className="games-completed" aria-label="Selected account result">
+        <AccountResultCard result={state.result} expanded originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />
+      </ul>
+    </> : <>
       <p>No completed result is saved to your account for this lineup.</p>
       <DeviceHistory originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />
     </>}
   </>;
   if (state.kind !== 'ready') return <>
+    {selection && <BackToMyGames />}
     <p role="status">{state.kind === 'account_changed' ? 'Your account changed. Refresh to see its results.' : 'Account results are temporarily unavailable.'}</p>
     <button className="button-secondary" type="button" onClick={() => { void refresh(); }}>Refresh</button>
   </>;
@@ -180,7 +183,7 @@ export function AccountResultCard({ owner, creator, result, expanded = false, or
       <p className="my-result-status">Saved to your account{result.populationAdmitted ? '' : ' · Noncompetitive result'}</p>
       {!result.rank && owner && <LastPlace key={owner+result.lineupId} owner={owner} id={result.lineupId}/>}
       {!expanded && result.lineupDate === null && <p><a href={'/custom/' + result.lineupId}>Open lineup</a></p>}
-      {!expanded && result.lineupDate !== null && originalPrimaryReplayEnabled && <p><a href={originalPrimaryReplayPath(result.lineupDate, result.lineupId)}>Open lineup</a></p>}
+      {result.lineupDate !== null && originalPrimaryReplayEnabled && <p><a href={originalPrimaryReplayPath(result.lineupDate, result.lineupId)}>Open scorecard</a></p>}
       <table className="my-result-table">
         <caption>{title} · At-bat results</caption>
         <thead><tr><th scope="col">AB</th><th scope="col">Initials</th><th scope="col">Outcome</th><th scope="col">Points</th></tr></thead>
