@@ -1,3 +1,9 @@
+## Dec 28 ET — #815 L04b · account games and stats
+
+[#815 design and verification scope](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8140347896). #896 main CI 52231196595 passed. #897 merged at 3c58c09c after full CI 52232811768 and independent final review. It integrates the same scorecard action into signed selection. This change separates signed Games from My Stats. Test returning to an open game summary, state after an account switch, decade sample sizes and widths. No change to calculations, eligibility or the existing verified account query. Guest and exact selections stay distinct.
+
+Next confirm creator links across a rename before changing profile identity. Mixed directory, Surprise Me, active and completed row adaptation, hiding, creations and navigation remain scoped in #815. Keep #844 off and leagues deferred.
+
 ## Dec 28 ET — #815 L04a · return to the scorecard
 
 [#896 live checks and current work](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8140266688). The Official landing strip and monthly archive are live at ba54394a. Verify this read-only follow-up for exact signed selection, device fallback, one return link, unavailable history, replay disabled and account changes. Preserve the original receipt requirement. Do not start a production game to test a link.

@@ -3,6 +3,7 @@ import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { AccountStats } from './AccountGameViews';
 import { AccountGameResultsView, AccountResultsList } from './AccountGameResultsView';
 import type { AccountGameResult, AccountGameResultsPage } from '../accountGameResultsContract';
 
@@ -43,12 +44,12 @@ afterEach(() => {
 });
 describe('unified account Results and Stats', () => {
   it('shows lifetime weighted score across variable-length games, expandable scorecards, no credentials or identifiers', () => {
-    const html = renderToStaticMarkup(<AccountResultsList page={page} />);
+    const html = renderToStaticMarkup(<><AccountStats stats={page.stats} /><AccountResultsList page={page} /></>);
     expect(html).toContain('19.8');
     expect(html).toContain('points per 9 at-bats');
     expect(html).toContain('8/10');
     expect(html).not.toContain('Score percentage');
-    expect(html).not.toContain('Performance by Era');
+    expect(html).not.toContain('By decade');
     expect(html).toContain('1 of 2 completed games');
     expect(html).toContain('Favorite Mets');
     expect(html).toContain('4 / 4');
@@ -64,8 +65,10 @@ describe('unified account Results and Stats', () => {
         { decade: '1980s', ab: 3, points: 8, guessed: 3 },
       ],
     } };
-    host.innerHTML = renderToStaticMarkup(<AccountResultsList page={{...page, stats,
-      results: [{ ...result, rank: { place: 2, total: 15 } }]}} />);
+    host.innerHTML = renderToStaticMarkup(<><AccountStats stats={stats} /><AccountResultsList page={{...page, stats,
+      results: [{ ...result, rank: { place: 2, total: 15 } }]}} /></>);
+    expect(host.querySelector('.decade-track span')?.getAttribute('style')).toContain('31.25%');
+    expect(host.querySelector('.stats-explainer summary')?.textContent).toBe('How stats work');
     expect(host.textContent).toContain('83rd');
     expect(host.textContent).toContain('1 of 2 games');
     expect(host.textContent).toContain('13 of 17 at-bats');
@@ -80,18 +83,17 @@ describe('unified account Results and Stats', () => {
   it('keeps zero percentiles distinct from missing data and empty history', () => {
     for (const avgPercentile of [null, 0]) {
       const insights = { avgPercentile, comparedGames: avgPercentile === null ? 0 : 1, eras: [] };
-      host.innerHTML = renderToStaticMarkup(<AccountResultsList page={{...page, stats:{...page.stats, insights}}} />);
+      host.innerHTML = renderToStaticMarkup(<AccountStats stats={{...page.stats, insights}} />);
       expect(host.querySelectorAll('dd')[2]?.textContent).toBe(avgPercentile === null ? '—' : '0th');
-      expect(host.textContent).not.toContain('Performance by Era');
+      expect(host.textContent).not.toContain('By decade');
     }
-    host.innerHTML = renderToStaticMarkup(<AccountResultsList page={{ results: [], nextCursor: null,
-      stats: { games: 0, atBats: 0, strikeouts: 0, points: 0, maximumPoints: 0 } }} />);
+    host.innerHTML = renderToStaticMarkup(<AccountStats stats={{ games: 0, atBats: 0, strikeouts: 0, points: 0, maximumPoints: 0 }} />);
     expect([...host.querySelectorAll('dd')].map(dd => dd.textContent)).toEqual(['0', '—', '—', '—']);
   });
   it('filters by creator, expands the whole score row, loads older pages once and waits for a manual retry on failure', async () => {
     const loadOlder = vi.fn(async () => {});
-    const render = async (nextCursor: string | null, olderError = false) => {
-      await act(async () => root.render(<AccountResultsList page={{ ...page, nextCursor }}
+    const render = async (nextCursor: string | null, olderError = false, visible = true) => {
+      await act(async () => root.render(<AccountResultsList visible={visible} page={{ ...page, nextCursor }}
         pagination={{ loadingOlder: false, olderError, loadOlder }} />));
     };
     await render('cursor-a');
@@ -115,6 +117,9 @@ describe('unified account Results and Stats', () => {
     expect(host.querySelector('summary')).toBeNull();
     await render('cursor-a');
     expect(loadOlder).toHaveBeenCalledTimes(1);
+    await render('cursor-b', false, false);
+    expect(loadOlder).toHaveBeenCalledTimes(1);
+    await render('cursor-b');
     await render('cursor-b');
     expect(loadOlder).toHaveBeenCalledTimes(2);
     await render(null);
@@ -128,11 +133,27 @@ describe('unified account Results and Stats', () => {
     expect(host.textContent).toContain('Favorite Mets');
     expect(fetchMock.mock.calls[1]![1]?.headers).toEqual({ 'x-expected-account-id': owner });
     expect(host.textContent).toContain('Older results saved on this device');
+    const [games, stats] = host.querySelectorAll<HTMLButtonElement>('.library-views button');
+    const summary = host.querySelector<HTMLDetailsElement>('details.my-result')!;
+    summary.open = true;
+    expect(games?.getAttribute('aria-pressed')).toBe('true');
+    expect(host.querySelector('.account-result-stats')).toBeNull();
+    await act(async () => stats!.click());
+    expect(stats?.getAttribute('aria-pressed')).toBe('true');
+    expect(summary.closest('[hidden]')).not.toBeNull();
+    expect(host.querySelector('.account-result-stats')?.textContent).toContain('19.8');
+    await act(async () => games!.click());
+    expect(summary.open).toBe(true);
+    expect(summary.closest('[hidden]')).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    await act(async () => stats!.click());
     fetchMock.mockResolvedValueOnce(Response.json({ accountId: other }))
       .mockResolvedValueOnce(Response.json({ results: [], nextCursor: null,
         stats: { games: 0, points: 0, maximumPoints: 0, atBats: 0, strikeouts: 0 } }));
     await act(async () => { window.dispatchEvent(new Event('focus')); });
     expect(host.textContent).not.toContain('Favorite Mets');
+    expect(host.querySelector('.account-result-stats')).toBeNull();
+    expect(host.querySelector('.library-views button')?.getAttribute('aria-pressed')).toBe('true');
     expect(host.textContent).toContain('No completed games saved to your account');
     expect(fetchMock.mock.calls[3]![1]?.headers).toEqual({ 'x-expected-account-id': other });
   });
