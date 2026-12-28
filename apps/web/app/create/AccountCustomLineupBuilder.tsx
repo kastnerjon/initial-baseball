@@ -1,7 +1,7 @@
 'use client';
 import React,{useCallback,useEffect,useRef,useState,type JSX} from 'react';
 import {CustomNineCreatorView,type CloudDraftBinding} from '../admin/custom-nine/CustomNineCreatorView';
-import {parseCustomLineupDraft,type CustomLineupDraft} from '../admin/custom-nine/customLineupDraftSession';
+import {parseCustomLineupDraft,withDraftVisibility,type CustomLineupDraft} from '../admin/custom-nine/customLineupDraftSession';
 import {isAccountDraftId} from '../accountCustomDraft';
 import {CommunityChoice,CommunityVisibility,useCommunityByline} from '../components/CommunityVisibility';
 import {AccountDraftBrowserError,clearDraftRecovery,createAccountDraftSaveQueue,importGuestAccountDraft,loadDraftRecovery,newAccountDraftId,persistDraftRecovery,readBrowserAccountDraft,reconcileDraftRecovery,verifyDraftSession,writeBrowserAccountDraft,type DraftRecovery} from '../accountCustomDraftBrowser';
@@ -73,7 +73,6 @@ function SyncedBuilder({state,visible,...props}:Props&{state:Extract<Loaded,{kin
   const [auto,setAuto]=useState(true);
   const [status,setStatus]=useState<'idle'|'saving'|'saved'|'unavailable'|'limit'|'changed'>('idle');
   const byline=useCommunityByline(accountId,props.communityEnabled===true);
-  const [publicListing,setPublicListing]=useState(true);
   const [submitted,setSubmitted]=useState<boolean>();
   const [issued,setIssued]=useState<string|null>(null);
   const [copying,setCopying]=useState(false);
@@ -151,12 +150,20 @@ function SyncedBuilder({state,visible,...props}:Props&{state:Extract<Loaded,{kin
     window.addEventListener('pagehide',flushHidden);window.addEventListener('online',online);
     return()=>{document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pagehide',flushHidden);window.removeEventListener('online',online);};
   },[visible,queue,conflict,save]);
-  const onChange=useCallback((payload:CustomLineupDraft)=>{
-    const parsed=parseCustomLineupDraft(payload);
-    if(!parsed||JSON.stringify(queue.snapshot().current)===JSON.stringify(parsed))return;
-    setDraftUrl(id,editorId);queue.update(parsed);
+  // Keep visibility in the same revision and recovery journal as every other edit.
+  const publicListing=!queue.snapshot().current.unlisted;
+  const updateDraft=useCallback((payload:CustomLineupDraft)=>{
+    if(JSON.stringify(queue.snapshot().current)===JSON.stringify(payload))return;
+    setDraftUrl(id,editorId);queue.update(payload);
     if(!conflict)setAuto(true);
   },[id,editorId,queue,conflict]);
+  const onChange=useCallback((payload:CustomLineupDraft)=>{
+    const parsed=parseCustomLineupDraft(payload);
+    if(parsed)updateDraft(withDraftVisibility(parsed,!queue.snapshot().current.unlisted));
+  },[queue,updateDraft]);
+  function setPublicListing(value:boolean){
+    updateDraft(withDraftVisibility(queue.snapshot().current,value));
+  }
   async function prepareIssue(payload:CustomLineupDraft){
     onChange(payload);
     if(refreshing||!await save()||queue.snapshot().revision===0||queue.dirty())throw new Error('Draft not confirmed');
@@ -178,9 +185,9 @@ function SyncedBuilder({state,visible,...props}:Props&{state:Extract<Loaded,{kin
     }catch{setCopyError(true);setCopying(false);}
   }
   const afterIssue=(puzzleId:string)=>props.communityEnabled&&visible?<>{submitted!==undefined &&
-    <p role="status">{submitted ? 'Submitted for review. Your friend link works now.'
-      : 'Lineup saved. Check Community listing below to confirm or submit it.'}</p>}
-    <CommunityVisibility key={puzzleId} puzzleId={puzzleId}/></>:null;
+    <p role="status">{submitted ? 'Published in Discover. Your friend link works too.'
+      : 'Lineup saved. Check Community listing below to confirm or publish it.'}</p>}
+    <CommunityVisibility key={puzzleId} puzzleId={puzzleId} onManage={()=>setSubmitted(undefined)}/></>:null;
   if(issued)return <main className="creator-account-page"><header className="creator-account-masthead"><h1>Lineup saved</h1></header>
     <div className="creator-account-content"><a className="creator-account-primary" href={'/custom/'+issued}>Open lineup</a>
       {afterIssue(issued)}<a href="/account/creations">My Creations</a></div></main>;
@@ -208,7 +215,7 @@ function SyncedBuilder({state,visible,...props}:Props&{state:Extract<Loaded,{kin
   const binding:CloudDraftBinding={
     ...(props.communityEnabled ? {sharing:{byline:publicListing ? byline : null,control:(disabled:boolean)=>
       <CommunityChoice byline={byline} publicListing={publicListing} setPublicListing={setPublicListing} disabled={disabled||!visible||conflict}/>}} : {}),
-    initial:editorInitial,onChange,prepareIssue,onIssued:(_id,pending)=>{setSubmitted(pending);issuedLocally.current=true;clearDraftRecovery(accountId,id,editorId);},onStartAnother:()=>{intentionalNavigation.current=true;navigate('/create?new=1');},
+    initial:editorInitial,onChange,prepareIssue,onIssued:(_id,published)=>{setSubmitted(published);issuedLocally.current=true;clearDraftRecovery(accountId,id,editorId);},onStartAnother:()=>{intentionalNavigation.current=true;navigate('/create?new=1');},
     readOnly:refreshing||leaving||copying||copyAttempt.current!==null||status==='changed',notice,afterIssue};
   return <CustomNineCreatorView key={editorGeneration} mode="v2" audience="public" gameplayAvailable={props.gameplayAvailable}
     variableStrikesAvailable={props.variableStrikesAvailable} cloudDraft={binding}/>;

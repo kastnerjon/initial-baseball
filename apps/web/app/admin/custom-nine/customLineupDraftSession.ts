@@ -4,7 +4,13 @@ import type { HintType } from '@initial-baseball/shared';
 import type { CustomLineupSlots } from './customNineCreatorSelection';
 
 export const CUSTOM_LINEUP_DRAFT_KEY = 'initial-baseball-custom-creator-draft-v1';
-export type CustomLineupDraft = Readonly<{ title: string; slots: CustomLineupSlots; strikeLimit: CustomLineupStrikeLimit; hintTypes?: readonly HintType[] }>;
+export type CustomLineupDraft = Readonly<{ title: string; slots: CustomLineupSlots; strikeLimit: CustomLineupStrikeLimit; hintTypes?: readonly HintType[]; unlisted?: true }>;
+
+/** Only persist opt-outs. A missing marker defaults the editor to Public but cannot itself publish. */
+export function withDraftVisibility(draft: CustomLineupDraft, isPublic: boolean): CustomLineupDraft {
+  const { unlisted: _unlisted, ...content } = draft;
+  return isPublic ? content : { ...content, unlisted: true };
+}
 
 /** The web tsconfig deliberately avoids ambient DOM storage globals. */
 export function creatorDraftStorage() {
@@ -20,7 +26,8 @@ export function parseCustomLineupDraft(value: unknown): CustomLineupDraft | null
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const draft = value as Record<string, unknown>;
   if (Object.keys(draft).some(key => key !== 'title' && key !== 'slots' && key !== 'strikeLimit'
-      && key !== 'hintOrder' && key !== 'hintTypes')
+      && key !== 'hintOrder' && key !== 'hintTypes' && key !== 'unlisted')
+    || (Object.hasOwn(draft, 'unlisted') && draft.unlisted !== true)
     || !Object.hasOwn(draft, 'title') || !Object.hasOwn(draft, 'slots')
     || typeof draft.title !== 'string'
     || draft.title.length > 100 || !Array.isArray(draft.slots)
@@ -51,7 +58,8 @@ export function parseCustomLineupDraft(value: unknown): CustomLineupDraft | null
   const hints = readCustomLineupHints(draft);
   if (hints === null) return null;
   return { title: draft.title, slots, strikeLimit,
-    ...(usesDefaultCustomLineupHints(hints) ? {} : { hintTypes: hints }) };
+    ...(usesDefaultCustomLineupHints(hints) ? {} : { hintTypes: hints }),
+    ...(draft.unlisted === true ? { unlisted: true as const } : {}) };
 }
 
 /** Project existing tab-local draft metadata, not account-owned storage. */

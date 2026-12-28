@@ -1,6 +1,7 @@
 import {describe,expect,it,vi} from 'vitest';
 import {createAccountDraftSaveQueue,reconcileDraftRecovery,withAccountDraftDeadline,loadDraftRecovery,persistDraftRecovery,clearDraftRecovery,listDraftRecoveries,loadDurableGuestDraft,saveDurableGuestDraft,beginDurableGuestDraft,listDurableGuestDrafts,importGuestAccountDraft,type DraftRecovery} from './accountCustomDraftBrowser';
-import type {SavedAccountDraft} from './accountCustomDraft';
+import {decodeAccountDraft,parseAccountDraftSave,type SavedAccountDraft} from './accountCustomDraft';
+import {withDraftVisibility} from './admin/custom-nine/customLineupDraftSession';
 const id='123e4567-e89b-42d3-a456-426614174000';
 const p=(title:string)=>({title,slots:[null,null,null],strikeLimit:3 as const});
 const saved=(revision:number,title:string):SavedAccountDraft=>({kind:'saved',id,revision,updatedAt:'2026-12-23T20:00:00Z',payload:p(title)});
@@ -325,5 +326,38 @@ it('pins normal selections before pagehide and allows an explicit newer browser 
     await expect(importGuestAccountDraft('owner')).resolves.toBeNull();
     expect(write).toHaveBeenCalledTimes(1);
     expect(listDurableGuestDrafts()).toEqual([]);
+  }finally{vi.unstubAllGlobals();}
+});
+
+it('keeps an Unlisted choice through subsequent edits, recovery, conflict copies and clean refresh',async()=>{
+  vi.stubGlobal('localStorage',memoryStorage());vi.stubGlobal('sessionStorage',memoryStorage());
+  try{
+    const initial=p('Initial');
+    const first=withDraftVisibility(initial,false);
+    const edited=withDraftVisibility(p('Edited'),!first.unlisted);
+    const write=vi.fn().mockRejectedValueOnce(new Error('lost response'));
+    const q=createAccountDraftSaveQueue({revision:1,base:initial,current:initial,pending:null},write,
+      value=>persistDraftRecovery('owner',id,editor1,value));
+    q.update(first);
+    await expect(q.flush()).rejects.toThrow('lost response');
+    q.update(edited);
+    const local=loadDraftRecovery('owner',id,editor1);
+    expect(local?.pending?.payload.unlisted).toBe(true);
+    const recovered=reconcileDraftRecovery({...saved(2,'Initial'),payload:first},local);
+    expect(recovered?.conflict).toBe(false);
+    expect(recovered?.recovery.current).toEqual({...p('Edited'),unlisted:true});
+    const conflict=reconcileDraftRecovery(saved(3,'Another tab'),local);
+    expect(conflict?.conflict).toBe(true);
+    const copy=parseAccountDraftSave({id:editor2,revision:0,payload:conflict?.recovery.current});
+    expect(copy?.payload.unlisted).toBe(true);
+    const resumed=decodeAccountDraft({...saved(4,'Edited'),payload:copy?.payload},id);
+    if(resumed?.kind!=='saved')throw new Error('Missing draft');
+    const fresh=createAccountDraftSaveQueue({revision:1,base:initial,current:initial,pending:null},write,()=>{});
+    expect(fresh.adoptClean(resumed)).toBe(true);
+    expect(fresh.snapshot().current.unlisted).toBe(true);
+    fresh.update(withDraftVisibility(fresh.snapshot().current,true));
+    expect(fresh.dirty()).toBe(true);
+    expect(fresh.snapshot().current).toEqual(p('Edited'));
+    expect(parseAccountDraftSave({id,revision:1,payload:{...edited,unlisted:false}})).toBeNull();
   }finally{vi.unstubAllGlobals();}
 });

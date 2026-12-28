@@ -65,5 +65,5 @@ it('defaults to Public with disclosure only in the enabled account editor', () =
   expect(html).toContain('value="public" selected=""');
   expect(html).toContain('value="unlisted"');
   expect(html).toContain('<strong>Ace</strong>');
-  expect(html).toContain('Save &amp; submit for review');
+  expect(html).toContain('Save &amp; publish');
 });

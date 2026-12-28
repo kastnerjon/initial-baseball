@@ -233,7 +233,7 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
           credentials: 'same-origin',
           headers: { 'content-type': 'application/json', ...(draftRequest?{'x-expected-account-id':draftRequest.accountId}:durableGuestDraft?{'x-expected-account-id':'guest'}:{}) },
           body: JSON.stringify(draftRequest?{draftId:draftRequest.draftId,draftRevision:draftRequest.draftRevision,
-            ...(submitListing ? { communityByline: submitListing } : {})}:{
+            ...(submitListing ? { publishByline: submitListing } : {})}:{
             canonicalPlayerIds: isV2 ? slots.map(player => player!.playerId) : players.map(player => player.playerId),
             ...(isPublic ? { title: parseCustomLineupTitle(title).ok ? title : '' } : {}),
             ...(isPublic && !usesDefaultCustomLineupHints(hintTypes) ? { hintTypes } : {}),
@@ -274,7 +274,7 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
           throw new Error('Unexpected private ownership data in public issue response');
         }
         setNeedsSignIn(false);
-        cloudDraft?.onIssued(value.puzzleId, submitListing ? 'community' in value && value.community === 'pending' : undefined);
+        cloudDraft?.onIssued(value.puzzleId, submitListing ? 'community' in value && value.community === 'public' : undefined);
         setCreatedId(value.puzzleId);
         return true;
         };
@@ -452,7 +452,7 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
         <div className="custom-nine-create-action">
           <button type="button" disabled={visualOnly || !validSelection || !draftEditable || (isPublic && !titleValid) || (!!cloudDraft?.sharing && submitListing===undefined)}
             onClick={() => { void issue(); }}>
-            {issuing ? (isPublic ? 'Saving lineup…' : 'Creating challenge…') : submitListing ? 'Save & submit for review' : isPublic ? 'Save & share' : 'Issue immutable challenge'}
+            {issuing ? (isPublic ? 'Saving lineup…' : 'Creating challenge…') : submitListing ? 'Save & publish' : isPublic ? 'Save & share' : 'Issue immutable challenge'}
           </button>
           {isPublic && createdId === null && !validSelection ? (
             <p>Fill {openSlots} more {openSlots === 1 ? 'spot' : 'spots'} to continue.</p>

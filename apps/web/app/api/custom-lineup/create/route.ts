@@ -68,7 +68,8 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const input = payload as Record<string,unknown>;
     if (!accountCustomDraftsEnabled()) return auth.finish(fail('not_found',404));
     if (request.headers.get('x-expected-account-id') !== account.id) return auth.finish(fail('account_changed',409));
-    const listingRequested = Object.hasOwn(input,'communityByline');
+    // The old communityByline consented only to review. The strict key count rejects it.
+    const listingRequested = Object.hasOwn(input,'publishByline');
     if (Object.keys(input).length !== (listingRequested ? 3 : 2) || !isAccountDraftId(input.draftId) || !isAccountDraftRevision(input.draftRevision))
       return auth.finish(fail('invalid_selection',400));
     try {
@@ -84,10 +85,12 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
       }
       if (observed.revision !== input.draftRevision) return auth.finish(fail('draft_conflict',409));
       if (listingRequested) {
+        // The confirmed revision must explicitly lose its opt-out before publishing.
+        if (observed.payload.unlisted) return auth.finish(fail('draft_conflict',409));
         const preview = parseCustomLineupTitle(observed.payload.title);
-        const command = preview.ok && parseCommunityCommand({ action:'submit', revision:0,
-          puzzleId:'custom-lineup-v2-'+observed.id, title:preview.title, creator:input.communityByline });
-        if (!command || command.action !== 'submit') return auth.finish(fail('invalid_selection',400));
+        const command = preview.ok && parseCommunityCommand({ action:'publish', revision:0,
+          puzzleId:'custom-lineup-v2-'+observed.id, title:preview.title, creator:input.publishByline });
+        if (!command || command.action !== 'publish') return auth.finish(fail('invalid_selection',400));
         expectedByline = command.creator;
       }
       draft = observed;
@@ -152,7 +155,7 @@ export async function POST(request: NextRequest): Promise<NextResponse> {
     const issued = draft ? await service.issueForAccount(selection,title.title,account.id,
       submit && expectedByline ? {...draft, expectedByline} : draft)
       : await service.issueForAccount(selection,title.title,account.id);
-    const community = submit ? (issued.submitted ? 'pending' : 'check') : undefined;
+    const community = submit ? (issued.submitted ? 'public' : 'check') : undefined;
     const response = NextResponse.json({ puzzleId: issued.puzzleId, community }, {
       status: 201, headers: HEADERS,
     });

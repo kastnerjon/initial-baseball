@@ -387,15 +387,24 @@ it('submits only a fresh verified draft with public intent, keeping issuance saf
   const draft = { kind: 'saved' as const, id, revision: 2, updatedAt: '2026-12-23T20:00:00Z',
     payload: { title: status.title, strikeLimit: 3 as const,
       slots: ['1','2','3'].map(k => ({ playerId: 'ibp_' + k.padStart(20,'0'), displayName: 'Player', label: 'Player' })) } };
-  const save = (communityByline = 'Ace') => POST(new NextRequest(request(), {
+  const save = (publishByline = 'Ace') => POST(new NextRequest(request(), {
     headers: { origin: new URL(BASE_URL).origin, 'content-type': 'application/json', 'x-expected-account-id': ACCOUNT },
-    body: JSON.stringify({draftId: id, draftRevision: 2, communityByline}),
+    body: JSON.stringify({draftId: id, draftRevision: 2, publishByline}),
   }));
+  const legacy = await POST(new NextRequest(request(), {
+    headers: { origin: new URL(BASE_URL).origin, 'content-type': 'application/json', 'x-expected-account-id': ACCOUNT },
+    body: JSON.stringify({draftId: id, draftRevision: 2, communityByline: 'Ace'}),
+  }));
+  expect(legacy.status).toBe(400);
+  expect(issue).not.toHaveBeenCalled();
   vi.mocked(readAccountCustomDraft).mockResolvedValueOnce(draft);
   expect((await save('anonymous')).status).toBe(400);
+  vi.mocked(readAccountCustomDraft).mockResolvedValueOnce({...draft, payload:{...draft.payload, unlisted:true}});
+  expect((await save()).status).toBe(409);
+  expect(issue).not.toHaveBeenCalled();
   vi.mocked(readAccountCustomDraft).mockResolvedValueOnce(draft);
   issue.mockResolvedValueOnce({puzzleId: ID, submitted:true});
-  expect(await (await save()).json()).toEqual({puzzleId: ID, community: 'pending'});
+  expect(await (await save()).json()).toEqual({puzzleId: ID, community: 'public'});
   expect(issue).toHaveBeenLastCalledWith({canonicalPlayerIds:draft.payload.slots.map(s=>s.playerId)},
     status.title, ACCOUNT, {...draft,expectedByline:'Ace'});
   vi.mocked(readAccountCustomDraft).mockResolvedValueOnce({kind:'issued',puzzleId:ID,revision:2});
