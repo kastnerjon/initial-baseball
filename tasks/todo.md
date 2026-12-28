@@ -2,7 +2,8 @@
 
 ## Dec 28 ET — #815 resolved at-bat priority and game library
 
-- [V-024c](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8156246556) · verify expanded player cards and phone layout. Keep WAR, adjusted stats, award data and league leader styling deferred.
+- [V-024d](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8157320047) · verify pinned Team text on phones after #901. Include a traded season and horizontal swipe.
+- [V-024c](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8156246556) · expanded player cards shipped in #901. Phone follow-up above. Keep WAR, adjusted stats, award data and league leader styling deferred.
 - [V-024b](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8155149355) closes the remaining layout gap after #893. Check tap, keyboard, score and career disclosure parity through final CI, deployment and physical phone acceptance. Use the latest #815 evidence for release status.
 - [L03a database only](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8155003664) installed. Next service projection, clickable bylines and creator pages. Keep the current directory until integrated. No cap or admission changes.
 
