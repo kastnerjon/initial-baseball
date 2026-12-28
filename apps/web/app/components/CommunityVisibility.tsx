@@ -12,7 +12,7 @@ const messages = {
 };
 
 /** Mounted only for a saved puzzle. Opening checks the latest state, never publishes. */
-export function CommunityVisibility({ puzzleId }: { puzzleId: string }) {
+export function CommunityVisibility({ puzzleId, onManage }: { puzzleId: string; onManage?: () => void }) {
   const [open, setOpen] = useState(false);
   const [listing, setListing] = useState<CommunityStatus | null>(null);
   const [error, setError] = useState('');
@@ -63,7 +63,7 @@ export function CommunityVisibility({ puzzleId }: { puzzleId: string }) {
   const canPublish = listing?.state === 'pending' || listing?.state === 'unlisted' || listing?.state === 'changed';
   return <div className="creator-account-actions" style={{ overflowWrap: 'anywhere' }}>
     <button type="button" className="creator-account-secondary" aria-expanded={open} disabled={busy}
-      onClick={() => { if (!open) void request('status'); setOpen(!open); }}>
+      onClick={() => { if (!open) { onManage?.(); void request('status'); } setOpen(!open); }}>
       Community listing {open ? '−' : '+'}
     </button>
     {open && <>

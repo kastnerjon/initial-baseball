@@ -17,9 +17,12 @@ async function open(...responses: Response[]) {
     return responses.shift();
   }));
   root = createRoot(host);
-  await act(async () => root.render(<CommunityVisibility puzzleId={puzzleId} />));
+  const onManage = vi.fn();
+  await act(async () => root.render(<CommunityVisibility puzzleId={puzzleId} onManage={onManage} />));
+  expect(onManage).not.toHaveBeenCalled();
   expect(bodies).toEqual([]);
   await click('Community listing');
+  expect(onManage).toHaveBeenCalledOnce();
   return bodies;
 }
 async function click(label: string) {

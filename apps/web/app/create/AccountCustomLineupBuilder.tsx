@@ -187,7 +187,7 @@ function SyncedBuilder({state,visible,...props}:Props&{state:Extract<Loaded,{kin
   const afterIssue=(puzzleId:string)=>props.communityEnabled&&visible?<>{submitted!==undefined &&
     <p role="status">{submitted ? 'Published in Discover. Your friend link works too.'
       : 'Lineup saved. Check Community listing below to confirm or publish it.'}</p>}
-    <CommunityVisibility key={puzzleId} puzzleId={puzzleId}/></>:null;
+    <CommunityVisibility key={puzzleId} puzzleId={puzzleId} onManage={()=>setSubmitted(undefined)}/></>:null;
   if(issued)return <main className="creator-account-page"><header className="creator-account-masthead"><h1>Lineup saved</h1></header>
     <div className="creator-account-content"><a className="creator-account-primary" href={'/custom/'+issued}>Open lineup</a>
       {afterIssue(issued)}<a href="/account/creations">My Creations</a></div></main>;
