@@ -27,14 +27,17 @@ export default async function ArchivePage({ searchParams }: ArchivePageProps): P
   const calendar = query.month !== undefined;
   const enabled = !calendar && isCommunityEnabled();
   const community = enabled && query.tab === 'community';
+  const creator = community && query.creator !== undefined
+    ? typeof query.creator === 'string' && query.creator.length === 36 ? query.creator : 'invalid'
+    : null;
   return <main className="page-shell">
     <section className="daily-card player-library official-discover">
       <header className="library-heading"><h1>{calendar ? 'Daily Nine Archive' : 'Discover'}</h1></header>
       {enabled && <nav className="discover-tabs" aria-label="Discover lineups">
         <a href="/archive" aria-current={!community ? 'page' : undefined}>Official</a>
-        <a href="/archive?tab=community" aria-current={community ? 'page' : undefined}>Community</a>
+        <a href="/archive?tab=community" aria-current={community && !creator ? 'page' : undefined}>Community</a>
       </nav>}
-      {community ? <CommunityDiscover /> : await officialLibrary(query)}
+      {community ? <CommunityDiscover key={creator ?? 'all'} creator={creator} /> : await officialLibrary(query)}
     </section>
   </main>;
 }

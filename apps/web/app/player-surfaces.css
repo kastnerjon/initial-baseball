@@ -171,7 +171,20 @@
 }
 .lineup-action { display: flex; gap: 5px; align-items: center; font: 650 .9375rem/1.3 var(--body-font); }
 .lineup-action > span { font-size: 1.3rem; }
-.lineup-row:hover strong { text-decoration: underline; }
+.creator-collection-heading { overflow-wrap: anywhere; font: var(--ib-title); }
+.lineup-row { position: relative; }
+.lineup-primary { color: inherit; text-decoration: none; }
+.lineup-primary::after { content: ""; position: absolute; inset: 0; }
+.lineup-creator {
+  position: relative;
+  display: inline-block;
+  max-width: 100%;
+  min-height: 24px;
+  line-height: 24px;
+  color: var(--clubhouse-deep);
+  text-underline-offset: 3px;
+}
+a.lineup-row:hover strong, .lineup-primary:hover strong { text-decoration: underline; }
 .lineup-list > li > button, .lineup-order :is(button, a) {
   display: inline-grid;
   place-items: center;

@@ -77,6 +77,62 @@ export async function readCommunity() {
   return { asOf: instant(result.asOf), items: result.items.map(listing) };
 }
 
+export function creatorKey(value: unknown): value is string {
+  return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value);
+}
+
+// PostgreSQL emits UTC with up to six fractional digits. Keep cursor strings lossless.
+function stamp(value: unknown): string {
+  if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|\+00:00)$/.test(value)
+      || instant(value).slice(0,19) !== value.slice(0,19)) throw new Error('Invalid directory time');
+  return value;
+}
+
+function micros(value: string) {
+  return value.slice(0,19) + (value.match(/\.(\d+)/)?.[1] ?? '').padEnd(6,'0');
+}
+
+// Preserve whole-directory filters at the current cap. No cursor comes from the browser.
+export async function creatorDirectory(key: string | null) {
+  if (key !== null && !creatorKey(key)) throw new Error('Invalid creator');
+  const items: (CommunityListing & { creatorKey: string })[] = [];
+  const names = new Map<string,string>();
+  const ids = new Set<string>();
+  let asOf: string | null = null;
+  let afterAt: string | null = null;
+  let afterId: string | null = null;
+  for (let page = 0; page < 3; page++) {
+    const result: unknown = await call('community_browse_v1', {
+      p_creator_key: key, p_as_of: asOf, p_after_at: afterAt, p_after_id: afterId,
+    });
+    if (!record(result) || !Array.isArray(result.items) || result.items.length > 20
+        || items.length + result.items.length > 50) throw new Error('Invalid directory');
+    asOf ??= stamp(result.asOf);
+    if (result.asOf !== asOf) throw new Error('Changed cutoff');
+    for (const row of result.items) {
+      if (!record(row) || !creatorKey(row.creatorKey) || (key && key !== row.creatorKey))
+        throw new Error('Invalid byline');
+      const item = listing(row);
+      const time = stamp(row.publishedAt);
+      const name = names.get(row.creatorKey);
+      if (ids.has(item.puzzleId) || (name && name !== item.creator) || micros(time) > micros(asOf)
+          || (afterAt && (micros(time) > micros(afterAt)
+            || (micros(time) === micros(afterAt) && afterId && item.puzzleId <= afterId))))
+        throw new Error('Inconsistent directory');
+      ids.add(item.puzzleId);
+      names.set(row.creatorKey,item.creator);
+      items.push({ ...item, creatorKey: row.creatorKey });
+      afterAt = time;
+      afterId = item.puzzleId;
+    }
+    const cursor = result.nextCursor;
+    if (cursor === null) return { asOf, items };
+    if (result.items.length !== 20 || !record(cursor) || cursor.asOf !== asOf
+        || cursor.afterAt !== afterAt || cursor.afterId !== afterId) throw new Error('Invalid cursor');
+  }
+  throw new Error('Directory exceeds capacity');
+}
+
 export async function manageCommunity(command: Command, accountId: string):
 Promise<CommunityStatus | 'ok' | 'missing' | 'limit' | 'blocked' | 'duplicate' | 'stale'> {
   if (command.action === 'report') {

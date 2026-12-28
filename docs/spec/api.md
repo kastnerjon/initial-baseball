@@ -1,8 +1,10 @@
 # Daily web API specification
 
-## Public creator collections · #815 L03a, staged database interface
+## Public creator collections · #815 L03b
 
-Only the server can execute public.community_browse_v1. Keep GET /api/community on the existing snapshot contract. No browser RPC, authenticated input, account metadata, personal outcome or owner lookup here. Before connecting the web server, preserve the Community enablement, validation, origin, rate and timeout checks. Do not cache a creator identity separately from current public listings.
+GET /api/community?view=creators returns the existing no-store snapshot plus a public creatorKey on each eligible item. Optional creator=<lowercase UUIDv4> restricts the collection to one public key. Reject extra, repeated or invalid inputs. Queryless GET retains v1. The server follows at most three internal pages under the 50-listing limit. Reject partial or inconsistent traversals and retain literal browser filtering over the full collection. Do not raise capacity without replacing this bounded adapter.
+
+Only the server can execute public.community_browse_v1. Keep GET /api/community on the existing snapshot contract. No browser RPC, authenticated input, account metadata, personal outcome or owner lookup here. Preserve the Community enablement, validation, origin, rate and timeout checks. Do not cache a creator identity separately from current public listings.
 
 - p_creator_key is a random UUID or null for all visible creators. p_search is a literal title or byline substring (up to 100 characters, 400 bytes, Latin accents folded). p_order accepts newest (default) or oldest. p_limit is 1–20, default 20. Reuse creator, query and order across a traversal. Reset on changes.
 - The result is {asOf, items, nextCursor}. Items carry the existing directory fields plus creatorKey. Pass asOf and afterAt with raw microsecond precision plus afterId (the exact last puzzle ID) from nextCursor as p_as_of, p_after_at and p_after_id. Never round through JS Date. A null cursor ends the traversal. Order by first publication, then ascending exact ID in both directions.

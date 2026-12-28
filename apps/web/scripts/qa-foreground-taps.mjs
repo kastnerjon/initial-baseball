@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
+import { verifyCreators } from './qa-public-creators.mjs';
 import { resolvedFixture, verifyResolvedDetails } from './qa-resolved-at-bat.mjs';
 
 export async function verifyForegroundTaps(engines) {
@@ -18,6 +19,9 @@ export async function verifyForegroundTaps(engines) {
       import {AtBatCard} from './app/components/AtBatCard';
       const id = '${id}';
       const root = createRoot(document.getElementById('root'));
+      import {CommunityDiscover} from './app/archive/CommunityDiscover';
+      window.showDirectory = creator => root.render(<section className="official-discover">
+        <CommunityDiscover key={creator ?? 'all'} creator={creator}/></section>);
       ${resolvedFixture}
       root.render(
         <AccountLineupGate lineupId={id} initiallyGuest={false}>
@@ -102,6 +106,9 @@ export async function verifyForegroundTaps(engines) {
       assert.equal(opens,1);
       assert.deepEqual(unexpected,[]);
       console.log('PASS '+engine.name()+' resolved career and score disclosures');
+      await verifyCreators(page,id);
+      assert.deepEqual(unexpected,[]);
+      console.log('PASS '+engine.name()+' public creator links and withdrawal');
     } finally { await browser.close(); }
   }
 }

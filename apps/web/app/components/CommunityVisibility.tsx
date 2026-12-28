@@ -74,7 +74,7 @@ export function CommunityVisibility({ puzzleId, onManage }: { puzzleId: string; 
         <span role="status">{messages[listing.state]}</span>
         {canPublish && (listing.creator ? <>
           <span><strong>{listing.title}</strong> by {listing.creator}</span>
-          <small>Publishing immediately lists this lineup in Discover under this name.</small>
+          <small>Publishing immediately lists this lineup in Discover under this name. Your name links to all your public lineups, even after a name change.</small>
           <button className="creator-account-primary" type="button" onClick={() => void request('publish')}>Publish now</button>
         </> : <a href="/account">Set a public username in My Account to publish.</a>)}
         {listing.state !== 'hidden' && listing.state !== 'unlisted' &&
@@ -123,7 +123,7 @@ export function CommunityChoice({ byline, publicListing, setPublicListing, disab
         </select>
       </div>
       <small id="visibility-note">{publicListing
-        ? <>Saving immediately lists your lineup in Discover under <strong>{byline}</strong>.</>
+        ? <>Saving immediately lists your lineup in Discover under <strong>{byline}</strong>. Your name links to all your public lineups, even after a name change.</>
         : 'Anyone with the link can play. Your lineup stays out of Discover.'}</small>
     </fieldset>
   );

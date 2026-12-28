@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import {
   creatorAuthClient, creatorAuthConfiguration, creatorAuthResponse, sameOriginPost, verifiedCreatorAccount,
 } from '../../serverCreatorAccountAuth';
-import { isCommunityEnabled, manageCommunity, parseCommunityCommand, readCommunity } from '../../serverCommunity';
+import { creatorDirectory, creatorKey, isCommunityEnabled, manageCommunity, parseCommunityCommand, readCommunity } from '../../serverCommunity';
 import { readDailyResultJsonBody } from '../../dailyResultRequestBody';
 
 export const dynamic = 'force-dynamic';
@@ -27,9 +27,14 @@ function limited(request: NextRequest) {
 }
 
 export async function GET(request: NextRequest) {
-  if (!isCommunityEnabled() || request.nextUrl.search || !creatorAuthConfiguration(request)) return failed(404);
+  if (!isCommunityEnabled() || !creatorAuthConfiguration(request)) return failed(404);
+  const params = request.nextUrl.searchParams;
+  const key = params.get('creator');
+  const browse = params.get('view') === 'creators';
+  if (request.nextUrl.search && (!browse || (key !== null && !creatorKey(key))
+      || Array.from(params.keys()).length !== (key === null ? 1 : 2))) return failed(404);
   if (limited(request)) return failed(429);
-  try { return reply(await readCommunity()); }
+  try { return reply(browse ? await creatorDirectory(key) : await readCommunity()); }
   catch { return failed(503); }
 }
 
