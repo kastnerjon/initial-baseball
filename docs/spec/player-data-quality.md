@@ -146,6 +146,8 @@ It produces:
 - explicit exclusions for redirects without valid reveal targets;
 - manifests and QA reports.
 
+The existing server-only `legacy-redirects.json` includes an ordered `canonicalPlayerIds` projection from the validated runtime player index. The Daily lookup can resolve IDs without loading search metadata. It reuses the same identity and exclusion rules. Candidate eligibility, frozen publication checks and reveal authorization stay with their existing owners. Older schema-1 builds without this field use the full index. Invalid projections fail closed. Generated-data QA must match all IDs, redirects and exclusions against the independent full index.
+
 The runtime index may contain aliases for search. Full reveal records omit legal names and use only the canonical display name.
 
 A valid reveal record must not be exposed to the browser before it is safe to reveal the hidden answer.

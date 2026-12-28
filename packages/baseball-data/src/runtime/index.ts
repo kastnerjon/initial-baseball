@@ -7,6 +7,7 @@ export {
   type CanonicalRuntimeAccessor,
 } from './createCanonicalRuntimeAccessor.js';
 export {
+  createFileSystemCanonicalIdResolver,
   createFileSystemCanonicalRevealReader,
   createFileSystemCanonicalRuntimeAccessor,
   type CanonicalRevealReader,
