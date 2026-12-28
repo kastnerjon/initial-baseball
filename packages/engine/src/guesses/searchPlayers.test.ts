@@ -336,3 +336,24 @@ it('preserves token order, accents, hidden middle names and exact alias priority
   expect(lookup('Jos.  Mar')[0]?.playerId).toBe('jose');
   expect(lookup('mar jos')).toEqual([]);
 });
+
+it('still disambiguates the tenth suggestion when its namesake falls outside the limit', () => {
+  const earlier = { id: 'a', displayName: 'Alan Smith', aliases: [], firstYear: 1954 };
+  const later = { id: 'b', displayName: 'Alan Smith', aliases: [], firstYear: 1995 };
+  const stronger = Array.from({ length: 9 }, (_, i) => ({
+    id: 'other-' + i, displayName: 'Alan Baker ' + i, aliases: [],
+  }));
+  for (const roster of [[later, ...stronger, earlier], [earlier, ...stronger, later]]) {
+    const lookup = prepareCanonicalPlayerSearch(roster);
+    for (const preferExactNames of [false, true]) {
+      const matches = lookup('alan', { preferExactNames });
+      expect(matches).toEqual(searchCanonicalPlayers('alan', roster, { preferExactNames }));
+      expect(matches).toHaveLength(10);
+      expect(matches[9]).toMatchObject({
+        playerId: 'a', acceptedPlayerIds: ['a'], requiresYearDisambiguation: true,
+        metadata: { firstYear: 1954 },
+      });
+      expect(lookup('alan smith', { preferExactNames }).map(row => row.playerId)).toEqual(['a', 'b']);
+    }
+  }
+});
