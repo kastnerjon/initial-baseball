@@ -505,8 +505,39 @@ try {
       await page.getByRole('button', { name: 'Next At Bat', exact: true }).click();
       await page.getByText('At bat 2 of 9', {exact:true})
         .waitFor({ timeout: 15_000 });
-      assert.equal(await page.locator('.your-nine-row-toggle').filter({has:page.locator('.your-nine-ab',{hasText:/^01$/})}).count(), 1,
+      assert.equal(await page.locator('.your-nine-stat-row th[aria-label^="At-bat 1:"]').count(), 1,
         'Completed first at-bat must be retained');
+      const live = page.locator('.your-nine-refined');
+      await live.locator('.your-nine-header[aria-expanded=false]').click();
+      const liveTable = live.getByRole('table', {name:'At-bat scores'});
+      await liveTable.waitFor();
+      assert.deepEqual(await liveTable.locator('thead th').allTextContents(),['Player','PTS','AVG','PCT']);
+      assert.equal(await liveTable.locator('tbody .your-nine-stat-row').count(),1);
+      assert.equal(await liveTable.locator('.your-nine-answer').count(),0);
+      const liveButton = liveTable.locator('.ab-toggle');
+      await liveTable.locator('.your-nine-beat').click();
+      await liveTable.locator('.ab-detail').waitFor();
+      assert.equal(await liveButton.getAttribute('aria-expanded'),'true');
+      const liveSize=page.viewportSize();
+      for(const width of [320,390,1280]){
+        await page.setViewportSize({width,height:844});
+        assert.ok(await liveTable.evaluate(table=>{
+          const last = table.querySelector('.your-nine-beat');
+          const button = table.querySelector('.ab-toggle');
+          const arrow = getComputedStyle(last,'::after');
+          return document.documentElement.scrollWidth <= innerWidth+1
+            && table.scrollWidth <= table.clientWidth+2
+            && last.scrollWidth <= last.clientWidth+1
+            && getComputedStyle(button,'::after').content === 'none'
+            && arrow.content!=='none' && parseFloat(arrow.right)<16
+            && Math.abs(last.getBoundingClientRect().right-table.getBoundingClientRect().right)<3
+            && button.getBoundingClientRect().height>=44;
+        }), 'Active scorecard and trailing chevron fit at '+width);
+      }
+      if(liveSize) await page.setViewportSize(liveSize);
+      await liveButton.press('Enter');
+      assert.equal(await liveTable.locator('.ab-detail').count(),0);
+      await live.locator('.your-nine-header').click();
       await assertHintDepth(page, 0);
       await page.getByRole('img', { name: '0 of 3 strikes', exact: true }).waitFor();
       assert.equal(await page.getByRole('region', {
@@ -536,7 +567,7 @@ try {
       await assertHintDepth(page, 0);
       assert.equal(await page.locator('.your-nine-at-bat').textContent(), 'At bat 2 of 9',
       'Reload must preserve advancement to the exact next at-bat');
-      assert.equal(await page.locator('.your-nine-row-toggle').filter({has:page.locator('.your-nine-ab',{hasText:/^01$/})}).count(), 1,
+      assert.equal(await page.locator('.your-nine-stat-row th[aria-label^="At-bat 1:"]').count(), 1,
         'Reload must preserve the earlier terminal result');
       assert.equal(await page.locator('.revealed-hint').count(), 0,
         'Reload must not expose prior at-bat hints on the next player');
@@ -636,20 +667,18 @@ try {
         }).click();
         if (atBat < 9) {
           await page.getByText(`At bat ${atBat + 1} of 9`, {exact:true}).waitFor({ timeout: 15_000 });
-          assert.equal(await page.locator('.your-nine-row-toggle').filter({
-            has:page.locator('.your-nine-ab',{hasText:new RegExp('^'+String(atBat).padStart(2,'0')+'$')})
-          }).count(), 1,
+          assert.equal(await page.locator(`.your-nine-stat-row th[aria-label^="At-bat ${atBat}:"]`).count(), 1,
           'The resolved at-bat must not be lost when advancing');
         }
       }
       const resultSummary = page.getByRole('region', {name:'Summary', exact:true});
       await resultSummary.waitFor({ timeout: 15_000 });
       assert.equal(await page.getByText('Game recovery', { exact: true }).count(), 0, 'No completed-game reset');
-      const completedNine = page.getByRole('region', { name: 'Your Nine at-bat results' });
-      const completedToggle = completedNine.getByRole('button', {name:'Your Nine', exact:true});
+      const completedNine = page.getByRole('region', { name: 'Your results' });
+      const completedToggle = completedNine.getByRole('button', {name:'Your results', exact:true});
       assert.equal(await completedToggle.getAttribute('aria-expanded'),'false');
       await completedToggle.click();
-      const boxScore=completedNine.getByRole('table',{name:'Your Nine box score'});
+      const boxScore=completedNine.getByRole('table',{name:'At-bat scores'});
       await boxScore.waitFor();
       assert.equal(await boxScore.locator('tbody tr').count(), 9,
         'A finished Daily must display every resolved at-bat row');

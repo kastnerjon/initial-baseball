@@ -325,7 +325,7 @@
 }
 
 /* Completed points-v4: one open cream surface, the same sage tiles and
-   disclosure chevrons as live play. Legacy and active rows stay unchanged. */
+   disclosure chevrons as live play. Legacy scoreboards stay unchanged. */
 .game-shell-completed-refined { --refined-tile: var(--surface-sage); grid-template-columns: minmax(0, 1fr); gap: 0; padding-block: var(--refined-section-space); }
 .game-shell-completed-refined .your-nine-heading {
   font: 700 clamp(20px, 5.2vw, 24px)/1.2 var(--display-font);
@@ -362,10 +362,10 @@
 }
 .game-shell-completed-refined .your-nine-body { grid-template-columns: minmax(0, 1fr); margin-top: 0; padding-bottom: 12px; gap: 10px; }
 .your-nine-completed .your-nine-controls { padding: 0; border: 0; }
-.your-nine-completed .daily-nine-detail-reveal { min-height: 44px; }
+.your-nine .daily-nine-detail-reveal { min-height: 44px; }
 /* A single traditional box score, not nine interactive tiles. Native table
    layout keeps every numeric column aligned even when revealed names wrap. */
-.your-nine-completed .your-nine-stat-sheet {
+.your-nine-stat-sheet {
   width: 100%; table-layout: fixed; border-spacing: 0;
   border: 1px solid var(--clubhouse-deep); border-radius: 8px; overflow: hidden;
   background: var(--paper-light); color: var(--clubhouse-deep);
@@ -380,10 +380,23 @@
   font-weight: 700; text-transform: uppercase; font-size: 11px; letter-spacing: .025em;
 }
 .your-nine-stat-sheet th:first-child {
-  width: 49%; text-align: left; padding-inline-start: 10px;
+  width: 42%; text-align: left; padding-inline-start: 10px;
   overflow-wrap: anywhere;
 }
-.your-nine-stat-sheet th:last-child:not(:first-child) { width: 19%; }
+/* Reserve a trailing gutter, even for rows without data, so PCT stays aligned. */
+.your-nine-stat-sheet thead th:nth-child(4),
+.your-nine-stat-sheet .your-nine-beat { width: 26%; padding-inline: 2px 24px; }
+.your-nine-stat-sheet tr[data-chart] .ab-toggle { padding-inline-end: 0; }
+.your-nine-stat-sheet .ab-toggle::after { content: none; }
+.your-nine-stat-sheet tr[data-chart] .your-nine-beat { position: relative; }
+.your-nine-stat-sheet tr[data-chart] .your-nine-beat::after {
+  content: ""; position: absolute; right: 11px; top: 50%; width: 7px; height: 7px;
+  border: solid var(--clubhouse); border-width: 0 1.5px 1.5px 0;
+  transform: translateY(-50%) rotate(-45deg);
+}
+.your-nine-stat-sheet tr:has(.ab-toggle[aria-expanded="true"]) .your-nine-beat::after {
+  transform: translateY(-70%) rotate(45deg);
+}
 .your-nine-stat-sheet tbody th { font-weight: 600; }
 .your-nine-stat-sheet tbody tr:nth-child(even) { background: var(--refined-tile); }
 .your-nine-stat-sheet tbody tr + tr > * { border-top: 1px solid var(--line-soft); }
