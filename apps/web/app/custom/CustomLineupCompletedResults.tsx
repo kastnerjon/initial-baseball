@@ -13,7 +13,7 @@ import { createCustomCompetitivePresentation } from '../customCompetitivePresent
 import { readCustomCompetitiveSnapshot } from '../customCompetitiveBrowserTransport';
 import { CustomLineupScorecard } from './CustomLineupScorecard';
 import { CustomLineupCompletionDisplay } from './CustomLineupCompletionDisplay';
-import { DailyShareCard } from '../components/DailyShareCard';
+import { ResultShareSection } from '../components/ResultShareSection';
 import { CustomLineupLeaderboard } from './CustomLineupLeaderboard';
 import { ResultsDisclosure } from '../components/ResultsDisclosure';
 import { createCustomLineupResultShareText } from './customLineupResultShare';
@@ -84,10 +84,7 @@ export function CustomLineupCompletedResults(props:Props): JSX.Element {
     </ResultsDisclosure>}
     {completionDisplayEnabled && admission==='saved' &&
       <CustomLineupCompletionDisplay key={puzzleId} puzzleId={puzzleId} onSaved={refresh}/>}
-    {shareText!==null && <ResultsDisclosure title="Share Result" defaultOpen={false}>
-      <div><p>Your result includes a link to the lineup. Anyone with the link can play.</p>
-        <DailyShareCard shareText={shareText} showHeading={false} compact/>
-      </div>
-    </ResultsDisclosure>}
+    {shareText!==null && <ResultShareSection shareText={shareText}
+      description="Your result includes a link to the lineup. Anyone with the link can play." />}
   </>;
 }

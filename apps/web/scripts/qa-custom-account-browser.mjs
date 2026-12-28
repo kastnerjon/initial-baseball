@@ -555,7 +555,7 @@ try {
   }
   assert.deepEqual(await jsonResponse(await guest.request.post(attempt(base,id,'submit'),{
     headers:{origin:base.origin}}),200),{status:'existing'});
-  await guestPage.getByRole('button',{name:'Share Result',exact:true}).waitFor();
+  await guestPage.getByRole('region',{name:'Share Result',exact:true}).locator('.share-text').waitFor();
   await guestPage.getByRole('button',{name:'Your results',exact:true,expanded:false}).waitFor();
   assert.equal(guestHintRequests,0,'Anonymous local hint must not call the server');
   await guestPage.getByRole('heading',{name:testName,exact:true}).waitFor();
@@ -565,7 +565,10 @@ try {
   await guestPage.getByLabel('Display name (optional)').fill('QA Guest');
   await guestPage.getByRole('button',{name:'Save name',exact:true}).click();
   await guestPage.getByText('Name saved:',{exact:false}).waitFor();
-  await guestPage.getByRole('button',{name:'Share Result',exact:true}).click();
+  const shareRegion=guestPage.getByRole('region',{name:'Share Result',exact:true});
+  await shareRegion.getByRole('heading',{name:'Share Result',exact:true}).waitFor();
+  assert.equal(await shareRegion.getByRole('button',{name:'Share Result',exact:true}).count(),0);
+  assert.ok(await shareRegion.locator('.share-copy-inline').isVisible());
   const share=await guestPage.locator('.share-text').innerText();
   assert.ok(share.includes(new URL('/custom/'+id,base).href));
   assert.ok(share.includes('\n11 PTS\n'));
@@ -679,7 +682,7 @@ try {
       name:pitch===3?'View results':'Next At Bat',exact:true,
     }).click();
   }
-  await friendPage.getByRole('button',{name:'Share Result',exact:true}).waitFor();
+  await friendPage.getByRole('region',{name:'Share Result',exact:true}).locator('.share-text').waitFor();
   await friendPage.getByRole('button',{name:'Your results',exact:true,expanded:false}).waitFor();
   await friendPage.getByRole('button',{name:'Leaderboard',exact:true}).click();
   await friendPage.getByText('QA Guest',{exact:true}).waitFor();

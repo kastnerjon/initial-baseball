@@ -1,3 +1,7 @@
+## Dec 27 ET — #815 Batch 1 sharing and chart controls
+
+#890 removes repeated progress and corrects comparisons and board context. The owner chose immediate inline Share Result on every eligible result, including reopened games. Preserve Custom link access wording and share eligibility. Inspect the last-column chart control on creator and player rows. Next is search and draft recovery. Check [#815](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8137830242) for evidence and remaining decisions. Keep #844 disabled.
+
 ## Dec 27 ET — #815 Batch 1 scorecard corrections
 
 #889 established design impact review. Check the [live index](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8137830242) and newer comments. This slice removes repeated active details, gates Reveal, separates points color from percentile, removes Custom percent of maximum, differentiates chart samples and fixes leaderboard context. No changes to sharing, #844, scoring or data. Compare Daily, themed, Custom, creator charts and reopened results. Next handle remaining V-009 choices and search recovery.
