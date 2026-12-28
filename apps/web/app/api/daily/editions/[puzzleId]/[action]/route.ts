@@ -1,3 +1,4 @@
+import { compatibleResolution } from '../../../../../playerCardTransport';
 import { validateIssuedDailyCalendarDate } from '@initial-baseball/daily';
 import { NextResponse } from 'next/server';
 import { DailyRuntimeRequestError } from '../../../../../dailyRuntimeService';
@@ -58,7 +59,7 @@ async function handle(request: Request, context: Context, method: 'GET' | 'POST'
     if (action === 'bootstrap') return respond(await runtime.getBootstrap(date!));
     if (action === 'hints') return respond(await runtime.getHintBundle(token!.progressionToken));
     if (action === 'hint') return respond(await runtime.revealHint(token!.progressionToken));
-    return respond(await runtime.resolveAtBat(token!));
+    return respond(compatibleResolution(await runtime.resolveAtBat(token!), request));
   } catch (error) {
     return errorResponse(error);
   }

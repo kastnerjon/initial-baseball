@@ -208,7 +208,7 @@ describe('Custom Lineup v2 strict browser transport, 1–10',()=>{
     expect(terminal.kind).toBe('terminal');
     expect(JSON.stringify(terminal)).not.toContain('PRIVATE_ANSWER');
     expect(s.request).toHaveBeenLastCalledWith(URL+'resolve',{
-      method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},
+      method:'POST',credentials:'same-origin',headers:{'content-type':'application/json','x-ib-card':'expanded-v1'},
       body:JSON.stringify({progressionToken:'signed-wrong',submittedPlayerId:reveal.playerId}),
     });
     const final=setup([ok(opening(1)),ok({...result,completed:true,hintBundle:null})]);

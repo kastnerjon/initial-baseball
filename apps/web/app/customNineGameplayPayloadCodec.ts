@@ -1,3 +1,4 @@
+import { extraFields, validCardFields } from './playerCardTransport';
 import type { DailyGuessResult } from '@initial-baseball/shared';
 import type { CanonicalRevealViewModel, CanonicalRevealStatLine } from './canonicalRevealViewModel';
 
@@ -34,7 +35,7 @@ export function decodeCustomNineTerminalReveal(value: unknown): CanonicalRevealV
     || (value.primaryPosition !== null && !text(value.primaryPosition))
     || !text(value.yearsPlayedDisplay)
     || !record(value.career) || !Array.isArray(value.seasons)
-    || value.seasons.length > 250) malformed();
+    || value.seasons.length > 250 || !validCardFields(value)) malformed();
 
   const seasons = value.seasons.map((season: unknown) => {
     if (!record(season) || !integer(season.season, 1800, 2100)) malformed();
@@ -46,6 +47,11 @@ export function decodeCustomNineTerminalReveal(value: unknown): CanonicalRevealV
   });
   return {
     playerId: value.playerId as string,
+    ...(typeof value.hallOfFame === 'string' ? {
+      hallOfFame: value.hallOfFame,
+      highlights: (value.highlights as NonNullable<CanonicalRevealViewModel['highlights']>)
+        .map(({label,year,display}) => ({label,year,display})),
+    } : {}),
     displayName: value.displayName as string,
     playerType: value.playerType as CanonicalRevealViewModel['playerType'],
     primaryPosition: value.primaryPosition as string | null,
@@ -93,7 +99,9 @@ function lines(value: unknown): CanonicalRevealStatLine[] {
       || !record(entry.stats) || Object.keys(entry.stats).length > 20) malformed();
     const stats: Record<string, number | string> = {};
     for (const [name, data] of Object.entries(entry.stats)) {
-      if (!STAT_KEYS.has(name) || !(typeof data === 'string' && data.length <= 128
+      if (extraFields[entry.kind].includes(name)) {
+        if (data !== '—' && !(typeof data === 'number' && Number.isSafeInteger(data) && data >= 0)) malformed();
+      } else if (!STAT_KEYS.has(name) || !(typeof data === 'string' && data.length <= 128
         || typeof data === 'number' && Number.isFinite(data))) malformed();
       stats[name] = data as number | string;
     }

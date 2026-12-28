@@ -1,3 +1,4 @@
+import { cardHeader, extraFields, validCardFields } from './playerCardTransport';
 import { isOfficialDailyOccurrenceId, validateIssuedDailyCalendarDate } from '@initial-baseball/daily/official-edition-identity';
 import { POINTS_V4_DAILY_RULESET_VERSION } from '@initial-baseball/shared';
 import type {
@@ -145,7 +146,12 @@ function validateStatLines(value: unknown): boolean {
           || !isRecord(line.stats)) return false;
       const allowed = line.kind === 'hitter' ? HITTER_DISPLAY_FIELDS
         : line.kind === 'pitcher' ? PITCHER_DISPLAY_FIELDS : null;
-      if (allowed === null || !hasKeys(line.stats, allowed)) return false;
+      if (!allowed) return false;
+      const extra = line.kind === 'hitter' ? extraFields.hitter : extraFields.pitcher;
+      const stats = line.stats;
+      if (!hasKeys(stats, allowed) && !(hasKeys(stats, [...allowed, ...extra])
+        && extra.every(field => stats[field] === '—'
+          || (Number.isSafeInteger(stats[field]) && Number(stats[field]) >= 0)))) return false;
       return Object.values(line.stats).every(stat =>
         (typeof stat === 'number' && Number.isFinite(stat))
         || (typeof stat === 'string'
@@ -162,7 +168,9 @@ function validatePeak(value: unknown): boolean {
 function validatePublicReveal(value: unknown): boolean {
   if (!isRecord(value)
       || !hasKeys(value, ['playerId', 'displayName', 'playerType', 'primaryPosition',
-        'yearsPlayedDisplay', 'teamIds', 'career', 'seasons'])
+        'yearsPlayedDisplay', 'teamIds', 'career', 'seasons',
+        ...(Object.hasOwn(value, 'highlights') ? ['hallOfFame', 'highlights'] : [])])
+      || !validCardFields(value)
       || typeof value.playerId !== 'string' || !value.playerId.startsWith('ibp_')
       || typeof value.displayName !== 'string' || value.displayName.length === 0
       || value.displayName.length > 180
@@ -237,7 +245,7 @@ async function requestEditionJson(
       : {
           method: 'POST',
           credentials: 'same-origin',
-          headers: { 'content-type': 'application/json' },
+          headers: { 'content-type': 'application/json', ...(path.endsWith('/resolve') ? cardHeader : {}) },
           body: JSON.stringify(body),
         });
   } catch {

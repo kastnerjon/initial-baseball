@@ -1,3 +1,6 @@
+import { compatibleCard, cardHeader } from './playerCardTransport';
+import { validateOfficialDailyEditionResolutionResponse } from './officialDailyEditionHttpTransport';
+import { decodeCustomNineTerminalReveal } from './customNineGameplayPayloadCodec';
 import type { CanonicalPlayerReveal } from '@initial-baseball/baseball-data/runtime';
 import { describe, expect, it } from 'vitest';
 import { statValue } from './careerSummary';
@@ -204,5 +207,37 @@ describe('baseball card facts', () => {
     expect(statValue(pitch, 'BB/9')).toBe('2.70');
     expect(statValue(pitch, 'K/BB')).toBe('5.00');
     expect(statValue({ K: 12, BB: 0 }, 'K/BB')).toBe('—');
+  });
+});
+
+describe('terminal baseball card compatibility', () => {
+  it('round trips real two-way projections through both Custom decoders and the official parser', () => {
+    const source = buildTwoWayReveal();
+    source.career.achievements = {hallOfFame:{inducted:true,induction:{year:2032}}};
+    const model = createCanonicalRevealViewModel(source);
+    const current = compatibleCard(model, new Request('https://example.test', { headers:cardHeader }));
+    const old = compatibleCard(model, new Request('https://example.test'));
+    expect(current).toEqual(model);
+    expect(old).not.toHaveProperty('highlights');
+    expect(old).not.toHaveProperty('hallOfFame');
+    expect(old.career.lines[0]?.stats).not.toHaveProperty('G');
+    expect(old.seasons[0]?.lines[1]?.stats).not.toHaveProperty('ER');
+    const official = (reveal: unknown) => validateOfficialDailyEditionResolutionResponse({
+      progressionToken:'signed-next', hintBundle:null, reveal,
+      result:{kind:'strikeout',outcome:'K',strikeCount:3,revealedCount:0,source:'strikeout'},
+    });
+    for (const card of [current, old]) {
+      expect(decodeCustomNineTerminalReveal(decodeCustomNineTerminalReveal(card))).toEqual(card);
+      expect(official(card).reveal).toEqual(card);
+    }
+    for (const extra of [
+      {hallOfFame:'sensitive'},
+      {highlights:[{label:'HR',year:2023,display:'44',private:'secret'}]},
+      {highlights:[{label:'HR',year:2023,display:'secret'}]},
+      {career:{lines:[{kind:'hitter',stats:{...model.career.lines[0]!.stats, G:'secret'}}]}},
+    ]) {
+      expect(() => official({...current,...extra})).toThrow();
+      expect(() => decodeCustomNineTerminalReveal({...current,...extra})).toThrow();
+    }
   });
 });
