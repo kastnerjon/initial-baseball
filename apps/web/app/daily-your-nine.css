@@ -66,53 +66,7 @@
 .your-nine-controls {
   display: flex;
   justify-content: flex-end;
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 9px;
-}
-.your-nine-list { display: grid; gap: 0; }
-.your-nine-row {
-  display: grid;
-  min-width: 0;
-  border-bottom: 1px solid var(--line-soft);
-}
-.your-nine-row-toggle {
-  display: grid;
-  grid-template-columns: 27px minmax(0, 1fr) 18px;
-  align-items: start;
-  gap: 12px;
-  width: 100%;
-  min-width: 0;
-  padding: 11px 0;
-  border: 0;
-  border-radius: 4px;
-  background: transparent;
-  color: inherit;
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.your-nine-row-practice .your-nine-row-toggle {
-  grid-template-columns: 27px minmax(0, 1fr);
-  cursor: default;
-}
-.your-nine-row-practice .your-nine-row-toggle:hover { background: transparent; }
-.your-nine-row-toggle:hover { background: #f4f6f3; }
-.your-nine-row-toggle:focus-visible {
-  outline: 2px solid var(--clubhouse);
-  outline-offset: 2px;
-}
-.your-nine-expand-icon {
-  padding-top: 1px;
-  color: var(--ink-soft);
-  font-size: 19px;
-  line-height: 1;
-  text-align: center;
-}
-.your-nine-distribution {
-  min-width: 0;
-  margin: 0 0 8px 39px;
-  padding: 14px 0 6px;
-  border-top: 1px solid var(--line-soft);
+  min-height: 44px;
 }
 .your-nine-distribution-unavailable {
   margin: 0;
@@ -125,66 +79,7 @@
   font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
-.your-nine-row-main { display: grid; gap: 9px; min-width: 0; }
-.your-nine-result-line {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 8px;
-  min-width: 0;
-}
-.your-nine-player {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 4px;
-  min-width: 0;
-  font-size: 14px;
-  line-height: 1.35;
-}
-.your-nine-player strong { color: var(--clubhouse-deep); white-space: nowrap; }
-.your-nine-answer-separator { color: var(--ink-soft); }
 .your-nine-answer { min-width: 0; overflow-wrap: anywhere; }
-.your-nine-outcome {
-  display: flex;
-  flex: none;
-  align-items: baseline;
-  gap: 8px;
-  white-space: nowrap;
-}
-.your-nine-outcome strong {
-  color: var(--clubhouse-deep);
-  font: 700 20px/1.1 var(--display-font);
-}
-.your-nine-outcome span {
-  color: var(--ink-soft);
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-}
-.your-nine-comparison {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  gap: 10px;
-  align-items: center;
-  font-size: 11px;
-  font-variant-numeric: tabular-nums;
-}
-.your-nine-avg { color: var(--ink-soft); white-space: nowrap; }
-.your-nine-track {
-  display: block;
-  height: 5px;
-  overflow: hidden;
-  border-radius: 10px;
-  background: #e6e8e5;
-}
-.your-nine-fill {
-  display: block;
-  height: 100%;
-  border-radius: 10px;
-  background: #81958c;
-}
-.your-nine-row-above .your-nine-fill { background: #28654f; }
-.your-nine-row-at-or-below .your-nine-fill { background: #ae7866; }
 .your-nine-beat { color: var(--ink-soft); white-space: nowrap; }
 .your-nine-row-above .your-nine-beat { color: #24613f; }
 .your-nine-row-at-or-below .your-nine-beat { color: var(--score-red); }
@@ -193,7 +88,6 @@
   grid-template-columns: 27px minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
-  margin-top: 9px;
   padding: 13px 12px;
   border-radius: 7px;
   background: #edf2ee;
@@ -210,7 +104,7 @@
   display: flex;
   justify-content: space-between;
   gap: 12px;
-  margin: 12px 0 0;
+  margin: 0;
   padding: 0 12px;
   color: var(--ink-soft);
   font-size: 12px;
@@ -220,16 +114,6 @@
   .your-nine-body { gap: 12px; margin-top: 12px; }
   .your-nine-heading { font-size: 24px; }
   .your-nine-total strong { font-size: 25px; }
-  .your-nine-row-toggle { gap: 8px; grid-template-columns: 22px minmax(0, 1fr) 16px; }
-  .your-nine-row-practice .your-nine-row-toggle {
-    grid-template-columns: 22px minmax(0, 1fr);
-  }
-  .your-nine-distribution { margin-left: 30px; }
-  .your-nine-row-main { gap: 8px; }
-  .your-nine-player { font-size: 13px; }
-  .your-nine-outcome strong { font-size: 18px; }
-  .your-nine-outcome { gap: 5px; }
-  .your-nine-comparison { gap: 7px; font-size: 10px; }
   .your-nine-active { gap: 8px; grid-template-columns: 22px minmax(0, 1fr) auto; }
 }
 
@@ -263,8 +147,10 @@
   font-variant-numeric: tabular-nums; white-space: nowrap;
 }
 .your-nine-current-average strong { color: var(--clubhouse-deep); font-weight: 600; }
-.your-nine-refined .your-nine-body { grid-column: 1 / -1; }
-.your-nine-refined .your-nine-body { padding: 12px; border: 1px solid var(--line-soft); border-radius: 12px; background: var(--paper-light); }
+.your-nine-refined .your-nine-body {
+  grid-column: 1 / -1; grid-template-columns: minmax(0, 1fr);
+  margin: 0; padding-bottom: 12px; gap: 10px;
+}
 .your-nine-expanded-summary { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: baseline; font-size: 12px; color: var(--ink-soft); }
 .your-nine-expanded-summary strong { margin-left: auto; color: var(--clubhouse-deep); }
 

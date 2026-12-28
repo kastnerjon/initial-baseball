@@ -5,27 +5,29 @@ import type {ScoreBars} from '../atBatBars';
 
 type Props={
   data:ScoreBars|null; label:string; name:ReactNode; before?:ReactNode; children:ReactNode;
-  className?:string; columns:number; number:number;
+  detail?:ReactNode; className?:string; columns:number; number:number;
   active:number|null; select:(value:number|null)=>void;
 };
 
-export function ScoreBreakdownRow({data,label,name,before,children,className,columns,number,active,select}:Props){
+export function ScoreBreakdownRow({data,label,name,before,children,detail,className,columns,number,active,select}:Props){
   const id=useId();
-  const open=!!data&&active===number;
+  const expandable = data != null || detail != null;
+  const open = expandable && active === number;
   const toggle=()=>select(open?null:number);
   return <>
-    <tr className={className} data-slot={number%2} data-chart={data?'available':undefined}
-      onClick={data?toggle:undefined}>
+    <tr className={className} data-slot={number%2} data-chart={expandable?'available':undefined}
+      onClick={expandable?toggle:undefined}>
       {before}
-      <th scope="row" aria-label={label}>{data?
+      <th scope="row" aria-label={label}>{expandable?
         <button type="button" className="ab-toggle" aria-expanded={open}
           aria-label={label+', score distribution'} aria-controls={open?id:undefined}>
           {name}
         </button>:name}</th>
       {children}
     </tr>
-    {open&&data&&<tr className="ab-detail"><td colSpan={columns}>
-      <ScoreBreakdownChart id={id} data={data} label={label+' score distribution'} />
+    {open&&<tr className="ab-detail"><td colSpan={columns}>
+      {data ? <ScoreBreakdownChart id={id} data={data} label={label+' score distribution'} />
+        : <div id={id} role="region" aria-label={`At-bat ${number} score distribution`}>{detail}</div>}
     </td></tr>}
   </>;
 }

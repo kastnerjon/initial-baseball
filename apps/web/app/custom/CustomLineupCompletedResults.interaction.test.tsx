@@ -32,8 +32,15 @@ it('does not fetch before admission; renders one cohort and refreshes after immu
  try {
   await act(async()=>render('saving'));
   expect(reads).toBe(0);
+  expect(host.textContent).toContain('Saving your result');
   await act(async()=>render('saved'));
   expect(reads).toBe(1);
+  expect(host.textContent).not.toContain('Result saved');
+  expect(host.querySelector('.custom-lineup-finished')).toBeNull();
+  const card = host.querySelector('.your-nine-completed')!;
+  expect(card.querySelector('.your-nine-heading')?.textContent).toBe('Your results');
+  expect(card.querySelector('button')?.getAttribute('aria-expanded')).toBe('false');
+  expect(card.nextElementSibling?.getAttribute('aria-label')).toBe('Leaderboard');
   expect(host.textContent).toContain('Your rank: #1 of 2');
   expect(host.textContent).toContain('Anonymous (you)');
   expect(host.textContent).toContain('100th');
@@ -143,4 +150,23 @@ it('renders and copies the issued title on restored Custom results without leaki
   if(original)Object.defineProperty(navigator,'clipboard',original);
   else Reflect.deleteProperty(navigator,'clipboard');
  }
+});
+
+it('leaves failed submissions actionable and keeps private eligibility visible',async()=>{
+ vi.stubGlobal('React',React);vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT',true);
+ const retry=vi.fn();
+ const host=document.createElement('div');const root=createRoot(host);
+ const render=(admission:'error'|'private')=>root.render(<CustomLineupCompletedResults
+   puzzleId={ID} atBats={atBats} completedAtBats={completedAtBats} answers={{}} strikeLimit={3}
+   admission={admission} retryAdmission={retry} comparisonEnabled completionDisplayEnabled={false}/>);
+ try{
+  await act(async()=>render('error'));
+  expect(host.querySelector('[role="alert"]')?.textContent).toContain('Could not save');
+  await act(async()=>host.querySelector<HTMLButtonElement>('.custom-lineup-finished button')!.click());
+  expect(retry).toHaveBeenCalledTimes(1);
+  await act(async()=>render('private'));
+  expect(host.textContent).toContain('first eligible score');
+  expect(host.querySelector('.custom-lineup-finished')).toBeNull();
+  expect(host.querySelector('.your-nine-beat')).toBeNull();
+ }finally{act(()=>root.unmount());}
 });

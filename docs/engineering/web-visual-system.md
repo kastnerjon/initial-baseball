@@ -1,5 +1,9 @@
 # Web visual system
 
+## Player scorecards
+
+For Daily Nine, themed and Custom, use one collapsed **Your results** row at completion. Omit routine save confirmation. Show pending, retry, conflict and private-score feedback separately when applicable. During play retain the at-bat trigger, totals, and current and upcoming markers. Both surfaces use the same full-width Player / PTS / AVG / PCT table for resolved at-bats. Keep each disclosure chevron at the far edge after PCT. Use the whole row for touch and the player button for keyboard access. Expand inline across the table. Practice keeps only Player and PTS. Live rows retain loading, empty and unavailable feedback. Never reveal future names.
+
 ## Completed lineup rows
 Daily, Custom and creator reports share one disclosure per eligible at-bat. Tap anywhere on the row or use the player button with Enter or Space. Only one panel opens at once. Preserve the stripe by lineup slot. Show points-v4 frequencies and sample size from the existing response, with gold and You only for a personal score. Missing, empty or inconsistent counts leave rows static. Creator counts use the same eligible finishes as the average. Do not fetch on expansion.
 
@@ -22,7 +26,7 @@ The scorebook presentation uses the page canvas, forest text and actions, and sa
 | Surface | Source and variants | Verification |
 | --- | --- | --- |
 | Daily gameplay | `daily-refined-gameplay.css` owns the title band and active/completed tiles. The initials stay on the cream gameplay field. | Compare masked, partial, full and resolved at-bats, then completion at mobile and desktop widths. |
-| Completed scorebook | `CompletedBoxScore` via `DailyNineYourNine`. Daily and Custom share the display path. | Compare both consumers, including overflow and result privacy. |
+| Active and completed scorebook | `CompletedBoxScore` via `DailyNineYourNine`. Daily and Custom share the display path. | Compare both consumers, including overflow and result privacy. |
 | Discover and My Results | Discover has its own scrolling results table. My Results retains a light header. Compact leaderboards are ranked lists. | Inspect each variant before propagating a table-family change. |
 | Custom builder | Reuse the full-width sage Daily masthead and centered serif title, followed by a centered short subtitle. Use unnumbered Choose players, Choose hints and Name your lineup headings; keep compact spacing within each section and 40px between major groups, 13px below Save & share. Search in the first empty batting-order row or directly in the row being replaced; do not show a standalone search. Use compact lightly outlined scorecard rows with soft number badges and inline career years (wrap if needed), a narrow sage count selector with a nearby Players label and four borderless stacked sage hint rows at every width, with visible Hint 1–4 labels, subtle separator and native dropdown. Omit section number badges and progress count; retain accessible list/group names. Public creator CSS owns the roster picker, touch targets and hint controls. The right-side ellipsis is the sole drag/action control: tap for the existing tray (including Move to), drag beyond a small threshold or use arrow keys to reorder. The main row remains scrollable and tappable for replacement. The legacy editor is a separate variant. | Check 44px interactive targets, readable inputs and visible keyboard focus. See the rendered audit in [#815](https://github.com/kastnerjon/initial-baseball/issues/815). |
 

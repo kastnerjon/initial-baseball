@@ -555,7 +555,8 @@ try {
   }
   assert.deepEqual(await jsonResponse(await guest.request.post(attempt(base,id,'submit'),{
     headers:{origin:base.origin}}),200),{status:'existing'});
-  await guestPage.getByText('Result saved.',{exact:true}).waitFor();
+  await guestPage.getByRole('button',{name:'Share Result',exact:true}).waitFor();
+  await guestPage.getByRole('button',{name:'Your results',exact:true,expanded:false}).waitFor();
   assert.equal(guestHintRequests,0,'Anonymous local hint must not call the server');
   await guestPage.getByRole('heading',{name:testName,exact:true}).waitFor();
   await guestPage.locator('.compact-puzzle-meta').waitFor();
@@ -678,7 +679,8 @@ try {
       name:pitch===3?'View results':'Next At Bat',exact:true,
     }).click();
   }
-  await friendPage.getByText('Result saved.',{exact:true}).waitFor();
+  await friendPage.getByRole('button',{name:'Share Result',exact:true}).waitFor();
+  await friendPage.getByRole('button',{name:'Your results',exact:true,expanded:false}).waitFor();
   await friendPage.getByRole('button',{name:'Leaderboard',exact:true}).click();
   await friendPage.getByText('QA Guest',{exact:true}).waitFor();
   assert.equal(hintRequests,0,'Revealing an authorized hint should not call the server');

@@ -53,7 +53,7 @@ describe('Completed scorecard section order', () => {
       leaderboard={{ puzzle: { id: 'daily-146', puzzleDate: '2026-10-11', puzzleNumber: 146 },
         completedAtBats: [], attemptId: null }}
     />);
-    const positions = ['aria-label="Summary"', 'Your Nine at-bat results', 'Your Nine box score', 'Final score distribution', 'aria-label="Leaderboard"', 'aria-label="Share Result"'].map(label => html.indexOf(label));
+    const positions = ['aria-label="Summary"', 'Your results', 'At-bat scores', 'Final score distribution', 'aria-label="Leaderboard"', 'aria-label="Share Result"'].map(label => html.indexOf(label));
     expect(positions.every(pos => pos >= 0)).toBe(true);
     expect(positions).toEqual([...positions].sort((a, b) => a - b));
     expect(html).not.toContain('At-Bat Score Distribution');
@@ -67,6 +67,8 @@ describe('Completed scorecard section order', () => {
     expect(share).toContain('share-copy-inline');
     expect(share).not.toContain('share-card-header');
     expect(html).toContain('your-nine-completed');
+    expect(html).toContain('<span class="your-nine-heading">Your results</span>');
+    expect(html).not.toContain('Result saved.');
     expect(html).toContain("Today&#x27;s Top 10");
     expect(html).not.toContain('your-nine-ab');
     expect(html).not.toContain('your-nine-total');
@@ -235,7 +237,7 @@ describe('GameCompleteView comparison', () => {
         }}
       />,
     );
-    expect(html).toContain('Your Nine at-bat results');
+    expect(html).toContain('Your results');
     expect(html).toContain('Reveal players');
     expect(html).not.toContain('1 of 9 completed');
     expect(html).not.toContain('Daily Nine scoreboard');
@@ -299,7 +301,7 @@ describe('practice-only completion suppresses unavailable competitive comparison
     />);
     expect(html).toContain('Practice final score');
     expect(html).toContain('4 PTS');
-    expect(html).toContain('Your Nine at-bat results');
+    expect(html).toContain('Your results');
     expect(html).toContain('Reveal players');
     expect(html).not.toContain('Private completed answer');
     expect(html).not.toContain('Loading comparison');

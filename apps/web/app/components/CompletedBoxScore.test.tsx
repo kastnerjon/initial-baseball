@@ -17,7 +17,7 @@ const rows: readonly CompletedBoxScoreRow[] = [
 describe('completed box score display contract', () => {
   it('renders only supplied display values in a static native table', () => {
     const html = renderToStaticMarkup(<CompletedBoxScore rows={rows} practiceOnly={false} />);
-    expect(html).toContain('aria-label="Your Nine box score"');
+    expect(html).toContain('aria-label="At-bat scores"');
     expect(html).toContain('scope="row" aria-label="At-bat 1: BH, 2B">BH</th>');
     expect(html).toContain('class="your-nine-answer">Ken Griffey Jr.</span>');
     expect(html).toContain('class="your-nine-stat-points">0.5</td>');
