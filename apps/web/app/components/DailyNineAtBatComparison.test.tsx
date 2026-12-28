@@ -18,9 +18,9 @@ describe('DailyNineAtBatComparison', () => {
     expect(html).toContain('Outcome: 2B');
     expect((html.match(/class="completed-comparison-tile/g) ?? []).length).toBe(1);
     expect(html).not.toContain('Loading comparison');
-    expect(html).not.toContain('AVG');
+    expect(html).not.toContain('Avg Score');
     expect(html).not.toContain('Percentile');
-    expect(html).not.toContain('How everyone scored');
+    expect(html).not.toContain('How others scored');
   });
 
   it('uses the shared compact personal marker and gold fill on narrow screens', () => {
@@ -86,11 +86,11 @@ describe('DailyNineAtBatComparison', () => {
     expect(html).toContain('>2.0</strong>');
     expect(html).toContain('>100th</strong>');
     expect(html).toContain('Outcome: HR');
-    expect(html).toContain('<details class="at-bat-distribution-disclosure"><summary>How everyone scored on this at-bat</summary>');
-    expect(html).not.toContain('<details class="at-bat-distribution-disclosure" open');
-    expect(html).not.toContain('<h3>How everyone scored on this at-bat</h3>');
-    expect(html.indexOf('at-bat-distribution-disclosure')).toBeGreaterThan(html.indexOf('at-bat-summary-metrics'));
-    expect(html.indexOf('class="ab-chart"')).toBeGreaterThan(html.indexOf('</summary>'));
+    expect(html).toContain('>Avg Score<');
+    expect(html).toContain('aria-expanded="false">How others scored</button>');
+    expect(html).toContain('class="at-bat-distribution-disclosure" hidden=""');
+    expect(html.indexOf('How others scored')).toBeGreaterThan(html.indexOf('at-bat-summary-metrics'));
+    expect(html.indexOf('class="ab-chart"')).toBeGreaterThan(html.indexOf('How others scored'));
     expect(html).toContain('100th Percentile · Your score was at or above 100% of other results (ties count).');
     expect(html).not.toContain('result-card-points');
     expect(html).not.toContain('at-bat-comparison-values');
@@ -211,7 +211,7 @@ describe('DailyNineAtBatComparison', () => {
     );
     expect(html).toContain('BEAT 100%');
     expect(html).toContain('Above AVG');
-    expect(html).not.toContain('How everyone scored');
+    expect(html).not.toContain('How others scored');
   });
 
   it('keeps personal points visible while comparison is still loading', () => {

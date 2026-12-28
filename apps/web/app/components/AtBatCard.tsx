@@ -72,30 +72,40 @@ export function AtBatCard({
     if (isPointsV4 && terminalAwardedPoints === null) {
       throw new Error('A resolved Daily Nine result requires authoritative awarded points.');
     }
+    const renderResult = (careerStats?: JSX.Element) => (
+      <div className="terminal-result-stack">
+        {isPointsV4 ? null : (
+          <ResultDisplay
+            result={resolvedTerminalResult}
+            rulesetVersion={rulesetVersion}
+            {...(terminalAwardedPoints === null ? {} : { awardedPoints: terminalAwardedPoints })}
+          />
+        )}
+        <DailyNineAtBatComparison
+          state={comparison}
+          careerStats={careerStats}
+          practiceOnly={practiceOnly}
+          {...(isPointsV4 && terminalAwardedPoints !== null
+            ? { summaryPoints: terminalAwardedPoints, summaryOutcome: resolvedTerminalResult.outcome }
+            : {})}
+        />
+      </div>
+    );
     return (
-      <div className={isPointsV4 ? 'at-bat-card at-bat-card-resolved at-bat-card-resolved-tiles' : 'at-bat-card at-bat-card-resolved'}>
+      <div key={atBat.pitchNumber} className={isPointsV4 ? 'at-bat-card at-bat-card-resolved at-bat-card-resolved-tiles' : 'at-bat-card at-bat-card-resolved'}>
         {!isPointsV4 && <div className="pitch-meta">
           <span className="pitch-number">{`At Bat ${atBat.pitchNumber}`}</span>
           <CountIndicator label="Strikes" filledCount={state.strikeCount} total={3} />
         </div>}
         {isPointsV4 && <p className={`refined-reveal-outcome refined-reveal-outcome--${resolvedTerminalResult.outcome.toLowerCase()}`} aria-live="polite">{formatRevealOutcome(resolvedTerminalResult.outcome)}</p>}
-        {state.reveal === null ? null : <PlayerRevealCard reveal={state.reveal} refined={isPointsV4} />}
-        <div className="terminal-result-stack">
-          {isPointsV4 ? null : (
-            <ResultDisplay
-              result={resolvedTerminalResult}
-              rulesetVersion={rulesetVersion}
-              {...(terminalAwardedPoints === null ? {} : { awardedPoints: terminalAwardedPoints })}
-            />
-          )}
-          <DailyNineAtBatComparison
-            state={comparison}
-            practiceOnly={practiceOnly}
-            {...(isPointsV4 && terminalAwardedPoints !== null
-              ? { summaryPoints: terminalAwardedPoints, summaryOutcome: resolvedTerminalResult.outcome }
-              : {})}
+        {state.reveal === null ? renderResult() : (
+          <PlayerRevealCard
+            key={state.reveal.playerId}
+            reveal={state.reveal}
+            refined={isPointsV4}
+            renderResult={renderResult}
           />
-        </div>
+        )}
         <button
           type="button"
           className="button-primary button-next-at-bat"

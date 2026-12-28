@@ -25,6 +25,19 @@ const reveal: CanonicalRevealViewModel = {
 };
 
 describe('PlayerRevealCard stat columns', () => {
+  it('omits only the redundant P in current pitcher metadata', () => {
+    const pitcher: CanonicalRevealViewModel = {
+      ...reveal, playerType: 'pitcher', career: { lines: [{ kind: 'pitcher', stats: pitching }] },
+      seasons: [],
+    };
+    expect(renderToStaticMarkup(<PlayerRevealCard reveal={pitcher} refined />))
+      .toContain('2024–2025 · Pitcher</p>');
+    expect(renderToStaticMarkup(<PlayerRevealCard reveal={pitcher} />))
+      .toContain('2024–2025 · Pitcher · P</p>');
+    expect(renderToStaticMarkup(<PlayerRevealCard reveal={reveal} refined />))
+      .toContain('2024–2025 · Two-way · P</p>');
+  });
+
   it('renders matching career and season hitter order while leaving two-way pitching tables intact', () => {
     const html = renderToStaticMarkup(<PlayerRevealCard reveal={reveal} />);
     const headings = [...html.matchAll(/<thead>(.*?)<\/thead>/g)].map((match) =>

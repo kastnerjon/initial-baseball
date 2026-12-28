@@ -1,8 +1,9 @@
 # Initial Baseball — Current Work
 
-## Dec 27 ET — #815 game library
+## Dec 28 ET — #815 resolved at-bat priority and game library
 
-- Dec 28 · #896–898 deployed. L03a [owner decision and boundaries](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8154410466). Stable creator links accepted, bounded database read staged. Check #815 before any production step. Next service projection, clickable bylines and creator pages. Keep the current directory until integrated. No cap or admission changes.
+- [V-024b](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8155149355) closes the remaining layout gap after #893. Check tap, keyboard, score and career disclosure parity through final CI, deployment and physical phone acceptance. Use the latest #815 evidence for release status.
+- [L03a database only](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8155003664) installed. Next service projection, clickable bylines and creator pages. Keep the current directory until integrated. No cap or admission changes.
 
 #893 career summaries shipped. #892 search and draft recovery merged. Track release evidence in [#815](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8139578864).
 - L01 rows live. L02a server function approved and verified. L02b Daily strip, archive and Official preview. [Release evidence](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8140012032). Mixed previews still need the directory. L03 bounded global query, public creator ID and search. Preserve publication capacity until authorized. Require separate consequential review.

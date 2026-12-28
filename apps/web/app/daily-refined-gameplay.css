@@ -247,7 +247,7 @@
 :is(.at-bat-card-resolved-tiles, .your-nine-completed .your-nine-outcome) .refined-reveal-outcome--1b { background: #eee3b9; color: #61512a; }
 :is(.at-bat-card-resolved-tiles, .your-nine-completed .your-nine-outcome) .refined-reveal-outcome--bb { background: #e0e5df; color: #46594c; }
 :is(.at-bat-card-resolved-tiles, .your-nine-completed .your-nine-outcome) .refined-reveal-outcome--k { background: #eed6d0; color: #963e32; }
-.at-bat-card-resolved-tiles .player-reveal-card { gap: 12px; min-width: 0; }
+.at-bat-card-resolved-tiles .player-reveal-card { gap: 12px; min-width: 0; margin-top: -6px; }
 .at-bat-card-resolved-tiles .player-reveal-heading { text-align: center; gap: 6px; }
 .at-bat-card-resolved-tiles .player-reveal-name {
   font-size: clamp(28px, 7.5vw, 42px); line-height: 1.15;
@@ -270,7 +270,9 @@
   margin: 3px 0 0; color: var(--clubhouse-deep); font-size: clamp(13px, 4vw, 16px); font-weight: 600;
   font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
 }
-.at-bat-card-resolved-tiles .at-bat-comparison-tiles { gap: 12px; }
+.at-bat-card-resolved-tiles .at-bat-comparison-tiles {
+  min-width: 0; grid-template-columns: minmax(0, 1fr); gap: 12px;
+}
 .at-bat-card-resolved-tiles .at-bat-summary-metrics .completed-comparison-tile {
   min-height: 88px; gap: 6px; padding: 12px 5px; border: 0;
   border-radius: 12px; background: var(--refined-tile, var(--surface-sage));
@@ -283,24 +285,24 @@
 .at-bat-card-resolved-tiles .at-bat-summary-metrics .completed-comparison-value {
   font-size: clamp(23px, 6vw, 34px); overflow-wrap: anywhere; max-width: 100%;
 }
-.at-bat-card-resolved-tiles .player-season-stats > summary,
-.at-bat-card-resolved-tiles .at-bat-distribution-disclosure > summary {
-  display: flex; align-items: center; justify-content: center; gap: 8px;
-  list-style: none; padding: 8px 4px; color: var(--ink-soft);
-  font: 500 13px/1.4 var(--body-font); text-align: center; letter-spacing: 0;
+.at-bat-detail-controls {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px;
 }
-.at-bat-card-resolved-tiles details > summary::-webkit-details-marker { display: none; }
-.at-bat-card-resolved-tiles .player-season-stats > summary::after,
-.at-bat-card-resolved-tiles .at-bat-distribution-disclosure > summary::after {
-  content: ''; flex: none; width: 7px; height: 7px; border: solid currentColor;
-  color: var(--clubhouse-deep);
+.at-bat-detail-controls button {
+  display: flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; min-width: 0; padding: 6px 2px; cursor: pointer;
+  border: 0; background: transparent; color: var(--ink-soft);
+  font: 500 13px/1.4 var(--body-font); text-align: center; letter-spacing: 0;
+  white-space: normal; overflow-wrap: anywhere;
+}
+.at-bat-detail-controls button::after {
+  content: ''; flex: none; width: 7px; height: 7px; border: solid var(--clubhouse-deep);
   border-width: 0 1.5px 1.5px 0; transform: translateY(-1.5px) rotate(45deg);
 }
-.at-bat-card-resolved-tiles .player-season-stats[open] > summary::after,
-.at-bat-card-resolved-tiles .at-bat-distribution-disclosure[open] > summary::after {
+.at-bat-detail-controls button[aria-expanded="true"]::after {
   transform: translateY(1.5px) rotate(225deg);
 }
-.at-bat-card-resolved-tiles details > summary:focus-visible {
+.at-bat-detail-controls button:focus-visible {
   outline: 2px solid var(--clubhouse); outline-offset: 2px;
 }
 .at-bat-card-resolved-tiles .button-next-at-bat { border-radius: 10px; min-height: 48px; }
