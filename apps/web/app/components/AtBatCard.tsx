@@ -1,10 +1,8 @@
 'use client';
 
 import type { JSX } from 'react';
-import { useEffect, useState } from 'react';
-import {
-  type PlayerSearchResult,
-} from '@initial-baseball/engine';
+import { usePlayerSearch } from '../usePlayerSearch';
+import type { PlayerSearchResult } from '@initial-baseball/engine';
 import { DEFAULT_ALPHA_SETTINGS, POINTS_V3_DAILY_RULESET_VERSION, POINTS_V4_DAILY_RULESET_VERSION } from '@initial-baseball/shared';
 import type {
   DailyGuessResult,
@@ -60,7 +58,6 @@ export function AtBatCard({
   onGiveUp,
   onNextPitch,
 }: AtBatCardProps): JSX.Element {
-  const [results, setResults] = useState<PlayerSearchResult[]>([]);
   const refined = rulesetVersion === POINTS_V4_DAILY_RULESET_VERSION;
   const hasRevealedAllHints = state.revealCount >= 4;
   const guessPending = requestPending && !giveUpPending;
@@ -68,30 +65,7 @@ export function AtBatCard({
     ? state.submittedResult
     : null;
 
-  useEffect(() => {
-    const query = state.query.trim();
-    if (query.length === 0 || state.selectedPlayerId !== null) {
-      setResults([]);
-      return;
-    }
-    setResults([]);
-    const controller = new AbortController();
-    const timer = globalThis.setTimeout(() => {
-      void fetch(`/api/players/search?q=${encodeURIComponent(query)}`, { signal: controller.signal })
-        .then(async (response) => {
-          if (!response.ok) throw new Error(`Search failed with ${response.status}.`);
-          return response.json() as Promise<{ results?: PlayerSearchResult[] }>;
-        })
-        .then((payload) => !controller.signal.aborted && setResults(Array.isArray(payload.results) ? payload.results.slice(0, 5) : []))
-        .catch((error: unknown) => {
-          if (!controller.signal.aborted && !(error instanceof DOMException && error.name === 'AbortError')) setResults([]);
-        });
-    }, 120);
-    return () => {
-      globalThis.clearTimeout(timer);
-      controller.abort();
-    };
-  }, [state.query, state.selectedPlayerId]);
+  const lookup = usePlayerSearch(state.selectedPlayerId === null && !resolvedTerminalResult ? state.query : '', 'guess');
 
   if (resolvedTerminalResult !== null) {
     const isPointsV4 = rulesetVersion === POINTS_V4_DAILY_RULESET_VERSION;
@@ -169,8 +143,10 @@ export function AtBatCard({
           {refined && submitButton}
         </div>
         <ResultsDropdown
-          results={results}
-          visible={state.query.trim().length > 0 && state.selectedPlayerId === null}
+          results={lookup.results}
+          visible={lookup.enabled}
+          busy={lookup.busy}
+          retry={lookup.error ? lookup.retry : null}
           selectedPlayerId={state.selectedPlayerId}
           onSelect={handleSelect}
         />

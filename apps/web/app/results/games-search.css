@@ -2,6 +2,7 @@
 .games-search input,.games-search select {min-width:0;width:100%;min-height:44px;font:inherit;color:var(--clubhouse-deep);border-radius:var(--ib-control-radius);padding:.55rem .6rem;}
 .games-search input {grid-column:1/-1;border:1px solid #78857c;background:var(--paper-light);font-size:1rem;}
 .games-search select {border:0;background-color:#e6ebdf;font-size:.875rem;font-weight:600;}
-.games-search [role=status] {grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;color:var(--ink-soft);font-size:.875rem;}
+.games-search-feedback {grid-column:1/-1;display:flex;flex-wrap:wrap;column-gap:.5rem;align-items:center;justify-content:space-between;color:var(--ink-soft);font-size:.875rem;}
+.games-search-feedback [role=status] {margin-inline-end:auto;}
 .games-search button {border:none;background:none;font:inherit;color:var(--clubhouse-deep);min-height:44px;text-decoration:underline;cursor:pointer;}
 @media(min-width:740px){.games-search {grid-template-columns:minmax(0,1fr) 8rem 11rem;}.games-search input {grid-column:1;}}

@@ -405,6 +405,12 @@ describe('AtBatCard pending resolution feedback', () => {
     expect(cleanCard).not.toContain('Ken Griffey Jr.');
   });
 
+  it('starts a typed query in the pending state, never in the empty state', () => {
+    const html = renderCard({requestPending:false,giveUpPending:false,query:'Ken'});
+    expect(html).toContain('Searching…');
+    expect(html).not.toContain('No matching players');
+  });
+
   it('does not show an empty search-results state after a player is selected', () => {
     const html = renderCard({
       requestPending: false,

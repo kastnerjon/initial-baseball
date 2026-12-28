@@ -76,7 +76,7 @@ function SyncedBuilder({state,visible,...props}:Props&{state:Extract<Loaded,{kin
   const [submitted,setSubmitted]=useState<boolean>();
   const [issued,setIssued]=useState<string|null>(null);
   const [copying,setCopying]=useState(false);
-  const [copyError,setCopyError]=useState(false);
+  const [copyError,setCopyError]=useState<'limit'|'unavailable'|null>(null);
   const copyAttempt=useRef<{id:string;editorId:string;payload:CustomLineupDraft}|null>(null);
   const intentionalNavigation=useRef(false);
   const [queue]=useState(()=>createAccountDraftSaveQueue(state.recovery,
@@ -85,8 +85,10 @@ function SyncedBuilder({state,visible,...props}:Props&{state:Extract<Loaded,{kin
       setLocalDurable(persistDraftRecovery(accountId,id,editorId,recovery));
       setVersion(n=>n+1);
     }));
+  const changedAccount=status==='changed';
+  const pauseAuto=changedAccount||status==='limit';
   const save=useCallback(async(whileHiding=false)=>{
-    if((!visible&&!whileHiding)||conflict||copyAttempt.current||issuedLocally.current)return false;
+    if(changedAccount||(!visible&&!whileHiding)||conflict||copyAttempt.current||issuedLocally.current)return false;
     setStatus('saving');
     try{
       const result=await queue.flush();
@@ -102,7 +104,7 @@ function SyncedBuilder({state,visible,...props}:Props&{state:Extract<Loaded,{kin
       }
       setStatus('unavailable');return false;
     }
-  },[accountId,id,editorId,queue,visible,conflict]);
+  },[accountId,id,editorId,queue,visible,conflict,changedAccount]);
   useEffect(()=>{
     if(state.recovery.revision>0||queue.dirty())setDraftUrl(id,editorId);
     setLocalDurable(persistDraftRecovery(accountId,id,editorId,queue.snapshot()));
@@ -111,10 +113,10 @@ function SyncedBuilder({state,visible,...props}:Props&{state:Extract<Loaded,{kin
     return()=>window.removeEventListener('beforeunload',unload);
   },[accountId,id,editorId,queue,state.recovery.revision]);
   useEffect(()=>{
-    if(!visible||!auto||conflict||status==='saving'||!queue.dirty())return;
+    if(!visible||pauseAuto||!auto||conflict||status==='saving'||!queue.dirty())return;
     const timer=setTimeout(()=>{void save();},350);
     return()=>clearTimeout(timer);
-  },[version,visible,auto,conflict,status,queue,save]);
+  },[version,visible,pauseAuto,auto,conflict,status,queue,save]);
   // The latest confirmed clean revision is refreshed on return to the editor.
   // A dirty editor keeps its exact pending revision and CAS-protected changes.
   useEffect(()=>{
@@ -143,13 +145,13 @@ function SyncedBuilder({state,visible,...props}:Props&{state:Extract<Loaded,{kin
   },[visible,accountId,id,editorId,queue,conflict]);
   // Start the same bounded, idempotent save on hide instead of waiting for debounce.
   useEffect(()=>{
-    function flushHidden(){if(visible&&queue.dirty()&&!conflict&&!issuedLocally.current)void save(true);}
+    function flushHidden(){if(visible&&queue.dirty()&&!conflict&&!pauseAuto&&!issuedLocally.current)void save(true);}
     function visibility(){if(document.visibilityState==='hidden')flushHidden();}
-    function online(){if(visible&&queue.dirty()&&!conflict){setAuto(true);void save();}}
+    function online(){if(visible&&!pauseAuto&&queue.dirty()&&!conflict){setAuto(true);void save();}}
     document.addEventListener('visibilitychange',visibility);
     window.addEventListener('pagehide',flushHidden);window.addEventListener('online',online);
     return()=>{document.removeEventListener('visibilitychange',visibility);window.removeEventListener('pagehide',flushHidden);window.removeEventListener('online',online);};
-  },[visible,queue,conflict,save]);
+  },[visible,queue,conflict,save,pauseAuto]);
   // Keep visibility in the same revision and recovery journal as every other edit.
   const publicListing=!queue.snapshot().current.unlisted;
   const updateDraft=useCallback((payload:CustomLineupDraft)=>{
@@ -170,19 +172,23 @@ function SyncedBuilder({state,visible,...props}:Props&{state:Extract<Loaded,{kin
     return {accountId,draftId:id,draftRevision:queue.snapshot().revision};
   }
   async function copy(){
-    if(copying||!visible)return;
+    if(copying||!visible||changedAccount)return;
     const attempt=copyAttempt.current??{id:newAccountDraftId(),editorId:newAccountDraftId(),payload:queue.snapshot().current};
     copyAttempt.current=attempt;
     // Persist the new stable identity before a request can be ambiguously committed.
     persistDraftRecovery(accountId,attempt.id,attempt.editorId,{revision:0,base:initialBlank(),current:attempt.payload,pending:{revision:0,payload:attempt.payload}});
-    setCopying(true);setCopyError(false);
+    setCopying(true);setCopyError(null);
     try{
       const result=await writeBrowserAccountDraft(accountId,attempt.id,0,attempt.payload);
       if(result.kind!=='saved'||JSON.stringify(result.payload)!==JSON.stringify(attempt.payload))throw new Error('Copy unavailable');
       clearDraftRecovery(accountId,attempt.id,attempt.editorId);
       clearDraftRecovery(accountId,id,editorId);
       intentionalNavigation.current=true;navigate(draftUrl(attempt.id));
-    }catch{setCopyError(true);setCopying(false);}
+    }catch(error){
+      if(error instanceof AccountDraftBrowserError && error.kind==='account_changed')setStatus('changed');
+      else setCopyError(error instanceof AccountDraftBrowserError && error.kind==='limit' ? 'limit' : 'unavailable');
+      setCopying(false);
+    }
   }
   const afterIssue=(puzzleId:string)=>props.communityEnabled&&visible?<>{submitted!==undefined &&
     <p role="status">{submitted ? 'Published in Discover. Your friend link works too.'
@@ -191,16 +197,28 @@ function SyncedBuilder({state,visible,...props}:Props&{state:Extract<Loaded,{kin
   if(issued)return <main className="creator-account-page"><header className="creator-account-masthead"><h1>Lineup saved</h1></header>
     <div className="creator-account-content"><a className="creator-account-primary" href={'/custom/'+issued}>Open lineup</a>
       {afterIssue(issued)}<a href="/account/creations">My Creations</a></div></main>;
+  function discardEdits(){
+    if(!visible || !conflict || copying || copyAttempt.current) return;
+    if(!window.confirm('Discard your unsaved edits and reload the account draft? This cannot be undone.')) return;
+    clearDraftRecovery(accountId,id,editorId);
+    intentionalNavigation.current=true;
+    navigate(draftUrl(id));
+  }
+  const atLimit=conflict ? copyError==='limit' : status==='limit';
+  const manageSeparately=changedAccount || conflict || atLimit || (status==='unavailable' && queue.dirty());
   const notice=<div className="custom-lineup-draft-status" role="status">
-    {conflict?<><p>A newer version of this draft exists. Your changes have not overwritten it.</p>
+    {changedAccount?<p>Your account changed. Reload before editing or saving.</p>
+      : conflict?<><p>A newer version of this draft exists. Your changes have not overwritten it.</p>
       <button type="button" onClick={()=>void copy()} disabled={copying}>{copyError?'Retry saving copy':'Save a copy'}</button>
-      {!copyAttempt.current&&<button type="button" onClick={()=>{clearDraftRecovery(accountId,id,editorId);intentionalNavigation.current=true;navigate(draftUrl(id));}}>Discard unsaved edits and reload</button>}
-      {copyError&&<p>Could not confirm the copy. Retry safely.</p>}</>
-      : status==='changed'?<p>Your account changed. Reload before editing or saving.</p>
-      : status==='limit'?<p>Your account has reached the 100-draft limit. Discard or issue a saved draft before creating another.</p>
+      {!copyAttempt.current&&<button type="button" onClick={discardEdits}>Discard unsaved edits and reload</button>}
+      {copyError==='unavailable'&&<p>Could not confirm the copy. Retry safely.</p>}</>
+      : status==='limit'?<button type="button" onClick={()=>void save()}>Retry save</button>
       : status==='unavailable'?<><p>Could not confirm the save. Your changes are not yet synced.</p><button type="button" onClick={()=>{setAuto(true);void save();}}>Retry save</button></>
       : <p>{status==='saving'?'Saving draft…':queue.dirty()?'Unsaved changes':queue.snapshot().revision>0?'Draft saved to your account':'Drafts autosave to your account.'}</p>}
-    <a className="builder-drafts" href={draftsUrl} onClick={event=>{
+    {atLimit&&<p>Your account has reached the 100-draft limit. Keep this tab open. Finish or discard a saved draft in the other tab, then retry here.</p>}
+    {manageSeparately ? <a className="builder-drafts" href={draftsUrl} target="_blank" rel="noopener noreferrer">
+      Manage drafts in a new tab
+    </a> : <a className="builder-drafts" href={draftsUrl} onClick={event=>{
       if(!queue.dirty())return;
       event.preventDefault();
       if(leaving)return;
@@ -208,7 +226,7 @@ function SyncedBuilder({state,visible,...props}:Props&{state:Extract<Loaded,{kin
       void save().then(saved=>{
         if(saved&&!queue.dirty()){intentionalNavigation.current=true;navigate(draftsUrl);}
       }).finally(()=>setLeaving(false));
-    }}>{leaving?'Saving before leaving…':'Drafts'}</a>
+    }}>{leaving?'Saving before leaving…':'Drafts'}</a>}
     {refreshing&&<p>Checking for newer draft edits…</p>}
     {queue.dirty()&&!localDurable&&<p role="alert">Browser recovery storage is unavailable. Keep this page open until the draft is saved to your account.</p>}
   </div>;
