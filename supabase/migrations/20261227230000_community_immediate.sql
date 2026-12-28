@@ -11,6 +11,10 @@ begin
   if p_action <> 'status' then
     perform pg_advisory_xact_lock(hashtextextended('community-owner-'||p_owner::text,0));
   end if;
+  -- Match legacy moderator order: capacity before the target listing row.
+  if p_action='submit' then
+    perform pg_advisory_xact_lock(hashtextextended('community-capacity',0));
+  end if;
   select c.display_title,case when not p.show_anonymous and lower(p.display_alias)<>'anonymous'
     and p.display_alias !~ '[@<>[:cntrl:]]' then p.display_alias end
   into v_title,v_byline
@@ -40,8 +44,6 @@ begin
       if p_revision is distinct from v_revision then return '{"error":"stale"}'; end if;
       v_revision:=v_revision+1;
       if p_action='submit' then
-        -- Serialize capacity with legacy moderation, without blocking ordinary reads.
-        perform pg_advisory_xact_lock(hashtextextended('community-capacity',0));
         if (select count(*) from public.community_lineups where state='public' and puzzle_id<>p_puzzle)>=50
           or (select count(*) from public.community_events e join public.community_lineups l using(puzzle_id)
               where l.owner_id=p_owner and e.action='submit' and e.created_at>now()-interval '24 hours')>=10

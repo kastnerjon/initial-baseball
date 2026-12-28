@@ -9,6 +9,12 @@ declare
   legacy text:='custom-lineup-v2-'||gen_random_uuid()::text;
   ids jsonb; pitches jsonb; snap jsonb;
 begin
+  if exists(select from pg_proc p where p.oid in (
+      'public.community_owner_v2(text,uuid,text,integer,text,text)'::regprocedure,
+      'public.moderate_community_v1(text,integer,text)'::regprocedure)
+      and (strpos(p.prosrc,'community-capacity')=0 or
+           strpos(p.prosrc,'community-capacity')>=strpos(lower(p.prosrc),'for update')))
+    then raise exception 'Concurrent approvals require capacity lock before row lock'; end if;
   insert into auth.users(id,email,email_confirmed_at) values
     (owner_id,owner_id::text||'@example.invalid',now()),
     (foreign_id,foreign_id::text||'@example.invalid',now());
