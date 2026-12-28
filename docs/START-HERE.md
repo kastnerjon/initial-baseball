@@ -1,3 +1,6 @@
+## Dec 27 ET — Direct Public saves (#441)
+#881 adds v2 functions. #883 adds admin removal and the small flag. This creator client matches protected #882. After all gates and isolated hosted acceptance verify the production alias, grants and directory. New eligible drafts default Public, Unlisted is saved in the draft, and old review-only commands never publish. No pending backfill. Keep #844 off.
+
 ## Dec 27 ET — Community removal and reports (#441)
 After the #881 schema, add Manage community lineups under /admin/daily. A first-party authenticated confirmation hides the selected revision only. Reports are advisory. The small flag retains a 44px target. Existing games and scores remain reachable by link. QA runner community mode now targets the upcoming immediate Publish UI and is only for that matching protected transfer, never the older approval UI. Creator activation follows protected verification. Keep #844 off.
 

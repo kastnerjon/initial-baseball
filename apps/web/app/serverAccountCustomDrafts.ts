@@ -55,7 +55,7 @@ export async function saveAccountCustomDraft(db:SupabaseClient, accountId:string
 }
 export type DraftForIssue = SavedAccountDraft & { expectedByline?: string };
 export async function commitAccountCustomDraft(db:SupabaseClient, accountId:string,draft:DraftForIssue,challenge:CustomLineupIssuedChallenge,title:string):Promise<DraftResult & { submitted?: boolean }> {
-  const {data,error}=await db.rpc(draft.expectedByline ? 'issue_community_draft_v1' : 'issue_account_custom_lineup_draft',{
+  const {data,error}=await db.rpc(draft.expectedByline ? 'issue_community_draft_v2' : 'issue_account_custom_lineup_draft',{
     ...(draft.expectedByline ? {p_expected_byline:draft.expectedByline} : {}),
     p_account_id:accountId,p_draft_id:draft.id,p_expected_revision:draft.revision,p_expected_payload:draft.payload,
     p_issued_row:encodeCustomLineupV2IssuedRow(challenge,title,undefined,accountId),

@@ -34,7 +34,7 @@ function instant(value: unknown) {
 type Command = { puzzleId: string } & (
   | { action: 'status' }
   | { action: 'report'; reason: 'spam' | 'spoiler' | 'abuse' }
-  | { action: 'submit'; revision: number; title: string; creator: string }
+  | { action: 'publish'; revision: number; title: string; creator: string }
   | { action: 'unlist'; revision: number }
 );
 
@@ -48,7 +48,8 @@ export function parseCommunityCommand(value: unknown): Command | null {
     return { puzzleId, action, reason };
   if (!count(revision) || revision > 2147483647) return null;
   if (size === 3 && action === 'unlist') return { puzzleId, action, revision };
-  if (size === 5 && action === 'submit' && validTitle(title) && isCommunityByline(creator))
+  // Legacy clients only consented to review. Require the new immediate-publication intent.
+  if (size === 5 && action === 'publish' && validTitle(title) && isCommunityByline(creator))
     return { puzzleId, action, revision, title, creator };
   return null;
 }
@@ -85,11 +86,11 @@ Promise<CommunityStatus | 'ok' | 'missing' | 'limit' | 'blocked' | 'duplicate' |
     if (data === 'ok' || data === 'limit' || data === 'missing') return data;
     throw new Error('Invalid report');
   }
-  const data = await call('community_owner_v1', {
-    p_puzzle: command.puzzleId, p_owner: accountId, p_action: command.action,
+  const data = await call('community_owner_v2', {
+    p_puzzle: command.puzzleId, p_owner: accountId, p_action: command.action === 'publish' ? 'submit' : command.action,
     p_revision: command.action === 'status' ? null : command.revision,
-    p_title: command.action === 'submit' ? command.title : null,
-    p_creator: command.action === 'submit' ? command.creator : null,
+    p_title: command.action === 'publish' ? command.title : null,
+    p_creator: command.action === 'publish' ? command.creator : null,
   });
   if (data === null) return 'missing';
   if (record(data)) {
