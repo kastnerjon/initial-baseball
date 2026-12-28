@@ -1,5 +1,11 @@
 # Daily web API specification
 
+## Official library summaries · L02a
+
+The service-only discover_official_buckets_v1(p_keys jsonb) accepts up to 31 exact id, day and number objects (8 KiB). The server must first enforce the existing archive, original replay, comparison, ranked-edition and publication gates. Never accept a browser-supplied list. Preserve input order and verify each echoed identity. Each item contains the existing v2 points and result_count buckets for points-v4 without an exclusion. Derive count and mean with the existing Daily comparison code and return only those scalars to UI. This call cannot represent a personal percentile. Missing or failed responses mean unavailable, never zero plays.
+
+One database request still invokes the existing aggregate per identity internally. Independently verify service-only execution and v2 parity in populated isolated QA using supabase/tests/discover_official_buckets.sql. Obtain explicit production installation approval before using this function there. Keep the existing reader through rollout. If rolling back, revert consumers first. Revoke or remove only this new overload with separate authorization. No activation or transfer through #844.
+
 ## Custom canonical checkpoint re-entry (proposed)
 GET /api/account/game-context may return `customCheckpoint:{attemptId,revision}` only to the verified owner of a canonical Custom attempt without a completed account result, when continuity is enabled. No browser credential, nonce, digest, signed progress token or answer is present in this metadata. The client retains an unchanged game on identity revalidation, and reopens the exact canonical ledger through the existing bootstrap if the checkpoint changes. Hint-only local depth remains device-local. A signed account Daily stale action returns 409 game_conflict and the account gate revalidates and reopens authoritative progress without a manual page reload; Custom uses its existing conflict-to-bootstrap recovery. Confirmed gameplay facts and receipts remain authoritative; a pending reveal presentation may be superseded by a newer committed revision. No additional per-hint network calls.
 
