@@ -2,6 +2,7 @@ import type { SignedCompletionDelivery } from '../signedGameCompletionOutbox';
 import type { JSX } from 'react';
 import { isDailyPointsRulesetVersion, type DailyShareResult } from '@initial-baseball/shared';
 import { PitchResultList } from './PitchResultList';
+import { ResultShareSection } from './ResultShareSection';
 import { DailyShareCard } from './DailyShareCard';
 import { DailyNineLeaderboard, type DailyNineLeaderboardProps } from './DailyNineLeaderboard';
 import { formatDailyScorecardPoints, type DailyScorecardAnswers, type DailyScorecardPoints } from '../dailyScorecard';
@@ -110,10 +111,7 @@ export function GameCompleteView({
         </ResultsDisclosure>
       )}
       {performanceLayout ? (
-        <section className="refined-share-result" aria-label="Share Result">
-          <h2 className="your-nine-heading">Share Result</h2>
-          <DailyShareCard shareText={shareCardText} showHeading={false} compact />
-        </section>
+        <ResultShareSection shareText={shareCardText} />
       ) : <DailyShareCard shareText={shareCardText} />}
     </div>
   );

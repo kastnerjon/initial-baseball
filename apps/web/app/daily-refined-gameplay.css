@@ -386,17 +386,6 @@
 /* Reserve a trailing gutter, even for rows without data, so PCT stays aligned. */
 .your-nine-stat-sheet thead th:nth-child(4),
 .your-nine-stat-sheet .your-nine-beat { width: 26%; padding-inline: 2px 24px; }
-.your-nine-stat-sheet tr[data-chart] .ab-toggle { padding-inline-end: 0; }
-.your-nine-stat-sheet .ab-toggle::after { content: none; }
-.your-nine-stat-sheet tr[data-chart] .your-nine-beat { position: relative; }
-.your-nine-stat-sheet tr[data-chart] .your-nine-beat::after {
-  content: ""; position: absolute; right: 11px; top: 50%; width: 7px; height: 7px;
-  border: solid var(--clubhouse); border-width: 0 1.5px 1.5px 0;
-  transform: translateY(-50%) rotate(-45deg);
-}
-.your-nine-stat-sheet tr:has(.ab-toggle[aria-expanded="true"]) .your-nine-beat::after {
-  transform: translateY(-70%) rotate(45deg);
-}
 .your-nine-stat-sheet tbody th { font-weight: 600; }
 .your-nine-stat-sheet tbody tr:nth-child(even) { background: var(--refined-tile); }
 .your-nine-stat-sheet tbody tr + tr > * { border-top: 1px solid var(--line-soft); }
@@ -414,7 +403,8 @@
   min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px;
   border-top: 1px solid var(--line-soft); padding: 10px 0 0;
 }
-.refined-share-result > .your-nine-heading { margin: 0; }
+.refined-share-result > .your-nine-heading,
+.refined-share-result > p { margin: 0; }
 .refined-share-result .share-card-compact {
   min-width: 0; max-width: 100%; padding: 0; background: transparent; border: 0;
 }

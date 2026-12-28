@@ -68,10 +68,12 @@ flowchart TD
 | Open progress or Your results | `components/PitchResultList.tsx`, `custom/CustomLineupScorecard.tsx`, `components/DailyNineYourNine.tsx`, `components/DailyGameplayFooter.tsx`, `daily-your-nine.css`, `daily-refined-gameplay.css` | Check trigger, visible and accessible progress, identifier, totals, game vs at-bat average, Reveal players, current and upcoming markers, **then** the rows. Compare the footer total. Check zero rows and the gap between a resolved player and Next. |
 | Expand a score | `components/CompletedBoxScore.tsx`, `components/ScoreBreakdownRow.tsx`, `components/ScoreBreakdownChart.tsx`, `components/presentation/ScoreDistribution.tsx`, `components/DailyNineAtBatDistribution.tsx`, `daily-score-distributions.css` | Live rows and the resolved card use the distribution adapter. Finished rows and creator report can supply bars directly. Compare peer count label, personal marker, row stripe, toggle position, detail width and unavailable data in all four places. |
 | Finish or reopen | `components/GameCompleteView.tsx`, `components/AccountCompletedDailyGame.tsx`, `custom/CustomLineupCompletedResults.tsx`, `custom/CustomLineupTerminalPanel.tsx`, `components/DailyNineCompletedComparison.tsx`, `components/FinalScoreHistogram.tsx` | Check score, average and percentile tiles, practice, variable lengths, histogram and save feedback. Compare immediate finish, reload, signed reopen and My Games summary. The histogram is a whole-game distribution. Custom result sharing must explain link access for both Public and Unlisted without promising privacy. |
-| Leaderboard and share | `components/ResultsDisclosure.tsx`, `components/DailyNineLeaderboard.tsx`, `custom/CustomLineupLeaderboard.tsx`, `custom/CustomLineupCompletionDisplay.tsx`, `components/DailyShareCard.tsx`, `daily-leaderboard.css` | Active footer vs final board vs creator top scores. Compare anonymity, allowed edits, rank ties, empty, retry and private results. Daily share is inline, Custom folds it. Check copy success/failure, title, initials, points, destination and visibility wording even after revealing players. |
+| Leaderboard and share | `components/ResultsDisclosure.tsx`, `components/DailyNineLeaderboard.tsx`, `custom/CustomLineupLeaderboard.tsx`, `custom/CustomLineupCompletionDisplay.tsx`, `components/ResultShareSection.tsx`, `components/DailyShareCard.tsx`, `daily-leaderboard.css` | Active footer vs final board vs creator top scores. Compare anonymity, allowed edits, rank ties, empty, retry and private results. Show the full card immediately on all eligible completions and reopens. Custom explains link access. Legacy games use DailyShareCard directly. Creator invitations remain separate. Check copy success/failure, title, initials, points, destination and visibility wording even after revealing players. |
 | Other rulesets and older presentations | `components/AtBatProgressTracker.tsx`, `daily-at-bat-progress.css`, `components/DailyScorebug.tsx`, `components/ScorebugShell.tsx`, `components/ScoreLine.tsx`, `daily-scoreboard.css`, `components/DailyNineScoreDistributionCharts.tsx`, `components/NineAtBatStackedDistribution.tsx` | Trace actual callers before changing legacy progress, innings, stacked charts or score text. A retained renderer does not prove a production route uses it. |
 
 ## Table families
+
+The owner deferred table styling until the Discover redesign (Dec 27, #815 V-018b). Record current treatments as observations. Preserve them while fixing functional defects and disclosure behavior. At redesign, compare both Discover lists, My Games and My Creations, scorecards, creator reports, search and lineup review before selecting a standard.
 
 For a **table style** change, review every player row below and the lists that follow. For a **row action** change, follow the [shared controls](#shared-controls) instead. The middle column names the file containing each native table, once per definition. The same component can render in multiple modes.
 
@@ -96,8 +98,8 @@ For a **table style** change, review every player row below and the lists that f
 ## Related lists and styles
 
 - `--ib-table-head` (#306047), white labels, `--ib-row-tint` (#e7efe5) and 12px outer corners are the library family reference. Inspect `archive/discover.css`, `results/results.css` and `account/creator-account.css` independently. Official width rules also live in `player-surfaces.css`. Community overrides them.
-- Player box scores use `--clubhouse-deep`, a thin outline, 8px corners and row separators. A change to the library token misses them. Avoid recoloring global navigation for a table request. Expanded player and creator rows both use explicit slot stripes in `daily-score-distributions.css`, including a literal tint. Check a stripe after expanding a row.
-- The player chevron sits beyond PCT via `daily-refined-gameplay.css`. The base toggle in the player-name cell remains in use on creator rows. Changing either requires checking the other with initials, a long name and a static row.
+- Player box scores use `--clubhouse-deep`, a thin outline, 8px corners and row separators. A change to the library token misses them. Avoid recoloring global navigation for a table request. Expanded player and creator rows both use explicit slot stripes in `daily-score-distributions.css`, using the shared row tint. Check a stripe after expanding a row.
+- `daily-score-distributions.css` positions one trailing chevron after PCT for players and Avg score for creators. The accessible button stays on the name. Verify long names, static rows, stable stripes and keyboard expansion on both.
 
 | Related rows without a native table | Styling | Interaction to preserve |
 | --- | --- | --- |
@@ -127,7 +129,8 @@ Read across to find the files that render each component directly. Follow each c
 | `DailyNineCompletedComparison` | `components/GameCompleteView.tsx`, `custom/CustomLineupScorecard.tsx` |
 | `FinalScoreHistogram` | `components/DailyNineYourNine.tsx`, `components/DailyNineScoreDistributionCharts.tsx` |
 | `ResultsDisclosure` | `components/GameCompleteView.tsx`, `custom/CustomLineupCompletedResults.tsx`, `components/DailyNineScoreDistributionCharts.tsx` |
-| `DailyShareCard` | `components/GameCompleteView.tsx`, `custom/CustomLineupCompletedResults.tsx` |
+| `DailyShareCard` | `components/GameCompleteView.tsx`, `components/ResultShareSection.tsx` |
+| `ResultShareSection` | `components/GameCompleteView.tsx`, `custom/CustomLineupCompletedResults.tsx` |
 | `OfficialDateHeading` | `archive/original/[puzzleDate]/[puzzleId]/page.tsx`, `components/DailyModePage.tsx`, `daily/editions/[puzzleId]/page.tsx` |
 | `DailyHowToDialog` | `archive/[dailyNumber]/page.tsx`, `archive/original/[puzzleDate]/[puzzleId]/page.tsx`, `components/DailyModePage.tsx`, `daily/editions/[puzzleId]/page.tsx` |
 | `FeaturedLineupIdentity` | `archive/original/[puzzleDate]/[puzzleId]/page.tsx`, `components/DailyModePage.tsx`, `daily/editions/[puzzleId]/page.tsx` |
@@ -164,7 +167,7 @@ Definitions live in `styles.css`. The list tracks direct CSS references. Follow 
 | `--ib-section` | `player-surfaces.css` |
 | `--ib-control-radius` | `account/creator-account.css`, `archive/discover.css`, `player-surfaces.css`, `results/games-search.css`, `results/my-games.css` |
 | `--ib-table-head` | `account/creator-account.css`, `archive/discover.css`, `daily-responsive.css`, `results/results.css` |
-| `--ib-row-tint` | `account/creator-account.css`, `archive/discover.css`, `daily-responsive.css`, `results/results.css` |
+| `--ib-row-tint` | `account/creator-account.css`, `archive/discover.css`, `daily-responsive.css`, `daily-score-distributions.css`, `results/results.css` |
 | `--ib-band-padding` | `daily-refined-gameplay.css`, `player-surfaces.css` |
 | `--surface-sage` | `account/creator-account.css`, `admin/custom-nine/custom-nine-creator.css`, `daily-refined-gameplay.css`, `player-surfaces.css`, `results/my-games.css`, `results/results.css` |
 
