@@ -260,15 +260,14 @@
   color: #52645a; font-size: 12px; font-weight: 500; text-align: center; margin: 0 0 10px;
 }
 .refined-career-grid {
-  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 8px;
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 4px;
   margin: 0; min-width: 0;
 }
 .refined-career-grid > div { min-width: 0; text-align: center; }
-.refined-career-grid > div:last-child:nth-child(3n + 1) { grid-column: 2; }
 .refined-career-grid dt { color: #52645a; font-size: 12px; font-weight: 500; }
 .refined-career-grid dt abbr { text-decoration: none; }
 .refined-career-grid dd {
-  margin: 3px 0 0; color: var(--clubhouse-deep); font-size: 16px; font-weight: 600;
+  margin: 3px 0 0; color: var(--clubhouse-deep); font-size: clamp(13px, 4vw, 16px); font-weight: 600;
   font-variant-numeric: tabular-nums; overflow-wrap: anywhere;
 }
 .at-bat-card-resolved-tiles .at-bat-comparison-tiles { gap: 12px; }

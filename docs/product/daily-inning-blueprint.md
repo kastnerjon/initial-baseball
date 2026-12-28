@@ -358,6 +358,10 @@ The winning beta game is explicitly chosen; permanent numbering/launch epoch is 
 
 Implementation and canonical docs change together. Approved future behavior must be labeled rather than presented as live.
 
+## Resolved career summaries (#815 V-024)
+
+For points-v4 Daily, themed and Custom games use two rows of four per discipline. Hitters show R, H, HR, RBI then SB, AVG, OBP, OPS. Keep career AB and SLG in the disclosure. Pitchers show W, L, SV, K then ERA, WHIP, IP, K/9. Derive K/9 as 27 times strikeouts divided by outs pitched. Show two decimals or a dash for missing inputs or zero outs. Preserve separate two-way lines, season details, older strips and all pre-resolution hints.
+
 ## At-bat detail alignment
 
 Hint content, the Reveal Next Hint button, and terminal YOU/AVG plus BEAT/status/sample-note rows use the established left-aligned presentation. The Hints/count header, player reveal and guess/action layout retain their existing alignment. This is CSS presentation only; scoring, comparison semantics and gameplay remain unchanged. The October 7 centered iteration in PR #324 was rejected after production review and reversed. Scope: `tasks/plans/restore-left-at-bat-details.md`.

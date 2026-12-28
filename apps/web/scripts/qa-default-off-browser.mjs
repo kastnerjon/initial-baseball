@@ -497,10 +497,14 @@ try {
         const fits = await page.evaluate(() => {
           const card = document.querySelector('.at-bat-card-resolved-tiles');
           const header = document.querySelector('.your-nine-refined .your-nine-header');
-          const stats = [...card.querySelectorAll('.refined-career-grid > div')];
+          const grids = [...card.querySelectorAll('.refined-career-grid')];
           return document.documentElement.scrollWidth <= innerWidth + 1
             && header.getBoundingClientRect().bottom <= card.getBoundingClientRect().top + 1
-            && stats.length > 0 && stats.every(e=>e.scrollWidth<=e.clientWidth+1)
+            && grids.length > 0 && grids.every(grid => {
+              const stats = [...grid.children];
+              return stats.length === 8 && new Set(stats.map(e=>e.offsetTop)).size === 2
+                && stats.every(e=>e.scrollWidth<=e.clientWidth+1);
+            })
             && getComputedStyle(card).borderTopWidth === '0px';
         });
         assert.ok(fits,'Resolved layout stays readable and borderless at '+width);
