@@ -1,5 +1,14 @@
 # Daily web API specification
 
+## Public creator collections · #815 L03a, staged database interface
+
+Only the server can execute public.community_browse_v1. Keep GET /api/community on the existing snapshot contract. No browser RPC, authenticated input, account metadata, personal outcome or owner lookup here. Before connecting the web server, preserve the Community enablement, validation, origin, rate and timeout checks. Do not cache a creator identity separately from current public listings.
+
+- p_creator_key is a random UUID or null for all visible creators. p_search is a literal title or byline substring (up to 100 characters, 400 bytes, Latin accents folded). p_order accepts newest (default) or oldest. p_limit is 1–20, default 20. Reuse creator, query and order across a traversal. Reset on changes.
+- The result is {asOf, items, nextCursor}. Items carry the existing directory fields plus creatorKey. Pass asOf and afterAt with raw microsecond precision plus afterId (the exact last puzzle ID) from nextCursor as p_as_of, p_after_at and p_after_id. Never round through JS Date. A null cursor ends the traversal. Order by first publication, then ascending exact ID in both directions.
+- asOf bounds first publication, not a frozen collection. Each call checks the current public view again. A previously issued cursor confers no access. Withdrawals, changed bylines and moderation take effect immediately on read. A relisted game retains its original date and may require a refresh. Counts and means use the existing eligible population and current statement clock, including the rolling seven-day window. Never infer eligibility or a player's score from this projection.
+- Unknown, suppressed and empty collections return the same empty shape. Do not fall back to raw profile names or private records. Surface read failure separately. The verified owner and report commands, historic snapshot, administration and publication cap are unchanged.
+
 ## Official library summaries · L02a
 
 The service-only discover_official_buckets_v1(p_keys jsonb) accepts up to 31 exact id, day and number objects (8 KiB). The server must first enforce the existing archive, original replay, comparison, ranked-edition and publication gates. Never accept a browser-supplied list. Preserve input order and verify each echoed identity. Each item contains the existing v2 points and result_count buckets for points-v4 without an exclusion. Derive count and mean with the existing Daily comparison code and return only those scalars to UI. This call cannot represent a personal percentile. Missing or failed responses mean unavailable, never zero plays.
