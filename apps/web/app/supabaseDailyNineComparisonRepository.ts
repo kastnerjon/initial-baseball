@@ -87,6 +87,32 @@ export function createSupabaseDailyNineComparisonRepository(
   };
 }
 
+/** Display-only points-v4 cohorts. Admission and personal comparisons stay with their callers. */
+export async function readDiscoverCompletedSources(
+  client: SupabaseClient,
+  identities: readonly Pick<DailyNineComparisonKey, 'puzzleId' | 'puzzleDate' | 'puzzleNumber'>[],
+  signal: AbortSignal,
+): Promise<DailyNineCompletedComparisonSource[]> {
+  if (!identities.length) return [];
+  if (identities.length > 31 || new Set(identities.map(i => i.puzzleId)).size !== identities.length) {
+    invalid('Expected up to 31 distinct Discover identities.');
+  }
+  const keys = identities.map(i => ({ id: i.puzzleId, day: i.puzzleDate, number: i.puzzleNumber }));
+  const { data, error } = await client.rpc('discover_official_buckets_v1', { p_keys: keys }).abortSignal(signal);
+  if (error !== null) throwQueryError('read Discover comparisons', error);
+  const rows = rowArray(data, 'Discover comparisons');
+  if (rows.length !== keys.length) invalid('Missing or extra Discover comparison.');
+  return keys.map(({ id, day, number }, index) => {
+    const row = record(rows[index], 'Discover comparison');
+    if (row.id !== id || row.day !== day || row.number !== number) invalid('Mismatched Discover identity.');
+    const source = decodeCompletedSource(row.buckets);
+    if (source.scoreBuckets.some((b, i, all) => i > 0 && b.points <= all[i - 1]!.points)) {
+      invalid('Unordered Discover buckets.');
+    }
+    return source;
+  });
+}
+
 function atBatParams(query: DailyNineAtBatComparisonQuery) {
   return {
     p_puzzle_id: query.puzzleId,

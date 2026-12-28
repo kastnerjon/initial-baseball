@@ -1,3 +1,9 @@
+## Dec 28 ET — #815 L02b · Daily dates
+
+[#815 release evidence](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8140012032). #894 live on both Discover tabs. #895 merged at af609e56, QA assertions passed and the owner approved only its production function. Applied and verified body and permissions. This change connects the Official strip, themed preview, full Official results and monthly archive. Confirm exact-head tests, review, Preview and main, then inspect the public routes without playing. Signed-in and device acceptance remain separate.
+
+Next build the bounded mixed directory and stable creator navigation before combining tabs. Preserve visibility and moderation, user isolation, publication limits, read budgets, immutable links and existing competition gates. Keep #844 off. Leagues deferred.
+
 ## Dec 27 ET — #815 L02a · calendar data
 
 L01 shared rows merged in #894 at 76b87a7b. The new bounded comparison wrapper was exercised in isolated QA only. Service-role rollback assertions passed including 31 identities, malformed inputs, permissions and nonempty v2 equivalence. No production SQL or reader activation. Check [#815](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8139768491) for approval state before rollout. Build the Daily strip and archive on admitted exact metadata. Keep the current provider until the database gate clears. Keep #844 off.

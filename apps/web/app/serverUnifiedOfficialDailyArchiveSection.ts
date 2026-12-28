@@ -7,11 +7,11 @@ import {
 import { listPrivateLegacyPrimaryDailyPublications } from './serverLegacyPrimaryDailyArchiveCatalog';
 import { listPrivateOfficialDailyArchivePage } from './serverOfficialDailyEditionCatalog';
 import { createServerSupabaseClient } from './serverSupabaseClient';
-import { isOfficialDailyEditionChooserVisible } from './serverOfficialDailyEditionChoice';
+import { getOfficialDailyEditionPlayMode, isOfficialDailyEditionChooserVisible } from './serverOfficialDailyEditionChoice';
 import { discoverMainMatches, OFFICIAL_DISCOVER_START, parseDiscoverFilter, DiscoverQueryError } from './officialDiscoverQuery';
 import {
   mergePrivateOfficialDailyArchive, UnifiedDailyArchiveError,
-  type UnifiedArchivePage,
+  type UnifiedArchivePage, type UnifiedArchiveSources,
 } from './unifiedOfficialDailyArchiveMerge';
 
 type ArchiveQuery = Record<string, string | string[] | undefined>;
@@ -49,13 +49,16 @@ export async function readPrivateUnifiedOfficialDailyArchive(
 /** Global released metadata filtering, before keyset lookahead, not after rendering. */
 export async function readPrivateOfficialDiscover(
   query: ArchiveQuery,
-  options: { environment?: Environment; createClient?: () => SupabaseClient; now?: Date; signal?: AbortSignal } = {},
+  options: { environment?: Environment; createClient?: () => SupabaseClient; now?: Date; signal?: AbortSignal; view?: 'recent' | 'calendar' } = {},
 ): Promise<UnifiedArchivePage | null> {
   if (!isOfficialDailyArchiveVisible(options.environment)) return null;
   const now = options.now ?? new Date();
   if (!Number.isFinite(now.getTime())) throw new DiscoverQueryError();
   const today = getPacificDailyDateString(now);
   const filter = parseDiscoverFilter(query, today);
+  const month = query.month;
+  if (options.view === 'calendar' && (typeof month !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)
+    || month < OFFICIAL_DISCOVER_START.slice(0, 7) || month > today.slice(0, 7))) throw new DiscoverQueryError();
   const cursor = parseOfficialDailyArchiveCursor({
     ...(query.afterDate === undefined ? {} : { afterDate: query.afterDate }),
     ...(query.afterEdition === undefined ? {} : { afterEdition: query.afterEdition }),
@@ -66,12 +69,40 @@ export async function readPrivateOfficialDiscover(
     && (filter.date < OFFICIAL_DISCOVER_START || filter.date > today))) return { dates: [], nextCursor: null };
   const client = (options.createClient ?? createServerSupabaseClient)();
   const mainMatches = discoverMainMatches(filter, filter.date ?? today);
-  return mergePrivateOfficialDailyArchive({
+  const sources: UnifiedArchiveSources = {
     primary: (q, clock) => isOriginalPrimaryArchiveReplayVisible(options.environment) && mainMatches
       ? listPrivateLegacyPrimaryDailyPublications(client, q, clock, true, filter, options.signal)
       : Promise.resolve({ publications: [], nextCursor: null }),
     secondary: (q, clock) => listPrivateOfficialDailyArchivePage(client, q, clock, {
       ...filter, includeToday: isOfficialDailyEditionChooserVisible(options.environment),
     }, options.signal),
-  }, { ...cursor, pageSize: 30, discover: { order: filter.order, currentPrimary: discoverMainMatches(filter, today) } }, now);
+  };
+  const discover = { order: filter.order, currentPrimary: discoverMainMatches(filter, today) };
+  if (!options.view) return mergePrivateOfficialDailyArchive(sources, { ...cursor, pageSize: 30, discover }, now);
+
+  // Separate bounded readers so a day with many themed editions cannot displace Daily dates.
+  const calendar = options.view === 'calendar';
+  const past = calendar && month !== today.slice(0, 7);
+  const boundary = past ? new Date(String(month) + '-01T00:00Z') : null;
+  if (boundary) boundary.setUTCMonth(boundary.getUTCMonth() + 1);
+  const daily = mergePrivateOfficialDailyArchive({
+    primary: sources.primary, secondary: async () => ({ dates: [], nextCursor: null }),
+  }, {
+    discover: { order: 'newest', currentPrimary: !past },
+    pageSize: calendar ? 31 : 10,
+    ...(boundary ? { after: { puzzleDate: boundary.toISOString().slice(0, 10), editionNumber: 1 } } : {}),
+  }, now);
+  if (calendar) return {
+    dates: (await daily).dates.filter(group => group.puzzleDate.slice(0, 7) === month), nextCursor: null,
+  };
+
+  const [days, themed] = await Promise.all([daily, mergePrivateOfficialDailyArchive({
+    primary: async () => ({ publications: [], nextCursor: null }), secondary: sources.secondary,
+  }, { discover: { order: 'newest', currentPrimary: false }, pageSize: 30 }, now)]);
+  const previews = themed.dates.flatMap(group => group.editions)
+    .filter(entry => entry.kind === 'official-secondary'
+      && getOfficialDailyEditionPlayMode(entry, options.environment) === 'ranked')
+    .slice(0, 4);
+  return { dates: [...days.dates, ...previews.map(entry => ({ puzzleDate: entry.puzzleDate, editions: [entry] }))],
+    nextCursor: null };
 }

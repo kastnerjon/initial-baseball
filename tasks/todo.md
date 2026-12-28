@@ -3,7 +3,7 @@
 ## Dec 27 ET — #815 game library
 
 #893 career summaries shipped. #892 search and draft recovery merged. Track release evidence in [#815](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8139578864).
-- L01 shared browsing rows first. L02 Daily strip, calendar and mixed previews. L03 bounded global query, public creator ID and search. Preserve publication capacity until authorized. Require separate consequential review.
+- L01 rows live. L02a server function approved and verified. L02b Daily strip, archive and Official preview. [Release evidence](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8140012032). Mixed previews still need the directory. L03 bounded global query, public creator ID and search. Preserve publication capacity until authorized. Require separate consequential review.
 - L04 personal games, stats, Saved and Drafts. L05 navigation, creation and management. L06 remaining audit and independent check, including V-023. Keep #844 disabled. Leagues deferred.
 
 ## Dec 27 — Community server contract (#441)
