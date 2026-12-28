@@ -69,7 +69,31 @@ it('keeps direct callers of the shared controls current', () => {
     listed.add(tag);
     assert.deepEqual(paths(row).sort(), [...new Set(tags.get(tag))], 'Update callers of ' + tag + ' in ' + reference);
   }
-  for (const tag of ['DailyNineYourNine', 'CompletedBoxScore', 'ScoreBreakdownRow', 'ScoreBreakdownChart']) {
-    assert.ok(listed.has(tag), 'Missing scorecard control in ' + reference + ' — ' + tag);
+  for (const [tag, callers] of tags) {
+    if (/^[A-Z]/.test(tag) && new Set(callers).size > 1) {
+      assert.ok(listed.has(tag), 'Map shared JSX tag ' + tag + ' in ' + reference);
+    }
   }
+  for (const tag of ['DailyNineYourNine', 'CompletedBoxScore', 'ScoreBreakdownRow', 'ScoreBreakdownChart',
+    'PlayerNavigation', 'FeaturedLineupDropdown', 'SearchInput', 'ResultsDropdown', 'CustomLineupShareLink', 'ScoreDistribution']) {
+    assert.ok(listed.has(tag), 'Missing required control in ' + reference + ' — ' + tag);
+  }
+});
+
+it('keeps the shared style consumer list current', () => {
+  const actual = new Map();
+  for (const path of files.filter(path => path.endsWith('.css'))) {
+    const css = readFileSync(join(app, path), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const [, token] of css.matchAll(/var\(\s*(--ib-[\w-]+|--surface-sage)(?=[\s,)])/g)) {
+      if (!actual.has(token)) actual.set(token, new Set());
+      actual.get(token).add(path);
+    }
+  }
+  for (const row of rows('Shared style consumers')) {
+    const token = row.split('|')[1].trim().replaceAll('`', '');
+    assert.ok(actual.has(token), 'Duplicate or unused variable ' + token + ' in ' + reference);
+    assert.deepEqual(paths(row).sort(), [...actual.get(token)], 'Update sheets using ' + token + ' in ' + reference);
+    actual.delete(token);
+  }
+  assert.deepEqual([...actual.keys()], [], 'Map new shared style references in ' + reference);
 });

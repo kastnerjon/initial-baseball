@@ -22,7 +22,11 @@
 
 ## Web experience impact
 
-<!-- For player-facing changes, use docs/engineering/web-visual-system.md. Identify local, family or global scope. Which routes, states and adjacent controls did you compare? What changed together, what stayed different and why? Update the map with changed paths and behavior, link evidence and open drift in #815. -->
+<!-- Every user-facing proposal starts in docs/engineering/web-visual-system.md before a design is chosen. -->
+- **Scope and standard affected** (Local / Component-wide / Global)
+- **Automatic consumers and separate implementations**
+- **Recommended propagation, intentional differences and owner decisions** (#815)
+- **Map changes, complete journeys and adjacent states checked** (include mobile/desktop evidence, keyboard, touch, failures and remaining gaps)
 
 ## Documentation impact
 

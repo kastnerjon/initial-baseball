@@ -4,6 +4,20 @@ Start with the task the player is trying to finish. Find the matching [journey](
 
 This is the living implementation map. [Issue #815](https://github.com/kastnerjon/initial-baseball/issues/815) holds observations, screenshots, decisions and verification. A difference recorded here is not automatically a design decision. Preserve game rules, account boundaries, availability and eligibility when aligning the UI.
 
+## Design decisions
+
+Start here when a change is proposed, before building it. Follow the journey, then trace the shared control, wrapper, stylesheet and route overrides. Classify separate elements independently.
+
+| Scope | Test | Example |
+| --- | --- | --- |
+| Local | Only this task needs the change | Discover's swipe cue for a wide leaderboard |
+| Component-wide | The same interaction or visual family should change wherever used | A disclosure arrow in player and creator score rows |
+| Global | A sitewide convention changes | Display type or keyboard focus treatment |
+
+Explain current friction, the recommendation and any standard it revises. Name automatic consumers, manual work, useful parallels and exceptions with reasons. Show a mockup if that makes a material choice clearer. Ask one material question at a time, log the owner's decision in #815 and implement the full approved scope. A recorded implementation is not a mandate to retain it.
+
+**Example — redesign Discover.** Present Official and Community together. A change to a Discover selector can leave My Games, My Creations and creator statistics untouched. A shared header token reaches other sheets listed below. Inspect My Games' separate list and detail views, My Creations actions, creator reports, archive fallbacks and compact game rankings. Recommend carrying text hierarchy, search clearing, row affordances and meaningful focus cues across matching tasks. Preserve first-column visibility, sorting, scroll, privacy, return paths and data-fetch strategies according to the task. Decide whether new lineup information also belongs in the featured menu, saved summaries and creator library. Ask which family should adopt a new treatment before extending it. Do not prebuild a replacement for Discover.
+
 ## Journeys
 
 ```mermaid
@@ -36,9 +50,9 @@ flowchart TD
 | Discover → Community or direct Custom link | `archive/CommunityDiscover.tsx`, `custom/[puzzleId]/page.tsx`, `custom/CustomLineupGame.tsx` | Search by lineup or creator, filter, open and return. Report is a separate action. Compare public and link-only access, missing games, owner preview and return through My Account. |
 | My Account | `account/page.tsx`, `account/AccountClient.tsx`, `account/AccountProfileEditor.tsx` | Verify origin, sign in, edit name, return to a Custom game, go to My Games or My Creations, sign out. Check cancel, invalid code, retry, keyboard focus and account switch. Keep verified email private. No profile Anonymous toggle. |
 | My Games | `results/page.tsx`, `results/MyGames.tsx`, `results/AccountGameResultsView.tsx`, `results/ResultsView.tsx`, `results/useGameSearch.tsx` | Resume on this device, inspect recent local finishes, search completed games, expand a summary and reopen when available. Compare direct selection, list entry, older pages, device-only history and missing selection. Keep device history distinct from verified account results. |
-| Create → Drafts | `create/page.tsx`, `create/AccountCustomLineupBuilder.tsx`, `admin/custom-nine/CustomNineCreatorView.tsx`, `admin/custom-nine/OtherBrowserDrafts.tsx`, `admin/custom-nine/CustomLineupSlotPicker.tsx` | Start or resume, replace and reorder, choose hints, title and visibility, then leave and recover. Cover local guest copy, sign-in import, unsaved changes, full library, two editors, conflicts, retry and discard. Name the browser copy before discard. Cancel must leave it untouched. The public builder uses files under admin. |
+| Create → Drafts | `create/page.tsx`, `create/AccountCustomLineupBuilder.tsx`, `admin/custom-nine/CustomNineCreatorView.tsx`, `admin/custom-nine/OtherBrowserDrafts.tsx`, `admin/custom-lineup/CustomLineupShareLink.tsx`, `admin/custom-nine/CustomLineupSlotPicker.tsx` | Start or resume, replace and reorder, choose hints, title and visibility, then leave and recover. Cover local guest copy, sign-in import, unsaved changes, full library, two editors, conflicts, retry and discard. Name the browser copy before discard. Cancel must leave it untouched. The public builder uses files under admin. |
 | My Creations → Saved lineups or Drafts | `account/creations/page.tsx`, `account/creations/MyCreationsClient.tsx`, `account/creations/CreatorAttributionEditor.tsx` | Search, change tab, paginate, resume, import or recover edits. Check empty and account-changed states, discard confirmation, older rows, share actions and legacy name removal. |
-| Saved lineup or creator preview → private report | `account/creations/[puzzleId]/page.tsx`, `components/CreatorReport.tsx`, `components/CommunityVisibility.tsx`, `admin/custom-lineup/CustomLineupShareLink.tsx` | Verify owner before showing any roster. Inspect lineup, average, top scores and share options. Copy only the playable URL. Check visible username, unlisted, removed and unavailable states. Removal from Discover preserves play by link. |
+| Saved lineup or creator preview → private report | `account/creations/[puzzleId]/page.tsx`, `components/CreatorReport.tsx`, `components/CommunityVisibility.tsx` | Verify owner before showing any roster. Inspect lineup, average, top scores and share options. Copy only the playable URL. CreatorReport and MyCreationsClient copy separately. CustomLineupShareLink is the post-issue field on Create. Check visible username, unlisted, removed and unavailable states. Removal from Discover preserves play by link. |
 
 ## Change impact
 
@@ -114,6 +128,49 @@ Read across to find the files that render each component directly. Follow each c
 | `FinalScoreHistogram` | `components/DailyNineYourNine.tsx`, `components/DailyNineScoreDistributionCharts.tsx` |
 | `ResultsDisclosure` | `components/GameCompleteView.tsx`, `custom/CustomLineupCompletedResults.tsx`, `components/DailyNineScoreDistributionCharts.tsx` |
 | `DailyShareCard` | `components/GameCompleteView.tsx`, `custom/CustomLineupCompletedResults.tsx` |
+| `OfficialDateHeading` | `archive/original/[puzzleDate]/[puzzleId]/page.tsx`, `components/DailyModePage.tsx`, `daily/editions/[puzzleId]/page.tsx` |
+| `DailyHowToDialog` | `archive/[dailyNumber]/page.tsx`, `archive/original/[puzzleDate]/[puzzleId]/page.tsx`, `components/DailyModePage.tsx`, `daily/editions/[puzzleId]/page.tsx` |
+| `FeaturedLineupIdentity` | `archive/original/[puzzleDate]/[puzzleId]/page.tsx`, `components/DailyModePage.tsx`, `daily/editions/[puzzleId]/page.tsx` |
+| `OriginalPrimaryReplayHistoryMarker` | `archive/original/[puzzleDate]/[puzzleId]/page.tsx`, `components/DailyModePage.tsx` |
+| `DailyInningGame` | `archive/[dailyNumber]/page.tsx`, `archive/original/[puzzleDate]/[puzzleId]/page.tsx`, `components/CompetitiveDailyGame.tsx`, `components/DailyModePage.tsx`, `daily/editions/[puzzleId]/page.tsx` |
+| `DailyGameplayHeader` | `components/AccountCompletedDailyGame.tsx`, `components/CompetitiveDailyGame.tsx`, `components/DailyInningGame.tsx`, `custom/CustomLineupGame.tsx` |
+| `RefinedGameFooter` | `components/DailyGameplayFooter.tsx`, `custom/CustomLineupGame.tsx` |
+| `CustomLineupLeaderboard` | `custom/CustomLineupCompletedResults.tsx`, `custom/CustomLineupGame.tsx` |
+| `LastPlace` | `results/AccountGameResultsView.tsx`, `results/MyGames.tsx`, `results/ResultsView.tsx` |
+| `AccountResultCard` | `components/AccountLineupGate.tsx`, `results/AccountGameResultsView.tsx` |
+| `CustomNineCreatorView` | `admin/custom-lineup/page.tsx`, `admin/custom-nine/page.tsx`, `create/AccountCustomLineupBuilder.tsx`, `create/page.tsx` |
+| `CommunityVisibility` | `components/CreatorReport.tsx`, `create/AccountCustomLineupBuilder.tsx` |
+| `CreatorAttributionEditor` | `account/creations/MyCreationsClient.tsx`, `components/CreatorReport.tsx` |
+| `DailyNineLeaderboard` | `components/AccountLineupGate.tsx`, `components/DailyNineLeaderboard.tsx`, `components/GameCompleteView.tsx` |
+| `InningScoreboard` | `components/DailyInningGame.tsx`, `components/GameCompleteView.tsx` |
+| `CountIndicator` | `components/AtBatCard.tsx`, `components/DailyNineYourNine.tsx`, `components/DailyScorebug.tsx` |
+| `PrivatePlayerLookup` | `admin/daily/editions/players/page.tsx`, `admin/daily/editions/review/PrivatePlayerReplacement.tsx` |
+| `ActiveLeaderboardDisclosure` | `components/DailyNineLeaderboard.tsx`, `custom/CustomLineupGame.tsx` |
+| `DailyBannerHelp` | `components/AccountCompletedDailyGame.tsx`, `components/CompetitiveDailyGame.tsx`, `components/DailyInningGame.tsx` |
+| `PlayerNavigation` | `layout.tsx` |
+| `FeaturedLineupDropdown` | `components/PlayerNavigation.tsx` |
+| `SearchInput` | `components/AtBatCard.tsx` |
+| `ResultsDropdown` | `components/AtBatCard.tsx` |
+| `CustomLineupShareLink` | `admin/custom-nine/CustomNineCreatorView.tsx` |
+
+## Shared style consumers
+
+Definitions live in `styles.css`. The list tracks direct CSS references. Follow the selectors into markup, including CSS loaded on individual routes. A token change reaches a matching property only if the cascade allows it.
+
+| Variable | Referencing sheets |
+| --- | --- |
+| `--ib-gutter` | `player-surfaces.css` |
+| `--ib-title` | `archive/discover.css`, `daily-refined-gameplay.css`, `player-surfaces.css` |
+| `--ib-section` | `player-surfaces.css` |
+| `--ib-control-radius` | `account/creator-account.css`, `archive/discover.css`, `player-surfaces.css`, `results/games-search.css`, `results/my-games.css` |
+| `--ib-table-head` | `account/creator-account.css`, `archive/discover.css`, `daily-responsive.css`, `results/results.css` |
+| `--ib-row-tint` | `account/creator-account.css`, `archive/discover.css`, `daily-responsive.css`, `results/results.css` |
+| `--ib-band-padding` | `daily-refined-gameplay.css`, `player-surfaces.css` |
+| `--surface-sage` | `account/creator-account.css`, `admin/custom-nine/custom-nine-creator.css`, `daily-refined-gameplay.css`, `player-surfaces.css`, `results/my-games.css`, `results/results.css` |
+
+- **Widths and type.** The 960px page shell and navigation frame a 760px refined game, 480px account content and 640px creations area. Keep widths appropriate to the task. Compare title and section weights, baseline alignment, wrapping, gutters and padding. Inspect the last global sheet `player-surfaces.css` plus route CSS. Test Help, menu icons and disclosure position at 320px.
+- **Tables and tiles.** Check native tables below the same visual family as list grids. Archive fallbacks use `.scorebook-list` in daily-responsive. My Games has its own list in my-games and detailed tables in results. A table header change need not change a ranked list, tile, game chart or editable roster. Inspect header color, outline contrast, radii, expanded and striped rows, tabular numbers, arrow location, chart labels and tap target. Compare overrides in daily-score-distributions and daily-refined-gameplay. Use a common variable for identical intent and keep row expansion and data with the existing owners.
+- **Forms and actions.** The 46px search treatment in player-surfaces covers Discover, the creator library form and public Create fields. My Games uses its own 44px controls. Gameplay search and the inline lineup picker have different query contracts. Align labels, pending and retry feedback, clear versus reset, focus return and touch access. Keep sorting, debounce, submission and pagination with their current data owners. For decisions about confirmation, compare account discard, browser copy, unsaved conflict recovery, Give up and reporting.
 
 ## Visual and interaction standards
 
@@ -142,12 +199,12 @@ Keep admin and authentication callbacks outside player navigation. Treat operato
 
 ## Review by state
 
-1. Classify the change as local, family-wide or global. Identify the page, the surrounding controls and every sibling above. Trace current imports, route conditions and CSS overrides. Decide what propagates, what stays different and why.
+1. Use the design decision assessment above. Identify the page, the surrounding controls and every sibling above. Trace current imports, route conditions and CSS overrides. Decide what propagates, what stays different and why.
 2. Use synthetic fixtures. Compare the complete screen before and after, including adjacent rows, content below the fold and the return path. Cover narrow phone (320 and 390px) and desktop (1280px), long content, zoom, keyboard, focus, tap and scroll. Include mobile WebKit for focus or gesture changes.
 3. Follow affected journeys across transitions, including zero results → first resolved → next active → last resolved → finished → reopened. Try masked, partial and full hints, loading, empty, offline, retry, lost acknowledgement, leave/return, account switch and applicable rollover. Test guest vs signed-in, owner vs visitor, competitive vs practice. Keep production data out of fixtures.
 4. Run relevant component and interaction tests and the existing browser checks under `apps/web/scripts`. Start with `qa-default-off-browser.mjs` for gameplay, `qa-featured-navigation-browser.mjs` for menus, `qa-custom-creator-browser.mjs` for creation and `qa-custom-completion-display-browser.mjs` for Custom results. State what each run covered. Targeted captures complement behavioral assertions.
-5. Update this map in the same change whenever a pattern, caller, state or exception changes. Put evidence, unresolved drift and next action in [#815](https://github.com/kastnerjon/initial-baseball/issues/815). Mark each finding as conforming, intentional exception, drift or unverified, with a reason. State which routes and devices were actually exercised in the PR.
+5. Update this map in the same change whenever a pattern, caller, state or exception changes. Put evidence, unresolved drift and next action in [#815](https://github.com/kastnerjon/initial-baseball/issues/815). Use Outstanding, Awaiting product decision, Approved, In development, Implemented and tested, Released and verified, Intentional difference or Deferred. Record evidence, reason, remaining checks and next action. Reconcile all IDs in an independent final audit. State which routes and devices were actually exercised in the PR.
 
 ### Keeping the map current
 
-`webVisualSystem.test.js` checks non-test TSX, JSX and CSS paths in the tables above, one row per native table in **Table families**, and the direct JSX uses named in **Shared controls**. Use backticked app-relative paths. Add new shared patterns to the controls table when drift would matter. Run `pnpm --filter @initial-baseball/web test app/webVisualSystem.test.js`. File coverage does not establish that a feature is enabled. Aliased or dynamic rendering, visual changes, surrounding text and interactions still need the review above.
+`webVisualSystem.test.js` checks non-test TSX, JSX and CSS paths in the tables above, one row per native table in **Table families**, and the direct JSX uses named in **Shared controls**. Use backticked app-relative paths. List every capitalized JSX tag rendered in two or more files and key single-caller controls. List direct CSS var() users of --ib-* and --surface-sage. Review new aliases, literal colors, CSS specificity and unrelated tags with the same name manually. Run `pnpm --filter @initial-baseball/web test app/webVisualSystem.test.js`. File coverage does not establish that a feature is enabled. Aliased or dynamic rendering, visual changes, surrounding text and interactions still need the review above.

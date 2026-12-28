@@ -1,3 +1,7 @@
+## Dec 27 ET — Cross-site design decisions (#815)
+
+#888 live at e1619c70, main 52212800103 passed. The owner approved four batches and the permanent [design assessment](engineering/web-visual-system.md#design-decisions). Check #815 for the latest decisions before each batch. Start with active through reopened scorecards, then search and recovery, navigation and history, then visual standards. Defer Discover redesign and any material unapproved treatment. Keep #844 off. This foundation changes engineering guidance and inventory checks only.
+
 ## Dec 27 ET — Custom link access and browser discard (#815 V-010)
 
 The map landed in #887 at ce366a94. The owner selected V-010 first. Custom result sharing explains that anyone with the link can play. Confirm the named browser copy before clearing it. Check cancel, competing tabs, retry and unaffected drafts with synthetic data. Keep account deletion, visibility, share payload and #844 unchanged. Other audit findings remain in #815 for triage.

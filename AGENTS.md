@@ -4,6 +4,14 @@ For web presentation work, use the [web visual system](docs/engineering/web-visu
 
 Read this before touching code. This repository is maintained primarily through AI-assisted development, so architectural discipline must be explicit rather than assumed.
 
+## Required design impact assessment
+
+For every user-facing proposal, including behavior and copy, consult the [journey and component map](docs/engineering/web-visual-system.md#design-decisions) **before choosing a design**. Verify the current source. Classify each change as **Local**, **Component-wide** or **Global**. Name the affected journeys, automatic consumers, separate implementations, candidate siblings, deliberate exceptions and any standard that would change. Recommend what to propagate or preserve and explain why. The owner should never have to supply the list.
+
+For material choices show the current problem and proposed experience in plain language, with a small visual comparison when useful. Ask the owner one decision at a time before implementing it. Existing appearance is evidence, not permanent approval. Record the decision and scope in #815. Own approved propagation across all applicable surfaces. Do not hold up unrelated verified fixes for another design decision.
+
+Reuse shared styles and behavior where consumers genuinely match. Avoid universal components, new runtime checks or duplicate sources of truth. Update the map with affected relationships, standards, exceptions and interactions in the same PR. Include the assessment, adjacent states, mobile and desktop evidence, gaps and tracker links in review. Use isolated data, inspect the whole flow and identify physical-device gaps. Keep #815 current through release and handoff. On initiative completion obtain an independent UX audit against the original findings and current standards, resolving or explicitly deferring every remaining gap.
+
 ## Standing philosophy: think deeply, engineer rigorously, execute autonomously
 
 Act as the principal engineer responsible for the whole system, not a ticket executor.
