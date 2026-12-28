@@ -1,5 +1,6 @@
 import type { CanonicalPlayerReveal } from '@initial-baseball/baseball-data/runtime';
 import { describe, expect, it } from 'vitest';
+import { statValue } from './careerSummary';
 import { createCanonicalRevealViewModel } from './canonicalRevealViewModel';
 
 describe('createCanonicalRevealViewModel', () => {
@@ -155,5 +156,53 @@ describe('chronological career team identity preservation', () => {
     ];
     const model = createCanonicalRevealViewModel(source);
     expect(model.teamIds).toEqual(['TOR', 'BOS', 'TOR']);
+  });
+});
+
+describe('baseball card facts', () => {
+  it('uses documented games, induction year, and separate two-way totals', () => {
+    const source = buildTwoWayReveal();
+    source.career.seasonCount = 1;
+    source.career.achievements = { hallOfFame: { inducted: true, induction: { year: 2026 } } };
+    source.seasons[0]!.positions = { gamesAll: 152, gamesPitcher: 23 };
+    const model = createCanonicalRevealViewModel(source);
+    expect(model.hallOfFame).toBe('Hall of Fame · 2026');
+    expect(model.career.lines.map(line => line.stats.G)).toEqual([152, 23]);
+    expect(model.seasons[0]!.lines.map(line => line.stats.G)).toEqual([152, 23]);
+    source.career.achievements = { hallOfFame: { inducted: false, ballotAppearances: 5 } };
+    source.seasons[0]!.positions = { gamesPitcher: 0 };
+    expect(createCanonicalRevealViewModel(source).career.lines.map(line => line.stats.G)).toEqual(['—', 0]);
+    expect(createCanonicalRevealViewModel(source).hallOfFame).toBe('');
+  });
+
+  it('requires 400 AB and 150 outs, ranking unrounded rates and breaking ties by earliest year', () => {
+    const source = buildTwoWayReveal();
+    const s = source.seasons[0]!;
+    source.seasons = [
+      { ...s, season: 2021, batting: { ...s.batting!, atBats: 399, battingAverage: .5 },
+        advanced: { ...s.advanced!, ops: 1.5 },
+        pitching: { ...s.pitching!, outsPitched: 149, earnedRunAverage: 0, whip: 0 } },
+      { ...s, season: 2020, batting: { ...s.batting!, atBats: 400, battingAverage: .305 },
+        pitching: { ...s.pitching!, outsPitched: 150, earnedRunAverage: 1.22, whip: .95 } },
+      { ...s, season: 2022, pitching: { ...s.pitching!, earnedRunAverage: 1.219 } },
+    ];
+    expect(createCanonicalRevealViewModel(source).highlights).toEqual(expect.arrayContaining([
+      { label: 'AVG', display: '.305', year: 2020 },
+      { label: 'OPS', display: '1.066', year: 2020 },
+      { label: 'Lowest ERA', display: '1.22', year: 2022 },
+      { label: 'Lowest WHIP', display: '0.95', year: 2020 },
+    ]));
+  });
+
+  it('does not substitute zeros for missing stats or divide by zero', () => {
+    const bat = { H: 100, '2B': 19, '3B': 5, HR: 12 };
+    expect(statValue(bat, 'TB')).toBe(165);
+    expect(statValue(bat, 'XBH')).toBe(36);
+    expect(statValue({ H: 100 }, 'XBH')).toBe('—');
+    const pitch = { IP: '6.2', K: 10, H: 6, BB: 2 };
+    expect(statValue(pitch, 'H/9')).toBe('8.10');
+    expect(statValue(pitch, 'BB/9')).toBe('2.70');
+    expect(statValue(pitch, 'K/BB')).toBe('5.00');
+    expect(statValue({ K: 12, BB: 0 }, 'K/BB')).toBe('—');
   });
 });
