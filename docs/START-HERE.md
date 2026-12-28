@@ -1,3 +1,7 @@
+## Dec 27 ET — #815 L02a · calendar data
+
+L01 shared rows merged in #894 at 76b87a7b. The new bounded comparison wrapper was exercised in isolated QA only. Service-role rollback assertions passed including 31 identities, malformed inputs, permissions and nonempty v2 equivalence. No production SQL or reader activation. Check [#815](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8139768491) for approval state before rollout. Build the Daily strip and archive on admitted exact metadata. Keep the current provider until the database gate clears. Keep #844 off.
+
 ## Dec 27 ET — #815 game library · L01
 
 Search and recovery #892 merged into dbf7de3c. Owner resumed the existing game redesign. See [decisions and scope](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8139578864). L01 introduces the shared row on Official and Community. Verify scan, open, return, sort, report and keyboard flow before building the Daily strip and archive. Preserve eligibility, immutable links, server capacity and rollback. Keep #844 off. Leagues deferred.
