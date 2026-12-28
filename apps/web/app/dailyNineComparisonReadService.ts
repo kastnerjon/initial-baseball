@@ -69,6 +69,24 @@ export function createDailyNineComparisonReadService({
   }
 
   return {
+    async readScorecard(request: DailyNineComparisonBaseRequest) {
+      const { puzzleId, puzzleDate, rulesetVersion, excludedResultId } = requireBaseRequest(
+        request, getCurrentDailyDate(),
+      );
+      const puzzle = await loadComparisonPuzzle(puzzleDate, puzzleId);
+      const sourceReadAt = requireIsoTimestamp(now());
+      return Promise.all(Array.from({ length: DAILY_AT_BAT_COUNT }, async (_, index): Promise<DailyNineAtBatComparisonApiResponse> => ({
+        schemaVersion: DAILY_NINE_COMPARISON_API_SCHEMA_VERSION,
+        kind: 'at-bat',
+        comparison: await comparison.getAtBat({
+          puzzleId: puzzle.id, puzzleDate, puzzleNumber: puzzle.puzzleNumber, rulesetVersion,
+          pitchNumber: index + 1,
+          ...(excludedResultId === undefined ? {} : { excludedResultId }),
+        }),
+        freshness: { sourceReadAt, cacheStatus: 'live' },
+      })));
+    },
+
     async readAtBat(
       request: DailyNineAtBatComparisonReadRequest,
     ): Promise<DailyNineAtBatComparisonApiResponse> {

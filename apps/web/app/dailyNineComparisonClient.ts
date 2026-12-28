@@ -55,6 +55,22 @@ export function createBrowserDailyNineComparisonClient() {
 
 export function createDailyNineComparisonClient({ request }: { request: ComparisonRequest }) {
   return {
+    async readScorecard(key: DailyNineComparisonApiKey, signal: AbortSignal) {
+      if (isSecondaryOfficialDailyEditionId(key.puzzleId)) identityMismatch();
+      const params = new URLSearchParams({ date: key.puzzleDate, ruleset: key.rulesetVersion, pitch: 'all' });
+      if (isArchiveDailyPuzzleId(key.puzzleId)) params.set('puzzleId', key.puzzleId);
+      appendExcludedResultId(params, key.excludedResultId);
+      const response = await request('/api/daily/comparison/at-bat?' + params, requestInit(signal));
+      if (!response.ok) throwHttpError(response.status, await readOptionalPayload(response));
+      const rows = await readPayload(response);
+      if (!Array.isArray(rows) || rows.length !== 9) invalidResponse('Expected nine at-bats.');
+      return rows.map((row, index) => {
+        const { comparison } = decodeAtBatResponse(row);
+        if (!sameBaseIdentity(key, comparison) || comparison.pitchNumber !== index + 1) identityMismatch();
+        return comparison;
+      });
+    },
+
     async readAtBat(
       key: DailyNineAtBatComparisonRequestKey,
       signal: AbortSignal,

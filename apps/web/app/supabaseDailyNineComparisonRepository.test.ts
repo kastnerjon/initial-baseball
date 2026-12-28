@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('server-only', () => ({}));
 
-import { createSupabaseDailyNineComparisonRepository } from './supabaseDailyNineComparisonRepository';
+import { createSupabaseDailyNineComparisonRepository, readScorecardSources } from './supabaseDailyNineComparisonRepository';
 
 const KEY = {
   puzzleId: 'daily-2026-09-18-editorial-f5f968b7',
@@ -354,4 +354,23 @@ it('passes the optional caller abort signal to the completed RPC', async () => {
   const repository = createSupabaseDailyNineComparisonRepository(asClient(rpc), { signal: controller.signal });
   await expect(repository.readCompletedGames(V4_KEY)).resolves.toEqual({ scoreBuckets: [] });
   expect(abortSignal).toHaveBeenCalledWith(controller.signal);
+});
+
+it('uses one exact excluded cohort and leaves empty slots empty', async () => {
+  const rpc = vi.fn().mockResolvedValue({ data: [
+    { pitch_number: 9, points: '4', result_count: '1' },
+    { pitch_number: 1, points: '0.5', result_count: '3' },
+  ], error: null });
+  const slots = await readScorecardSources(asClient(rpc), { ...V4_KEY, excludedResultId: 'own' });
+  expect(rpc).toHaveBeenCalledOnce();
+  expect(rpc).toHaveBeenCalledWith('daily_nine_scorecard_buckets_v1', {
+    p_puzzle_id: KEY.puzzleId, p_puzzle_date: KEY.puzzleDate, p_puzzle_number: KEY.puzzleNumber,
+    p_ruleset_version: V4_KEY.rulesetVersion, p_excluded_result_id: 'own',
+  });
+  expect(slots).toHaveLength(9);
+  expect(slots[0]?.awardedPointsSum).toBe(1.5);
+  expect(slots[1]?.resolvedAtBatCount).toBe(0);
+  expect(slots[8]?.resolvedAtBatCount).toBe(1);
+  rpc.mockResolvedValue({ error: null, data: [{ pitch_number: 10, points: 1, result_count: 1 }] });
+  await expect(readScorecardSources(asClient(rpc), KEY)).rejects.toThrow();
 });

@@ -17,7 +17,7 @@ import {
 import { getPacificDailyDateString } from './getPacificDailyDateString';
 import { dailyRuntime, getAuthoritativeDailyResultPuzzle } from './serverCanonicalRuntime';
 import { createServerSupabaseClient } from './serverSupabaseClient';
-import { createSupabaseDailyNineComparisonRepository } from './supabaseDailyNineComparisonRepository';
+import { createSupabaseDailyNineComparisonRepository, readScorecardSources } from './supabaseDailyNineComparisonRepository';
 
 let supabaseClient: SupabaseClient | null = null;
 
@@ -35,13 +35,33 @@ export function readDailyNineCompletedComparison(
   return createReadService(timings).readCompleted(request);
 }
 
-function createReadService(timings: DailyNineComparisonStageTimings) {
+export function readDailyNineScorecard(
+  request: DailyNineCompletedComparisonReadRequest,
+  timings: DailyNineComparisonStageTimings = {},
+) {
+  // These nine projections share one validated identity and a request-local read.
+  let snapshot: ReturnType<typeof readScorecardSources> | undefined;
+  return createReadService(timings, async query => {
+    snapshot ??= measureDailyNineComparisonStage(timings, 'provider', () => {
+      supabaseClient ??= createServerSupabaseClient();
+      return readScorecardSources(supabaseClient, query);
+    });
+    const source = (await snapshot)[query.pitchNumber - 1];
+    if (!source) throw new Error('Missing scorecard slot');
+    return source;
+  }).readScorecard(request);
+}
+
+function createReadService(
+  timings: DailyNineComparisonStageTimings,
+  readSlot?: DailyNineComparisonRepository['readAtBat'],
+) {
   const timedRepository: DailyNineComparisonRepository = {
-    readAtBat: query => measureDailyNineComparisonStage(
+    readAtBat: readSlot ?? (query => measureDailyNineComparisonStage(
       timings,
       'provider',
       () => requestRepository(timings).readAtBat(query),
-    ),
+    )),
     readCompletedGames: key => measureDailyNineComparisonStage(
       timings,
       'provider',

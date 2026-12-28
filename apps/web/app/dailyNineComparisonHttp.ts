@@ -19,7 +19,7 @@ export type DailyNineComparisonTimingKind = 'at-bat' | 'completed';
 export { isDailyNineComparisonReadApiEnabled } from './dailyNineComparisonReadFlag';
 
 export function dailyNineComparisonPrivateJson(
-  value: DailyNineComparisonApiSuccess | DailyNineComparisonApiErrorResponse,
+  value: DailyNineComparisonApiSuccess[] | DailyNineComparisonApiSuccess | DailyNineComparisonApiErrorResponse,
   status = 200,
 ): NextResponse {
   const response = NextResponse.json(value, { status });

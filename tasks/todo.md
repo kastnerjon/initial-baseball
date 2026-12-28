@@ -2,8 +2,8 @@
 
 ## Dec 28 ET — #815 CPU and comparison snapshots
 
-- Track player lookup #904 and hosted QA deduplication #905 separately. Check CI and deploy status before reporting savings.
-- Approved Daily comparison cadence in docs/spec/api.md. Scorecard SQL staged only. Require independent review, exact CI, QA parity, separate production authorization and installation proof before binding the app. Preserve official edition authorization and exclusion. Keep #844 disabled.
+- Player search #904 and hosted test deduplication #905 merged and verified on main. Scorecard SQL #906 merged. Track subscriber #907 and see #815 for rollout evidence.
+- Approved Daily comparison cadence in docs/spec/api.md. SQL #906 and application integration have separate verification gates. Confirm installed SQL, application CI, Preview, interaction checks and approval before release. Preserve official edition authorization and exclusion. Keep #844 disabled.
 
 ## Dec 28 ET — #815 resolved at-bat priority and game library
 

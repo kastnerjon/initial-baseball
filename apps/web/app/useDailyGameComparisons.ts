@@ -1,4 +1,6 @@
 'use client';
+import { isSecondaryOfficialDailyEditionId } from './dailyGameplayPersistenceAuthority';
+import { useDailyScorecardSnapshot } from './useDailyScorecardSnapshot';
 import { useMemo } from 'react';
 import type { DailyGameState, DailyPublicPuzzle, DailyGuessResult } from '@initial-baseball/shared';
 import type { PendingAtBatAdvance } from './dailyAtBatResolution';
@@ -18,13 +20,16 @@ export function useDailyGameComparisons({ puzzle, gameState, pendingAdvance, cur
   hasLoadedSavedState: boolean;
   editionPractice: boolean;
 }) {
-  const completedComparison = useDailyNineCompletedComparison(!hasLoadedSavedState || editionPractice ? null : createDailyNineCompletedComparisonInput({
+  const input = !hasLoadedSavedState || editionPractice ? null : createDailyNineCompletedComparisonInput({
     puzzle,
     rulesetVersion: gameState.rulesetVersion,
     points: gameState.points,
     terminalPoints: pendingAdvance?.points ?? null,
     excludedResultId: comparisonExcludedResultId,
-  }));
+  });
+  const completedComparison = useDailyNineCompletedComparison(input);
+  const secondary = isSecondaryOfficialDailyEditionId(puzzle.id);
+  const snapshot = useDailyScorecardSnapshot(secondary ? null : input);
   const requestedPitchNumbers = useMemo(
     () => puzzle.pitches.map(pitch => pitch.pitchNumber),
     [puzzle.pitches],
@@ -35,14 +40,15 @@ export function useDailyGameComparisons({ puzzle, gameState, pendingAdvance, cur
       .map(pitch => pitch.pitchNumber),
     [gameState.completedPitchLines.length, puzzle.pitches],
   );
-  const scorecardComparisons = useDailyNineScorecardComparisons({
-    enabled: hasLoadedSavedState && !editionPractice,
+  const editionComparisons = useDailyNineScorecardComparisons({
+    enabled: secondary && hasLoadedSavedState && !editionPractice,
     puzzle,
     rulesetVersion: gameState.rulesetVersion,
     requestedPitchNumbers,
     completedPitchNumbers,
     excludedResultId: comparisonExcludedResultId,
   });
+  const scorecardComparisons = secondary ? editionComparisons : snapshot;
   const atBatComparisonInput = hasLoadedSavedState && !editionPractice
     ? createDailyNineAtBatComparisonInput({
         puzzle, rulesetVersion: gameState.rulesetVersion, pitch: currentPitch, result: submittedResult,
