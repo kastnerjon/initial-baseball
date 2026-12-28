@@ -1,3 +1,7 @@
+## Dec 27 ET — #815 V-024 only
+
+#891 deployed at 49eb03fd. [Pause](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8138429180) remains for other work including #892. Owner resumed only [resolved career summaries](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8138661341). Check both four-column grids, restored data, fractional innings, expanded batting stats and mobile fit. Follow #815 for final release evidence. Keep #844 disabled.
+
 ## Dec 27 ET — #815 Batch 1 sharing and chart controls
 
 #890 removes repeated progress and corrects comparisons and board context. The owner chose immediate inline Share Result on every eligible result, including reopened games. Preserve Custom link access wording and share eligibility. Inspect the last-column chart control on creator and player rows. Next is search and draft recovery. Check [#815](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8137830242) for evidence and remaining decisions. Keep #844 disabled.

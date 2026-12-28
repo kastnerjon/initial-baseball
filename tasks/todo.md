@@ -1,6 +1,10 @@
 # Initial Baseball — Current Work
 
-## Dec 27 ET — #815 design initiative (active)
+## Dec 27 ET — #815 paused except V-024
+
+Only the resolved career grids have resumed. See #815 for verification and the Discover design hold. Leave #892 and other queued work paused.
+
+### Backlog after resumption
 
 Use the assessment in AGENTS.md at proposal time. Track decisions and evidence by ID in #815. Complete scorecards → search and recovery → navigation and history → visual standards, then independent final UX audit. Preserve the planned Discover redesign for a separate owner decision. The older Community notes below are historical.
 
