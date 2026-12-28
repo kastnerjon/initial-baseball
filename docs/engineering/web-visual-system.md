@@ -1,42 +1,153 @@
-# Web visual system
+# Web visual system and player journeys
 
-## Player scorecards
+Start with the task the player is trying to finish. Find the matching [journey](#journeys), then check the affected [patterns](#change-impact), [tables](#table-families) and [state transitions](#review-by-state). Paths in the tables are relative to `apps/web/app/`. A file listed twice has more than one job. Feature gates still determine which variants can appear.
 
-For Daily Nine, themed and Custom, use one collapsed **Your results** row at completion. Omit routine save confirmation. Show pending, retry, conflict and private-score feedback separately when applicable. During play retain the at-bat trigger, totals, and current and upcoming markers. Both surfaces use the same full-width Player / PTS / AVG / PCT table for resolved at-bats. Keep each disclosure chevron at the far edge after PCT. Use the whole row for touch and the player button for keyboard access. Expand inline across the table. Practice keeps only Player and PTS. Live rows retain loading, empty and unavailable feedback. Never reveal future names.
+This is the living implementation map. [Issue #815](https://github.com/kastnerjon/initial-baseball/issues/815) holds observations, screenshots, decisions and verification. A difference recorded here is not automatically a design decision. Preserve game rules, account boundaries, availability and eligibility when aligning the UI.
 
-## Completed lineup rows
-Daily, Custom and creator reports share one disclosure per eligible at-bat. Tap anywhere on the row or use the player button with Enter or Space. Only one panel opens at once. Preserve the stripe by lineup slot. Show points-v4 frequencies and sample size from the existing response, with gold and You only for a personal score. Missing, empty or inconsistent counts leave rows static. Creator counts use the same eligible finishes as the average. Do not fetch on expansion.
+## Journeys
 
-## Creator report
-My Creations links to a dedicated creator-only page at /account/creations/[puzzleId]. Creator preview uses the same link. Fetch the roster only after verified access. Share only the friend URL. Plays are eligible finishes and AVG PTS uses their points. The Lineup table shows each at-bat’s average awarded points out of four, including zero scores. Show the profile username in the private byline, falling back to “you”. Share allows removal of previously published names only. Use #306047 headers with white labels, alternating paper and #e7efe5 rows, no grid lines and 12px outer corners on these tables and Discover. Keep wide Discover tables scrollable.
+```mermaid
+flowchart TD
+  Nav[Lineups or Discover] --> Official[Daily or themed]
+  Nav --> Custom[Community or friend link]
+  Official --> Play[Play]
+  Custom --> Play
+  Play --> AB[Review resolved at-bats]
+  AB --> Play
+  Play --> Finish[Your results]
+  Finish --> Share[Leaderboard and share when eligible]
+  Account[My Account] --> Games[My Games]
+  Games -->|Resume on this device| Play
+  Games -->|Completed| Saved[Saved summary]
+  Saved -->|When available| Finish
+  Account --> Creations[My Creations]
+  Creations -->|Draft| Create[Create]
+  Create -->|Save and share| Custom
+  Creations -->|Saved lineup| Report[Creator report]
+  Custom -->|Owner preview| Report
+```
 
-## Synced creation library refinement
-Image-free account library tabs show saved unlisted lineups and private account drafts with title search, date, selected player count, Resume/Discard, and New lineup. Keep 44px controls, clear autosave/pending/conflict/retry feedback and explicit discard confirmation. Guest drafting remains browser-local before sign-in; never label unsaved/offline state as saved to account.
-
-## December 23 — compact account and creation library candidate
-Use one lightly outlined cream profile card with a forest name, private verified email, sage avatar and compact Edit name affordance; expand only on demand or required onboarding. No account Anonymous toggle. Three menu actions: My Results & Stats, My Creations, Sign out. My Creations uses the same serif masthead, bounded title search, Saved lineups/Drafts selector, image-free compact rows and existing friend-link/attribution actions. Saved lineups are unlisted. Current draft is tab-local. Verify 44px controls, narrow wrapping, keyboard focus and private data hidden during verification.
-
-## Account-linked results (draft #836)
-
-Keep My Results on the existing light-header scorebook surface. Add My Stats above account-owned scorecards with compact sage tiles and forest text, no separate mode-specific history. Show score as earned / maximum and score percentage for variable lineup lengths; aggregate score percentage is total earned / total possible, not mean raw points. Preserve expandable at-bat tables, 44px native controls and separate device-only legacy history; never display private account IDs or result keys. Account data available only under verified configured origin/session. Test narrow/desktop and signed-in/out/account-switch states before release.
-
-
-The scorebook presentation uses the page canvas, forest text and actions, and sage gameplay surfaces already defined in the web stylesheet. Keep the approved Daily layout and behavior when sharing these patterns with Custom.
-
-| Surface | Source and variants | Verification |
+| Where a player starts | Entry points | What to follow through |
 | --- | --- | --- |
-| Daily gameplay | `daily-refined-gameplay.css` owns the title band and active/completed tiles. The initials stay on the cream gameplay field. | Compare masked, partial, full and resolved at-bats, then completion at mobile and desktop widths. |
-| Active and completed scorebook | `CompletedBoxScore` via `DailyNineYourNine`. Daily and Custom share the display path. | Compare both consumers, including overflow and result privacy. |
-| Discover and My Results | Discover has its own scrolling results table. My Results retains a light header. Compact leaderboards are ranked lists. | Inspect each variant before propagating a table-family change. |
-| Custom builder | Reuse the full-width sage Daily masthead and centered serif title, followed by a centered short subtitle. Use unnumbered Choose players, Choose hints and Name your lineup headings; keep compact spacing within each section and 40px between major groups, 13px below Save & share. Search in the first empty batting-order row or directly in the row being replaced; do not show a standalone search. Use compact lightly outlined scorecard rows with soft number badges and inline career years (wrap if needed), a narrow sage count selector with a nearby Players label and four borderless stacked sage hint rows at every width, with visible Hint 1–4 labels, subtle separator and native dropdown. Omit section number badges and progress count; retain accessible list/group names. Public creator CSS owns the roster picker, touch targets and hint controls. The right-side ellipsis is the sole drag/action control: tap for the existing tray (including Move to), drag beyond a small threshold or use arrow keys to reorder. The main row remains scrollable and tappable for replacement. The legacy editor is a separate variant. | Check 44px interactive targets, readable inputs and visible keyboard focus. See the rendered audit in [#815](https://github.com/kastnerjon/initial-baseball/issues/815). |
+| Today's Daily or a dated game | `page.tsx`, `daily/main/[puzzleDate]/page.tsx`, `components/DailyModePage.tsx` | Open, play, leave and return. Compare scheduled, fallback and unavailable days. Keep the exact date and lineup across rollover. |
+| Lineups menu, chooser or a themed link | `daily/editions/page.tsx`, `daily/editions/[puzzleId]/page.tsx`, `components/OfficialDateHeading.tsx` | Check title and date in picker, active summary, results, leaderboard and share. Include practice, unavailable and already played states. Never infer competition from a shared layout. |
+| Discover → Official | `archive/page.tsx`, `archive/discover.css`, `archive/UnifiedOfficialDailyArchiveSection.tsx`, `archive/OfficialDiscoverRows.tsx`, `archive/DiscoverSearchControls.tsx`, `archive/DiscoverScoreTable.tsx` | Search by title or date, sort, page, open a game or saved result, then return. Check deferred metrics, empty filters, retries and missing replay links. |
+| Original or older games | `archive/original/[puzzleDate]/[puzzleId]/page.tsx`, `components/OriginalPrimaryReplayHistoryMarker.tsx`, `archive/ArchiveLocalResults.tsx`, `archive/[dailyNumber]/page.tsx`, `classic/page.tsx` | Compare exact original replay with dated main. Separately check legacy numbered archive, Classic or redirect where enabled. Do not substitute a different edition with the same players. |
+| Discover → Community or direct Custom link | `archive/CommunityDiscover.tsx`, `custom/[puzzleId]/page.tsx`, `custom/CustomLineupGame.tsx` | Search by lineup or creator, filter, open and return. Report is a separate action. Compare public and link-only access, missing games, owner preview and return through My Account. |
+| My Account | `account/page.tsx`, `account/AccountClient.tsx`, `account/AccountProfileEditor.tsx` | Verify origin, sign in, edit name, return to a Custom game, go to My Games or My Creations, sign out. Check cancel, invalid code, retry, keyboard focus and account switch. Keep verified email private. No profile Anonymous toggle. |
+| My Games | `results/page.tsx`, `results/MyGames.tsx`, `results/AccountGameResultsView.tsx`, `results/ResultsView.tsx`, `results/useGameSearch.tsx` | Resume on this device, inspect recent local finishes, search completed games, expand a summary and reopen when available. Compare direct selection, list entry, older pages, device-only history and missing selection. Keep device history distinct from verified account results. |
+| Create → Drafts | `create/page.tsx`, `create/AccountCustomLineupBuilder.tsx`, `admin/custom-nine/CustomNineCreatorView.tsx`, `admin/custom-nine/CustomLineupSlotPicker.tsx` | Start or resume, replace and reorder, choose hints, title and visibility, then leave and recover. Cover local guest copy, sign-in import, unsaved changes, full library, two editors, conflicts, retry and discard. The public builder uses files under admin. |
+| My Creations → Saved lineups or Drafts | `account/creations/page.tsx`, `account/creations/MyCreationsClient.tsx`, `account/creations/CreatorAttributionEditor.tsx` | Search, change tab, paginate, resume, import or recover edits. Check empty and account-changed states, discard confirmation, older rows, share actions and legacy name removal. |
+| Saved lineup or creator preview → private report | `account/creations/[puzzleId]/page.tsx`, `components/CreatorReport.tsx`, `components/CommunityVisibility.tsx`, `admin/custom-lineup/CustomLineupShareLink.tsx` | Verify owner before showing any roster. Inspect lineup, average, top scores and share options. Copy only the playable URL. Check visible username, unlisted, removed and unavailable states. Removal from Discover preserves play by link. |
 
-Custom gameplay and available account routes reuse the normal green player navigation. Custom play shows the lineup title and optional creator attribution, not its private publication status. The account hub links to My Creations and honestly device-local My Results until synchronized history ships; when account auth is unavailable or the document origin differs from the configured account origin, the legacy device-local results destination remains accessible. Static server markup retains that safe fallback until the browser origin is known; do not make the root layout dynamic or change server-side account admission for navigation. Preserve unlisted URL no-referrer/noindex metadata and keep admin/callback routes outside player navigation.
+## Change impact
 
-Account and My Creations use the same cream canvas, centered sage/serif masthead, forest primary actions and compact outlined lineup cards with dates and paired friend-link controls. Keep native authentication form semantics, creation pagination, creator credit, and 44px controls. Verify signed-in/out and narrow/wide account layouts plus the existing privacy and account-switch scenarios.
+**Example — change a scorecard row.** Daily and themed use `PitchResultList`. Custom uses `CustomLineupScorecard`. Both pass through `DailyNineYourNine` → `CompletedBoxScore` → `ScoreBreakdownRow`. Editing the last component also affects the creator report. Editing only the box score misses that report, the My Games summaries and the controls above and below the table.
 
-`--surface-sage` is the existing `#e8ece1` gameplay surface. Keep the inherited `--refined-tile` override for gameplay consumers. Discover's distinct stripe stays with Discover. Keep spacing local until a second family needs the same value.
+| Change | Shared implementation | Check separately |
+| --- | --- | --- |
+| Navigation, spacing or title | `layout.tsx`, `components/PlayerNavigation.tsx`, `components/FeaturedLineupNavigation.tsx`, `styles.css`, `player-surfaces.css` | All player routes above. Compare closed/open menu, active link, help slot, long titles, account hydration and route changes. Keep featured reads deferred on Create and private reports. Account links safely fall back to device results until the origin is verified. Never make root rendering request-dependent for this. |
+| Gameplay frame | `components/DailyGameplayHeader.tsx`, `components/DailyBannerHelp.tsx`, `components/DailyModeNavigation.tsx`, `components/DailyFooter.tsx`, `daily-shell.css`, `daily-responsive.css` | Daily and themed help, Custom byline and reserved space, archived headings, older mode links. Inspect the full band and the gap below it through loading, resolution and completion. |
+| Open, resume and recover | `components/AccountLineupGate.tsx`, `components/CompetitiveDailyGame.tsx`, `components/DailyGameplayOwnershipMessage.tsx`, `components/SignedGameCompletionRecovery.tsx` | Compare signed, guest and practice flows as applicable. Verify expired, already finished, offline, changed account and retry. Hide private data during checks. Focus, blur or a keyboard tap must not restart the game or lose the intended action. |
+| Guess, Hint, Give up, Next | `components/DailyInningGame.tsx`, `custom/CustomLineupGame.tsx`, `components/AtBatCard.tsx`, `components/SearchInput.tsx`, `components/ResultsDropdown.tsx`, `components/ConfirmGiveUp.tsx`, `daily-game.css`, `custom/custom-lineup.css` | The card is shared. Verify each mode's handlers independently. Cover keyboard selection, no match, slow or failed lookup, double tap, cancel, masked and revealed hints, last strike and the final at-bat. Keep local hints responsive. |
+| Resolve a player | `components/ResultDisplay.tsx`, `components/PlayerRevealCard.tsx`, `components/DailyNineAtBatComparison.tsx`, `components/CountIndicator.tsx`, `daily-results.css` | Compare correct, strikeout and give-up. Check long team histories, career stats, comparison disclosure and Next. Match the same score in the expanded game panel. |
+| Open progress or Your results | `components/PitchResultList.tsx`, `custom/CustomLineupScorecard.tsx`, `components/DailyNineYourNine.tsx`, `components/DailyGameplayFooter.tsx`, `daily-your-nine.css`, `daily-refined-gameplay.css` | Check trigger, visible and accessible progress, identifier, totals, game vs at-bat average, Reveal players, current and upcoming markers, **then** the rows. Compare the footer total. Check zero rows and the gap between a resolved player and Next. |
+| Expand a score | `components/CompletedBoxScore.tsx`, `components/ScoreBreakdownRow.tsx`, `components/ScoreBreakdownChart.tsx`, `components/presentation/ScoreDistribution.tsx`, `components/DailyNineAtBatDistribution.tsx`, `daily-score-distributions.css` | Live rows and the resolved card use the distribution adapter. Finished rows and creator report can supply bars directly. Compare peer count label, personal marker, row stripe, toggle position, detail width and unavailable data in all four places. |
+| Finish or reopen | `components/GameCompleteView.tsx`, `components/AccountCompletedDailyGame.tsx`, `custom/CustomLineupCompletedResults.tsx`, `custom/CustomLineupTerminalPanel.tsx`, `components/DailyNineCompletedComparison.tsx`, `components/FinalScoreHistogram.tsx` | Check score, average and percentile tiles, practice, variable lengths, histogram and save feedback. Compare immediate finish, reload, signed reopen and My Games summary. The histogram is a whole-game distribution. |
+| Leaderboard and share | `components/ResultsDisclosure.tsx`, `components/DailyNineLeaderboard.tsx`, `custom/CustomLineupLeaderboard.tsx`, `custom/CustomLineupCompletionDisplay.tsx`, `components/DailyShareCard.tsx`, `daily-leaderboard.css` | Active footer vs final board vs creator top scores. Compare anonymity, allowed edits, rank ties, empty, retry and private results. Daily share is inline, Custom folds it. Check copy success/failure, title, initials, points, destination and visibility wording even after revealing players. |
+| Other rulesets and older presentations | `components/AtBatProgressTracker.tsx`, `daily-at-bat-progress.css`, `components/DailyScorebug.tsx`, `components/ScorebugShell.tsx`, `components/ScoreLine.tsx`, `daily-scoreboard.css`, `components/DailyNineScoreDistributionCharts.tsx`, `components/NineAtBatStackedDistribution.tsx` | Trace actual callers before changing legacy progress, innings, stacked charts or score text. A retained renderer does not prove a production route uses it. |
 
-For each visual change, identify the actual routes and states that share the element. A change to a scorebook table header starts with the completed scorebook, Discover table and My Results variants. A global forest color change would also affect navigation and actions, so use a scoped surface rule for a table-only requirement. Inspect affected states on a narrow phone and desktop using the existing loopback browser fixtures. Track evidence and unresolved drift in [#815](https://github.com/kastnerjon/initial-baseball/issues/815).
+## Table families
 
-## Player page consistency
-Use the ranked Daily mobile layout as the reference. Large IB mark, stable Lineups / Discover / Create / My Account positions, reserved 44px gameplay help space, compact centered serif title on sage flush against the navigation, cream field, 14px mobile gutters. Preserve these dimensions through the signed account wrapper. Keep Create and private report featured reads deferred until disclosure. Keep individual report actions adjacent to the title, section labels compact and search inputs at least 16px. Discover shows three complete columns before horizontal scrolling on phones. Preserve all seven sorts and explicit swipe guidance.
+For a **table style** change, review every player row below and the lists that follow. For a **row action** change, follow the [shared controls](#shared-controls) instead. The middle column names the file containing each native table, once per definition. The same component can render in multiple modes.
+
+| Surface and selector | Owner | Interaction and comparison |
+| --- | --- | --- |
+| Live and final box score · `.your-nine-stat-sheet` | `components/CompletedBoxScore.tsx` | Full-width Player / PTS / AVG / PCT. Tap a resolved row or use its player button. Practice shows only Player and PTS. Compare Daily, themed, original, Custom and restored games. |
+| Creator lineup · `.ib-table` | `components/CreatorReport.tsx` | AB / Player / Avg score. Same expandable row, different cells. Each average includes zero scores, out of four, from eligible finishes. Owner sees names. No personal marker. |
+| Creator leaderboard · `.ib-table` | `components/CreatorReport.tsx` | Static rank / player / points. Top three, then up to ten via separate button. Check ties, missing name, no eligible finishes and creator exclusion. |
+| Official · `.discover-score-table` | `archive/DiscoverScoreTable.tsx` | Seven sorts. Keep first three columns complete on phones, show swipe guidance and allow horizontal scroll inside the table. Check title and score destinations separately. |
+| Community · `.community-table` | `archive/CommunityDiscover.tsx` | Same Discover base with four fitted columns. Sort and length controls above. Title opens game. Small report icon has its own 44px target and dialog. |
+| Account game · `.my-result-table` | `results/AccountGameResultsView.tsx` | Static AB / initials / outcome / points inside an expandable summary. Check direct and list entry. Only the full scorecard has interactive at-bat rows. |
+| Browser game · `.my-result-table` | `results/ResultsView.tsx` | Check the equivalent local summary, older run scoring, confirmation status and precise replay links. |
+| Era stats · `.account-era-table` | `results/AccountGameResultsView.tsx` | Static ranked decades, guessed count, points per at-bat and coverage. Leave rank unavailable below the sample threshold. |
+| Reveal · `.player-reveal-stat-strip` | `components/PlayerRevealCard.tsx` | Stat strip with career or seasonal data. Test two-way players, abbreviations, missing cells, keyboard scroll and season disclosure. |
+| Help · `.daily-how-to-scoring-table` | `components/DailyHowToDialog.tsx` | Read-only scoring rules. First visit vs manual help, dialog close and focus return. |
+| Inning strip · `.inning-scoreboard` | `components/InningScoreboard.tsx` | Separate compact innings layout. Preserve alignment and scoring units for older rules. |
+| Detailed scores · `.daily-nine-detail-table` | `components/DailyNineDetailedScoreboard.tsx` | Separate reveal and scroll controls for the older points layout. Preserve spoiler masking. |
+| Admin roster | `admin/daily/DailyAdministrationView.tsx` | Private editorial table with warnings and replacement controls. Exclude from automatic player restyling. |
+| Admin attempts | `admin/daily/attempts/DailyAttemptScoresView.tsx` | Private per-at-bat receipt columns. Preserve the wide inspection area. |
+| Admin editions | `admin/daily/editions/page.tsx` | Private edition list. Check status and operator actions independently. |
+
+## Related lists and styles
+
+- `--ib-table-head` (#306047), white labels, `--ib-row-tint` (#e7efe5) and 12px outer corners are the library family reference. Inspect `archive/discover.css`, `results/results.css` and `account/creator-account.css` independently. Official width rules also live in `player-surfaces.css`. Community overrides them.
+- Player box scores use `--clubhouse-deep`, a thin outline, 8px corners and row separators. A change to the library token misses them. Avoid recoloring global navigation for a table request. Expanded player and creator rows both use explicit slot stripes in `daily-score-distributions.css`, including a literal tint. Check a stripe after expanding a row.
+- The player chevron sits beyond PCT via `daily-refined-gameplay.css`. The base toggle in the player-name cell remains in use on creator rows. Changing either requires checking the other with initials, a long name and a static row.
+
+| Related rows without a native table | Styling | Interaction to preserve |
+| --- | --- | --- |
+| Saved creations | `account/creator-account.css` | `.ib-head` and `.ib-line` resemble the report. Navigate to the report or use separate share actions. Drafts support recovery and discard. |
+| In progress, completed and local finishes | `results/my-games.css`, `results/results.css`, `results/games-search.css` | Resume navigates. A completed summary expands in place. Compare the signed-in and device lists, search state, arrow position and small-screen name wrapping. |
+| Official and Custom leaderboards | `daily-leaderboard.css`, `custom/custom-lineup.css` | Ranked lists, separate from the creator table. Check rank, points, display name actions and a collapsed heading. |
+| Roster picker and hint rows | `admin/custom-nine/custom-nine-creator.css` | Editable slots. Compare public Create with the legacy editor when changing this stylesheet. |
+
+## Shared controls
+
+Read across to find the files that render each component directly. Follow each caller back up through the [journeys](#journeys). These relations are checked in the web tests. Multiple uses in one file count once.
+
+| Component | Direct JSX callers |
+| --- | --- |
+| `AccountLineupGate` | `components/DailyModePage.tsx`, `archive/original/[puzzleDate]/[puzzleId]/page.tsx`, `custom/[puzzleId]/page.tsx` |
+| `AtBatCard` | `components/DailyInningGame.tsx`, `custom/CustomLineupGame.tsx` |
+| `PlayerRevealCard` | `components/AtBatCard.tsx`, `custom/CustomLineupTerminalPanel.tsx` |
+| `GameCompleteView` | `components/DailyInningGame.tsx`, `components/CompetitiveDailyGame.tsx`, `components/AccountCompletedDailyGame.tsx` |
+| `PitchResultList` | `components/DailyInningGame.tsx`, `components/GameCompleteView.tsx` |
+| `CustomLineupScorecard` | `custom/CustomLineupGame.tsx`, `custom/CustomLineupCompletedResults.tsx` |
+| `DailyNineYourNine` | `components/PitchResultList.tsx`, `custom/CustomLineupScorecard.tsx` |
+| `CompletedBoxScore` | `components/DailyNineYourNine.tsx` |
+| `ScoreBreakdownRow` | `components/CompletedBoxScore.tsx`, `components/CreatorReport.tsx` |
+| `DailyNineAtBatDistribution` | `components/DailyNineAtBatComparison.tsx`, `components/CompletedBoxScore.tsx` |
+| `ScoreBreakdownChart` | `components/DailyNineAtBatDistribution.tsx`, `components/ScoreBreakdownRow.tsx` |
+| `ScoreDistribution` | `components/ScoreBreakdownChart.tsx` |
+| `DailyNineCompletedComparison` | `components/GameCompleteView.tsx`, `custom/CustomLineupScorecard.tsx` |
+| `FinalScoreHistogram` | `components/DailyNineYourNine.tsx`, `components/DailyNineScoreDistributionCharts.tsx` |
+| `ResultsDisclosure` | `components/GameCompleteView.tsx`, `custom/CustomLineupCompletedResults.tsx`, `components/DailyNineScoreDistributionCharts.tsx` |
+| `DailyShareCard` | `components/GameCompleteView.tsx`, `custom/CustomLineupCompletedResults.tsx` |
+
+## Visual and interaction standards
+
+Use [the Daily blueprint](../product/daily-inning-blueprint.md#visual-system) and the ranked Daily mobile game as the baseline. Keep a shared primitive when behavior is the same and keep data, permission checks and mode-specific state in their existing owners.
+
+- **Shell.** Forest `--clubhouse-deep` (#153b2d), large IB mark, Lineups / Discover / Create / My Account and a reserved 44px help slot. Keep available controls stable. Center the title on sage `--surface-sage` (#e8ece1), flush under navigation. Initials sit on paper `--paper` (#f7f5ee). Preserve the inherited `--refined-tile` gameplay override. Check route styles after the global imports in `layout.tsx`.
+- **Type and spacing.** Georgia display type, system body. `--ib-title` scales 18–26px, `--ib-section` 17–20px, `--ib-band-padding` 12px, `--ib-gutter` 14–24px, `--ib-control-radius` 8px. Use tabular numbers. Keep one-off spacing local. Maintain the blueprint targets of 7:1 for muted text against paper and cards, 3:1 for meaningful outlines and boundaries.
+- **Actions.** Forest primary, quieter secondary, gold Hint, destructive treatment for Give up. Target at least 44px for interactive controls and 16px for text input. Verify readable disabled and pending states, focus visibility, tab order, keyboard activation, cancel and focus return. Never rely on color alone.
+- **Score review.** Keep the at-bat trigger during play and a single collapsed **Your results** row at completion. No routine save confirmation there. Keep pending, retry, private-score and conflict feedback separate. Show only authorized, resolved names when Reveal players is on. Keep upcoming identities hidden. Maintain accessible progress through all states.
+- **Drill-down.** One expanded at-bat at a time. The row takes a tap, the button supports Enter and Space, and detail spans the table. Keep point buckets, frequency and sample size aligned. Gold and You mark the personal score without adding it to the sample. Preserve live loading, empty and unavailable feedback. Finished rows without usable data stay static. No fetch on row expansion.
+- **Metrics.** Distinguish points from percent of the maximum and percentile among peers. My Stats normalizes average score to nine at-bats and indicates percentile coverage. A creator's average uses eligible finishes. Compare equal scores, zero, half points, no sample, short games and long games. Never substitute zero for unavailable data.
+- **Search.** Official debounces navigation and supports Enter. Community filters one snapshot locally. My Games filters by lineup, creator or date with type, sort and Reset. My Creations submits a title query and clears it on empty. Check feedback, case, no matches, pagination and return behavior separately. Preserve bounded reads and private scope.
+- **Create.** Use a short centered subtitle, then Choose players, Choose hints and Name your lineup. Keep 40px between groups and 13px below the save action (Save & share or Save & publish). Search inline in the first empty or replaced slot. Wrap career years, label the compact Players selector and keep four stacked sage rows with numbered native hint controls. No redundant progress count. Tap a player to replace. Use the ellipsis for the tray, Move to, arrow keys or thresholded drag. Preserve scrolling.
+- **Save and share.** Distinguish guest copies, acknowledged account drafts, issued lineups and a public listing. Display pending, conflict and recovery honestly. Confirm destructive discards. Check the username, visibility and friend link on every entry path. A playable link can be forwarded. Keep unlisted metadata protections and private reports out of share output.
+
+## Operator boundaries
+
+Keep admin and authentication callbacks outside player navigation. Treat operator-only workflows as intentional variants and use isolated fixtures. Changes to the public creator can still affect admin via the shared picker and stylesheet.
+
+| Area | Entry points and helpers | Check |
+| --- | --- | --- |
+| Daily operations | `admin/daily/page.tsx`, `admin/daily/DailyLifecycleControls.tsx`, `admin/daily/PrimaryPlayerEditor.tsx`, `admin/daily/ArchiveBetaIssuanceForm.tsx`, `admin/daily/attempts/page.tsx` | Current lineup identity, review, edit and inspection are distinct from play. |
+| Secondary editing | `admin/daily/editions/players/page.tsx`, `admin/daily/editions/players/PrivatePlayerLookup.tsx`, `admin/daily/editions/review/page.tsx`, `admin/daily/editions/review/PrivatePlayerReplacement.tsx` | Private lookup and review. No player-facing roster access. |
+| Moderation | `admin/daily/community/page.tsx` | Review reports and listing status separately from link playability. |
+| Other builders | `admin/custom-lineup/page.tsx`, `admin/custom-nine/page.tsx`, `admin/daily-five/page.tsx`, `admin/daily-five/DailyFiveDraftWorkbench.tsx` | Check affected shared creator controls. Keep operator authority separate. |
+
+## Review by state
+
+1. Classify the change as local, family-wide or global. Identify the page, the surrounding controls and every sibling above. Trace current imports, route conditions and CSS overrides. Decide what propagates, what stays different and why.
+2. Use synthetic fixtures. Compare the complete screen before and after, including adjacent rows, content below the fold and the return path. Cover narrow phone (320 and 390px) and desktop (1280px), long content, zoom, keyboard, focus, tap and scroll. Include mobile WebKit for focus or gesture changes.
+3. Follow affected journeys across transitions, including zero results → first resolved → next active → last resolved → finished → reopened. Try masked, partial and full hints, loading, empty, offline, retry, lost acknowledgement, leave/return, account switch and applicable rollover. Test guest vs signed-in, owner vs visitor, competitive vs practice. Keep production data out of fixtures.
+4. Run relevant component and interaction tests and the existing browser checks under `apps/web/scripts`. Start with `qa-default-off-browser.mjs` for gameplay, `qa-featured-navigation-browser.mjs` for menus, `qa-custom-creator-browser.mjs` for creation and `qa-custom-completion-display-browser.mjs` for Custom results. State what each run covered. Targeted captures complement behavioral assertions.
+5. Update this map in the same change whenever a pattern, caller, state or exception changes. Put evidence, unresolved drift and next action in [#815](https://github.com/kastnerjon/initial-baseball/issues/815). Mark each finding as conforming, intentional exception, drift or unverified, with a reason. State which routes and devices were actually exercised in the PR.
+
+### Keeping the map current
+
+`webVisualSystem.test.js` checks non-test TSX, JSX and CSS paths in the tables above, one row per native table in **Table families**, and the direct JSX uses named in **Shared controls**. Use backticked app-relative paths. Add new shared patterns to the controls table when drift would matter. Run `pnpm --filter @initial-baseball/web test app/webVisualSystem.test.js`. File coverage does not establish that a feature is enabled. Aliased or dynamic rendering, visual changes, surrounding text and interactions still need the review above.

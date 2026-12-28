@@ -1,3 +1,9 @@
+## Dec 27 ET — Player experience map and audit (#815)
+
+[Production checkpoint for #886](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8136403685) supersedes the older release notes below. Players can expand the same at-bat table during play and after finishing. Main 2771e8ae passed run 52206887933. Keep #844 off.
+
+For UI work start with the [journey and component map](engineering/web-visual-system.md) and [current audit](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8136643201). Check the surrounding controls as well as the shared component. Update the map with the change. The audit adds a web inventory test and review guidance only. Confirm prioritization before batching product changes. Start with public link wording and guest discard safety, then the scorecard and alternate entry points. Use isolated fixtures for draft or gameplay actions.
+
 ## Dec 27 ET — Direct Public saves (#441)
 #881 adds v2 functions. #883 adds admin removal and the small flag. This creator client matches protected #882. After all gates and isolated hosted acceptance verify the production alias, grants and directory. New eligible drafts default Public, Unlisted is saved in the draft, and old review-only commands never publish. No pending backfill. Keep #844 off.
 
