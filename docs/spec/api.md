@@ -424,6 +424,8 @@ Every response is `private, no-store` and contains no normalized facts, points, 
 
 ## Daily Nine comparison reads
 
+**Staged scorecard read (December 28).** Server-only `daily_nine_scorecard_buckets_v1` groups resolved observations by slot and points in one snapshot. Include the same puzzle ID, Pacific date, number, ruleset and optional excluded attempt as the per-slot read. A missing slot has zero observations. Preserve distinct partial-game and completed-game cohorts. The caller still checks authorization, eligibility and identity. No browser grants, answer data or cross-player caching. No browser activation in the migration PR. Approved follow-up for Daily is one snapshot on open, reuse during play even for empty slots, refresh at completion and on reopen. Preserve failure recovery and private no-store responses.
+
 ### `GET /api/daily/comparison/at-bat`
 ### `GET /api/daily/comparison/completed`
 

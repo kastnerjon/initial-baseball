@@ -1,5 +1,10 @@
 # Initial Baseball — Current Work
 
+## Dec 28 ET — #815 CPU and comparison snapshots
+
+- Track player lookup #904 and hosted QA deduplication #905 separately. Check CI and deploy status before reporting savings.
+- Approved Daily comparison cadence in docs/spec/api.md. Scorecard SQL staged only. Require independent review, exact CI, QA parity, separate production authorization and installation proof before binding the app. Preserve official edition authorization and exclusion. Keep #844 disabled.
+
 ## Dec 28 ET — #815 resolved at-bat priority and game library
 
 - [V-024d](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8157320047) · verify pinned Team text on phones after #901. Include a traded season and horizontal swipe.
