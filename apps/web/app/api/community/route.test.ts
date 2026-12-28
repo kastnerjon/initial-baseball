@@ -98,3 +98,47 @@ it('bounds platform bursts before Auth and clears the short-lived limit', async 
     expect((await request()).status).toBe(200);
   } finally { vi.useRealTimers(); }
 });
+
+const key = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const creators = url + '?view=creators';
+const creatorUrl = creators + '&creator=' + key;
+const byline = { ...item, creatorKey: key };
+it('projects current creator rows only and never accepts external cursors', async () => {
+  for (const path of [url+'?creator='+key, creators+'&creator=', creatorUrl+'&creator='+key,
+    creators+'&view=creators', creators+'&afterId='+puzzleId, creators+'&creator=Yaakov']) {
+    expect((await GET(new NextRequest(path))).status).toBe(404);
+  }
+  expect(rpc).not.toHaveBeenCalled();
+  respond({ asOf, items: [{ ...byline, owner_id:'private', answers:['secret'] }], nextCursor:null });
+  const response = await GET(new NextRequest(creatorUrl));
+  expect(response.headers.get('cache-control')).toContain('no-store');
+  expect(await response.json()).toEqual({ asOf, items:[byline] });
+  expect(rpc).toHaveBeenCalledWith('community_browse_v1',expect.objectContaining({p_creator_key:key}));
+  expect(user).not.toHaveBeenCalled();
+  respond({ asOf, items:[], nextCursor:null });
+  expect(await (await GET(new NextRequest(creatorUrl))).json()).toEqual({asOf,items:[]});
+});
+it('rejects mismatched keys, duplicate rows, impossible dates and partial snapshots', async () => {
+  for (const items of [[item],[{...byline,creatorKey:key.replace('a','b')}],[byline,byline],
+    [{...byline,publishedAt:'2026-12-28T00:00:00Z'}]]) {
+    respond({asOf,items,nextCursor:null});
+    expect((await GET(new NextRequest(creatorUrl))).status).toBe(503);
+  }
+  respond({asOf,items:[byline],nextCursor:{asOf,afterAt:asOf}});
+  expect((await GET(new NextRequest(creators))).status).toBe(503);
+});
+it('preserves microseconds and creator scope through a bounded traversal', async () => {
+  const cutoff = '2026-12-27T00:00:00.123456+00:00';
+  const afterAt = '2026-12-27T00:00:00.123455+00:00';
+  const items = Array.from({length:20},(_,i)=>({...byline,publishedAt:afterAt,
+    puzzleId:puzzleId.slice(0,-2)+String(i).padStart(2,'0')}));
+  const afterId = items[19]!.puzzleId;
+  respond({asOf:cutoff,items,nextCursor:{asOf:cutoff,afterAt,afterId}});
+  respond({asOf:cutoff,items:[byline],nextCursor:null});
+  const result = await GET(new NextRequest(creatorUrl));
+  expect(result.status).toBe(200);
+  expect((await result.json()).items).toHaveLength(21);
+  expect(rpc).toHaveBeenLastCalledWith('community_browse_v1',{
+    p_creator_key:key,p_as_of:cutoff,p_after_at:afterAt,p_after_id:afterId,
+  });
+});

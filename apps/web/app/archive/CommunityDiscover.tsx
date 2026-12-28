@@ -7,7 +7,8 @@ import { useGameLibrary } from '../useGameLibrary';
 import type { CommunityListing } from '../community';
 import { discoverDifficulty } from './discoverTableModel';
 
-type Snapshot = Readonly<{ items: readonly CommunityListing[]; asOf: string }>;
+type PublicListing = CommunityListing & { creatorKey?: string };
+type Snapshot = Readonly<{ items: readonly PublicListing[]; asOf: string }>;
 const orders = ['Newest', 'This Week', 'All Time', 'New Today', 'Difficulty', 'Avg Score'] as const;
 type Order = typeof orders[number];
 const published = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
@@ -75,7 +76,9 @@ function Report({ item, close }: { item: CommunityListing; close: () => void }) 
   </dialog>;
 }
 
-export function CommunityDiscover(): JSX.Element {
+export function CommunityDiscover({ creator = null }: { creator?: string | null }): JSX.Element {
+  const href = '/archive?tab=community' + (creator ? '&creator=' + encodeURIComponent(creator) : '');
+  const [revision, refresh] = useState(0);
   const [data, setData] = useState<Snapshot | 'error' | null>(null);
   const [order, setOrder] = useState<Order>('Newest');
   const [length, setLength] = useState('');
@@ -85,27 +88,45 @@ export function CommunityDiscover(): JSX.Element {
   const input = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const controller = new AbortController();
+    function restore(event: PageTransitionEvent) {
+      if (event.persisted) {
+        controller.abort();
+        clearTimeout(timeout);
+        setTarget(null);
+        setData(null);
+        refresh(value => value + 1);
+      }
+    }
+    window.addEventListener('pageshow',restore);
     const timeout = setTimeout(() => { controller.abort(); setData('error'); }, 8000);
     // Skip mounts discarded synchronously (e.g. development Strict Mode).
     queueMicrotask(async () => {
       if (controller.signal.aborted) return;
       try {
-        const response = await fetch('/api/community', { signal: controller.signal, cache: 'no-store' });
+        const endpoint = '/api/community?view=creators' + (creator ? '&creator=' + encodeURIComponent(creator) : '');
+        const response = await fetch(endpoint, { signal: controller.signal, cache: 'no-store' });
         if (!response.ok) throw new Error();
         const value: Snapshot = await response.json();
         if (!Array.isArray(value?.items) || !Number.isFinite(Date.parse(value.asOf))) throw new Error();
+        if (creator && value.items.some(item => item.creatorKey !== creator)) throw new Error();
         if (!controller.signal.aborted) setData(value);
       } catch {
         if (!controller.signal.aborted) setData('error');
       } finally { clearTimeout(timeout); }
     });
-    return () => { clearTimeout(timeout); controller.abort(); };
-  }, []);
-  if (data === 'error') return <p role="status">Community lineups are unavailable. <a href="/archive?tab=community">Try again</a></p>;
+    return () => {
+      window.removeEventListener('pageshow',restore);
+      clearTimeout(timeout);
+      controller.abort();
+    };
+  }, [creator,revision]);
+  if (data === 'error') return <p role="status">Community lineups are unavailable. <a href={href}>Try again</a></p>;
   if (!data) return <p role="status">Loading community lineups…</p>;
+  if (creator && !data.items.length) return <p role="status">No public lineups available. <a href="/archive?tab=community">All community lineups</a></p>;
   if (!data.items.length) return <p role="status">No community lineups yet. <a href="/create">Create a lineup</a></p>;
   const rows = communityRows(data, search, order, length);
   return <>
+    {creator && <h2 className="creator-collection-heading">Lineups by <bdi>{data.items[0]?.creator}</bdi></h2>}
     <div className="discover-controls community-filters">
       <div className="discover-search">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
@@ -142,12 +163,15 @@ export function CommunityDiscover(): JSX.Element {
         const hint = games.find(game => game.date === null && game.id === item.puzzleId);
         const active = hint?.state === 'active';
         const plays = order === 'This Week' ? item.weekPlays + ' this week · ' + item.plays + ' total' : playCount(item.plays);
-        const summary = ['by ' + item.creator, plays, difficulty ?? 'Unrated'].join(' · ');
+        const byline = !creator && item.creatorKey
+          ? { name: item.creator, href: '/archive?tab=community&creator=' + encodeURIComponent(item.creatorKey) }
+          : undefined;
+        const summary = (creator || byline ? '' : 'by ' + item.creator + ' · ') + plays + ' · ' + (difficulty ?? 'Unrated');
         const detail = active ? 'At bat ' + hint.at + ' of ' + hint.total
           : item.atBats + ' AB · ' + published.format(Date.parse(item.publishedAt));
         return <li key={item.puzzleId}>
           <LineupRow title={item.title} href={'/custom/' + encodeURIComponent(item.puzzleId)}
-            badge={lineupInitials(item.title)} difficulty={difficulty} summary={summary} detail={detail}
+            badge={lineupInitials(item.title)} difficulty={difficulty} summary={summary} byline={byline} detail={detail}
             action={active ? 'Resume' : hint?.state === 'complete' ? 'Results' : 'Play'} />
           <button type="button" aria-label={'Report ' + item.title} title="Report lineup" aria-haspopup="dialog" onClick={() => setTarget(item)}>
             <svg width="13" height="13" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" fill="none" aria-hidden="true">

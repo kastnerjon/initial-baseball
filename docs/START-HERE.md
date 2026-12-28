@@ -1,3 +1,7 @@
+## Dec 28 ET — #815 L03b · public creator collections
+
+#902 shipped. [Creator page scope and evidence](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8161015897). #899 is installed. No migrations or cap changes. Require independent review, CI, matching Preview and owner approval before exposing persistent links in production. Verify rename, withdrawal and navigation. Keep #844 off.
+
 ## Dec 28 ET — #815 V-024d · phone season table
 
 [#901 shipped](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8157198167). The owner then found Team and CIN stacking letter by letter. [Regression scope](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8157320047). Verify whole team codes on single and multi-club rows before and after scrolling in both browser engines. Confirm #902 review, CI, Preview and production in #815 before returning to creator pages. Physical iPhone retest remains separate.
