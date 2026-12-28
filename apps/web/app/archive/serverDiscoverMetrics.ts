@@ -1,6 +1,6 @@
 import 'server-only';
-import { createDailyNineComparisonService } from '@initial-baseball/daily';
-import { createSupabaseDailyNineComparisonRepository } from '../supabaseDailyNineComparisonRepository';
+import { createDailyNineComparisonService, deriveDailyNineCompletedComparison } from '@initial-baseball/daily';
+import { createSupabaseDailyNineComparisonRepository, readDiscoverCompletedSources } from '../supabaseDailyNineComparisonRepository';
 import { createServerSupabaseClient } from '../serverSupabaseClient';
 import type { UnifiedArchivePage } from '../unifiedOfficialDailyArchiveMerge';
 import { getOfficialDailyEditionPlayMode } from '../serverOfficialDailyEditionChoice';
@@ -50,26 +50,33 @@ export async function readDiscoverMetrics(page: UnifiedArchivePage): Promise<Dis
   });
   try {
     const db = createServerSupabaseClient();
-    const service = aggregateEnabled
-      ? createDailyNineComparisonService(createSupabaseDailyNineComparisonRepository(db, { signal })) : null;
-    async function aggregate(id: ExactSavedProgressIdentity) {
-      if (!service) return;
-      const result = await optionalRead(signal, () => service.getCompletedGames({ ...id, rulesetVersion: 'points-v4' }));
-      if (!signal.aborted && result) byPuzzleId[id.puzzleId] = { plays: result.completedGameCount, average: result.averageTotalPoints };
-    }
+    // Current identity can stall independently. Never wait for it to start the archive read.
+    const archiveTask = async () => {
+      if (!aggregateEnabled || !identities.length) return;
+      const batch = await optionalRead(signal, async () => {
+        const sources = await readDiscoverCompletedSources(db, identities, signal);
+        return sources.map((source, i) => deriveDailyNineCompletedComparison(
+          { ...identities[i]!, rulesetVersion: 'points-v4' }, source));
+      });
+      if (!signal.aborted && batch) {
+        for (const result of batch) {
+          byPuzzleId[result.puzzleId] = { plays: result.completedGameCount, average: result.averageTotalPoints };
+        }
+      }
+    };
     const currentTask = async () => {
       if (!current || !readCurrent) return;
       const identity = await optionalRead(signal, () => readCurrentFrozenPrimaryIdentity(db, current.puzzleDate, signal));
       if (signal.aborted || !identity || identity.puzzleDate !== current.puzzleDate
         || identity.puzzleNumber !== current.puzzleNumber) return;
-      currentIdentity = identity;
-      await aggregate(identity);
+      const key = { puzzleId: identity.puzzleId, puzzleDate: identity.puzzleDate, puzzleNumber: identity.puzzleNumber };
+      currentIdentity = key;
+      if (!aggregateEnabled) return;
+      const service = createDailyNineComparisonService(createSupabaseDailyNineComparisonRepository(db, { signal }));
+      const result = await optionalRead(signal, () => service.getCompletedGames({ ...key, rulesetVersion: 'points-v4' }));
+      if (!signal.aborted && result) byPuzzleId[identity.puzzleId] = { plays: result.completedGameCount, average: result.averageTotalPoints };
     };
-    let next = 0;
-    const workers = service ? Array.from({ length: Math.min(readCurrent ? OPTIONAL_READ_LIMIT - 1 : OPTIONAL_READ_LIMIT, identities.length) }, async () => {
-      while (!signal.aborted && next < identities.length) await aggregate(identities[next++]!);
-    }) : [];
-    await Promise.race([deadline, Promise.all([currentTask(), ...workers])]);
+    await Promise.race([deadline, Promise.all([currentTask(), archiveTask()])]);
   } catch { /* unavailable aggregate service; navigation remains usable */ }
   finally { controller.abort(); if (timer !== undefined) clearTimeout(timer); }
   return output();

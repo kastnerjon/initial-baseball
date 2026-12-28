@@ -4,18 +4,18 @@ import React, { useEffect, useRef, useState, useTransition, type JSX } from 'rea
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { DiscoverOrder } from '../officialDiscoverQuery';
 
-export function discoverSearchUrl(text: string, order: DiscoverOrder, fixedDate?: string, literalTitle = false): string {
+export function discoverSearchUrl(text: string, order: DiscoverOrder, fixedDate?: string, literalTitle = false, listing = false): string {
   const query = new URLSearchParams();
   if (text.trim()) query.set(literalTitle ? 'q' : 'search', text.trim());
   if (fixedDate) query.set('date', fixedDate);
   if (order !== 'newest') query.set('sort', order);
   const suffix = query.toString();
-  return suffix ? '/archive?' + suffix : '/archive';
+  return suffix ? '/archive?' + suffix : listing ? '/archive?sort=newest' : '/archive';
 }
 
 /** Debounced server navigation, not a filter of the already-loaded page. */
-export function DiscoverSearchControls({ initialText, initialOrder, fixedDate, initialLiteralTitle = false }: {
-  initialText: string; initialOrder: DiscoverOrder; fixedDate?: string | undefined; initialLiteralTitle?: boolean;
+export function DiscoverSearchControls({ initialText, initialOrder, fixedDate, initialLiteralTitle = false, landing = false }: {
+  initialText: string; initialOrder: DiscoverOrder; landing?: boolean; fixedDate?: string | undefined; initialLiteralTitle?: boolean;
 }): JSX.Element {
   const router = useRouter();
   const routeKey = useSearchParams()?.toString() ?? '';
@@ -61,7 +61,7 @@ export function DiscoverSearchControls({ initialText, initialOrder, fixedDate, i
     const currentRevision = ++revision.current;
     const commit = () => {
       timer.current = null;
-      const url = discoverSearchUrl(text, nextOrder, nextDate, asTitle);
+      const url = discoverSearchUrl(text, nextOrder, nextDate, asTitle, !landing);
       const key = url.split('?')[1] ?? '';
       ownNavigations.current.set(key, currentRevision);
       if (ownNavigations.current.size > 16) {
@@ -76,7 +76,7 @@ export function DiscoverSearchControls({ initialText, initialOrder, fixedDate, i
 
   return <form className="discover-controls" action="/archive" method="get" aria-label="Search official lineups"
     onSubmit={event => { event.preventDefault(); navigate(value, order, date, literalTitle); }}>
-    <div className="discover-controls-heading">
+    {!landing && <div className="discover-controls-heading">
       <h2>Official</h2>
       <label className="discover-sort">
         <span className="sr-only">Sort lineups</span>
@@ -85,7 +85,7 @@ export function DiscoverSearchControls({ initialText, initialOrder, fixedDate, i
           setOrder(next); navigate(value, next, date, literalTitle);
         }}><option value="newest">Newest</option><option value="oldest">Oldest</option></select>
       </label>
-    </div>
+    </div>}
     <div className="discover-search">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
         <circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" strokeLinecap="round" />

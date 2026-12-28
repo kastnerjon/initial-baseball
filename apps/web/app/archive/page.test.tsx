@@ -1,18 +1,26 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { getDailyPuzzleNumber } from '@initial-baseball/daily';
+vi.mock('server-only', () => ({}));
+const catalog = vi.hoisted(() => ({ primary: vi.fn(), secondary: vi.fn(), today: vi.fn(), connect: vi.fn(), replay: vi.fn() }));
+vi.mock('../serverLegacyPrimaryDailyArchiveCatalog', () => ({ listPrivateLegacyPrimaryDailyPublications: catalog.primary }));
+vi.mock('../serverOfficialDailyEditionCatalog', () => ({ listPrivateOfficialDailyArchivePage: catalog.secondary }));
+vi.mock('../serverSupabaseClient', () => ({ createServerSupabaseClient: catalog.connect }));
 const mocked = vi.hoisted(() => ({ community: vi.fn(), beta: vi.fn(), visible: vi.fn(), archive: vi.fn(), practice: vi.fn(), competitive: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
 vi.mock('../serverCommunity', () => ({ isCommunityEnabled: mocked.community }));
 vi.mock('../serverArchiveBetaRuntime', () => ({ listAvailableArchiveBetaPuzzles: mocked.beta }));
-vi.mock('../serverOfficialDailyArchiveSection', () => ({ isOfficialDailyArchiveVisible: mocked.visible }));
+vi.mock('../serverOfficialDailyArchiveSection', () => ({ isOfficialDailyArchiveVisible: mocked.visible,
+  isOriginalPrimaryArchiveReplayVisible: catalog.replay, parseOfficialDailyArchiveCursor: () => ({}) }));
 vi.mock('../serverOfficialDailyEditionChoice', () => ({
-  isOfficialDailyEditionPracticeVisible: mocked.practice, getOfficialDailyEditionPlayMode: () => mocked.competitive() ? 'ranked' : 'practice',
+  isOfficialDailyEditionChooserVisible: () => true, isOfficialDailyEditionPracticeVisible: mocked.practice, getOfficialDailyEditionPlayMode: () => mocked.competitive() ? 'ranked' : 'practice',
 }));
-vi.mock('../getPacificDailyDateString', () => ({ getPacificDailyDateString: () => '2026-12-07' }));
+vi.mock('../getPacificDailyDateString', () => ({ getPacificDailyDateString: () => catalog.today() ?? '2026-12-07' }));
 vi.mock('../serverUnifiedOfficialDailyArchiveSection', () => ({ readPrivateOfficialDiscover: mocked.archive }));
 vi.mock('./serverDiscoverMetrics', () => ({ readDiscoverMetrics: vi.fn(async () => ({ byPuzzleId: {} })) }));
 vi.mock('./ArchiveLocalResults', () => ({ ArchiveLocalResults: () => React.createElement('div', { 'data-testid': 'beta-results' }) }));
+import { discoverSearchUrl } from './DiscoverSearchControls';
 import ArchivePage from './page';
 const ID = 'daily-ed-v1-907f33db-c38f-43c3-8e6b-a3aaf19bbd08';
 beforeEach(() => {
@@ -45,8 +53,39 @@ describe('Discover official library', () => {
     expect(await render()).toContain('beta-results');
     expect(mocked.archive).not.toHaveBeenCalled();
   });
-  it('lists today and past exact playable official lineups with global filter controls', async () => {
+  it('shows a dated strip and a separate themed preview on the landing page', async () => {
     const html = await render();
+    expect(html).toContain('Recent Daily Nine games');
+    expect(html).toContain('/archive?month=2026-12');
+    expect(html).toContain('href="/daily/main/2026-12-07"');
+    expect(html).toContain('aria-current="date"');
+    expect(html).toContain('More lineups');
+    expect(html).toContain('/archive?sort=newest');
+    expect(html).not.toContain('Order this page');
+    expect(html).not.toContain('Sort lineups');
+    expect(mocked.archive).toHaveBeenCalledWith({}, { now: expect.any(Date), view: 'recent' });
+  });
+  it('round trips to all results on clearing, returning to newest and resetting the cursor', async () => {
+    expect(discoverSearchUrl('', 'oldest', undefined, false, true)).toBe('/archive?sort=oldest');
+    expect(discoverSearchUrl('', 'newest', undefined, false, true)).toBe('/archive?sort=newest');
+    const html = await render({ afterDate: '2026-12-06', afterEdition: '2' });
+    expect(html).toContain('href="/archive?sort=newest">Back to first page');
+    expect(html).not.toContain('Show oldest first');
+  });
+  it('supports empty calendars and skips Community and search', async () => {
+    mocked.archive.mockResolvedValue({dates:[],nextCursor:null});
+    const html = await render({month:'2026-12'});
+    expect(html).toContain('Daily Nine Archive');
+    expect(html).toContain('December 2026');
+    expect(html).toContain('No games available');
+    expect(html).not.toContain('Search by title');
+    expect(html).not.toContain('Next month');
+    expect(html).not.toContain('Previous month');
+    expect((html.match(/ unavailable"/g) ?? []).length).toBe(31);
+    expect(mocked.archive).toHaveBeenCalledWith({month:'2026-12'}, { now: expect.any(Date), view:'calendar' });
+  });
+  it('lists today and past exact playable official lineups with global filter controls', async () => {
+    const html = await render({sort:'newest'});
     expect(html).toContain('<h1>Discover</h1>');
     expect(html).toContain('Daily Nine (All Eras)');
     expect(html).toContain('Retro');
@@ -58,7 +97,7 @@ describe('Discover official library', () => {
     expect(html).not.toContain('Discover includes playable official lineups from');
     expect(html).not.toContain('Archive beta'); expect(html).not.toContain('Daily #224');
     expect(mocked.beta).not.toHaveBeenCalled();
-    expect(mocked.archive).toHaveBeenCalledWith({}, { now: expect.any(Date) });
+    expect(mocked.archive).toHaveBeenCalledWith({sort:'newest'}, { now: expect.any(Date) });
   });
   it('preserves title/date/order on keyset continuation and resets only the cursor', async () => {
     const query = { q: 'Retro', date: '2026-12-06', sort: 'oldest', afterDate: '2026-12-06', afterEdition: '1' };
@@ -104,5 +143,41 @@ describe('Discover official library', () => {
       expect(html).toContain('The Archive beta is temporarily unavailable.');
       expect(html).not.toContain('PRIVATE_BETA_TOKEN');
     } finally { log.mockRestore(); }
+  });
+});
+
+describe('server calendar window', () => {
+  const actual = () => vi.importActual<typeof import('../serverUnifiedOfficialDailyArchiveSection')>(
+    '../serverUnifiedOfficialDailyArchiveSection');
+  it('rejects repeated, invalid, pre-launch and future months before any database connection', async () => {
+    const { readPrivateOfficialDiscover } = await actual();
+    for (const month of [['2026-12','2026-12'], '2026-13', '2026-11', '2027-01', '2026-12-01']) {
+      await expect(readPrivateOfficialDiscover({month}, {view:'calendar'})).rejects.toThrow();
+    }
+    expect(catalog.connect).not.toHaveBeenCalled();
+  });
+  it('crosses years with an exclusive upper bound and omits other months and editions', async () => {
+    const { readPrivateOfficialDiscover } = await actual();
+    catalog.today.mockReturnValue('2028-01-01');
+    catalog.replay.mockReturnValue(true);
+    catalog.primary.mockResolvedValue({ nextCursor:null, publications:['2027-12-31','2027-11-30'].map(puzzleDate => ({
+      puzzleDate, puzzleNumber:getDailyPuzzleNumber(puzzleDate), sealedPrimaryPuzzleId:'daily-'+puzzleDate+'-editorial-12345678',
+    })) });
+    const data = await readPrivateOfficialDiscover({month:'2027-12'}, {view:'calendar'});
+    expect(catalog.primary.mock.calls[0]?.[1]).toEqual({afterDate:'2028-01-01',pageSize:32});
+    expect(data?.dates.map(group => group.puzzleDate)).toEqual(['2027-12-31']);
+    expect(catalog.secondary).not.toHaveBeenCalled();
+  });
+  it('preserves today when replay is closed and excludes practice previews', async () => {
+    const { readPrivateOfficialDiscover } = await actual();
+    const puzzleDate = '2026-12-07';
+    catalog.replay.mockReturnValue(false);
+    mocked.competitive.mockReturnValue(false);
+    catalog.secondary.mockResolvedValue({nextCursor:null, dates:[{puzzleDate,editions:[{
+      puzzleId:ID, puzzleDate, puzzleNumber:getDailyPuzzleNumber(puzzleDate), title:'Practice', editionNumber:2,
+    }]}]});
+    const data = await readPrivateOfficialDiscover({}, {view:'recent'});
+    expect(catalog.primary).not.toHaveBeenCalled();
+    expect(data?.dates.flatMap(group => group.editions.map(entry => entry.kind))).toEqual(['current-primary']);
   });
 });

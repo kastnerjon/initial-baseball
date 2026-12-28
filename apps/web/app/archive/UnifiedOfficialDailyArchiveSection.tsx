@@ -14,9 +14,10 @@ function editionPath(id: string, date: string) {
 }
 
 /** One library of playable exact official occurrences, never beta copies. */
-export function UnifiedOfficialDailyArchiveSection({ page, practiceAvailable, competitiveAvailable,
+export function UnifiedOfficialDailyArchiveSection({ display, page, practiceAvailable, competitiveAvailable,
   today = null, current = null, officialUnavailable = false, currentUnavailable = false, discoverFilter, metrics, paginated = false,
 }: {
+  display?: Readonly<{ today: string; earliest: string; month?: string }> | undefined;
   page: UnifiedArchivePage;
   practiceAvailable: boolean;
   competitiveAvailable: boolean | ((edition: EditionEligibility) => 'ranked' | 'practice' | 'unavailable');
@@ -74,11 +75,11 @@ export function UnifiedOfficialDailyArchiveSection({ page, practiceAvailable, co
   // Discover is the ranked library; keep legacy practice direct links and history intact.
   const visibleRows = discoverFilter === undefined ? rows : rows.filter(row => row.status !== 'Practice · no competitive score');
   return <section className="official-library" aria-label="Official lineups">
-    {visibleRows.length > 0 ? <>
+    {visibleRows.length > 0 || display?.month ? <>
       {discoverFilter === undefined && <div className="scorebook-header scorebook-archive-grid" aria-hidden="true">
         <span>Date</span><span>Lineup</span><span>Status</span><span />
       </div>}
-      <OfficialDiscoverRows rows={visibleRows} compact={discoverFilter !== undefined} metrics={metrics?.byPuzzleId}
+      <OfficialDiscoverRows display={display} rows={visibleRows} compact={discoverFilter !== undefined} metrics={metrics?.byPuzzleId}
         dateOrder={discoverFilter?.order} dateSortHref={discoverFilter ? discoverPath({ ...discoverFilter, order: discoverFilter.order === 'newest' ? 'oldest' : 'newest' }) : undefined}
         hasMore={paginated || page.nextCursor !== null} />
     </> : !officialUnavailable && <p className="library-note">{discoverFilter ? 'No matching playable lineups.' : 'No playable lineups on this page.'}</p>}
@@ -87,7 +88,7 @@ export function UnifiedOfficialDailyArchiveSection({ page, practiceAvailable, co
       <p><a href={`/daily/editions?afterEdition=${current.nextCursor}&cursorDate=${today}`}>More of today’s lineups →</a></p>}
     {officialUnavailable && <p role="status" className="library-note">The older official lineup list is temporarily unavailable.</p>}
     {unavailable && !officialUnavailable &&
-      <p className="library-note">Some earlier lineups are not yet available to replay. Your saved scores remain in <a href="/results">My Baseball</a>.</p>}
+      <p className="library-note">Some earlier lineups are not yet available to replay. Your saved scores remain in <a href="/results">My Games</a>.</p>}
     {page.nextCursor !== null && <p><a href={discoverFilter ? discoverPath(discoverFilter, page.nextCursor)
       : `/archive?afterDate=${encodeURIComponent(page.nextCursor.puzzleDate)}&afterEdition=${page.nextCursor.editionNumber}`}>
       {discoverFilter ? 'More lineups →' : 'Older lineups →'}</a></p>}

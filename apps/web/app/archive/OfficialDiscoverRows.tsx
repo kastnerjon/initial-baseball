@@ -24,7 +24,8 @@ export function officialDiscoverStatus(row: OfficialDiscoverRow, history: Browse
 
 const fullDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
-export function OfficialDiscoverRows({ rows, compact, metrics, dateOrder, dateSortHref, hasMore }: {
+export function OfficialDiscoverRows({ display, rows, compact, metrics, dateOrder, dateSortHref, hasMore }: {
+  display?: Readonly<{ today: string; earliest: string; month?: string }> | undefined;
   rows: readonly OfficialDiscoverRow[]; compact: boolean;
   metrics?: Readonly<Record<string, DiscoverMetrics>> | undefined; dateOrder?: 'newest' | 'oldest' | undefined;
   dateSortHref?: string | undefined; hasMore?: boolean | undefined;
@@ -50,7 +51,7 @@ export function OfficialDiscoverRows({ rows, compact, metrics, dateOrder, dateSo
     };
   }, [compact, rows]);
 
-  if (compact) return <DiscoverScoreTable rows={rows} history={local.history} saved={local.saved}
+  if (compact) return <DiscoverScoreTable display={display} rows={rows} history={local.history} saved={local.saved}
     metrics={metrics} dateOrder={dateOrder} dateSortHref={dateSortHref} hasMore={hasMore} />;
 
   return <ul className="scorebook-list" aria-label="Playable official lineups">
