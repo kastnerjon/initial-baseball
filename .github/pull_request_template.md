@@ -20,6 +20,10 @@
 - **Scope check:**
 - **Review disposition:**
 
+## Web experience impact
+
+<!-- For player-facing changes, use docs/engineering/web-visual-system.md. Identify local, family or global scope. Which routes, states and adjacent controls did you compare? What changed together, what stayed different and why? Update the map with changed paths and behavior, link evidence and open drift in #815. -->
+
 ## Documentation impact
 
 <!-- Check the applicable lines and name the files. -->
