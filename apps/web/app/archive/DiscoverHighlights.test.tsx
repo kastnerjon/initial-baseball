@@ -68,3 +68,68 @@ it('keeps postgame reads off disabled, old and offscreen results', async () => {
   expect(request).toHaveBeenCalledTimes(1);
   expect(host.querySelector('a')?.getAttribute('href')).toBe('/archive');
 });
+
+it('waits for explicit retry after failure and ignores a late response from the previous visit', async () => {
+  let intersect!: (visible: boolean) => void;
+  vi.stubGlobal('IntersectionObserver', class {
+    constructor(cb: (entries: { isIntersecting: boolean }[]) => void) {
+      intersect = visible => cb([{ isIntersecting: visible }]);
+    }
+    observe() {} disconnect() {}
+  });
+  request.mockResolvedValueOnce(new Response(null, { status: 503 }));
+  await act(async () => root.render(<DiscoverHighlights postgameDay={getPacificDailyDateString()} />));
+  await act(async () => intersect(true));
+  await act(async () => { intersect(false); intersect(true); });
+  expect(request).toHaveBeenCalledTimes(1);
+  let finish!: (value: Response) => void;
+  request.mockImplementationOnce(() => new Promise<Response>(resolve => { finish = resolve; }));
+  await act(async () => host.querySelector('button')!.click());
+  await act(async () => intersect(true));
+  const signal = request.mock.calls[1]![1].signal;
+  request.mockResolvedValueOnce(Response.json({ kind:'recent', items:[] }));
+  act(() => { window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})); });
+  expect(signal.aborted).toBe(true);
+  await act(async () => { window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})); });
+  await act(async () => finish(hot()));
+  expect(host.textContent).toContain('No other lineups yet.');
+  expect(host.textContent).not.toContain('My nine');
+  expect(request).toHaveBeenCalledTimes(3);
+});
+
+it('aborts a slow postgame read once and keeps the retry control stable on scroll', async () => {
+  let intersect!: (visible: boolean) => void;
+  vi.stubGlobal('IntersectionObserver', class {
+    constructor(cb: (entries: { isIntersecting: boolean }[]) => void) {
+      intersect = visible => cb([{ isIntersecting: visible }]);
+    }
+    observe() {} disconnect() {}
+  });
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  try {
+    request.mockImplementationOnce(() => new Promise<Response>(() => {}));
+    await act(async () => root.render(<DiscoverHighlights postgameDay={getPacificDailyDateString()} />));
+    await act(async () => intersect(true));
+    await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
+    expect(request.mock.calls[0]![1].signal.aborted).toBe(true);
+    await act(async () => { intersect(false); intersect(true); });
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(host.querySelector('button')?.textContent).toBe('Try again');
+  } finally { vi.useRealTimers(); }
+});
+
+it.each(['2026-12-30T08:00:00Z', '2027-03-15T07:00:00Z', '2027-11-08T08:00:00Z'])(
+  'retires a mounted postgame section at Pacific midnight %s', async midnight => {
+    vi.useFakeTimers({ toFake:['Date','setTimeout','clearTimeout'] }).setSystemTime(Date.parse(midnight) - 1000);
+    try {
+      const today = getPacificDailyDateString();
+      await act(async () => root.render(<HighlightsProvider><PostgameHighlights day={today} /></HighlightsProvider>));
+      await vi.dynamicImportSettled();
+      await act(async () => { await vi.advanceTimersByTimeAsync(999); });
+      expect(host.textContent).toContain('Hot lineups');
+      await act(async () => { await vi.advanceTimersByTimeAsync(1); });
+      expect(host.querySelector('section')).toBeNull();
+      await act(async () => { window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})); });
+      expect(request).toHaveBeenCalledTimes(1);
+    } finally { vi.useRealTimers(); }
+  });

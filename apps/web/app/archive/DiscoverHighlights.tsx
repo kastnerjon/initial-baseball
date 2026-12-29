@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { getPacificDailyDateString } from '../getPacificDailyDateString';
 import type { Highlights } from '../serverDiscoverHighlights';
 import { LineupRow } from '../components/presentation/LineupRow';
 import { LineupReport } from './CommunityDiscover';
@@ -47,25 +48,28 @@ function Picks({ data }: { data: Highlights }) {
 }
 
 // A single public read when visible. Discard withdrawn metadata on tab or bfcache return.
-export function DiscoverHighlights({ postgame = false }: { postgame?: boolean }) {
+export function DiscoverHighlights({ postgameDay }: { postgameDay?: string }) {
   const root = useRef<HTMLElement>(null);
   const [data, setData] = useState<Highlights | null | 'error'>(null);
   const [attempt, retry] = useState(0);
   useEffect(() => {
     let pending: AbortController | undefined;
     let timer: ReturnType<typeof setTimeout>;
-    let visible = !postgame || typeof IntersectionObserver === 'undefined';
-    let loaded = false;
+    let visible = !postgameDay || typeof IntersectionObserver === 'undefined';
+    let attempted = false;
     let disposed = false;
     function clear() {
       clearTimeout(timer);
       pending?.abort();
       pending = undefined;
-      loaded = false;
+      attempted = false;
       setData(null);
     }
     function load() {
-      if (disposed || !visible || loaded || pending || document.visibilityState === 'hidden') return;
+      if (disposed || !visible || attempted || document.visibilityState === 'hidden') return;
+      if (postgameDay && postgameDay !== getPacificDailyDateString()) return;
+      // Re-entering the viewport must not retry a failed or timed-out request.
+      attempted = true;
       const controller = new AbortController();
       pending = controller;
       const { signal } = controller;
@@ -77,7 +81,7 @@ export function DiscoverHighlights({ postgame = false }: { postgame?: boolean })
           if (!response.ok) throw new Error();
           const value: Highlights = await response.json();
           if (!Array.isArray(value?.items) || value.items.length > 3) throw new Error();
-          if (!signal.aborted) { setData(value); loaded = true; }
+          if (!signal.aborted) setData(value);
         } catch { if (!signal.aborted) setData('error'); }
         finally { if (pending === controller) { clearTimeout(timer); pending = undefined; } }
       });
@@ -103,7 +107,7 @@ export function DiscoverHighlights({ postgame = false }: { postgame?: boolean })
       document.removeEventListener('visibilitychange', visibility);
       clear();
     };
-  }, [attempt, postgame]);
+  }, [attempt, postgameDay]);
   const result = data && data !== 'error' ? data : null;
   const hot = result?.kind === 'hot';
   return <section className="discover-highlights" ref={root} aria-label="Lineup recommendations">
@@ -111,7 +115,7 @@ export function DiscoverHighlights({ postgame = false }: { postgame?: boolean })
       <h2>{hot ? <><svg width="19" height="21" viewBox="0 0 24 24" fill="#b54d24" aria-hidden="true">
         <path fillRule="evenodd" d="M12 1C13 7 7 8 8 14c-2-1-2-3-2-5C-1 19 8 23 12 23c6 0 9-5 9-10C21 10 17 4 12 1Zm0 10c0 3-4 5-3 8s6 3 7-1c0-2-2-6-4-7Z" />
       </svg> Hot lineups</> : result ? 'Recent lineups' : 'More lineups'}</h2>
-      {postgame ? <a href="/archive">Discover ›</a> : <a href="/archive?tab=all">Browse all ›</a>}
+      {postgameDay ? <a href="/archive">Discover ›</a> : <a href="/archive?tab=all">Browse all ›</a>}
     </div>
     {result && result.items.length > 0 && <>
       <p>{hot ? 'Most plays in the last 24 hours · Updated hourly' : 'Newest from Initial Baseball and the community'}</p>

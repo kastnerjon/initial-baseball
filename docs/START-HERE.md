@@ -1,3 +1,9 @@
+## Dec 29 ET — #815 L03f · Discover recommendations
+
+[#923 source verified](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8199609986) at 5109c5b. #922 remains the player baseline until [#924](https://github.com/kastnerjon/initial-baseball/pull/924) ships. The [approved All landing](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8196648154) uses Today, Hot or Recent and three navigation links. Only today's completed primary also shows picks, after sharing.
+
+[Independent review](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8200713313) reproduced retries on scrolling after failure. The revised candidate waits for Try again or a fresh visit and retires picks at Pacific midnight. Check the latest #815 comment for exact review, CI, Preview and hosted evidence. Follow the [release sequence](../supabase/README.md#discover-highlights). [Production migration and scheduler verified](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8201264737). One active job refreshed three public picks at 22:00 UTC. Web exposure requires separate approval. Keep #844 disabled and all competition gates unchanged.
+
 ## Dec 29 ET — #815 · Automatic Results in Discover
 
 [#921 verified live](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8193318472) at dcd432c. All lineups combines Official and Community. Official remains the landing page.

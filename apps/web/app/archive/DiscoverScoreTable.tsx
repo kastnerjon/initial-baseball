@@ -177,7 +177,7 @@ export function DailyDates({ days, today, month, earliest }: {
     </div>
     <div className="daily-strip" role="group" aria-label="Recent Daily Nine games">
       {days.map(day => <a key={day.date} aria-current={day.date === today ? 'date' : undefined}
-        aria-label={MAIN_LINEUP_TITLE + ' · ' + day.summary + ' · ' + day.action}
+        aria-label={MAIN_LINEUP_TITLE + (day.date === today ? ' · Today · ' : ' · ') + day.summary + ' · ' + day.action}
         href={day.href} data-difficulty={day.difficulty ?? 'Unrated'}>
         <span>{day.date === today ? 'Today' : (day.date.startsWith(current) ? weekday : shortMonth).format(Date.parse(day.date))}</span>
         <strong>{Number(day.date.slice(8))}</strong>{day.action}

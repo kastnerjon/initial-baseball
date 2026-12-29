@@ -1,5 +1,13 @@
 # Initial Baseball — Current Work
 
+## Dec 29 ET — #815 L03f · Discover recommendations
+
+- [x] [#922 deployed and verified](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8195413650). Automatic Discover Results for exact eligible account completions.
+- [x] [#923 source merged and verified](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8199609986). Synthetic ranking, withdrawal and fallback checks passed in isolated rollback.
+- [ ] Verify [#924](https://github.com/kastnerjon/initial-baseball/pull/924) after the scroll retry correction. Check Today, All, source and creator links, reports, mobile, postgame and rollover. Require full integrated CI, independent final review and matching Preview.
+- [x] [Production database verified](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8201264737). RLS, read-only service access, ranking and one successful hourly job.
+- [ ] Check latest #815 for separate web approval. Confirm live navigation and projection. Keep #844 off. Reliable status before pagination, Surprise Me and creator retirement remain separate.
+
 ## Dec 29 ET — #815 Discover saved results
 
 - [x] [#921 verified live](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8193318472). Official remains the default.

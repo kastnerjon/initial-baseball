@@ -64,6 +64,7 @@ describe('Discover official library', () => {
     expect(home).toContain('href="/archive?tab=official">Official');
     expect(home).toContain('Search all lineups');
     expect(home).toContain('Today</span>');
+    expect(home).toContain('aria-label="Daily Nine (All Eras) · Today · ');
     expect(home).toContain('Browse all');
     expect(home).not.toContain('tab=mine');
     expect(home).not.toContain('See all ›');
