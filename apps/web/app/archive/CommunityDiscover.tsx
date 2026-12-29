@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState, type JSX } from 'react';
 import { LineupRow } from '../components/presentation/LineupRow';
 import { lineupInitials, playCount } from '../lineupIdentity';
 import type { LibraryGame } from '../gameLibrary';
-import { useGameLibrary } from '../useGameLibrary';
+import { useDiscoverGames } from './DiscoverResults';
 import type { CommunityListing } from '../community';
 import { discoverDifficulty } from './discoverTableModel';
 import { ACCOUNT_ID } from '../accountGameResultsContract';
@@ -208,8 +208,9 @@ function CommunityCollection({ data, creator, owner, query }: {
       window.history.replaceState({ ...window.history.state, ibCommunityFilters: owner ? { ...next, search: '' } : next }, '');
     } catch { /* Local filtering still works without history. */ }
   }
-  const games = useGameLibrary(true, owner);
+  const { games, custom, mismatch } = useDiscoverGames(owner);
   const input = useRef<HTMLInputElement>(null);
+  if (mismatch) return <p role="status">Your account changed. <a href="/archive?tab=mine">Refresh My creations</a></p>;
   const rows = communityRows(data, search, order, length);
   return <>
     {owner && <p className="library-note">Only your public lineups appear here. <a href="/account/creations">Manage all creations</a></p>}
@@ -243,20 +244,20 @@ function CommunityCollection({ data, creator, owner, query }: {
       order === 'New Today' ? 'First published today (UTC).' : order === 'Difficulty' ? 'Hardest first, based on points per at-bat.' :
       'Plays count eligible finishes.'}</p>
     {rows.length > 0 && <ul role="list" className="lineup-list" aria-label="Community lineups">
-      {rows.map(item => <CommunityLineupRow key={item.puzzleId} item={item} order={order} creator={creator}
+      {rows.map(item => <CommunityLineupRow key={item.puzzleId} item={item} order={order} creator={creator} completed={custom?.includes(item.puzzleId)}
         hint={games.find(game => game.date === null && game.id === item.puzzleId)} />)}
     </ul>}
   </>;
 }
 
-export function CommunityLineupRow({ item, order = 'Newest', creator = null, hint }: {
-  item: PublicListing; order?: Order; creator?: string | null; hint: LibraryGame | undefined;
+export function CommunityLineupRow({ item, order = 'Newest', creator = null, hint, completed }: {
+  item: PublicListing; order?: Order; creator?: string | null; hint: LibraryGame | undefined; completed?: boolean | undefined;
 }) {
   const [reporting, setReporting] = useState(false);
   const perAB = averagePerAB(item);
   // Compare with the Official tiers on a nine-at-bat scale.
   const difficulty = discoverDifficulty(perAB === null ? null : perAB * 9);
-  const active = hint?.state === 'active';
+  const active = !completed && hint?.state === 'active';
   const plays = order === 'This Week' ? item.weekPlays + ' this week · ' + item.plays + ' total' : playCount(item.plays);
   const byline = !creator && item.creatorKey
     ? { name: item.creator, href: '/archive?tab=community&creator=' + encodeURIComponent(item.creatorKey) }
@@ -267,7 +268,7 @@ export function CommunityLineupRow({ item, order = 'Newest', creator = null, hin
   return <li>
     <LineupRow title={item.title} href={'/custom/' + encodeURIComponent(item.puzzleId)}
       badge={lineupInitials(item.title)} difficulty={difficulty} summary={summary} byline={byline} detail={detail}
-      action={active ? 'Resume' : hint?.state === 'complete' ? 'Results' : 'Play'} />
+      action={active ? 'Resume' : completed || hint?.state === 'complete' ? 'Results' : 'Play'} />
     <button type="button" aria-label={'Report ' + item.title} title="Report lineup" aria-haspopup="dialog" onClick={() => setReporting(true)}>
       <svg width="13" height="13" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" fill="none" aria-hidden="true">
         <path d="M5 22V4c5-5 9 4 15 0v10c-6 4-10-5-15 0" />

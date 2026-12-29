@@ -9,6 +9,10 @@ import { readPrivateOfficialDiscover } from '../serverUnifiedOfficialDailyArchiv
 import { OFFICIAL_DISCOVER_START, discoverMainMatches, discoverPath, parseDiscoverFilter, type DiscoverFilter } from '../officialDiscoverQuery';
 import type { UnifiedArchivePage } from '../unifiedOfficialDailyArchiveMerge';
 import { isCommunityEnabled } from '../serverCommunity';
+import { creatorAuthEnvironment } from '../serverCreatorAccountAuth';
+import { lineupOpenNeedsAccountVerification } from '../serverLineupOpenHint';
+import { primarySignedCutover } from '../primarySignedCohort';
+import { DiscoverResults } from './DiscoverResults';
 import { DiscoverSources } from '../components/presentation/DiscoverSources';
 import { CommunityDiscover } from './CommunityDiscover';
 import { ArchiveLocalResults } from './ArchiveLocalResults';
@@ -33,11 +37,16 @@ export default async function ArchivePage({ searchParams }: ArchivePageProps): P
   const creator = community && query.creator !== undefined
     ? typeof query.creator === 'string' && query.creator.length === 36 ? query.creator : 'invalid'
     : null;
+  const origin = process.env.ACCOUNT_GAME_RESULTS_ENABLED === 'true' ? creatorAuthEnvironment()?.origin : undefined;
+  const content = community || mine
+    ? <CommunityDiscover key={mine ? 'mine' : creator ?? 'all'} creator={creator} mine={mine} />
+    : await officialLibrary(query, all);
   return <main className="page-shell">
     <section className="daily-card player-library official-discover">
       <header className="library-heading"><h1>{calendar ? 'Daily Nine Archive' : 'Discover'}</h1></header>
       {enabled && <DiscoverSources selected={all ? 'all' : mine ? 'mine' : !community ? 'official' : creator ? null : 'community'} />}
-      {community || mine ? <CommunityDiscover key={mine ? 'mine' : creator ?? 'all'} creator={creator} mine={mine} /> : await officialLibrary(query, all)}
+      {origin ? <DiscoverResults origin={origin} cutoff={primarySignedCutover()}
+        initiallyGuest={!(await lineupOpenNeedsAccountVerification())}>{content}</DiscoverResults> : content}
     </section>
   </main>;
 }

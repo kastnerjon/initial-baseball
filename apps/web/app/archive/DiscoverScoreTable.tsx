@@ -4,7 +4,7 @@ import { formatDailyNinePercentileOrdinal } from '../formatDailyNinePercentileOr
 import { MAIN_LINEUP_TITLE } from '../officialLineupDisplay';
 import { LineupRow } from '../components/presentation/LineupRow';
 import { lineupInitials, playCount } from '../lineupIdentity';
-import { useGameLibrary } from '../useGameLibrary';
+import { useDiscoverGames } from './DiscoverResults';
 import React, { useEffect, useState, type JSX } from 'react';
 import { getDailyNineInclusiveFinishPercentile } from '@initial-baseball/daily/comparison';
 import { createBrowserDailyNineComparisonClient } from '../dailyNineComparisonClient';
@@ -69,12 +69,18 @@ export function DiscoverScoreTable({ display, rows, history, saved, metrics = {}
 }): JSX.Element {
   const [sort, setSort] = useState<DiscoverSort>({ column: 'date', ascending: dateOrder === 'oldest' });
   useEffect(() => setSort({ column: 'date', ascending: dateOrder === 'oldest' }), [dateOrder, rows]);
-  const games = useGameLibrary(true);
-  const comparisons = React.useMemo(() => display
+  const { games, allowLocal, completed } = useDiscoverGames();
+  const visible = React.useMemo(() => display
     ? rows.filter(row => row.status !== 'Play / resume') : rows, [rows, display]);
+  // Preserve the input when verification cannot affect a local comparison.
+  const comparisons = React.useMemo(() => visible.some(row =>
+    !allowLocal(row.identity) && exactDiscoverGame(row, history)?.submissionStatus === 'submitted')
+    ? visible.filter(row => allowLocal(row.identity)) : visible, [visible, history, allowLocal]);
   const percentiles = usePercentiles(comparisons, history);
   const records = rows.map(row => {
-    const game = exactDiscoverGame(row, history);
+    const local = allowLocal(row.identity);
+    const game = local ? exactDiscoverGame(row, history) : undefined;
+    const verified = completed(row.identity);
     const stats = row.identity ? metrics[row.identity.puzzleId] : undefined;
     const average = stats?.average ?? null;
     const difficulty = discoverDifficulty(average);
@@ -84,10 +90,10 @@ export function DiscoverScoreTable({ display, rows, history, saved, metrics = {}
     const hint = row.identity && games.find(item => item.id === row.identity?.puzzleId && item.date === row.date);
     const practice = row.status === 'Practice · no competitive score';
     const active = hint?.state === 'active';
-    const result = game || hint?.state === 'complete';
-    const resume = active || (row.identity && saved.has(row.identity.puzzleId));
+    const result = verified || game || hint?.state === 'complete';
+    const resume = active || (local && row.identity && saved.has(row.identity.puzzleId));
     const action = practice ? 'Practice' : result ? 'Results' : resume ? 'Resume' : 'Play';
-    const href = !practice && game && row.identity ? dailyResultPath(row.identity) : row.href;
+    const href = !practice && (verified || game) && row.identity ? dailyResultPath(row.identity) : row.href;
     const summary = [label, typeof data.plays === 'number' ? playCount(data.plays) : null, stats ? difficulty ?? 'Unrated' : 'Stats unavailable'];
     const score = game ? game.score + ' pts' + (typeof data.percentile === 'number'
       ? ' · ' + formatDailyNinePercentileOrdinal(data.percentile) + ' percentile' : '') : '';
