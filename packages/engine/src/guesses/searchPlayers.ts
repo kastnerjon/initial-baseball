@@ -69,7 +69,16 @@ function normalizedFields(player: PlayerSearchCandidate) {
   return fields;
 }
 
+// A match must contain every normalized query character. A bit collision
+// only causes an extra check. The ordinary matcher decides all results.
+function characterMask(text: string): number {
+  let mask = 0;
+  for (let i = 0; i < text.length; i++) mask |= 1 << (text.charCodeAt(i) & 31);
+  return mask;
+}
+
 type PreparedSearch = {
+  masks: Int32Array;
   fields: ReturnType<typeof normalizedFields>[];
   counts: Map<string, number>;
   uniqueIds: boolean;
@@ -77,11 +86,24 @@ type PreparedSearch = {
 
 /** Bind to one immutable roster. Never retain queries, results or user state. */
 export function prepareCanonicalPlayerSearch(players: readonly PlayerSearchCandidate[]) {
-  const fields = players.map(normalizedFields);
+  // Count rows in this pass. Only duplicate IDs need distinct-ID sets per name.
+  const ids = new Set<string>();
+  const counts = new Map<string, number>();
+  const masks = new Int32Array(players.length);
+  const fields = players.map((player, index) => {
+    const row = normalizedFields(player);
+    ids.add(player.id);
+    const name = row[0]?.normalizedField ?? '';
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+    let mask = 0;
+    for (const field of row) mask |= characterMask(field.normalizedField);
+    masks[index] = mask;
+    return row;
+  });
+  const uniqueIds = ids.size === players.length;
   const prepared = {
-    fields,
-    counts: buildPlayerCountsByVisibleName(players, fields),
-    uniqueIds: new Set(players.map(player => player.id)).size === players.length,
+    fields, masks, uniqueIds,
+    counts: uniqueIds ? counts : buildPlayerCountsByVisibleName(players, fields),
   };
   return (query: string, options?: { preferExactNames?: boolean }) =>
     searchPlayerCandidates(query, players, false, options?.preferExactNames === true, prepared);
@@ -110,7 +132,10 @@ function searchPlayerCandidates(
   // Only the unique-ID canonical roster has no later eligibility or grouping decision.
   // In that case a candidate below tenth place can never enter the final response.
   const bounded = prepared?.uniqueIds === true && !collapseSameVisibleName;
-  for (const [index, player] of players.entries()) {
+  const mask = prepared ? characterMask(normalizedQuery) : 0;
+  for (let index = 0; index < players.length; index++) {
+    if (prepared && (prepared.masks[index]! & mask) !== mask) continue;
+    const player = players[index]!;
     const fields = prepared?.fields[index] ?? normalizedFields(player);
     const match = getBestSearchMatch(normalizedQuery, fields, preferExactNames, tokens);
     if (!match) continue;
