@@ -24,6 +24,26 @@ beforeEach(() => {
 });
 afterEach(() => { act(() => root.unmount()); host.remove(); vi.unstubAllGlobals(); });
 
+async function switchTabs() {
+  const visibility = vi.spyOn(document, 'visibilityState', 'get');
+  try {
+    for (const state of ['hidden', 'visible'] as const) {
+      visibility.mockReturnValue(state);
+      await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+    }
+  } finally { visibility.mockRestore(); }
+}
+
+it('discards successful picks while hidden and reads current listings on return', async () => {
+  await act(async () => root.render(<DiscoverHighlights />));
+  expect(host.textContent).toContain('My nine');
+  request.mockResolvedValueOnce(Response.json({ kind:'recent', items:[] }));
+  await switchTabs();
+  expect(host.textContent).not.toContain('My nine');
+  expect(host.textContent).toContain('No other lineups yet.');
+  expect(request).toHaveBeenCalledTimes(2);
+});
+
 it('links both public sources, the creator and report separately and refreshes on persisted return', async () => {
   await act(async () => root.render(<DiscoverHighlights />));
   expect(host.textContent).toContain('Hot lineups');
@@ -81,7 +101,9 @@ it('waits for explicit retry after failure and ignores a late response from the 
   await act(async () => root.render(<DiscoverHighlights postgameDay={getPacificDailyDateString()} />));
   await act(async () => intersect(true));
   await act(async () => { intersect(false); intersect(true); });
+  await switchTabs();
   expect(request).toHaveBeenCalledTimes(1);
+  expect(host.querySelector('button')?.textContent).toBe('Try again');
   let finish!: (value: Response) => void;
   request.mockImplementationOnce(() => new Promise<Response>(resolve => { finish = resolve; }));
   await act(async () => host.querySelector('button')!.click());
@@ -113,6 +135,7 @@ it('aborts a slow postgame read once and keeps the retry control stable on scrol
     await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
     expect(request.mock.calls[0]![1].signal.aborted).toBe(true);
     await act(async () => { intersect(false); intersect(true); });
+    await switchTabs();
     expect(request).toHaveBeenCalledTimes(1);
     expect(host.querySelector('button')?.textContent).toBe('Try again');
   } finally { vi.useRealTimers(); }

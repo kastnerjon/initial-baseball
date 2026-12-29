@@ -56,24 +56,32 @@ export function DiscoverHighlights({ postgameDay }: { postgameDay?: string }) {
     let pending: AbortController | undefined;
     let timer: ReturnType<typeof setTimeout>;
     let visible = !postgameDay || typeof IntersectionObserver === 'undefined';
-    let attempted = false;
+    let attemptState: 'idle' | 'started' | 'failed' = 'idle';
     let disposed = false;
+    function fail() {
+      attemptState = 'failed';
+      setData('error');
+    }
     function clear() {
       clearTimeout(timer);
       pending?.abort();
       pending = undefined;
-      attempted = false;
+      attemptState = 'idle';
       setData(null);
     }
+    function suspend() {
+      // Drop stale listings and abort in-flight reads. Only Try again resets a failure.
+      if (attemptState !== 'failed') clear();
+    }
     function load() {
-      if (disposed || !visible || attempted || document.visibilityState === 'hidden') return;
+      if (disposed || !visible || attemptState !== 'idle' || document.visibilityState === 'hidden') return;
       if (postgameDay && postgameDay !== getPacificDailyDateString()) return;
       // Re-entering the viewport must not retry a failed or timed-out request.
-      attempted = true;
+      attemptState = 'started';
       const controller = new AbortController();
       pending = controller;
       const { signal } = controller;
-      timer = setTimeout(() => { controller.abort(); pending = undefined; setData('error'); }, 5000);
+      timer = setTimeout(() => { controller.abort(); pending = undefined; fail(); }, 5000);
       queueMicrotask(async () => {
         if (signal.aborted) return;
         try {
@@ -82,7 +90,7 @@ export function DiscoverHighlights({ postgameDay }: { postgameDay?: string }) {
           const value: Highlights = await response.json();
           if (!Array.isArray(value?.items) || value.items.length > 3) throw new Error();
           if (!signal.aborted) setData(value);
-        } catch { if (!signal.aborted) setData('error'); }
+        } catch { if (!signal.aborted) fail(); }
         finally { if (pending === controller) { clearTimeout(timer); pending = undefined; } }
       });
     }
@@ -94,15 +102,15 @@ export function DiscoverHighlights({ postgameDay }: { postgameDay?: string }) {
     function restore(event: PageTransitionEvent) {
       if (event.persisted) load();
     }
-    function visibility() { if (document.visibilityState === 'hidden') clear(); else load(); }
+    function visibility() { if (document.visibilityState === 'hidden') suspend(); else load(); }
     load();
-    window.addEventListener('pagehide', clear);
+    window.addEventListener('pagehide', suspend);
     window.addEventListener('pageshow', restore);
     document.addEventListener('visibilitychange', visibility);
     return () => {
       disposed = true;
       observer?.disconnect();
-      window.removeEventListener('pagehide', clear);
+      window.removeEventListener('pagehide', suspend);
       window.removeEventListener('pageshow', restore);
       document.removeEventListener('visibilitychange', visibility);
       clear();
