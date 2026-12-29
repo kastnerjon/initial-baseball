@@ -357,3 +357,33 @@ it('still disambiguates the tenth suggestion when its namesake falls outside the
     }
   }
 });
+
+it('uses every normalized field and leaves collisions and token order to the matcher', () => {
+  const roster = [
+    { id: 'one', displayName: "José O’Neil", fullName: 'Paul Xavier Jones', aliases: ['The Q. Bee'] },
+    { id: 'two', displayName: 'Tim Zed', aliases: ['99', 'Aaron C'] },
+    { id: 'three', displayName: 'José O’Neil', aliases: ['A-Z'] },
+  ];
+  const lookup = prepareCanonicalPlayerSearch(roster);
+  // 'p' and '0' have identical low five bits. Different fields can also supply
+  // all the letters of a query without any single matching name.
+  for (const query of ['0', 'p', '99', 'Jose One', 'Pau Jo', 'xav', 'q b', 'q be', 'z tim', 'tim c', 'az']) {
+    for (const preferExactNames of [false, true]) {
+      expect(lookup(query, { preferExactNames })).toEqual(searchCanonicalPlayers(query, roster, { preferExactNames }));
+    }
+  }
+  expect(lookup('0')).toEqual([]);
+  expect(lookup('tim c')).toEqual([]);
+  expect(lookup('q be')[0]?.playerId).toBe('one');
+  expect(lookup('Pau Jo')[0]?.playerId).toBe('one');
+});
+
+it('counts distinct identities rather than repeated rows for year disambiguation', () => {
+  const player = { id: 'same', displayName: 'John Smith', aliases: ['Smitty'] };
+  for (const other of [player, { ...player, id: 'another' }]) {
+    const roster = [player, player, other];
+    const lookup = prepareCanonicalPlayerSearch(roster);
+    expect(lookup('smitty')).toEqual(searchCanonicalPlayers('smitty', roster));
+    expect(lookup('smitty')[0]?.requiresYearDisambiguation).toBe(other === player ? undefined : true);
+  }
+});

@@ -1,6 +1,8 @@
-## Dec 28 ET — #815 · Daily startup CPU
+## Dec 28 ET — #815 · Player lookup CPU
 
-[Build-time player preparation released](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8169992427) at 0ef6998. [Main verification](https://github.com/kastnerjon/initial-baseball/actions/runs/52420216095). Keep the same player data and order. The next change pairs the nine at-bats and the overall comparison for completed points-v4 Daily and original archive games. Require a single request at finish and reopen, independent recovery, exact identity checks, full CI, matching Preview, final independent review and release approval. Check #815 for current release evidence. Measure normal cold and warm traffic separately, including any increase on the combined route. Keep #844 off.
+[Daily results released](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8171379103) at c5eb23d. [Main verification](https://github.com/kastnerjon/initial-baseball/actions/runs/52430260083). Finished Daily and original archive comparisons now share one request. Measure organic usage across both comparison routes. Separate the large reduction in deployment traffic from total savings.
+
+Next verify that the prepared search can skip impossible player matches with unchanged order and metadata. Require parity on real generated players, mixed contexts, duplicate identities and initials, full CI, matching Preview, final independent review and production approval. Check #815 for current release status. Keep #844 off.
 
 ## Dec 28 ET — #815 L03b · public creator collections
 
