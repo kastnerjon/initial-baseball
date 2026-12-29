@@ -42,8 +42,8 @@ it.each([false, true])('handles pending, stale, failed and empty lookup (lineup=
     expect(fetcher).not.toHaveBeenCalled();
     expect(host.textContent).toBe('Searching…');
     await tick(1);
-    expect(fetcher.mock.calls[0]![0]).toBe('/api/players/search/v1-' + (lineup ? 'lineup' : 'guess') + '-ab');
-    expect(fetcher.mock.calls[0]![1]).toMatchObject({ credentials:'omit', cache:'no-store' });
+    expect(fetcher.mock.calls[0]![0]).toBe('/player-suggestions/v1-' + (lineup ? 'lineup' : 'guess') + '-ab.json');
+    expect(fetcher.mock.calls[0]![1]).toMatchObject({ credentials:'same-origin', cache:'no-store' });
     await render('abc');
     expect(fetcher.mock.calls[0]![1].signal.aborted).toBe(true);
     await tick(delay);
@@ -86,8 +86,8 @@ it('keeps initials with spaces, punctuation, digits and accented input on the or
     for (const query of ['B O', "O'", 'a1', 'Á', 'ß', 'Bo ']) {
       await act(async () => { root.render(<Search query={query} lineup={false}/>); });
       await act(async () => { await vi.advanceTimersByTimeAsync(120); });
-      const suffix = query === 'Bo ' ? '/v1-guess-bo' : '?q=' + encodeURIComponent(query);
-      expect(fetcher).toHaveBeenLastCalledWith('/api/players/search' + suffix, expect.anything());
+      const path = query === 'Bo ' ? '/player-suggestions/v1-guess-bo.json' : '/api/players/search?q=' + encodeURIComponent(query);
+      expect(fetcher).toHaveBeenLastCalledWith(path, expect.anything());
     }
     expect(fetcher).toHaveBeenCalledTimes(6);
   } finally {
@@ -114,7 +114,7 @@ it.each([false,true])('uses one lookup per edit and retries a missing prebuilt r
   try {
     await render(query);
     expect(fetcher).toHaveBeenCalledTimes(1);
-    expect(fetcher.mock.calls[0]![0]).toBe(path + (lineup ? '/v1-lineup-bo' : '/v1-guess-b'));
+    expect(fetcher.mock.calls[0]![0]).toBe('/player-suggestions/' + (lineup ? 'v1-lineup-bo.json' : 'v1-guess-b.json'));
     expect(host.textContent).toContain('Retry search');
     await act(async () => { host.querySelector('button')!.click(); });
     await act(async () => { await vi.advanceTimersByTimeAsync(120); });

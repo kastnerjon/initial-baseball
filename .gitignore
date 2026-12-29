@@ -15,3 +15,4 @@ supabase/.temp/
 *.tsbuildinfo
 packages/baseball-data/reports/
 packages/baseball-data/src/generated/serving-players.json
+/apps/web/public/player-suggestions/

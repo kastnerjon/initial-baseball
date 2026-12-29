@@ -1,4 +1,5 @@
 import 'server-only';
+import { buildCanonicalSearchCandidates } from './canonicalSearchCandidates';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
@@ -24,7 +25,7 @@ export function getCanonicalRevealReader(): CanonicalRevealReader {
 }
 
 export function getCanonicalSearchCandidates() {
-  cachedCanonicalSearchCandidates ??= buildCanonicalSearchCandidates();
+  cachedCanonicalSearchCandidates ??= buildCanonicalSearchCandidates(getCanonicalRuntime());
   return cachedCanonicalSearchCandidates;
 }
 
@@ -43,19 +44,6 @@ function resolvedId(resolution: ReturnType<CanonicalRuntimeAccessor['resolvePlay
   return resolution.status === 'canonical' || resolution.status === 'redirected'
     ? resolution.playerId
     : null;
-}
-
-function buildCanonicalSearchCandidates() {
-  return getCanonicalRuntime().getPlayerIndex().map(player => ({
-    id: player.playerId,
-    displayName: player.displayName,
-    aliases: player.aliases,
-    playerType: player.playerType,
-    primaryPosition: player.primaryPosition,
-    firstYear: player.firstSeason,
-    lastYear: player.lastSeason,
-    teamsDisplay: player.teamIds.join(', '),
-  }));
 }
 
 function findRuntimeDirectory(): string {

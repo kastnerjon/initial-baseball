@@ -2,7 +2,7 @@
 
 [#919 released](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8190745736) at e8dcaab. Discover now has My creations for the signed-in creator’s public games. Guest navigation verified live. Signed-in and phone-width checks used isolated fixtures.
 
-[Search CPU scope](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8190686354) covers prebuilt suggestions for one or two letters. Check the latest #815 checkpoint for independent review, full CI, exact Preview and separate release approval. Verify the hosted static route before claiming savings. Keep the dynamic path for all other queries and Retry. No #844 activation. Resume the outstanding library filters after the search decision.
+[Search CPU scope](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8190686354) covers prebuilt suggestions for one or two letters. Check the latest #815 checkpoint for independent review, full CI, exact Preview and separate release approval. Verify the [plain files](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8191155284) on Vercel before claiming savings. Keep the dynamic path for all other queries and Retry. No #844 activation. Resume the outstanding library filters after the search decision.
 
 ## Dec 29 ET — #815 · Discover by signed-in creator
 
