@@ -1,6 +1,6 @@
 ## Dec 28 ET — #815 · Daily startup CPU
 
-[First-visit help released](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8169283351) at 85f3177. [Main verification](https://github.com/kastnerjon/initial-baseball/actions/runs/52416232153). New players can read How to play before comparisons load. Keep returning players, results and signed progress independent. Next verify player preparation at build time. Require complete ordered data parity, browser and privacy tests, independent final review, full CI and matching Preview. Check #815 for the latest deployment evidence before further work. Use organic traffic and separate cold starts from warm calls. Keep #844 off.
+[Build-time player preparation released](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8169992427) at 0ef6998. [Main verification](https://github.com/kastnerjon/initial-baseball/actions/runs/52420216095). Keep the same player data and order. The next change pairs the nine at-bats and the overall comparison for completed points-v4 Daily and original archive games. Require a single request at finish and reopen, independent recovery, exact identity checks, full CI, matching Preview, final independent review and release approval. Check #815 for current release evidence. Measure normal cold and warm traffic separately, including any increase on the combined route. Keep #844 off.
 
 ## Dec 28 ET — #815 L03b · public creator collections
 

@@ -28,12 +28,17 @@ export function useDailyGameComparisons({ puzzle, gameState, pendingAdvance, cur
     terminalPoints: pendingAdvance?.points ?? null,
     excludedResultId: comparisonExcludedResultId,
   });
-  // Only the legacy in-game scoreboard shows a full-game comparison before the final out.
-  const completedComparison = useDailyNineCompletedComparison(
-    input?.ownPoints === null && isYourNineEnabled(gameState.rulesetVersion) ? null : input,
-  );
   const secondary = isSecondaryOfficialDailyEditionId(puzzle.id);
-  const snapshot = useDailyScorecardSnapshot(secondary ? null : input);
+  const yourNine = isYourNineEnabled(gameState.rulesetVersion);
+  const combine = !secondary && yourNine && input !== null && input.ownPoints !== null;
+  const snapshot = useDailyScorecardSnapshot(secondary ? null : input, combine);
+  // Legacy scoreboards need totals early. Secondary reads keep their own credential path.
+  const separate = useDailyNineCompletedComparison(
+    combine || (yourNine && input?.ownPoints === null) ? null : input,
+  );
+  const completedComparison = combine
+    ? { state: snapshot.completed, invalidate: snapshot.invalidate }
+    : separate;
   const requestedPitchNumbers = useMemo(
     () => puzzle.pitches.map(pitch => pitch.pitchNumber),
     [puzzle.pitches],

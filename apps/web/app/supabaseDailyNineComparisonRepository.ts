@@ -114,8 +114,9 @@ export async function readDiscoverCompletedSources(
 }
 
 /** One immutable cohort per call. Missing slots are genuinely empty. */
-export async function readScorecardSources(client: SupabaseClient, key: DailyNineComparisonKey) {
-  const { data, error } = await client.rpc('daily_nine_scorecard_buckets_v1', completedParams(key));
+export async function readScorecardSources(client: SupabaseClient, key: DailyNineComparisonKey, signal?: AbortSignal) {
+  const request = client.rpc('daily_nine_scorecard_buckets_v1', completedParams(key));
+  const { data, error } = await (signal ? request.abortSignal(signal) : request);
   if (error !== null) throwQueryError('read Daily Nine scorecard', error);
   const slots = Array.from({ length: 9 }, (): unknown[] => []);
   for (const candidate of rowArray(data, 'Daily Nine scorecard')) {

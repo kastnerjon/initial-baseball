@@ -598,6 +598,17 @@ try {
       // Complete the remaining eight at-bats using only real signed Daily
       // give-up/resolve transitions. The browser may display revealed answers,
       // but this runner never reads or logs them, or any signed credentials.
+      // Count requests only. The loopback fixture need not have a statistics provider.
+      const resultReads = [];
+      const isPair = request => {
+        const url = new URL(request.url());
+        return url.pathname === '/api/daily/comparison/at-bat'
+          && url.searchParams.get('pitch') === 'all' && url.searchParams.get('include') === 'completed';
+      };
+      page.on('request', request => {
+        if (isPair(request)) resultReads.push('paired');
+        if (new URL(request.url()).pathname === '/api/daily/comparison/completed') resultReads.push('separate');
+      });
       for (let atBat = 2; atBat <= 9; atBat++) {
         await page.getByText(`At bat ${atBat} of 9`, {exact:true}).waitFor({ timeout: 15_000 });
         await assertHintDepth(page, 0);
@@ -845,7 +856,11 @@ try {
         }
         return false;
       }, null, { timeout: 10_000 });
-      await page.reload({ waitUntil: 'domcontentloaded' });
+      assert.deepEqual(resultReads, ['paired'], 'One paired comparison on terminal reveal and finish');
+      await Promise.all([
+        page.waitForRequest(isPair, { timeout: 15_000 }),
+        page.reload({ waitUntil: 'domcontentloaded' }),
+      ]);
       await assertTutorialSeen(page);
       await resultSummary.waitFor({ timeout: 15_000 });
       await completedToggle.waitFor();
@@ -858,6 +873,8 @@ try {
         finishedPoints, 'Reload must preserve the exact completed points total');
       assert.equal(await page.locator('.your-nine-refined .your-nine-at-bat').count(),
         0, 'Completed Daily must not reopen an unfinished at-bat after reload');
+
+      assert.deepEqual(resultReads, ['paired', 'paired'], 'One more paired comparison on reopen');
 
       // A separate, empty browser context verifies a real correct answer using
       // ONLY a prior server-authorized terminal reveal (never hidden source data).
