@@ -201,6 +201,8 @@ try {
       mode='failed';
       const failedRead = page.waitForResponse(r=>new URL(r.url()).pathname==='/api/featured-lineups');
       await page.goto(base+'/archive');
+      // Featured data loads on intent. Pointer position after navigation is not a reliable trigger.
+      await trigger.focus();
       assert.equal((await failedRead).status(),503);
       const catalog = page.getByRole('list', {name:'Playable official lineups'});
       const firstGame = catalog.getByRole('link').first();
@@ -254,6 +256,7 @@ try {
       mode='empty';
       const emptyRead = page.waitForResponse(r=>new URL(r.url()).pathname==='/api/featured-lineups');
       await page.goto(base+'/results');
+      await trigger.focus();
       assert.equal((await emptyRead).status(),200);
       await open();
       assert.equal(await link('My Account').getAttribute('aria-current'),'page');
