@@ -1,3 +1,9 @@
+## Dec 29 ET — #815 L03f · Discover recommendations
+
+[#922 is live](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8195413650) at 4207f38. The owner [approved All, Hot and Recent](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8196648154). This supersedes the earlier Official landing decision. Keep today accessible via IB and the Daily Nine strip.
+
+First review the database candidate. The [release sequence](../supabase/README.md#discover-highlights) separates installation, hourly activation and UI exposure. Synthetic SQL rollback passed on isolated QA. Nothing has been installed or scheduled by that check. Verify the latest #815 evidence before any release. Next wire the shared player header, All landing and completed Daily recommendations. Keep gameplay, private history, competition gates and #844 unchanged.
+
 ## Dec 29 ET — #815 · Automatic Results in Discover
 
 [#921 verified live](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8193318472) at dcd432c. All lineups combines Official and Community. Official remains the landing page.
