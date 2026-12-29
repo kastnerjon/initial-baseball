@@ -120,13 +120,17 @@ async function probe() {
 function summarize(file) {
   const events = JSON.parse(read(file)).traceEvents.filter(e=>e.tid===e.pid && e.tts>=0);
   const mark = name => events.find(e=>e.ph==='b' && e.name.includes('stage-'+name+'.cjs'))?.tts;
-  const starts=new Map(), loads=[], compiles=[], parses=[];
+  // All nested CommonJS loads can carry the same event ID. Match synchronous
+  // begin/end pairs by nesting and verify labels instead of keying on ID.
+  const stack=[], loads=[], compiles=[], parses=[];
+  let mismatches=0;
   for (const e of events) {
     if (e.cat.includes('module_timer')) {
-      if(e.ph==='b') starts.set(e.id,e.tts);
-      if(e.ph==='e' && starts.has(e.id)) {
-        loads.push([starts.get(e.id),e.tts]);
-        starts.delete(e.id);
+      if(e.ph==='b') stack.push(e);
+      if(e.ph==='e') {
+        const start=stack.pop();
+        if(!start || start.name!==e.name || start.tts>e.tts) mismatches++;
+        else if(!stack.length) loads.push([start.tts,e.tts]);
       }
     }
     if(e.ph==='X' && e.cat.includes('v8.compile') && e.tdur>0) {
@@ -149,7 +153,7 @@ function summarize(file) {
     const ms=us=>Math.round(us/100)/10;
     return {main:ms(hi-lo),compiling:ms(compile),duringRequire:ms(load),overlap:ms(both),parseJS:ms(duration(parses)),rest:ms(hi-lo-load-compile+both)};
   };
-  return {setup:stage(mark('start'),mark('ready')),first:stage(mark('ready'),mark('cold'))};
+  return {unmatched:mismatches+stack.length,setup:stage(mark('start'),mark('ready')),first:stage(mark('ready'),mark('cold'))};
 }
 async function measure() {
   await assertNoImplicitNextEnvironmentFiles(root);
