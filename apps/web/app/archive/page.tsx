@@ -27,6 +27,7 @@ export default async function ArchivePage({ searchParams }: ArchivePageProps): P
   const query = await searchParams;
   const calendar = query.month !== undefined;
   const enabled = !calendar && isCommunityEnabled();
+  const all = enabled && query.tab === 'all';
   const mine = enabled && query.tab === 'mine';
   const community = enabled && query.tab === 'community';
   const creator = community && query.creator !== undefined
@@ -35,16 +36,16 @@ export default async function ArchivePage({ searchParams }: ArchivePageProps): P
   return <main className="page-shell">
     <section className="daily-card player-library official-discover">
       <header className="library-heading"><h1>{calendar ? 'Daily Nine Archive' : 'Discover'}</h1></header>
-      {enabled && <DiscoverSources selected={mine ? 'mine' : !community ? 'official' : creator ? null : 'community'} />}
-      {community || mine ? <CommunityDiscover key={mine ? 'mine' : creator ?? 'all'} creator={creator} mine={mine} /> : await officialLibrary(query)}
+      {enabled && <DiscoverSources selected={all ? 'all' : mine ? 'mine' : !community ? 'official' : creator ? null : 'community'} />}
+      {community || mine ? <CommunityDiscover key={mine ? 'mine' : creator ?? 'all'} creator={creator} mine={mine} /> : await officialLibrary(query, all)}
     </section>
   </main>;
 }
 
-async function officialLibrary(query: Awaited<ArchivePageProps['searchParams']>): Promise<JSX.Element> {
+async function officialLibrary(query: Awaited<ArchivePageProps['searchParams']>, all: boolean): Promise<JSX.Element> {
   const now = new Date();
   const calendar = query.month !== undefined;
-  const recent = ['sort','q','search','date','afterDate','afterEdition','month'].every(key => query[key] === undefined);
+  const recent = !all && ['sort','q','search','date','afterDate','afterEdition','month'].every(key => query[key] === undefined);
   const earliest = OFFICIAL_DISCOVER_START.slice(0, 7);
   const firstPage = query.afterDate === undefined && query.afterEdition === undefined;
   const today = getPacificDailyDateString(now);
@@ -69,9 +70,9 @@ async function officialLibrary(query: Awaited<ArchivePageProps['searchParams']>)
   }
   const metrics = official === null ? undefined : await readDiscoverMetrics(official);
   return <>
-    {calendar ? <a className="discover-reset" href="/archive">‹ Discover</a> : <DiscoverSearchControls landing={recent} initialText={filter.title ?? filter.date ?? ''}
+    {calendar ? <a className="discover-reset" href="/archive">‹ Discover</a> : <DiscoverSearchControls all={all} landing={recent} initialText={filter.title ?? filter.date ?? ''}
       initialOrder={filter.order} initialLiteralTitle={filter.title !== undefined} fixedDate={filter.title && filter.date ? filter.date : undefined} />}
-    {invalid && <p role="status" className="library-note">{calendar ? 'Invalid archive month.' : 'Invalid search.'} <a className="discover-reset" href="/archive">Clear filters</a> and try again.</p>}
+    {invalid && <p role="status" className="library-note">{calendar ? 'Invalid archive month.' : 'Invalid search.'} <a className="discover-reset" href={all ? '/archive?tab=all' : '/archive'}>Clear filters</a> and try again.</p>}
     {calendar && unavailable ? <p role="status">Archive unavailable. <a href="/archive">Return to Discover</a></p>
       : !invalid && <UnifiedOfficialDailyArchiveSection
       display={calendar && typeof query.month === 'string' ? { today, earliest, month: query.month }
@@ -84,8 +85,9 @@ async function officialLibrary(query: Awaited<ArchivePageProps['searchParams']>)
       discoverFilter={filter}
       metrics={metrics}
       paginated={!firstPage}
+      mixed={all ? { afterDate: typeof query.afterDate === 'string' ? query.afterDate : null } : undefined}
     />}
-    {!calendar && !firstPage && <p><a href={discoverPath(filter) === '/archive' ? '/archive?sort=newest' : discoverPath(filter)}>Back to first page</a></p>}
+    {!calendar && !firstPage && <p><a href={all ? discoverPath(filter, undefined, true) : discoverPath(filter) === '/archive' ? '/archive?sort=newest' : discoverPath(filter)}>Back to first page</a></p>}
   </>;
 }
 

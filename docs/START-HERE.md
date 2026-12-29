@@ -1,3 +1,9 @@
+## Dec 29 ET — #815 · All lineups
+
+[#920 live](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8192327026) at a5a3c21. The production guest lookup returned five suggestions without a function invocation. Check the twice-weekly aggregate monitor for representative usage. No 50% claim.
+
+[L03d](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8192248479) adds the combined Discover source while preserving Official as the landing page. Follow the latest #815 checkpoint for exact review, CI, Preview and separate production approval. Status filters and Surprise Me need trustworthy evidence before pagination. Preserve owner isolation and historical results. #844 stays disabled.
+
 ## Dec 29 ET — #815 · Short public player searches
 
 [#919 released](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8190745736) at e8dcaab. Discover now has My creations for the signed-in creator’s public games. Guest navigation verified live. Signed-in and phone-width checks used isolated fixtures.

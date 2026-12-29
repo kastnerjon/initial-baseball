@@ -104,3 +104,16 @@ describe('Discover search interactions', () => {
     expect(mock.replace).toHaveBeenLastCalledWith('/archive?sort=oldest', { scroll: false });
   });
 });
+
+it('keeps All lineups while editing, reordering or clearing and drops the old page', () => {
+  mock.route = 'tab=all&afterDate=2026-12-22&afterEdition=2';
+  act(() => root.render(<DiscoverSearchControls initialText="" initialOrder="newest" all />));
+  type('A & B');
+  act(() => vi.advanceTimersByTime(300));
+  expect(mock.replace).toHaveBeenLastCalledWith('/archive?tab=all&search=A+%26+B',{ scroll:false });
+  const select = host.querySelector('select')!;
+  act(() => { select.value = 'oldest'; select.dispatchEvent(new Event('change',{bubbles:true})); });
+  expect(mock.replace).toHaveBeenLastCalledWith('/archive?tab=all&search=A+%26+B&sort=oldest',{ scroll:false });
+  act(() => (host.querySelector('[aria-label="Clear search"]') as HTMLButtonElement).click());
+  expect(mock.replace).toHaveBeenLastCalledWith('/archive?tab=all&sort=oldest',{ scroll:false });
+});

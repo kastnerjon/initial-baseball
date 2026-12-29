@@ -59,8 +59,9 @@ export function compareDiscoverSlots(a: DiscoverSlot, b: DiscoverSlot, order: Di
     : b.puzzleDate.localeCompare(a.puzzleDate)) || a.editionNumber - b.editionNumber;
 }
 
-export function discoverPath(filter: DiscoverFilter, after?: DiscoverSlot): string {
+export function discoverPath(filter: DiscoverFilter, after?: DiscoverSlot, all = false): string {
   const query = new URLSearchParams();
+  if (all) query.set('tab', 'all');
   if (filter.order !== 'newest') query.set('sort', filter.order);
   if (filter.title !== undefined) query.set('q', filter.title);
   if (filter.date !== undefined) query.set('date', filter.date);

@@ -4,8 +4,9 @@ import React, { useEffect, useRef, useState, useTransition, type JSX } from 'rea
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { DiscoverOrder } from '../officialDiscoverQuery';
 
-export function discoverSearchUrl(text: string, order: DiscoverOrder, fixedDate?: string, literalTitle = false, listing = false): string {
+export function discoverSearchUrl(text: string, order: DiscoverOrder, fixedDate?: string, literalTitle = false, listing = false, all = false): string {
   const query = new URLSearchParams();
+  if (all) query.set('tab', 'all');
   if (text.trim()) query.set(literalTitle ? 'q' : 'search', text.trim());
   if (fixedDate) query.set('date', fixedDate);
   if (order !== 'newest') query.set('sort', order);
@@ -14,8 +15,8 @@ export function discoverSearchUrl(text: string, order: DiscoverOrder, fixedDate?
 }
 
 /** Debounced server navigation, not a filter of the already-loaded page. */
-export function DiscoverSearchControls({ initialText, initialOrder, fixedDate, initialLiteralTitle = false, landing = false }: {
-  initialText: string; initialOrder: DiscoverOrder; landing?: boolean; fixedDate?: string | undefined; initialLiteralTitle?: boolean;
+export function DiscoverSearchControls({ initialText, initialOrder, fixedDate, initialLiteralTitle = false, landing = false, all = false }: {
+  initialText: string; initialOrder: DiscoverOrder; all?: boolean; landing?: boolean; fixedDate?: string | undefined; initialLiteralTitle?: boolean;
 }): JSX.Element {
   const router = useRouter();
   const routeKey = useSearchParams()?.toString() ?? '';
@@ -61,7 +62,7 @@ export function DiscoverSearchControls({ initialText, initialOrder, fixedDate, i
     const currentRevision = ++revision.current;
     const commit = () => {
       timer.current = null;
-      const url = discoverSearchUrl(text, nextOrder, nextDate, asTitle, !landing);
+      const url = discoverSearchUrl(text, nextOrder, nextDate, asTitle, !landing, all);
       const key = url.split('?')[1] ?? '';
       ownNavigations.current.set(key, currentRevision);
       if (ownNavigations.current.size > 16) {
@@ -74,10 +75,11 @@ export function DiscoverSearchControls({ initialText, initialOrder, fixedDate, i
     else commit();
   }
 
-  return <form className="discover-controls" action="/archive" method="get" aria-label="Search official lineups"
+  return <form className="discover-controls" action="/archive" method="get" aria-label={all ? 'Search all lineups' : 'Search official lineups'}
     onSubmit={event => { event.preventDefault(); navigate(value, order, date, literalTitle); }}>
+    {all && <input type="hidden" name="tab" value="all" />}
     {!landing && <div className="discover-controls-heading">
-      <h2>Official</h2>
+      <h2>{all ? 'All lineups' : 'Official'}</h2>
       <label className="discover-sort">
         <span className="sr-only">Sort lineups</span>
         <select name="sort" value={order} onChange={event => {
@@ -91,7 +93,8 @@ export function DiscoverSearchControls({ initialText, initialOrder, fixedDate, i
         <circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" strokeLinecap="round" />
       </svg>
       <input ref={input} type="search" name={literalTitle ? "q" : "search"} maxLength={80} value={value}
-        aria-label="Search by title or date" placeholder="Search by title or date" enterKeyHint="search"
+        aria-label={all ? 'Search by title, creator or date' : 'Search by title or date'}
+        placeholder={all ? 'Title, creator or date' : 'Search by title or date'} enterKeyHint="search"
         autoComplete="off" onChange={event => {
           const text = event.target.value; setValue(text); setLiteralTitle(false);
           navigate(text, order, date, false, true);
