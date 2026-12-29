@@ -135,7 +135,7 @@ async function probe() {
     assert.equal(buckets,6);
   }
   function modeForCheck(){return route==='compare'&&traced;}
-  const result={answer,dbTimes,sdk,packages,ready,first:delta(cold,ready),cold,warm:median(warmed),cache,bytes,files:files.length,calls,buckets,parsing,metrics:firstMetrics};
+  const result={node:process.version,answer,dbTimes,sdk,packages,ready,first:delta(cold,ready),cold,warm:median(warmed),cache,bytes,files:files.length,calls,buckets,parsing,metrics:firstMetrics};
   process.stdout.write('PROBE '+JSON.stringify(result)+'\n',()=>process.exit(0));
 }
 
@@ -242,11 +242,29 @@ async function measure() {
     const variants=['base','file','rpc'];
     const dirs=Object.fromEntries(variants.map(kind=>[kind,build(fixture,kind)]));
     let expected;
+    const binaries = [process.execPath];
+    // Exercise the host's production major on the same built files if already on this runner.
+    const tools = process.env.RUNNER_TOOL_CACHE;
+    if (tools && resolve(tools) === '/opt/hostedtoolcache' && process.arch === 'x64' && !process.version.startsWith('v24.')) {
+      const installed = join(tools, 'node');
+      const versions = readdirSync(installed).filter(x => /^24\.\d+\.\d+$/.test(x))
+        .sort((a,b) => b.localeCompare(a, 'en', { numeric:true }));
+      for (const version of versions) {
+        const exe = join(installed, version, 'x64/bin/node');
+        if (!statSync(exe, {throwIfNoEntry:false})?.isFile()) continue;
+        const check = spawnSync(exe,['--version'],{env,encoding:'utf8',timeout:5000});
+        if (check.status===0 && check.stdout.trim()==='v'+version) {
+          binaries.push(exe);
+          break;
+        }
+      }
+    }
+    let binary=process.execPath;
     function run(dir,route,cache,mode) {
       const trace=join(dir,'v8-local.json');
       const flags=mode==='trace'?['--trace-event-categories=disabled-by-default-v8.compile,node.module_timer','--trace-event-file-pattern='+trace]:[];
-      const overrides=cache?{NODE_COMPILE_CACHE:join(dir,'bytecode-'+route)}:{NODE_DISABLE_COMPILE_CACHE:'1'};
-      const child=spawnSync(process.execPath,[...flags,entry,'--child',mode,route],{cwd:dir,env:{...env,...overrides},encoding:'utf8',timeout:35000});
+      const overrides=cache?{NODE_COMPILE_CACHE:join(dir,'bytecode-'+route+'-'+binaries.indexOf(binary))}:{NODE_DISABLE_COMPILE_CACHE:'1'};
+      const child=spawnSync(binary,[...flags,entry,'--child',mode,route],{cwd:dir,env:{...env,...overrides},encoding:'utf8',timeout:35000});
       const data=child.stdout?.match(/^PROBE (.+)$/m);
       if(!data || child.status!==0) {
         console.log('Probe failed',route,mode,child.status,child.signal,child.stderr?.match(/status [0-9]{3}|AssertionError|ERR_[A-Z_]+/)?.[0]);
@@ -263,16 +281,36 @@ async function measure() {
       }
       return value;
     }
-    for(const kind of variants) run(dirs[kind],'compare',true,'prime');
-    for(let n=0;n<16;n++){
-      const cache=n%2===1;
-      const mode=n<2 || n>=14?'trace':'time';
-      const group={n,cache,mode};
-      for(let i=0;i<3;i++){
-        const k=variants[(i+Math.floor(n/2))%3];
-        group[k]=run(dirs[k],'compare',cache,mode);
+    for (const exe of binaries) {
+      binary=exe;
+      const samples=[];
+      for(const kind of variants) run(dirs[kind],'compare',true,'prime');
+      for(let n=0;n<16;n++){
+        const cache=n%2===1;
+        const mode=n<2 || n>=14?'trace':'time';
+        const group={n,cache,mode};
+        for(let i=0;i<3;i++){
+          const k=variants[(i+Math.floor(n/2))%3];
+          group[k]=run(dirs[k],'compare',cache,mode);
+        }
+        group.node=group.base.node;
+        assert(variants.every(name=>group[name].node===group.node));
+        samples.push(group);
+        console.log('COMPOSITION '+JSON.stringify(group));
       }
-      console.log('COMPOSITION '+JSON.stringify(group));
+      const summary = [];
+      for (const cache of [true,false]) {
+        const timed = samples.filter(r=>r.cache===cache && r.mode==='time');
+        assert.equal(timed.length,6);
+        for (const name of variants) {
+          const middle=k=> {
+            const v=timed.map(s=>s[name][k]).sort((a,b)=>a-b);
+            return ((v[2]+v[3])/2).toFixed(2);
+          };
+          summary.push([timed[0].node,cache,name,middle('cold'),middle('first'),middle('warm')].join(' | '));
+        }
+      }
+      console.log('::notice::Daily CPU medians in ms (runtime, cache, variant, cold, first request, warm) '+summary.join(' / '));
     }
   } finally {
     for(const dir of scratch) rmSync(dir,{recursive:true,force:true});
