@@ -7,6 +7,7 @@
  */
 import assert from 'node:assert/strict';
 import { verifyWebKitOpening, watchOpeningReads } from './qa-daily-opening.mjs';
+import { verifyShortSearch } from './qa-short-search.mjs';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -150,6 +151,7 @@ try {
       assert.equal(await page.locator('.official-date-selector').count(), 0, 'Default-OFF chooser must not expose a dropdown');
       await dismiss(viewport.width > 600);
       await assertTutorialSeen(page);
+      if (viewport.width === 390) await verifyShortSearch(page, base);
       await page.locator('.game-shell').waitFor();
       const nav = page.getByRole('navigation', { name: 'Main navigation', exact: true });
       assert.equal(await page.getByRole('link', { name: 'Create a Lineup' }).count(), 0,
