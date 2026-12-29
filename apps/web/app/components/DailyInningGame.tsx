@@ -38,6 +38,7 @@ import { useCompletedDailyResultSubmission } from '../useCompletedDailyResultSub
 import { useDailyGameplayResolutionRequests } from '../useDailyGameplayResolutionRequests';
 import { useDailyGameComparisons } from '../useDailyGameComparisons';
 import { AtBatCard } from './AtBatCard';
+import { DailyTutorialReady } from './DailyHowToDialog';
 import { DailyBannerHelp } from './DailyBannerHelp';
 import { DailyGameplayHeader, renderDailyHeaderProgress, type DailyGameplayHeaderContent } from './DailyGameplayHeader';
 import { AtBatProgressTracker } from './AtBatProgressTracker';
@@ -146,18 +147,18 @@ function DailyInningGameSession({
     submitCompletedResultCreationIfEligible: completedResultSubmission.submitCreationIfEligible,
   });
   const primaryLeaderboard = !archive && !isolatedEdition && gameState.rulesetVersion === POINTS_V4_DAILY_RULESET_VERSION;
+  const performanceLayout = isYourNineEnabled(gameState.rulesetVersion);
+  const isGameComplete = gameState.points.completed || gameState.score.completed || currentPitchIndex >= puzzle.pitches.length;
+  const started = currentPitchIndex > 0 || pendingAdvance || atBatState.revealCount || atBatState.strikeCount;
+  const [tutorialReady, setTutorialReady] = useState(false);
+  const waitForHelp = primaryLeaderboard && performanceLayout && header?.deferScoresDuringTutorial && !started && !isGameComplete && !tutorialReady;
   const comparisonExcludedResultId = competitive ? null : signedCompletion
     ? signedGameResultId(progressionToken) : gameplayPersistence.comparisonExcludedResultId;
   const { completedComparison, scorecardComparisons, atBatComparisonState } = useDailyGameComparisons({
     puzzle, gameState, pendingAdvance, currentPitch, submittedResult: atBatState.submittedResult,
-    comparisonExcludedResultId, hasLoadedSavedState, editionPractice,
+    comparisonExcludedResultId, hasLoadedSavedState: hasLoadedSavedState && !waitForHelp, editionPractice,
   });
-  useEffect(() => () => {
-    savedGameRestoreController.invalidate();
-  }, [savedGameRestoreController]);
-  const performanceLayout = isYourNineEnabled(gameState.rulesetVersion);
-  const isGameComplete = gameState.points.completed || gameState.score.completed || currentPitchIndex >= puzzle.pitches.length;
-  const started = currentPitchIndex > 0 || pendingAdvance || atBatState.revealCount || atBatState.strikeCount;
+  useEffect(() => () => savedGameRestoreController.invalidate(), [savedGameRestoreController]);
   useGameEntry(accountContext?.accountId ?? null, hasLoadedSavedState && !archive && gameState.rulesetVersion === POINTS_V4_DAILY_RULESET_VERSION && (started || isGameComplete) ? {
     id:puzzle.id, date:puzzle.puzzleDate, title:editionTitle || 'Daily Nine #' + puzzle.puzzleNumber,
     total:puzzle.pitches.length, at:Math.min(currentPitchIndex+1,puzzle.pitches.length), state:isGameComplete || pendingAdvance?.points.completed ? 'complete' : 'active',
@@ -311,13 +312,15 @@ function DailyInningGameSession({
         <InningScoreboard {...inningScoreboard} />
       )}
       {performanceLayout ? [scorecard, atBatCard] : [atBatCard, scorecard]}
-      <DailyGameplayFooter refined={performanceLayout} totalPoints={displayedPoints.points} puzzle={puzzle} officialEdition={competitive} signedPrimary={signedCompletion} showLeaderboard={competitive || primaryLeaderboard} />
+      <DailyGameplayFooter refined={performanceLayout} totalPoints={displayedPoints.points} puzzle={puzzle} officialEdition={competitive} signedPrimary={signedCompletion} showLeaderboard={competitive || (primaryLeaderboard && !waitForHelp)} />
     </div>,
     performanceLayout ? null : progress,
   );
   function withHeader(content: JSX.Element, progress: JSX.Element | null = null): JSX.Element {
     return header ? <><DailyGameplayHeader {...header} progress={progress} hideHelp={performanceLayout} />{content}
-      {performanceLayout && <DailyBannerHelp>{header.howTo}</DailyBannerHelp>}</> : content;
+      {performanceLayout && <DailyBannerHelp>
+        <DailyTutorialReady.Provider value={header.deferScoresDuringTutorial ? setTutorialReady : null}>{header.howTo}</DailyTutorialReady.Provider>
+      </DailyBannerHelp>}</> : content;
   }
   async function handleSubmit(): Promise<void> {
     if (atBatState.selectedPlayerId === null) return;

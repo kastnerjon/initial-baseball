@@ -6,6 +6,7 @@
  * Does NOT prove hosted database, scoring submission, OAuth or mobile Safari behavior.
  */
 import assert from 'node:assert/strict';
+import { verifyWebKitOpening, watchOpeningReads } from './qa-daily-opening.mjs';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -141,12 +142,13 @@ try {
           restoredHintRequestStatus = response.status();
         }
       });
+      const dismiss = watchOpeningReads(page);
       const home = await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
       assert.equal(home?.status(), 200, 'Default Daily home must return HTTP 200');
       await page.getByRole('heading', { name: 'Daily Nine', exact: true }).waitFor();
       assert.match(await page.locator('.daily-masthead .compact-puzzle-meta time').getAttribute('datetime') ?? '', /^\d{4}-\d{2}-\d{2}$/, 'Official date heading must retain a machine-readable date');
       assert.equal(await page.locator('.official-date-selector').count(), 0, 'Default-OFF chooser must not expose a dropdown');
-      await page.getByRole('button', { name: 'Got it', exact: true }).click();
+      await dismiss(viewport.width > 600);
       await assertTutorialSeen(page);
       await page.locator('.game-shell').waitFor();
       const nav = page.getByRole('navigation', { name: 'Main navigation', exact: true });
@@ -948,6 +950,8 @@ try {
       await context.close();
     }
   }
+  await verifyWebKitOpening(webkit, base, assertTutorialSeen);
+  console.log('PASS Daily initial tutorial: deferred reads, dismissal and focus in Chromium and WebKit');
   console.log('PASS default-OFF native Chromium: Daily real three-strike K plus fresh-context correct HR, nine completed at-bats, default-OFF routes, mobile/desktop viewports');
   console.log('Hosted Supabase, scoring, OAuth and physical-device acceptance are NOT established.');
 } finally {

@@ -1,6 +1,6 @@
-## Dec 28 ET — #815 · Daily comparison startup
+## Dec 28 ET — #815 · First visit to Daily Nine
 
-[#909 and #910 release evidence](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8168067278). Main 8a276de2 passed 52409412827. The first two comparison responses on that deployment were HTTP 200 but tagged as unknown bots. Verify player demand separately. Compare the ID-only reader against the full index for all generated players, redirects, exclusions and the ranked Daily reference before approval. Keep publication, saved results, scoring and #844 unchanged. See #815 for final CI, serving and follow-up.
+[Compact lookup and opening decision](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8168579281). #911 deployed as dc9a5f4. [Main checks](https://github.com/kastnerjon/initial-baseball/actions/runs/52413601857). Inspect the first automatic tutorial on an unstarted Daily game. Expect no scores or leaderboard request while it is open. Dismiss to play immediately as both load. Verify seen help, manual reopen and restored progress separately. Require full CI, independent final review, matching Preview and owner approval before release. Check #815 for current release evidence. Avoid synthetic production play. Keep #844 off.
 
 ## Dec 28 ET — #815 L03b · public creator collections
 
