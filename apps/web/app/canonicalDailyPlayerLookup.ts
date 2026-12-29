@@ -2,7 +2,7 @@ import 'server-only';
 import { baseballPlayers, dailyEligiblePlayers } from '@initial-baseball/baseball-data';
 import { createCanonicalDailyPlayerLookup } from '@initial-baseball/daily';
 import type { Player } from '@initial-baseball/shared';
-import { resolveCanonicalPlayerId } from './serverCanonicalData';
+import { createDailyPlayerIdResolver } from './serverCanonicalData';
 
 let cachedPlayersByCanonicalId: ReadonlyMap<string, Player> | null = null;
 
@@ -16,7 +16,7 @@ export function getCanonicalDailyPlayer(
   canonicalPlayerId: string,
 ): Player | null {
   cachedPlayersByCanonicalId ??= createCanonicalDailyPlayerLookup(
-    dailyEligiblePlayers, baseballPlayers, resolveCanonicalPlayerId,
+    dailyEligiblePlayers, baseballPlayers, createDailyPlayerIdResolver(),
   );
   return cachedPlayersByCanonicalId.get(canonicalPlayerId) ?? null;
 }

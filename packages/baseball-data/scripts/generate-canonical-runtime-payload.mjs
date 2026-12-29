@@ -103,7 +103,10 @@ const summary = {
 };
 
 writeServingJson(resolve(outputDir, 'player-index.json'), { schemaVersion: 1, sourceManifest, players: playerIndex });
-writeServingJson(resolve(outputDir, 'legacy-redirects.json'), { schemaVersion: 1, sourceManifest, redirects: runtimeRedirects, excludedRedirects });
+writeServingJson(resolve(outputDir, 'legacy-redirects.json'), {
+  schemaVersion: 1, sourceManifest, redirects: runtimeRedirects, excludedRedirects,
+  canonicalPlayerIds: playerIndex.map(player => player.playerId),
+});
 writeServingJson(resolve(outputDir, 'reveal-shard-manifest.json'), { schemaVersion: 1, sourceManifest, shards: shardManifest });
 writeJson(resolve(outputDir, 'canonical-runtime-payload-report.json'), { schemaVersion: 1, sourceManifest, summary, warnings, criticalIssues: issues });
 writeFileSync(resolve(outputDir, 'canonical-runtime-payload-report.md'), renderMarkdown(summary, warnings, issues));

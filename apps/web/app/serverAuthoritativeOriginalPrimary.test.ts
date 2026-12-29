@@ -11,9 +11,10 @@ import { loadCurrentDailyBootstrap } from './currentDailyBootstrap';
 import type { DailyBootstrap } from './dailyRuntimeContracts';
 
 vi.mock('server-only', () => ({}));
-vi.mock('./serverCanonicalData', () => ({
-  resolveCanonicalPlayerId: (id: string) => 'canonical:' + id,
-}));
+vi.mock('./serverCanonicalData', () => {
+  const resolveCanonicalPlayerId = (id: string) => 'canonical:' + id;
+  return { resolveCanonicalPlayerId, createDailyPlayerIdResolver: () => resolveCanonicalPlayerId };
+});
 vi.mock('@initial-baseball/baseball-data', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@initial-baseball/baseball-data')>();
   const template = actual.dailyEligiblePlayers.find(player => player.careerStats !== null)!;

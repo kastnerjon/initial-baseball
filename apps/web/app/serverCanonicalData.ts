@@ -2,6 +2,7 @@ import 'server-only';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
+  createFileSystemCanonicalIdResolver,
   createFileSystemCanonicalRevealReader,
   createFileSystemCanonicalRuntimeAccessor,
   type CanonicalRevealReader,
@@ -28,7 +29,17 @@ export function getCanonicalSearchCandidates() {
 }
 
 export function resolveCanonicalPlayerId(playerId: string): string | null {
-  const resolution = getCanonicalRuntime().resolvePlayerId(playerId);
+  return resolvedId(getCanonicalRuntime().resolvePlayerId(playerId));
+}
+
+/** Used only while constructing the existing Daily player map, then released. */
+export function createDailyPlayerIdResolver(): (id: string) => string | null {
+  if (cachedCanonicalRuntime !== null) return resolveCanonicalPlayerId;
+  const resolveId = createFileSystemCanonicalIdResolver(findRuntimeDirectory());
+  return id => resolvedId(resolveId(id));
+}
+
+function resolvedId(resolution: ReturnType<CanonicalRuntimeAccessor['resolvePlayerId']>): string | null {
   return resolution.status === 'canonical' || resolution.status === 'redirected'
     ? resolution.playerId
     : null;

@@ -1,6 +1,7 @@
-import { readFileSync } from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
+import { readFileSync, statSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { createFileSystemCanonicalRuntimeAccessor } from '../dist/runtime/index.js';
+import { createFileSystemCanonicalIdResolver, createFileSystemCanonicalRuntimeAccessor } from '../dist/runtime/index.js';
 
 const runtimeDirectory = resolve('reports/canonical-runtime-payload');
 const accessor = createFileSystemCanonicalRuntimeAccessor(runtimeDirectory);
@@ -109,6 +110,37 @@ const redirectPayload = JSON.parse(readFileSync(resolve(
   runtimeDirectory,
   'legacy-redirects.json',
 )));
+// Resolve against the independently loaded search index, including IDs that
+// have no legacy key. A legacy fallback must not silently pass generated QA.
+check(isDeepStrictEqual(redirectPayload.canonicalPlayerIds, players.map(p => p.playerId)),
+  'Compact player IDs differ from the generated index.');
+const resolveId = createFileSystemCanonicalIdResolver(runtimeDirectory);
+const keys = [...players.map(p => p.playerId), ...Object.keys(redirectPayload.redirects),
+  ...redirectPayload.excludedRedirects.map(row => row.legacyPlayerId), 'missing:qa'];
+check(keys.every(key => isDeepStrictEqual(resolveId(key), accessor.resolvePlayerId(key))),
+  'ID-only resolution mismatch.');
+const indexBytes = statSync(resolve(runtimeDirectory, 'player-index.json')).size;
+const redirectBytes = statSync(resolve(runtimeDirectory, 'legacy-redirects.json')).size;
+console.log(`Checked ${keys.length} ID resolutions. Compact read ${redirectBytes} bytes, full read ${indexBytes + redirectBytes} bytes.`);
+
+// Diagnostic only. Never gate CI on shared runner timing.
+const full = [], compact = [];
+for (let i = 0; i < 3; i++) {
+  if (i !== 1) full.push(cpuFor(() => createFileSystemCanonicalRuntimeAccessor(runtimeDirectory).resolvePlayerId));
+  compact.push(cpuFor(() => createFileSystemCanonicalIdResolver(runtimeDirectory)));
+  if (i === 1) full.push(cpuFor(() => createFileSystemCanonicalRuntimeAccessor(runtimeDirectory).resolvePlayerId));
+}
+const median = times => times.sort((a, b) => a - b)[1];
+console.log(`Median CPU ms for fresh ID resolution on this runner, full ${median(full)}, compact ${median(compact)}.`);
+
+function cpuFor(load) {
+  const start = process.cpuUsage();
+  const lookup = load();
+  for (const key of keys) lookup(key);
+  const elapsed = process.cpuUsage(start);
+  return Math.round((elapsed.user + elapsed.system) / 100) / 10;
+}
+
 const excluded = redirectPayload.excludedRedirects.find(entry => entry.legacyPlayerId === 'chadwick:5a9b12f9');
 check(excluded?.reason === 'target_has_no_runtime_reveal', 'Expected excluded redirect is missing or changed.');
 check(accessor.resolvePlayerId('chadwick:5a9b12f9').status === 'excluded', 'Excluded redirect resolved unexpectedly.');

@@ -1,7 +1,10 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import {
+  CanonicalRuntimeDataError,
   createCanonicalRuntimeAccessor,
+  createRuntimeIdResolver,
+  isCanonicalPlayerIdFormat,
   getCanonicalPlayerIdShardId,
   readCanonicalReveal,
   type CanonicalRuntimeAccessor,
@@ -24,6 +27,27 @@ export function createFileSystemCanonicalRuntimeAccessor(
   const redirects = readJson<CanonicalRedirectPayload>(resolve(runtimeDirectory, 'legacy-redirects.json'));
   const loadRevealShard = createRevealShardLoader(runtimeDirectory);
   return createCanonicalRuntimeAccessor({ playerIndex, redirects, loadRevealShard });
+}
+
+/** For ID-only consumers. Never load names, team histories or reveal records here. */
+export function createFileSystemCanonicalIdResolver(
+  runtimeDirectory: string,
+): CanonicalRuntimeAccessor['resolvePlayerId'] {
+  const redirects = readJson<CanonicalRedirectPayload>(resolve(runtimeDirectory, 'legacy-redirects.json'));
+  const ids = redirects.canonicalPlayerIds;
+  // Existing local schema-1 builds may predate the projection.
+  if (ids === undefined) return createFileSystemCanonicalRuntimeAccessor(runtimeDirectory).resolvePlayerId;
+  if (!Array.isArray(ids) || ids.length === 0) {
+    throw new CanonicalRuntimeDataError('Invalid canonical identity projection.');
+  }
+  const members = new Set<string>();
+  for (const id of ids) {
+    if (typeof id !== 'string' || !isCanonicalPlayerIdFormat(id) || members.has(id)) {
+      throw new CanonicalRuntimeDataError('Invalid or duplicate canonical ID in identity projection.');
+    }
+    members.add(id);
+  }
+  return createRuntimeIdResolver(members, redirects);
 }
 
 export function createFileSystemCanonicalRevealReader(
