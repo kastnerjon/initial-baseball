@@ -4,6 +4,7 @@ import {
   type DailyNineComparisonApiErrorResponse,
   type DailyNineComparisonApiSuccess,
 } from '@initial-baseball/shared';
+import type { readDailyNineResults } from './serverDailyNineComparison';
 import { NextResponse } from 'next/server';
 import { DailyRuntimeRequestError } from './dailyRuntimeService';
 import { DailyNineComparisonRequestError } from './dailyNineComparisonReadService';
@@ -19,7 +20,7 @@ export type DailyNineComparisonTimingKind = 'at-bat' | 'completed';
 export { isDailyNineComparisonReadApiEnabled } from './dailyNineComparisonReadFlag';
 
 export function dailyNineComparisonPrivateJson(
-  value: DailyNineComparisonApiSuccess[] | DailyNineComparisonApiSuccess | DailyNineComparisonApiErrorResponse,
+  value: Awaited<ReturnType<typeof readDailyNineResults>> | DailyNineComparisonApiSuccess[] | DailyNineComparisonApiSuccess | DailyNineComparisonApiErrorResponse,
   status = 200,
 ): NextResponse {
   const response = NextResponse.json(value, { status });

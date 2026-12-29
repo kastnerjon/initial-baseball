@@ -426,6 +426,12 @@ Every response is `private, no-store` and contains no normalized facts, points, 
 
 **Scorecard snapshot (December 28).** GET /api/daily/comparison/at-bat with pitch=all returns an ordered array of nine schema 1 at-bat envelopes. Validate every slot and the exact exclusion. Server-only `daily_nine_scorecard_buckets_v1` groups resolved observations by slot and points in one snapshot. Include the same puzzle ID, Pacific date, number, ruleset and optional excluded attempt as the per-slot read. A missing slot has zero observations. Preserve distinct partial-game and completed-game cohorts. The caller still checks authorization, eligibility and identity. No browser grants, answer data or cross-player caching. The client cadence for primary Daily is one snapshot on open, reuse during play even for empty slots, refresh at completion and on reopen. Preserve failure recovery and private no-store responses.
 
+### Combined Daily results
+
+On the at-bat route, `pitch=all&include=completed` requires an explicit `puzzleId`, `date` and `ruleset=points-v4`. Only the primary Daily and original archive use this option. After one publication and identity check, apply the same optional `excludeResultId` to the two existing aggregate reads in parallel. Each provider read has a five-second deadline. The populations remain independent. The response is private, no-store, with `scorecard` (nine ordered schema 1 at-bat envelopes) and `completed` (one schema 1 completed envelope). A single failed part is null with HTTP 200. Common authorization errors and complete failure retain the existing error mapping. Never return provider diagnostics.
+
+The browser validates both parts separately against the exact game, ruleset and exclusion. A failed scorecard gets its existing single slots-only retry. A matching completed comparison survives it. On rollback a bare nine-entry array is still accepted and only the missing total is fetched separately. Existing callers omitting the option keep their existing response shapes. The edition credential paths are unchanged.
+
 ### `GET /api/daily/comparison/at-bat`
 ### `GET /api/daily/comparison/completed`
 

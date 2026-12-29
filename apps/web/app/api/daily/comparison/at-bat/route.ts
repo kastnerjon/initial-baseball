@@ -37,7 +37,9 @@ export async function GET(request: Request) {
       excludedResultId: search.get('excludeResultId'),
     };
     const result = search.get('pitch') === 'all'
-      ? await server.readDailyNineScorecard(identity, stageTimings)
+      ? search.get('include') === 'completed'
+        ? await server.readDailyNineResults(identity, stageTimings)
+        : await server.readDailyNineScorecard(identity, stageTimings)
       : await server.readDailyNineAtBatComparison({ ...identity, pitchNumber: search.get('pitch') }, stageTimings);
     return withDailyNineComparisonTiming(
       dailyNineComparisonPrivateJson(result),
