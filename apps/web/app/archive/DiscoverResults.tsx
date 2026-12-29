@@ -6,22 +6,24 @@ import { isPrimarySignedCohort } from '../primarySignedCohort';
 import { useGameLibrary } from '../useGameLibrary';
 import type { ExactSavedProgressIdentity } from './browserArchiveSavedProgress';
 
-type State = 'checking' | 'guest' | 'unavailable' | DiscoverCompletions;
-const Results = createContext<{ state: State; cutoff: string | null } | null>(null);
+type State = 'checking' | 'guest' | 'unavailable' | 'wrong-site' | DiscoverCompletions;
+type Cutover = string | null | false; // Disabled (null) and invalid (false) must never share the guest fallback.
+const Results = createContext<{ state: State; cutoff: Cutover } | null>(null);
 
 // Mounted above the list so changing search text or reordering rows does not
 // reverify a session. The server hint skips only the first cookieless visit.
 export function DiscoverResults({ children, origin, cutoff, initiallyGuest }: {
-  children: ReactNode; origin: string; cutoff: string | null; initiallyGuest: boolean;
+  children: ReactNode; origin: string; cutoff: Cutover; initiallyGuest: boolean;
 }) {
   const blurred = useRef(false);
   const [attempt, setAttempt] = useState(0);
   const [read, setRead] = useState<{ guestHint: boolean; state: State } | null>(null);
-  const state = read?.guestHint === initiallyGuest ? read.state : 'checking';
+  const state = cutoff === false ? 'unavailable' : read?.guestHint === initiallyGuest ? read.state : 'checking';
   useEffect(() => {
+    if (cutoff === false) return;
     if (window.location.origin !== origin) {
       // An alias cannot use account Auth. Preserve cookieless device history.
-      setRead(initiallyGuest ? { guestHint: true, state: 'guest' } : null);
+      setRead({ guestHint: initiallyGuest, state: initiallyGuest ? 'guest' : 'wrong-site' });
       return;
     }
     let pending: AbortController | null = null;
@@ -63,8 +65,9 @@ export function DiscoverResults({ children, origin, cutoff, initiallyGuest }: {
     // A visible background window can reconnect while another account signs in.
     // Never let a check started there satisfy the next foreground verification.
     function blur() { blurred.current = true; clear(); }
-    function focus() { blurred.current = false; refresh(); }
-    function restored(event: PageTransitionEvent) { if (event.persisted) focus(); }
+    // The page can also mount already unfocused, without ever receiving blur.
+    function focus() { blurred.current = false; clear(); refresh(); }
+    function restored(event: PageTransitionEvent) { if (event.persisted) { blurred.current = false; refresh(); } }
     if (initiallyGuest && !blurred.current && !attempt && document.visibilityState !== 'hidden') update('guest');
     else refresh();
     window.addEventListener('blur', blur);
@@ -82,11 +85,13 @@ export function DiscoverResults({ children, origin, cutoff, initiallyGuest }: {
       window.removeEventListener('online', refresh);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, [origin, initiallyGuest, attempt]);
+  }, [origin, initiallyGuest, cutoff, attempt]);
 
   return <Results.Provider value={{ state, cutoff }}>
+    {state === 'wrong-site' && <p role="status" className="library-note">To check saved results,{' '}
+      <a href={origin + '/archive'} rel="noreferrer">open Discover on the main site</a>.</p>}
     {state === 'unavailable' && <p role="status" className="library-note">Couldn’t check your saved results.{' '}
-      <button type="button" className="discover-reset" onClick={() => setAttempt(n => n + 1)}>Try again</button></p>}
+      <button type="button" className="discover-reset" onClick={() => cutoff === false ? window.location.reload() : setAttempt(n => n + 1)}>Try again</button></p>}
     {children}
   </Results.Provider>;
 }
@@ -101,7 +106,7 @@ export function useDiscoverGames(owner?: string) {
   const cutoff = context?.cutoff ?? null;
   const guest = state === 'guest';
   const allowLocal = useCallback((id?: ExactSavedProgressIdentity) =>
-    guest || !id || !isPrimarySignedCohort({ ...id, rulesetVersion: 'points-v4' }, cutoff), [guest, cutoff]);
+    cutoff !== false && (guest || !id || !isPrimarySignedCohort({ ...id, rulesetVersion: 'points-v4' }, cutoff)), [guest, cutoff]);
   function completed(id?: ExactSavedProgressIdentity) {
     return !!id && !allowLocal(id) && !!results?.daily.some(game => game.puzzleId === id.puzzleId
       && game.puzzleDate === id.puzzleDate && game.puzzleNumber === id.puzzleNumber);

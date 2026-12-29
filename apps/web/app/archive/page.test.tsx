@@ -37,6 +37,21 @@ beforeEach(() => {
 const render = async (query: Record<string,string|string[]|undefined> = {}) =>
   renderToStaticMarkup(await ArchivePage({ searchParams: Promise.resolve(query) }));
 describe('Discover official library', () => {
+  it('keeps Discover available when signed history has an invalid cutover', async () => {
+    mocked.community.mockReturnValue(true);
+    for (const flag of ['CREATOR_AUTH_ENABLED','ACCOUNT_GAME_RESULTS_ENABLED']) vi.stubEnv(flag,'true');
+    vi.stubEnv('SUPABASE_URL','https://qa.supabase.co');
+    vi.stubEnv('SUPABASE_PUBLISHABLE_KEY','fixture');
+    vi.stubEnv('CREATOR_AUTH_SITE_URL','https://game.example');
+    vi.stubEnv('PRIMARY_DAILY_SIGNED_FROM','2026-02-30');
+    try {
+      for (const tab of ['community','mine','all','official']) {
+        const html = await render({ tab });
+        expect(html).toContain('Try again');
+        expect(html).toContain('aria-current="page"');
+      }
+    } finally { vi.unstubAllEnvs(); }
+  });
   it('opens Community only when enabled and skips all official reads on that tab', async () => {
     mocked.community.mockReturnValue(true);
     const html = await render({ tab: 'community' });

@@ -26,6 +26,11 @@ type ArchivePageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
+function discoverCutover() {
+  try { return primarySignedCutover(); }
+  catch { return false as const; }
+}
+
 export default async function ArchivePage({ searchParams }: ArchivePageProps): Promise<JSX.Element> {
   if (!isOfficialDailyArchiveVisible()) return LegacyBetaLibrary();
   const query = await searchParams;
@@ -45,7 +50,7 @@ export default async function ArchivePage({ searchParams }: ArchivePageProps): P
     <section className="daily-card player-library official-discover">
       <header className="library-heading"><h1>{calendar ? 'Daily Nine Archive' : 'Discover'}</h1></header>
       {enabled && <DiscoverSources selected={all ? 'all' : mine ? 'mine' : !community ? 'official' : creator ? null : 'community'} />}
-      {origin ? <DiscoverResults origin={origin} cutoff={primarySignedCutover()}
+      {origin ? <DiscoverResults origin={origin} cutoff={discoverCutover()}
         initiallyGuest={!(await lineupOpenNeedsAccountVerification())}>{content}</DiscoverResults> : content}
     </section>
   </main>;

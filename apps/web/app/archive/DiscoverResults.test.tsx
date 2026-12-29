@@ -170,6 +170,30 @@ it('ignores reconnect while blurred and checks the new account on return', async
   expect(host.textContent).not.toContain('Results');
 });
 
+it('discards a pending check when an initially unfocused window gains focus without a prior blur', async () => {
+  let finish!: (value:Response) => void;
+  check.mockReturnValueOnce(new Promise(resolve=>{finish=resolve;}))
+    .mockResolvedValueOnce(Response.json({accountId:other,daily:[],custom:[]}));
+  await render(mixed());
+  await event('focus');
+  expect(check.mock.calls[0]![0].signal.aborted).toBe(true);
+  await act(async () => { finish(Response.json(snapshot)); });
+  expect(check).toHaveBeenCalledTimes(2);
+  expect(host.textContent).not.toContain('Results');
+});
+
+it('protects device history when an alias has cookies or the signed cutoff is invalid', async () => {
+  for (const cutoff of ['2026-12-23',false] as const) {
+    await act(async () => root.render(<DiscoverResults initiallyGuest={cutoff === false}
+      origin={cutoff ? 'https://canonical.example' : location.origin} cutoff={cutoff}>{official}</DiscoverResults>));
+    expect(host.textContent).not.toMatch(/31 pts|Results/);
+    if (cutoff) expect(host.querySelector('[role="status"] a')?.getAttribute('href')).toBe('https://canonical.example/archive');
+    else expect(host.textContent).toContain('Try again');
+  }
+  expect(http).not.toHaveBeenCalled();
+  expect(readCompleted).not.toHaveBeenCalled();
+});
+
 it('preserves guest device results on a cookieless alias without querying account data', async () => {
   await act(async () => root.render(<DiscoverResults initiallyGuest origin="https://canonical.example" cutoff="2026-12-23">
     {official}
