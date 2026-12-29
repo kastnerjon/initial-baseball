@@ -6,7 +6,7 @@ import { useAccountLineupContext, useAccountLineupRefresh } from './AccountLineu
 import { signedGameResultId } from '../signedGameCompletionOutbox';
 import { useSignedGameCompletion, signedGameResolutionTransport } from '../useSignedGameCompletion';
 import { useCompletedEditionHistory } from '../useCompletedEditionHistory';
-import { useEffect, useMemo, useRef, useState, type JSX } from 'react';
+import React, { useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { formatDailyShareText, type PlayerSearchResult } from '@initial-baseball/engine';
 import {
   POINTS_V4_DAILY_RULESET_VERSION,
