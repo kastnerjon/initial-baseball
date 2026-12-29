@@ -11,7 +11,7 @@ export function discoverSearchUrl(text: string, order: DiscoverOrder, fixedDate?
   if (fixedDate) query.set('date', fixedDate);
   if (order !== 'newest') query.set('sort', order);
   const suffix = query.toString();
-  return suffix ? '/archive?' + suffix : listing ? '/archive?sort=newest' : '/archive';
+  return suffix ? '/archive?' + suffix : listing ? '/archive?sort=newest' : '/archive?tab=official';
 }
 
 /** Debounced server navigation, not a filter of the already-loaded page. */

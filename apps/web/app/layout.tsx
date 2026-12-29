@@ -1,8 +1,10 @@
 import type { JSX } from 'react';
 import type { Metadata } from 'next';
 import { SignedGameCompletionRecovery } from './components/SignedGameCompletionRecovery';
+import { HighlightsProvider } from './components/PostgameHighlights';
 import { PlayerNavigation } from './components/PlayerNavigation';
 import { FeaturedLineupIdentityProvider } from './components/FeaturedLineupNavigation';
+import { isCommunityEnabled } from './serverCommunity';
 import { isFeaturedLineupTickerEnabled } from './featuredLineup';
 import { isOfficialDailyEditionChooserVisible } from './serverOfficialDailyEditionChoice';
 import { isOfficialDailyArchiveVisible } from './serverOfficialDailyArchiveSection';
@@ -35,11 +37,12 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }): JSX.Element {
-  const featuredAvailable = isFeaturedLineupTickerEnabled();
+  const compact = isOfficialDailyArchiveVisible() && isCommunityEnabled();
+  const featuredAvailable = !compact && isFeaturedLineupTickerEnabled();
   const accountOrigin = creatorAuthEnvironment()?.origin ?? null;
   const content = <>
     {process.env.PRIMARY_DAILY_SIGNED_FROM ? <SignedGameCompletionRecovery /> : null}
-    <PlayerNavigation
+    <PlayerNavigation compact={compact}
       chooserAvailable={isOfficialDailyEditionChooserVisible()}
       archiveAvailable={isOfficialDailyArchiveVisible()}
       createAvailable={(process.env.CUSTOM_LINEUP_PUBLIC_CREATION_ENABLED === 'true' && isCustomLineupV2GameplayTransportEnabled()) || isCustomBuilderVisualPreview()}
@@ -47,7 +50,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }):
       accountOrigin={accountOrigin}
       customAvailable={isCustomLineupV2GameplayTransportEnabled()}
     />
-    {children}
+    {compact ? <HighlightsProvider>{children}</HighlightsProvider> : children}
   </>;
   return (
     <html lang="en">

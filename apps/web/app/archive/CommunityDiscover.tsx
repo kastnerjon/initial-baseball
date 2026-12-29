@@ -121,7 +121,7 @@ export function communityRows(snapshot: Snapshot, search: string, order: Order, 
   });
 }
 
-function Report({ item, close }: { item: CommunityListing; close: () => void }) {
+function Report({ item, close }: { item: Pick<CommunityListing,'puzzleId'|'title'|'creator'>; close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [message, setMessage] = useState('');
   useEffect(() => { if (!dialog.current?.open) dialog.current?.showModal(); }, []);
@@ -253,7 +253,6 @@ function CommunityCollection({ data, creator, owner, query }: {
 export function CommunityLineupRow({ item, order = 'Newest', creator = null, hint, completed }: {
   item: PublicListing; order?: Order; creator?: string | null; hint: LibraryGame | undefined; completed?: boolean | undefined;
 }) {
-  const [reporting, setReporting] = useState(false);
   const perAB = averagePerAB(item);
   // Compare with the Official tiers on a nine-at-bat scale.
   const difficulty = discoverDifficulty(perAB === null ? null : perAB * 9);
@@ -269,11 +268,18 @@ export function CommunityLineupRow({ item, order = 'Newest', creator = null, hin
     <LineupRow title={item.title} href={'/custom/' + encodeURIComponent(item.puzzleId)}
       badge={lineupInitials(item.title)} difficulty={difficulty} summary={summary} byline={byline} detail={detail}
       action={active ? 'Resume' : completed || hint?.state === 'complete' ? 'Results' : 'Play'} />
+    <LineupReport item={item} />
+  </li>;
+}
+
+export function LineupReport({ item }: { item: Pick<CommunityListing,'puzzleId'|'title'|'creator'> }) {
+  const [reporting, setReporting] = useState(false);
+  return <>
     <button type="button" aria-label={'Report ' + item.title} title="Report lineup" aria-haspopup="dialog" onClick={() => setReporting(true)}>
       <svg width="13" height="13" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" fill="none" aria-hidden="true">
         <path d="M5 22V4c5-5 9 4 15 0v10c-6 4-10-5-15 0" />
       </svg>
     </button>
     {reporting && <Report item={item} close={() => setReporting(false)} />}
-  </li>;
+  </>;
 }

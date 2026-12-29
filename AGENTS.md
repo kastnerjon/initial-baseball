@@ -6,6 +6,8 @@ Read this before touching code. This repository is maintained primarily through 
 
 ## Required design impact assessment
 
+Show the product owner a visual mockup before implementing any player-facing UI or UX change. Record the approved direction and scope in [#815](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8196062886). Design approval and production release approval are separate.
+
 For every user-facing proposal, including behavior and copy, consult the [journey and component map](docs/engineering/web-visual-system.md#design-decisions) **before choosing a design**. Verify the current source. Classify each change as **Local**, **Component-wide** or **Global**. Name the affected journeys, automatic consumers, separate implementations, candidate siblings, deliberate exceptions and any standard that would change. Recommend what to propagate or preserve and explain why. The owner should never have to supply the list.
 
 For material choices show the current problem and proposed experience in plain language, with a small visual comparison when useful. Ask the owner one decision at a time before implementing it. Existing appearance is evidence, not permanent approval. Record the decision and scope in #815. Own approved propagation across all applicable surfaces. Do not hold up unrelated verified fixes for another design decision.

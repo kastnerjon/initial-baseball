@@ -59,7 +59,16 @@ describe('Discover official library', () => {
     expect(html).not.toContain('Search by title or date');
     expect(mocked.archive).not.toHaveBeenCalled();
     expect(mocked.beta).not.toHaveBeenCalled();
-    expect(await render()).toContain('href="/archive" aria-current="page"');
+    const home = await render();
+    expect(home).toContain('href="/archive" aria-current="page">All</a>');
+    expect(home).toContain('href="/archive?tab=official">Official');
+    expect(home).toContain('Search all lineups');
+    expect(home).toContain('Today</span>');
+    expect(home).toContain('Browse all');
+    expect(home).not.toContain('tab=mine');
+    expect(home).not.toContain('See all ›');
+    expect(mocked.archive).toHaveBeenCalledWith({}, { now: expect.any(Date), view: 'strip' });
+    expect(await render({tab:'official'})).toContain('More lineups</h2>');
     mocked.community.mockReturnValue(false);
     expect(await render({ tab: 'community' })).not.toContain('Community');
   });
@@ -142,7 +151,7 @@ describe('Discover official library', () => {
     try {
       const html = await render({ q: ['PRIVATE', 'OTHER'] });
       expect(html).toContain('Invalid search');
-      expect(html).toContain('href="/archive">Clear filters</a>');
+      expect(html).toContain('href="/archive?tab=official">Clear filters</a>');
       expect(html).not.toContain('PRIVATE');
       expect(mocked.archive).not.toHaveBeenCalled();
     } finally { log.mockRestore(); }
@@ -212,7 +221,7 @@ it('uses the full official reader in All, preserving its own return, reset and c
   const query = { tab:'all', sort:'oldest', afterDate:'2026-12-06', afterEdition:'1' };
   const html = await render(query);
   expect(mocked.archive).toHaveBeenCalledWith(query, {now:expect.any(Date)});
-  expect(html).toContain('href="/archive?tab=all" aria-current="page"');
+  expect(html).toContain('href="/archive" aria-current="page"');
   expect(html).toContain('Search by title, creator or date');
   expect(html).not.toContain('Recent Daily Nine games');
   expect(html).toContain('href="/archive?tab=all&amp;sort=oldest&amp;afterDate=2026-12-06&amp;afterEdition=2"');

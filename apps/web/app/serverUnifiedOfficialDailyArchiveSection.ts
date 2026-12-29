@@ -49,7 +49,7 @@ export async function readPrivateUnifiedOfficialDailyArchive(
 /** Global released metadata filtering, before keyset lookahead, not after rendering. */
 export async function readPrivateOfficialDiscover(
   query: ArchiveQuery,
-  options: { environment?: Environment; createClient?: () => SupabaseClient; now?: Date; signal?: AbortSignal; view?: 'recent' | 'calendar' } = {},
+  options: { environment?: Environment; createClient?: () => SupabaseClient; now?: Date; signal?: AbortSignal; view?: 'strip' | 'recent' | 'calendar' } = {},
 ): Promise<UnifiedArchivePage | null> {
   if (!isOfficialDailyArchiveVisible(options.environment)) return null;
   const now = options.now ?? new Date();
@@ -92,6 +92,7 @@ export async function readPrivateOfficialDiscover(
     pageSize: calendar ? 31 : 10,
     ...(boundary ? { after: { puzzleDate: boundary.toISOString().slice(0, 10), editionNumber: 1 } } : {}),
   }, now);
+  if (options.view === 'strip') return { dates: (await daily).dates, nextCursor: null };
   if (calendar) return {
     dates: (await daily).dates.filter(group => group.puzzleDate.slice(0, 7) === month), nextCursor: null,
   };

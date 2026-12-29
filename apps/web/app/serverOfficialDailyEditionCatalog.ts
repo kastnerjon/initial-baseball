@@ -77,7 +77,7 @@ function parseQuery(query: CatalogQuery): Required<Pick<CatalogQuery, 'puzzleDat
 }
 
 /** Reject malformed, cross-date, or answer-bearing publication metadata. */
-function parseRow(
+export function parseOfficialCatalogRow(
   value: unknown, expectedDate: string, purpose: 'discovery' | 'exact-link', includeMode: boolean,
 ): OfficialDailyCatalogEdition {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) {
@@ -155,7 +155,7 @@ export async function listPrivateOfficialDailyEditionsByDate(
     if (error !== null || !Array.isArray(data) || data.length > query.pageSize + 1) {
       throw new OfficialDailyCatalogError('unavailable');
     }
-    const editions = data.map(row => parseRow(row, query.puzzleDate, 'discovery', includeMode));
+    const editions = data.map(row => parseOfficialCatalogRow(row, query.puzzleDate, 'discovery', includeMode));
     let last = after ?? 0;
     for (const edition of editions) {
       if (edition.editionNumber <= last) throw new OfficialDailyCatalogError('unavailable');
@@ -226,7 +226,7 @@ export async function listPrivateOfficialDailyArchivePage(
         throw new OfficialDailyCatalogError('unavailable');
       }
       validateIssuedDailyCalendarDate(row.puzzle_date);
-      const edition = parseRow(row, row.puzzle_date, 'discovery', includeMode);
+      const edition = parseOfficialCatalogRow(row, row.puzzle_date, 'discovery', includeMode);
       if (previous && compareDiscoverSlots(edition, previous, discover?.order ?? 'newest') <= 0) {
         throw new OfficialDailyCatalogError('unavailable');
       }
@@ -263,7 +263,7 @@ export async function readReleasedOfficialDailyEdition(
     if (typeof storedDate !== 'string') throw new OfficialDailyCatalogError('unavailable');
     validateIssuedDailyCalendarDate(storedDate);
     if (storedDate > today) return null;
-    const edition = parseRow(data[0], puzzleDate ?? storedDate, 'exact-link', includeMode);
+    const edition = parseOfficialCatalogRow(data[0], puzzleDate ?? storedDate, 'exact-link', includeMode);
     return edition.puzzleId === puzzleId ? edition : null;
   } catch {
     throw new OfficialDailyCatalogError('unavailable');

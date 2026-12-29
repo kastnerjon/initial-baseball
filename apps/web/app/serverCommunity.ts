@@ -77,6 +77,13 @@ async function call(name: string, args: Record<string, unknown>): Promise<unknow
   return data;
 }
 
+export function publicHighlight(row: Record<string,unknown>) {
+  const { puzzleId, title, creator, atBats, publishedAt, creatorKey: key } = row;
+  if (!puzzle(puzzleId) || !validTitle(title) || !isCommunityByline(creator) || !count(atBats)
+      || atBats < 1 || atBats > 10 || !creatorKey(key)) throw new Error('Invalid public listing');
+  return { puzzleId, title, creator, atBats, publishedAt: stamp(publishedAt), creatorKey: key };
+}
+
 function listing(row: unknown): CommunityListing {
   if (record(row)) {
     const { puzzleId, title, creator, atBats, publishedAt, plays, weekPlays, average } = row;

@@ -1,5 +1,12 @@
 # Daily web API specification
 
+## Discover recommendations · #815 L03f
+
+`GET /api/community?view=highlights` takes no other selectors. Require both catalogs, the configured creator origin and existing rate guard. Make one bounded service read of `discover_highlights_v1` with the admitted official date range and competition selection. Revalidate exact ranked themed identities and current public listing metadata, then return only `{kind,items}`. A hot result has two or three rows with positive eligible play counts. A recent result has zero to three rows with null counts. Each includes the exact public puzzle ID and title plus the official date and number or public creator, key, publication date and lineup length. No personal state, private identifiers, future lineups, hints or answer data. The endpoint uses no-store responses including generic errors. Do not let a failure block today, search, results or sharing.
+
+A bare `/archive` opens All with dates and recommendations. Preserve the unfiltered Official strip at `/archive?tab=official`, existing untagged search and pagination URLs, the combined catalog at `/archive?tab=all`, and the existing private source link. On today's completed Daily load the optional module after the scorecard and read the public picks only as they approach the viewport. No polling.
+
+
 ## Discover account results · #815 L03e
 
 `GET /api/account/results/discover` takes no selectors. The existing creator Auth site and `ACCOUNT_GAME_RESULTS_ENABLED` must be configured. Reject an unexpected Origin or Fetch Metadata site. Verify the current session on the server. The initial page may skip the request when there is no Auth cookie. Cookie presence never establishes identity.

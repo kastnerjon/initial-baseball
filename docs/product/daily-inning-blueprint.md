@@ -2,6 +2,9 @@
 
 ## December 29 — Discover sources
 
+[Approved L03f](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8196648154) supersedes the earlier default. With Community and Official available, IB takes the player to today's Daily Nine. Keep Discover, Create and Account. Open All on the Daily strip and show up to three ranked themed or public Community lineups by eligible finishes in the preceding 24 hours, refreshed hourly. With fewer than two or an expired ranking, use Recent lineups. Show the same picks below today's Daily Nine share card. Browse all retains chronological browsing. Move the public My creations shortcut under Account → My Creations. Maintain existing links, private management, exact identities and archive access.
+
+
 [Approved library filters](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8160956480) include a My creations source for the signed-in creator's currently public lineups. Playing, reporting and viewing the public byline work as in Community. Private My Creations remains the home of drafts, unlisted games and management. Status and mixed-source filtering require complete eligible data before pagination. Keep status unknown if progress cannot be established.
 
 ## December 23 — unified player continuity (owner direction)

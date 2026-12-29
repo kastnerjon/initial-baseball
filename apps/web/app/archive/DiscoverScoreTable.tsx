@@ -75,7 +75,7 @@ function usePercentiles(rows: readonly OfficialDiscoverRow[], history: BrowserCo
 }
 
 export function DiscoverScoreTable({ display, rows, history, saved, metrics = {}, dateOrder = 'newest', dateSortHref, hasMore = false }: {
-  display?: Readonly<{ today: string; earliest: string; month?: string }> | undefined;
+  display?: Readonly<{ today: string; earliest: string; strip?: boolean; month?: string }> | undefined;
   rows: readonly OfficialDiscoverRow[]; history: BrowserCompletedGameHistory | null; saved: ReadonlySet<string>;
   metrics?: Readonly<Record<string, DiscoverMetrics>> | undefined; dateOrder?: 'newest' | 'oldest' | undefined;
   dateSortHref?: string | undefined; hasMore?: boolean | undefined;
@@ -117,7 +117,7 @@ export function DiscoverScoreTable({ display, rows, history, saved, metrics = {}
       date: item.row.date, href: item.href, action: item.action, difficulty: item.difficulty,
       summary: item.summary, detail: item.detail,
     }))} />;
-  if (display?.month) return <>{dates}</>;
+  if (display?.month || display?.strip) return <>{dates}</>;
   return <>
     {display ? <>
       {dates}
@@ -179,7 +179,7 @@ export function DailyDates({ days, today, month, earliest }: {
       {days.map(day => <a key={day.date} aria-current={day.date === today ? 'date' : undefined}
         aria-label={MAIN_LINEUP_TITLE + ' · ' + day.summary + ' · ' + day.action}
         href={day.href} data-difficulty={day.difficulty ?? 'Unrated'}>
-        <span>{(day.date.startsWith(current) ? weekday : shortMonth).format(Date.parse(day.date))}</span>
+        <span>{day.date === today ? 'Today' : (day.date.startsWith(current) ? weekday : shortMonth).format(Date.parse(day.date))}</span>
         <strong>{Number(day.date.slice(8))}</strong>{day.action}
       </a>)}
     </div>
