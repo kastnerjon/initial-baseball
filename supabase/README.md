@@ -1,5 +1,19 @@
 # Supabase
 
+## Discover highlights
+
+The migration does not enable a scheduler. Run `supabase/tests/discover_hourly_lineups.sql` in isolated QA in a transaction with the migration, keeping the outer rollback. It writes synthetic fixtures only inside the transaction. Check the current visibility and stale fallback tests, refresh time and read time. Confirm no fixture or job remains. Keep the serving app compatible with an absent RPC.
+
+After independent review, exact CI, Preview, isolated acceptance and explicit production authorization, verify the target database, existing pg_cron installation, scheduler permissions, relation sizes and lock budget before applying `20261229193000_discover_hourly_lineups.sql`. Abort and reassess index installation if the tables outgrow the short lock and statement budgets. Check RLS and service-only reads. Inspect existing jobs by name before scheduling. Stop on a conflicting job. Only after approval to activate, run one owner refresh and verify the top-three projection and cutoff. Schedule the same refresh on the database, without an HTTP request.
+
+```sql
+select private.refresh_discover_lineup_activity_v1();
+select cron.schedule('discover-hourly-lineups-v1','0 * * * *',
+  'set statement_timeout = ''10s''; select private.refresh_discover_lineup_activity_v1();');
+```
+
+Verify exactly one active job and its next successful run. Monitor duration and failures separately from page reads. Recent submission indexes bound candidate discovery. The existing Custom eligibility check still processes history for each active lineup, so measure that cost as popular lineups grow. A timeout leaves the previous snapshot intact. For rollback disable the UI first if necessary, unschedule only the verified job with `select cron.unschedule('discover-hourly-lineups-v1');` and leave the additive schema in place. No game, publication or result needs rewriting.
+
 Supabase is the operational persistence layer for Initial Baseball. Portable game, Daily lifecycle, lineup validation, and publication rules live outside Supabase and must not be reimplemented in SQL, triggers, or Edge Functions.
 
 Use migrations for durable schema/extension changes and keep the repository migration files aligned with hosted state. Apply hosted changes deliberately and verify them after deployment.
