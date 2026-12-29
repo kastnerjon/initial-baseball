@@ -156,3 +156,45 @@ it('applies account completions to public creator rows but never mixes the My cr
   expect(host.textContent).toContain('account changed');
   expect(host.textContent).not.toMatch(/Lefties|Results/);
 });
+
+it('ignores reconnect while blurred and checks the new account on return', async () => {
+  await render(mixed());
+  expect(host.textContent).toContain('Results');
+  await event('blur');
+  await event('online');
+  expect(check).toHaveBeenCalledOnce();
+  expect(host.textContent).not.toContain('Results');
+  check.mockResolvedValueOnce(Response.json({accountId:other,daily:[],custom:[]}));
+  await event('focus');
+  expect(check).toHaveBeenCalledTimes(2);
+  expect(host.textContent).not.toContain('Results');
+});
+
+it('preserves guest device results on a cookieless alias without querying account data', async () => {
+  await act(async () => root.render(<DiscoverResults initiallyGuest origin="https://canonical.example" cutoff="2026-12-23">
+    {official}
+  </DiscoverResults>));
+  expect(link().textContent).toContain('31 pts');
+  expect(http).not.toHaveBeenCalled();
+});
+
+it('checks each guest comparison once across focus and suppresses it after sign-in', async () => {
+  const past = {puzzleId:'daily-2026-12-22-editorial-abcddcba',puzzleDate:'2026-12-22',puzzleNumber:240};
+  const history: BrowserCompletedGameHistory = {...recorded,games:[...recorded.games,
+    {...recorded.games[0]!, ...past,key:'past',score:18}]};
+  const histogram = Array<number>(73).fill(0); histogram[36] = 1;
+  readCompleted.mockResolvedValue({comparison:{completedGameCount:1,scoreHistogram:histogram,rulesetVersion:'points-v4'}});
+  await render(<DiscoverScoreTable rows={[row,{...row,identity:past,date:past.puzzleDate,href:'/older'}]}
+    history={history} saved={new Set()}/>,true);
+  expect(host.textContent).toContain('31 pts · 100th percentile');
+  expect(readCompleted).toHaveBeenCalledTimes(2);
+  await event('blur');
+  expect(host.textContent).not.toContain('31 pts');
+  check.mockResolvedValueOnce(Response.json({error:'authentication_required'},{status:401}));
+  await event('focus');
+  expect(host.textContent).toContain('31 pts · 100th percentile');
+  await event('blur'); await event('focus');
+  expect(host.textContent).not.toContain('31 pts');
+  expect(host.textContent).toContain('18 pts');
+  expect(readCompleted).toHaveBeenCalledTimes(2);
+});

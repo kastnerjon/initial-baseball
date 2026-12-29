@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { validCompletions, type DiscoverCompletions } from '../discoverCompletions';
 import { isPrimarySignedCohort } from '../primarySignedCohort';
 import { useGameLibrary } from '../useGameLibrary';
@@ -14,11 +14,16 @@ const Results = createContext<{ state: State; cutoff: string | null } | null>(nu
 export function DiscoverResults({ children, origin, cutoff, initiallyGuest }: {
   children: ReactNode; origin: string; cutoff: string | null; initiallyGuest: boolean;
 }) {
+  const blurred = useRef(false);
   const [attempt, setAttempt] = useState(0);
   const [read, setRead] = useState<{ guestHint: boolean; state: State } | null>(null);
   const state = read?.guestHint === initiallyGuest ? read.state : 'checking';
   useEffect(() => {
-    if (window.location.origin !== origin) { setRead(null); return; }
+    if (window.location.origin !== origin) {
+      // An alias cannot use account Auth. Preserve cookieless device history.
+      setRead(initiallyGuest ? { guestHint: true, state: 'guest' } : null);
+      return;
+    }
     let pending: AbortController | null = null;
     let timer: ReturnType<typeof setTimeout>;
     const update = (state: State) => setRead({ guestHint: initiallyGuest, state });
@@ -29,7 +34,7 @@ export function DiscoverResults({ children, origin, cutoff, initiallyGuest }: {
       setRead(null);
     }
     function refresh() {
-      if (document.visibilityState === 'hidden') { clear(); return; }
+      if (blurred.current || document.visibilityState === 'hidden') { clear(); return; }
       if (pending) return;
       const controller = new AbortController();
       pending = controller;
@@ -55,21 +60,25 @@ export function DiscoverResults({ children, origin, cutoff, initiallyGuest }: {
         }
       });
     }
-    function restored(event: PageTransitionEvent) { if (event.persisted) refresh(); }
-    if (initiallyGuest && !attempt && document.visibilityState !== 'hidden') update('guest');
+    // A visible background window can reconnect while another account signs in.
+    // Never let a check started there satisfy the next foreground verification.
+    function blur() { blurred.current = true; clear(); }
+    function focus() { blurred.current = false; refresh(); }
+    function restored(event: PageTransitionEvent) { if (event.persisted) focus(); }
+    if (initiallyGuest && !blurred.current && !attempt && document.visibilityState !== 'hidden') update('guest');
     else refresh();
-    window.addEventListener('blur', clear);
-    window.addEventListener('pagehide', clear);
+    window.addEventListener('blur', blur);
+    window.addEventListener('pagehide', blur);
     window.addEventListener('pageshow', restored);
-    window.addEventListener('focus', refresh);
+    window.addEventListener('focus', focus);
     window.addEventListener('online', refresh);
     document.addEventListener('visibilitychange', refresh);
     return () => {
       clear();
-      window.removeEventListener('blur', clear);
-      window.removeEventListener('pagehide', clear);
+      window.removeEventListener('blur', blur);
+      window.removeEventListener('pagehide', blur);
       window.removeEventListener('pageshow', restored);
-      window.removeEventListener('focus', refresh);
+      window.removeEventListener('focus', focus);
       window.removeEventListener('online', refresh);
       document.removeEventListener('visibilitychange', refresh);
     };
