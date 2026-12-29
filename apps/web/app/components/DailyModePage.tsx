@@ -77,6 +77,7 @@ export async function DailyModePage({ rulesetVersion, requestedDate }: DailyMode
   const signedCompletion = isPrimarySignedCohort({ puzzleId: bootstrap.puzzle.id,
     puzzleDate: bootstrap.puzzle.puzzleDate, rulesetVersion: bootstrap.rulesetVersion });
   const header = {
+    deferScoresDuringTutorial: mode.path === '/',
     identity: mode.path === '/' ? <OfficialDateHeading puzzleDate={puzzleDate}
       title={MAIN_LINEUP_TITLE} primary />
       : <h1>Classic Inning #{bootstrap.puzzle.puzzleNumber}</h1>,
