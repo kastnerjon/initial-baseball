@@ -9,7 +9,7 @@ import { readPrivateOfficialDiscover } from '../serverUnifiedOfficialDailyArchiv
 import { OFFICIAL_DISCOVER_START, discoverMainMatches, discoverPath, parseDiscoverFilter, type DiscoverFilter } from '../officialDiscoverQuery';
 import type { UnifiedArchivePage } from '../unifiedOfficialDailyArchiveMerge';
 import { isCommunityEnabled } from '../serverCommunity';
-import { DiscoverSources } from './DiscoverSources';
+import { DiscoverSources } from '../components/presentation/DiscoverSources';
 import { CommunityDiscover } from './CommunityDiscover';
 import { ArchiveLocalResults } from './ArchiveLocalResults';
 import { DiscoverSearchControls } from './DiscoverSearchControls';

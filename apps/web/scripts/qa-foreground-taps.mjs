@@ -20,7 +20,7 @@ export async function verifyForegroundTaps(engines) {
       const id = '${id}';
       const root = createRoot(document.getElementById('root'));
       import {CommunityDiscover} from './app/archive/CommunityDiscover';
-      import {DiscoverSources} from './app/archive/DiscoverSources';
+      import {DiscoverSources} from './app/components/presentation/DiscoverSources';
       window.showDirectory = (creator, mine = false) => root.render(<section className="official-discover">
         <DiscoverSources selected={mine ? 'mine' : creator ? null : 'community'}/>
         <CommunityDiscover key={mine ? 'mine' : creator ?? 'all'} creator={creator} mine={mine}/></section>);
