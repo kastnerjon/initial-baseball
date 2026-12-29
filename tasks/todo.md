@@ -1,9 +1,15 @@
 # Initial Baseball — Current Work
 
+## Dec 29 ET — #815 Discover All lineups
+
+- [x] [#920 released and verified](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8192327026). Monitor both search transports and aggregate CPU. Separate operator visits.
+- [ ] Verify [All lineups](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8192248479) by date, title, creator and page boundary with the shared controls. Require independent review, exact CI, Preview and separate release approval.
+- [ ] Next reconcile verified signed-in completions and device progress before paging. Never infer unplayed from missing or unreadable hints. Exclude creator previews from Surprise Me. Preserve earlier games on retirement. Keep #844 disabled.
+
 ## Dec 29 ET — #815 short search CPU
 
 - [x] [#919 published](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8190745736). Main CI and production alias verified. Guest entry, Community and return passed live.
-- [ ] Verify [short public lookups](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8190686354) on the exact Preview. Compare the prepared responses against the original endpoint in each mode. Require full CI, independent review, owner approval, main and production verification. Measure requests and CPU for both routes combined, including failed lookups. Separate engineering traffic and keep #844 disabled.
+- [x] Verify [short public lookups](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8190686354) on the exact Preview. Compare the prepared responses against the original endpoint in each mode. Require full CI, independent review, owner approval, main and production verification. Measure requests and CPU for both routes combined, including failed lookups. Separate engineering traffic and keep #844 disabled.
 
 ## Dec 29 ET — #815 Discover filters
 

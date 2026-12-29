@@ -1,5 +1,11 @@
 # Daily web API specification
 
+## Discover All lineups · #815 L03d
+
+`/archive?tab=all` combines the existing released Official search with `GET /api/community?view=creators` when both catalogs are enabled. Keep the existing official search URL semantics, date/edition cursor and at most 30 official entries. Search title and creator across the complete public snapshot of up to 50 before applying the date boundaries. Combine by the same dates each source displays (Pacific puzzle date and UTC publication date). Within a day, Community precedes Official and each retains its source order. Community rows belong after the preceding cursor date, excluding it, through the next cursor date inclusive in either sort direction. A day split across Official pages receives its Community rows only once. The final page includes remaining matching dates. No cursor grants access. Recheck the public directory on restored documents and same-document history traversal. Official rows remain visible while Community loads. An exact local completion opens the same saved scorecard as in Official without fetching a percentile.
+
+Device actions remain hints. Neither the Play label nor a missing local hint establishes unplayed status. Do not call per-row comparison or game-context services to build this list. No new endpoint, publication, identity or competition policy.
+
 ## Discover My creations · #815 L03c
 
 `GET /api/account/public-lineups` is a private, no-store read on the configured account origin with Community enabled. Reject query parameters, mismatched Origin and foreign Fetch Metadata. Apply the Community burst guard before verifying the session. Guests receive 401. Verification and provider failures return a generic 503. Finish Auth cookie updates even for failed reads.

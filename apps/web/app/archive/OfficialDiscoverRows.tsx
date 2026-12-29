@@ -24,12 +24,7 @@ export function officialDiscoverStatus(row: OfficialDiscoverRow, history: Browse
 
 const fullDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
-export function OfficialDiscoverRows({ display, rows, compact, metrics, dateOrder, dateSortHref, hasMore }: {
-  display?: Readonly<{ today: string; earliest: string; month?: string }> | undefined;
-  rows: readonly OfficialDiscoverRow[]; compact: boolean;
-  metrics?: Readonly<Record<string, DiscoverMetrics>> | undefined; dateOrder?: 'newest' | 'oldest' | undefined;
-  dateSortHref?: string | undefined; hasMore?: boolean | undefined;
-}): JSX.Element {
+export function useLocalOfficialHistory(rows: readonly OfficialDiscoverRow[], compact: boolean) {
   const [local, setLocal] = useState<{ history: BrowserCompletedGameHistory | null; saved: ReadonlySet<string> }>({
     history: null, saved: new Set(),
   });
@@ -51,6 +46,16 @@ export function OfficialDiscoverRows({ display, rows, compact, metrics, dateOrde
     };
   }, [compact, rows]);
 
+  return local;
+}
+
+export function OfficialDiscoverRows({ display, rows, compact, metrics, dateOrder, dateSortHref, hasMore }: {
+  display?: Readonly<{ today: string; earliest: string; month?: string }> | undefined;
+  rows: readonly OfficialDiscoverRow[]; compact: boolean;
+  metrics?: Readonly<Record<string, DiscoverMetrics>> | undefined; dateOrder?: 'newest' | 'oldest' | undefined;
+  dateSortHref?: string | undefined; hasMore?: boolean | undefined;
+}): JSX.Element {
+  const local = useLocalOfficialHistory(rows, compact);
   if (compact) return <DiscoverScoreTable display={display} rows={rows} history={local.history} saved={local.saved}
     metrics={metrics} dateOrder={dateOrder} dateSortHref={dateSortHref} hasMore={hasMore} />;
 

@@ -191,3 +191,19 @@ describe('server calendar window', () => {
     expect(data?.dates.flatMap(group => group.editions.map(entry => entry.kind))).toEqual(['current-primary']);
   });
 });
+
+it('uses the full official reader in All, preserving its own return, reset and continuation links', async () => {
+  mocked.community.mockReturnValue(true);
+  const query = { tab:'all', sort:'oldest', afterDate:'2026-12-06', afterEdition:'1' };
+  const html = await render(query);
+  expect(mocked.archive).toHaveBeenCalledWith(query, {now:expect.any(Date)});
+  expect(html).toContain('href="/archive?tab=all" aria-current="page"');
+  expect(html).toContain('Search by title, creator or date');
+  expect(html).not.toContain('Recent Daily Nine games');
+  expect(html).toContain('href="/archive?tab=all&amp;sort=oldest&amp;afterDate=2026-12-06&amp;afterEdition=2"');
+  expect(html).toContain('href="/archive?tab=all&amp;sort=oldest">Back to first page');
+  expect(await render({tab:'all',sort:'bogus'})).toContain('href="/archive?tab=all">Clear filters');
+  expect(await render({tab:'all',month:'2026-12'})).not.toContain('tab=all');
+  mocked.community.mockReturnValue(false);
+  expect(await render({tab:'all'})).not.toContain('tab=all');
+});

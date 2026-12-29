@@ -7,6 +7,7 @@ import type { OfficialDailyEditionChoicePage } from '../serverOfficialDailyEditi
 import { discoverPath, MAIN_LINEUP_TITLE, type DiscoverFilter } from '../officialDiscoverQuery';
 
 import type { DiscoverMetricsPage } from './discoverTableModel';
+import { AllLineups } from './AllLineups';
 import { OfficialDiscoverRows, type OfficialDiscoverRow } from './OfficialDiscoverRows';
 type EditionEligibility = Pick<OfficialDailyCatalogEdition, 'puzzleId' | 'competitionMode'>;
 function editionPath(id: string, date: string) {
@@ -14,9 +15,10 @@ function editionPath(id: string, date: string) {
 }
 
 /** One library of playable exact official occurrences, never beta copies. */
-export function UnifiedOfficialDailyArchiveSection({ display, page, practiceAvailable, competitiveAvailable,
+export function UnifiedOfficialDailyArchiveSection({ mixed, display, page, practiceAvailable, competitiveAvailable,
   today = null, current = null, officialUnavailable = false, currentUnavailable = false, discoverFilter, metrics, paginated = false,
 }: {
+  mixed?: { afterDate: string | null } | undefined;
   display?: Readonly<{ today: string; earliest: string; month?: string }> | undefined;
   page: UnifiedArchivePage;
   practiceAvailable: boolean;
@@ -74,8 +76,11 @@ export function UnifiedOfficialDailyArchiveSection({ display, page, practiceAvai
   }
   // Discover is the ranked library; keep legacy practice direct links and history intact.
   const visibleRows = discoverFilter === undefined ? rows : rows.filter(row => row.status !== 'Practice · no competitive score');
-  return <section className="official-library" aria-label="Official lineups">
-    {visibleRows.length > 0 || display?.month ? <>
+  const all = !!mixed && !!discoverFilter;
+  return <section className="official-library" aria-label={all ? 'All lineups' : 'Official lineups'}>
+    {all && !officialUnavailable ? <AllLineups rows={visibleRows} filter={discoverFilter} metrics={metrics?.byPuzzleId}
+      afterDate={mixed.afterDate} throughDate={page.nextCursor?.puzzleDate ?? null} />
+    : visibleRows.length > 0 || display?.month ? <>
       {discoverFilter === undefined && <div className="scorebook-header scorebook-archive-grid" aria-hidden="true">
         <span>Date</span><span>Lineup</span><span>Status</span><span />
       </div>}
@@ -86,10 +91,11 @@ export function UnifiedOfficialDailyArchiveSection({ display, page, practiceAvai
     {currentUnavailable && <p role="status" className="library-note">More of today’s lineups are temporarily unavailable.</p>}
     {today !== null && current?.puzzleDate === today && current.nextCursor !== null &&
       <p><a href={`/daily/editions?afterEdition=${current.nextCursor}&cursorDate=${today}`}>More of today’s lineups →</a></p>}
-    {officialUnavailable && <p role="status" className="library-note">The older official lineup list is temporarily unavailable.</p>}
+    {officialUnavailable && <p role="status" className="library-note">The older official lineup list is temporarily unavailable.
+      {all && <> <a href="/archive?tab=community">Browse Community</a></>}</p>}
     {unavailable && !officialUnavailable &&
       <p className="library-note">Some earlier lineups are not yet available to replay. Your saved scores remain in <a href="/results">My Games</a>.</p>}
-    {page.nextCursor !== null && <p><a href={discoverFilter ? discoverPath(discoverFilter, page.nextCursor)
+    {page.nextCursor !== null && <p><a href={discoverFilter ? discoverPath(discoverFilter, page.nextCursor, all)
       : `/archive?afterDate=${encodeURIComponent(page.nextCursor.puzzleDate)}&afterEdition=${page.nextCursor.editionNumber}`}>
       {discoverFilter ? 'More lineups →' : 'Older lineups →'}</a></p>}
   </section>;

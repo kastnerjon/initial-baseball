@@ -3,17 +3,18 @@
 import React, { useEffect, useRef, useState, type JSX } from 'react';
 import { LineupRow } from '../components/presentation/LineupRow';
 import { lineupInitials, playCount } from '../lineupIdentity';
+import type { LibraryGame } from '../gameLibrary';
 import { useGameLibrary } from '../useGameLibrary';
 import type { CommunityListing } from '../community';
 import { discoverDifficulty } from './discoverTableModel';
 import { ACCOUNT_ID } from '../accountGameResultsContract';
 
-type PublicListing = CommunityListing & { creatorKey?: string };
+export type PublicListing = CommunityListing & { creatorKey?: string };
 type Snapshot = Readonly<{ items: readonly PublicListing[]; asOf: string }>;
 type Directory = Snapshot & { accountId?: string };
 type State = Directory | 'error' | 'guest' | null;
 
-function useCommunityDirectory(creator: string | null, mine: boolean): State {
+export function useCommunityDirectory(creator: string | null, mine: boolean): State {
   const [data, setData] = useState<State>(null);
   useEffect(() => {
     let current: AbortController | null = null;
@@ -45,6 +46,7 @@ function useCommunityDirectory(creator: string | null, mine: boolean): State {
           if (!response.ok) throw new Error();
           const value: Directory = await response.json();
           if (!Array.isArray(value?.items) || value.items.length > 50 || !Number.isFinite(Date.parse(value.asOf))) throw new Error();
+          if (value.items.some(row => !Number.isFinite(Date.parse(row.publishedAt)))) throw new Error();
           if (mine && (typeof value.accountId !== 'string' || !ACCOUNT_ID.test(value.accountId)
               || value.items.some(row => !row.creatorKey || row.creatorKey !== value.items[0]?.creatorKey))) throw new Error();
           if (creator && value.items.some(row => row.creatorKey !== creator)) throw new Error();
@@ -60,8 +62,8 @@ function useCommunityDirectory(creator: string | null, mine: boolean): State {
       if (document.visibilityState === 'hidden') hide();
       else load();
     }
-    function restore(event: PageTransitionEvent) {
-      if (!event.persisted) return;
+    function restore(event: PageTransitionEvent | PopStateEvent) {
+      if ('persisted' in event && !event.persisted) return;
       hide();
       load();
     }
@@ -71,6 +73,9 @@ function useCommunityDirectory(creator: string | null, mine: boolean): State {
       window.addEventListener('pagehide', hide);
       document.addEventListener('visibilitychange', visibility);
     }
+    // Same-document Back/Forward can keep the public directory mounted.
+    // Ordinary search edits use replaceState, which does not fire popstate.
+    if (!mine) window.addEventListener('popstate', restore);
     window.addEventListener('pageshow', restore);
     load();
     return () => {
@@ -79,6 +84,7 @@ function useCommunityDirectory(creator: string | null, mine: boolean): State {
       window.removeEventListener('focus', load);
       window.removeEventListener('pagehide', hide);
       document.removeEventListener('visibilitychange', visibility);
+      window.removeEventListener('popstate', restore);
       window.removeEventListener('pageshow', restore);
     };
   }, [creator, mine]);
@@ -202,7 +208,6 @@ function CommunityCollection({ data, creator, owner, query }: {
       window.history.replaceState({ ...window.history.state, ibCommunityFilters: owner ? { ...next, search: '' } : next }, '');
     } catch { /* Local filtering still works without history. */ }
   }
-  const [target, setTarget] = useState<CommunityListing | null>(null);
   const games = useGameLibrary(true, owner);
   const input = useRef<HTMLInputElement>(null);
   const rows = communityRows(data, search, order, length);
@@ -238,31 +243,36 @@ function CommunityCollection({ data, creator, owner, query }: {
       order === 'New Today' ? 'First published today (UTC).' : order === 'Difficulty' ? 'Hardest first, based on points per at-bat.' :
       'Plays count eligible finishes.'}</p>
     {rows.length > 0 && <ul role="list" className="lineup-list" aria-label="Community lineups">
-      {rows.map(item => {
-        const perAB = averagePerAB(item);
-        // Compare with the Official tiers on a nine-at-bat scale.
-        const difficulty = discoverDifficulty(perAB === null ? null : perAB * 9);
-        const hint = games.find(game => game.date === null && game.id === item.puzzleId);
-        const active = hint?.state === 'active';
-        const plays = order === 'This Week' ? item.weekPlays + ' this week · ' + item.plays + ' total' : playCount(item.plays);
-        const byline = !creator && item.creatorKey
-          ? { name: item.creator, href: '/archive?tab=community&creator=' + encodeURIComponent(item.creatorKey) }
-          : undefined;
-        const summary = (creator || byline ? '' : 'by ' + item.creator + ' · ') + plays + ' · ' + (difficulty ?? 'Unrated');
-        const detail = active ? 'At bat ' + hint.at + ' of ' + hint.total
-          : item.atBats + ' AB · ' + published.format(Date.parse(item.publishedAt));
-        return <li key={item.puzzleId}>
-          <LineupRow title={item.title} href={'/custom/' + encodeURIComponent(item.puzzleId)}
-            badge={lineupInitials(item.title)} difficulty={difficulty} summary={summary} byline={byline} detail={detail}
-            action={active ? 'Resume' : hint?.state === 'complete' ? 'Results' : 'Play'} />
-          <button type="button" aria-label={'Report ' + item.title} title="Report lineup" aria-haspopup="dialog" onClick={() => setTarget(item)}>
-            <svg width="13" height="13" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" fill="none" aria-hidden="true">
-              <path d="M5 22V4c5-5 9 4 15 0v10c-6 4-10-5-15 0" />
-            </svg>
-          </button>
-        </li>;
-      })}
+      {rows.map(item => <CommunityLineupRow key={item.puzzleId} item={item} order={order} creator={creator}
+        hint={games.find(game => game.date === null && game.id === item.puzzleId)} />)}
     </ul>}
-    {target && <Report item={target} close={() => setTarget(null)} />}
   </>;
+}
+
+export function CommunityLineupRow({ item, order = 'Newest', creator = null, hint }: {
+  item: PublicListing; order?: Order; creator?: string | null; hint: LibraryGame | undefined;
+}) {
+  const [reporting, setReporting] = useState(false);
+  const perAB = averagePerAB(item);
+  // Compare with the Official tiers on a nine-at-bat scale.
+  const difficulty = discoverDifficulty(perAB === null ? null : perAB * 9);
+  const active = hint?.state === 'active';
+  const plays = order === 'This Week' ? item.weekPlays + ' this week · ' + item.plays + ' total' : playCount(item.plays);
+  const byline = !creator && item.creatorKey
+    ? { name: item.creator, href: '/archive?tab=community&creator=' + encodeURIComponent(item.creatorKey) }
+    : undefined;
+  const summary = (creator || byline ? '' : 'by ' + item.creator + ' · ') + plays + ' · ' + (difficulty ?? 'Unrated');
+  const detail = active ? 'At bat ' + hint.at + ' of ' + hint.total
+    : item.atBats + ' AB · ' + published.format(Date.parse(item.publishedAt));
+  return <li>
+    <LineupRow title={item.title} href={'/custom/' + encodeURIComponent(item.puzzleId)}
+      badge={lineupInitials(item.title)} difficulty={difficulty} summary={summary} byline={byline} detail={detail}
+      action={active ? 'Resume' : hint?.state === 'complete' ? 'Results' : 'Play'} />
+    <button type="button" aria-label={'Report ' + item.title} title="Report lineup" aria-haspopup="dialog" onClick={() => setReporting(true)}>
+      <svg width="13" height="13" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" fill="none" aria-hidden="true">
+        <path d="M5 22V4c5-5 9 4 15 0v10c-6 4-10-5-15 0" />
+      </svg>
+    </button>
+    {reporting && <Report item={item} close={() => setReporting(false)} />}
+  </li>;
 }
