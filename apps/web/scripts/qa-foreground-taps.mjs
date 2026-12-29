@@ -20,8 +20,10 @@ export async function verifyForegroundTaps(engines) {
       const id = '${id}';
       const root = createRoot(document.getElementById('root'));
       import {CommunityDiscover} from './app/archive/CommunityDiscover';
-      window.showDirectory = creator => root.render(<section className="official-discover">
-        <CommunityDiscover key={creator ?? 'all'} creator={creator}/></section>);
+      import {DiscoverSources} from './app/components/presentation/DiscoverSources';
+      window.showDirectory = (creator, mine = false) => root.render(<section className="official-discover">
+        <DiscoverSources selected={mine ? 'mine' : creator ? null : 'community'}/>
+        <CommunityDiscover key={mine ? 'mine' : creator ?? 'all'} creator={creator} mine={mine}/></section>);
       ${resolvedFixture}
       root.render(
         <AccountLineupGate lineupId={id} initiallyGuest={false}>

@@ -6,9 +6,85 @@ import { lineupInitials, playCount } from '../lineupIdentity';
 import { useGameLibrary } from '../useGameLibrary';
 import type { CommunityListing } from '../community';
 import { discoverDifficulty } from './discoverTableModel';
+import { ACCOUNT_ID } from '../accountGameResultsContract';
 
 type PublicListing = CommunityListing & { creatorKey?: string };
 type Snapshot = Readonly<{ items: readonly PublicListing[]; asOf: string }>;
+type Directory = Snapshot & { accountId?: string };
+type State = Directory | 'error' | 'guest' | null;
+
+function useCommunityDirectory(creator: string | null, mine: boolean): State {
+  const [data, setData] = useState<State>(null);
+  useEffect(() => {
+    let current: AbortController | null = null;
+    let timeout: ReturnType<typeof setTimeout>;
+    function cancel() {
+      current?.abort();
+      current = null;
+      clearTimeout(timeout);
+    }
+    function hide() {
+      cancel();
+      setData(null);
+    }
+    function load() {
+      if (current || (mine && document.visibilityState === 'hidden')) return;
+      const controller = new AbortController();
+      current = controller;
+      const signal = controller.signal;
+      timeout = setTimeout(() => { cancel(); setData('error'); }, 8000);
+      // Skip a synchronous unmount and coalesce pageshow/visibility/focus.
+      queueMicrotask(async () => {
+        if (signal.aborted) return;
+        try {
+          const url = mine ? '/api/account/public-lineups'
+            : '/api/community?view=creators' + (creator ? '&creator=' + encodeURIComponent(creator) : '');
+          const response = await fetch(url, { signal, cache: 'no-store', credentials: 'same-origin' });
+          if (signal.aborted) return;
+          if (mine && response.status === 401) { setData('guest'); return; }
+          if (!response.ok) throw new Error();
+          const value: Directory = await response.json();
+          if (!Array.isArray(value?.items) || value.items.length > 50 || !Number.isFinite(Date.parse(value.asOf))) throw new Error();
+          if (mine && (typeof value.accountId !== 'string' || !ACCOUNT_ID.test(value.accountId)
+              || value.items.some(row => !row.creatorKey || row.creatorKey !== value.items[0]?.creatorKey))) throw new Error();
+          if (creator && value.items.some(row => row.creatorKey !== creator)) throw new Error();
+          if (!signal.aborted) setData(value);
+        } catch {
+          if (!signal.aborted) setData('error');
+        } finally {
+          if (current === controller) clearTimeout(timeout);
+        }
+      });
+    }
+    function visibility() {
+      if (document.visibilityState === 'hidden') hide();
+      else load();
+    }
+    function restore(event: PageTransitionEvent) {
+      if (!event.persisted) return;
+      hide();
+      load();
+    }
+    if (mine) {
+      window.addEventListener('blur', hide);
+      window.addEventListener('focus', load);
+      window.addEventListener('pagehide', hide);
+      document.addEventListener('visibilitychange', visibility);
+    }
+    window.addEventListener('pageshow', restore);
+    load();
+    return () => {
+      cancel();
+      window.removeEventListener('blur', hide);
+      window.removeEventListener('focus', load);
+      window.removeEventListener('pagehide', hide);
+      document.removeEventListener('visibilitychange', visibility);
+      window.removeEventListener('pageshow', restore);
+    };
+  }, [creator, mine]);
+  return data;
+}
+
 const orders = ['Newest', 'This Week', 'All Time', 'New Today', 'Difficulty', 'Avg Score'] as const;
 type Order = typeof orders[number];
 const published = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
@@ -76,56 +152,62 @@ function Report({ item, close }: { item: CommunityListing; close: () => void }) 
   </dialog>;
 }
 
-export function CommunityDiscover({ creator = null }: { creator?: string | null }): JSX.Element {
-  const href = '/archive?tab=community' + (creator ? '&creator=' + encodeURIComponent(creator) : '');
-  const [revision, refresh] = useState(0);
-  const [data, setData] = useState<Snapshot | 'error' | null>(null);
-  const [order, setOrder] = useState<Order>('Newest');
-  const [length, setLength] = useState('');
-  const [search, setSearch] = useState('');
-  const [target, setTarget] = useState<CommunityListing | null>(null);
-  const games = useGameLibrary(!!data && data !== 'error' && data.items.length > 0);
-  const input = useRef<HTMLInputElement>(null);
+type Filters = { search: string; order: Order; length: string };
+type LocalQuery = { owner: string; search: string } | null;
+
+// Keep filters on this browser history entry. Never put account or listing
+// data in history or send local search text to the server.
+function restoredFilters(): Filters {
+  const fallback: Filters = { search: '', order: 'Newest', length: '' };
+  try {
+    const saved = window.history.state?.ibCommunityFilters;
+    if (typeof saved?.search === 'string' && saved.search.length <= 80 && orders.includes(saved.order)
+        && ['', '1', '2', '3'].includes(saved.length)) return saved;
+  } catch { /* History may be restricted. */ }
+  return fallback;
+}
+
+export function CommunityDiscover({ creator = null, mine = false }: { creator?: string | null; mine?: boolean }): JSX.Element {
+  const query = useRef<LocalQuery>(null);
+  const data = useCommunityDirectory(creator, mine);
   useEffect(() => {
-    const controller = new AbortController();
-    function restore(event: PageTransitionEvent) {
-      if (event.persisted) {
-        controller.abort();
-        clearTimeout(timeout);
-        setTarget(null);
-        setData(null);
-        refresh(value => value + 1);
-      }
-    }
-    window.addEventListener('pageshow',restore);
-    const timeout = setTimeout(() => { controller.abort(); setData('error'); }, 8000);
-    // Skip mounts discarded synchronously (e.g. development Strict Mode).
-    queueMicrotask(async () => {
-      if (controller.signal.aborted) return;
-      try {
-        const endpoint = '/api/community?view=creators' + (creator ? '&creator=' + encodeURIComponent(creator) : '');
-        const response = await fetch(endpoint, { signal: controller.signal, cache: 'no-store' });
-        if (!response.ok) throw new Error();
-        const value: Snapshot = await response.json();
-        if (!Array.isArray(value?.items) || !Number.isFinite(Date.parse(value.asOf))) throw new Error();
-        if (creator && value.items.some(item => item.creatorKey !== creator)) throw new Error();
-        if (!controller.signal.aborted) setData(value);
-      } catch {
-        if (!controller.signal.aborted) setData('error');
-      } finally { clearTimeout(timeout); }
-    });
-    return () => {
-      window.removeEventListener('pageshow',restore);
-      clearTimeout(timeout);
-      controller.abort();
-    };
-  }, [creator,revision]);
+    if (data && (typeof data === 'string' || data.accountId !== query.current?.owner)) query.current = null;
+  }, [data]);
+  const href = mine ? '/archive?tab=mine' : '/archive?tab=community' + (creator ? '&creator=' + encodeURIComponent(creator) : '');
+  if (data === 'guest') return <p role="status"><a href="/account">Sign in</a> to see your public lineups.</p>;
   if (data === 'error') return <p role="status">Community lineups are unavailable. <a href={href}>Try again</a></p>;
   if (!data) return <p role="status">Loading community lineups…</p>;
+  if (mine && !data.items.length) return <p role="status">You have no public lineups. <a href="/account/creations">Manage my creations</a></p>;
   if (creator && !data.items.length) return <p role="status">No public lineups available. <a href="/archive?tab=community">All community lineups</a></p>;
   if (!data.items.length) return <p role="status">No community lineups yet. <a href="/create">Create a lineup</a></p>;
+  return <CommunityCollection key={mine ? data.accountId : href} query={query} data={data} creator={creator} owner={mine ? data.accountId : undefined} />;
+}
+
+function CommunityCollection({ data, creator, owner, query }: {
+  query: React.RefObject<LocalQuery>;
+  data: Snapshot; creator: string | null; owner: string | undefined;
+}) {
+  const [filters, setFilters] = useState(() => {
+    const saved = restoredFilters();
+    if (!owner) return saved;
+    return { ...saved, search: query.current?.owner === owner ? query.current.search : '' };
+  });
+  const { order, length, search } = filters;
+  function update(change: Partial<Filters>) {
+    const next = { ...filters, ...change };
+    setFilters(next);
+    // A private search may survive BFCache, never an account switch or a new document.
+    if (owner) query.current = { owner, search: next.search };
+    try {
+      window.history.replaceState({ ...window.history.state, ibCommunityFilters: owner ? { ...next, search: '' } : next }, '');
+    } catch { /* Local filtering still works without history. */ }
+  }
+  const [target, setTarget] = useState<CommunityListing | null>(null);
+  const games = useGameLibrary(true, owner);
+  const input = useRef<HTMLInputElement>(null);
   const rows = communityRows(data, search, order, length);
   return <>
+    {owner && <p className="library-note">Only your public lineups appear here. <a href="/account/creations">Manage all creations</a></p>}
     {creator && <h2 className="creator-collection-heading">Lineups by <bdi>{data.items[0]?.creator}</bdi></h2>}
     <div className="discover-controls community-filters">
       <div className="discover-search">
@@ -133,18 +215,18 @@ export function CommunityDiscover({ creator = null }: { creator?: string | null 
           <circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" strokeLinecap="round" />
         </svg>
         <input type="search" aria-label="Search by lineup or creator" placeholder="Search by lineup or creator"
-          ref={input} maxLength={80} autoComplete="off" value={search} onChange={event => setSearch(event.target.value)} />
-        {search && <button className="discover-clear" aria-label="Clear search" onClick={() => { setSearch(''); input.current?.focus(); }}>×</button>}
+          ref={input} maxLength={80} autoComplete="off" value={search} onChange={event => update({ search: event.target.value })} />
+        {search && <button className="discover-clear" aria-label="Clear search" onClick={() => { update({ search: '' }); input.current?.focus(); }}>×</button>}
       </div>
       <div className="discover-controls-heading">
         <label className="discover-sort">
-          <select aria-label="Lineup length" value={length} onChange={event => setLength(event.target.value)}>
+          <select aria-label="Lineup length" value={length} onChange={event => update({ length: event.target.value })}>
             <option value="">All lengths</option>
             <option value="1">1–3 AB</option><option value="2">4–6 AB</option><option value="3">7–10 AB</option>
           </select>
         </label>
         <label className="discover-sort">
-          <select aria-label="Sort community lineups" value={order} onChange={event => setOrder(event.target.value as Order)}>
+          <select aria-label="Sort community lineups" value={order} onChange={event => update({ order: event.target.value as Order })}>
             {orders.map(name => <option key={name}>{name}</option>)}
           </select>
         </label>

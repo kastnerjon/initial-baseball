@@ -1,9 +1,26 @@
 import 'server-only';
+import { createHash } from 'node:crypto';
 import { validateCustomLineupPuzzleId } from '@initial-baseball/daily';
 import { parseCustomLineupTitle } from '@initial-baseball/shared';
 import { isCommunityByline, type CommunityListing, type CommunityStatus } from './community';
 import { gameUsernamesEnabled } from './serverGameCreators';
 import { createServerSupabaseClient } from './serverSupabaseClient';
+
+// Best-effort per-instance burst guard before Auth or service RPCs. Durable account limits live in SQL.
+// Only use the platform-supplied address, discard the in-memory buckets each minute.
+const hits = new Map<string, number>();
+let windowId = 0;
+export function communityLimited(request: Request) {
+  const ip = process.env.VERCEL === '1' && request.headers.get('x-vercel-forwarded-for');
+  if (!ip) return false;
+  const minute = Math.floor(Date.now() / 60000);
+  if (minute !== windowId) { hits.clear(); windowId = minute; }
+  const key = createHash('sha256').update(minute + request.method + ip).digest('hex');
+  const n = (hits.get(key) ?? 0) + 1;
+  if (n === 1 && hits.size >= 4096) return true;
+  hits.set(key, n);
+  return n > 60;
+}
 
 export function isCommunityEnabled() {
   return process.env.COMMUNITY_LINEUPS_ENABLED === 'true' && gameUsernamesEnabled()
@@ -131,6 +148,17 @@ export async function creatorDirectory(key: string | null) {
         || cursor.afterAt !== afterAt || cursor.afterId !== afterId) throw new Error('Invalid cursor');
   }
   throw new Error('Directory exceeds capacity');
+}
+
+// Only a verified session supplies the account. A null directory key means
+// everyone, so a missing profile must end the lookup before directory access.
+export async function myPublicLineups(accountId: string) {
+  const { data, error } = await createServerSupabaseClient().from('account_profiles')
+    .select('creator_key').eq('account_id', accountId).abortSignal(AbortSignal.timeout(1800)).maybeSingle();
+  if (error) throw new Error('Creator lookup failed');
+  if (data === null) return { asOf: new Date().toISOString(), items: [] };
+  if (!creatorKey(data.creator_key)) throw new Error('Invalid profile');
+  return creatorDirectory(data.creator_key);
 }
 
 export async function manageCommunity(command: Command, accountId: string):

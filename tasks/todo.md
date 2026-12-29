@@ -1,5 +1,11 @@
 # Initial Baseball — Current Work
 
+## Dec 29 ET — #815 Discover filters
+
+- [CPU and source scope](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8189313878). Monitor team CPU using a three-hour metered target over 30 days. Preserve startup packaging, search timing and first-open leaderboard behavior.
+- L03c covers My creations in Discover. Verify signed-in public listings, return navigation, account change and withdrawal. Keep private management separate. Check the latest #815 release evidence before proceeding.
+- Remaining L03 work includes All lineups, independent reliable status across the eligible collection before pagination and Surprise Me. Never classify pending or failed history reads as unplayed. Then address creator retirement with preserved attempts and results. Keep #844 disabled.
+
 ## Dec 28 ET — #815 CPU and comparison snapshots
 
 - #904 through #908 verified. [CPU evidence](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8166952450) includes the change from five to three requests on an active opening. Use representative traffic before forecasting monthly spend.

@@ -1,5 +1,9 @@
 # Daily Inning end-to-end blueprint
 
+## December 29 — Discover sources
+
+[Approved library filters](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8160956480) include a My creations source for the signed-in creator's currently public lineups. Playing, reporting and viewing the public byline work as in Community. Private My Creations remains the home of drafts, unlisted games and management. Status and mixed-source filtering require complete eligible data before pagination. Keep status unknown if progress cannot be established.
+
 ## December 23 — unified player continuity (owner direction)
 A signed-in player's account is the durable home for eligible games, exact unfinished progress, completed results, private editable drafts, saved creations and preferences. Home, Discover, shared links and personal history must resolve the same immutable lineup/ruleset identity and personal active/terminal state. A different device resumes the latest acknowledged progress; offline edits remain truthfully unsynced and recover safely. Guests retain same-browser play, and guest adoption requires proof and explicit conflict handling. Contextual login returns to the originating journey. Continue playing and personal status are account projections, not independent browser histories. Existing historical unverified data remains clearly labeled; practice and competition are separate. No new eligibility or production activation implied. Prioritize after synced drafts and before creator analytics/public publishing. Acceptance matrix and source gaps: #477 comment 8014821310.
 
