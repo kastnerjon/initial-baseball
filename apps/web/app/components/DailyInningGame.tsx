@@ -9,12 +9,8 @@ import { useCompletedEditionHistory } from '../useCompletedEditionHistory';
 import React, { useEffect, useMemo, useRef, useState, type JSX } from 'react';
 import { formatDailyShareText, type PlayerSearchResult } from '@initial-baseball/engine';
 import {
-  POINTS_V4_DAILY_RULESET_VERSION,
-  isDailyPointsRulesetVersion,
-  type DailyAtBatResolution,
-  type DailyGameState,
-  type DailyGuessResult,
-  type DailyPublicPuzzle,
+  POINTS_V4_DAILY_RULESET_VERSION, isDailyPointsRulesetVersion,
+  type DailyAtBatResolution, type DailyGameState, type DailyGuessResult, type DailyPublicPuzzle,
 } from '@initial-baseball/shared';
 import { type PendingAtBatAdvance, resolveDailyTerminalAtBat } from '../dailyAtBatResolution';
 import { revealNextHintFromBundle } from '../dailyHintBundle';
@@ -498,4 +494,3 @@ function DailyInningGameSession({
     }
   }
 }
-
