@@ -16,7 +16,8 @@
     }
   },
   "scripts": {
-    "build": "pnpm generate:team-history-overrides && cd ../.. && node scripts/generate-season-stats.mjs && cd packages/baseball-data && tsc -p tsconfig.json",
+    "build": "pnpm generate:roster && tsc -p tsconfig.json",
+    "generate:roster": "pnpm generate:team-history-overrides && pnpm generate:seasons && node --experimental-strip-types ./scripts/generate-serving-roster.mjs",
     "generate:players": "node ./scripts/generate-players.mjs",
     "generate:team-history-overrides": "node ./scripts/generate-team-history-overrides.mjs",
     "generate:seasons": "cd ../.. && node scripts/generate-season-stats.mjs",
@@ -44,12 +45,12 @@
     "generate:canonical-career-enrichment:strict": "node ./scripts/generate-canonical-career-enrichment.mjs --strict",
     "generate:canonical-runtime-payload": "node ./scripts/generate-canonical-runtime-payload.mjs",
     "generate:canonical-runtime-payload:strict": "node ./scripts/generate-canonical-runtime-payload.mjs --strict",
-    "qa:canonical-runtime-consumer": "pnpm build && node ./scripts/qa-canonical-runtime-consumer.mjs",
+    "qa:canonical-runtime-consumer": "pnpm build && node ./scripts/qa-serving-roster.mjs && node ./scripts/qa-canonical-runtime-consumer.mjs",
     "audit:current": "node ./scripts/audit-current-data.mjs",
     "audit:current:strict": "node ./scripts/audit-current-data.mjs --strict",
-    "test": "pnpm generate:team-history-overrides && node --test scripts/team-display-identities.test.mjs scripts/canonical-career-peaks.test.mjs scripts/verified-appearance-evidence.test.mjs && vitest run --passWithNoTests",
-    "lint": "tsc -p tsconfig.json --noEmit",
-    "typecheck": "tsc -p tsconfig.json --noEmit"
+    "test": "pnpm generate:roster && node --test scripts/team-display-identities.test.mjs scripts/canonical-career-peaks.test.mjs scripts/verified-appearance-evidence.test.mjs && vitest run --passWithNoTests",
+    "lint": "pnpm generate:roster && tsc -p tsconfig.json --noEmit",
+    "typecheck": "pnpm generate:roster && tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
     "@initial-baseball/shared": "workspace:*"
