@@ -241,6 +241,12 @@ Normalized queries consisting solely of two or more separated single letters ret
 
 Search-candidate construction is owned by the search route/runtime path. It is not initialized merely because `/api/daily/resolve` is invoked.
 
+### Short public player lookups
+
+The shared search picker can request an individual prebuilt response using `GET /api/players/search/v1-guess-<letters>` for one or two lowercase ASCII letters, or `GET /api/players/search/v1-lineup-<letters>` for exactly two. The route has 1,378 fixed paths, no dynamic fallback and no timed regeneration. Only the path determines the response. The build uses the same canonical candidates, engine, ranking mode and public JSON as the live route. No account, active lineup, hints or reveal records participate. Never embed the responses in client bundles or preload them.
+
+Trim as before and lowercase only those ASCII keys. Keep all other searches on the existing query endpoint, including separated initials and non-ASCII input. Fetch a prebuilt response without credentials or browser storage. The short key is visible in the request path, including provider access logs. The application records no typed queries. After a failure, Retry uses the original live route for the rest of that mounted picker. Keep the original endpoint available for clients from previous deployments.
+
 ## Active hint-bundle restoration
 
 ### `POST /api/daily/hints`

@@ -37,9 +37,13 @@ export function usePlayerSearch(input: string, context: Context) {
         setReply(failed);
       }, 10000);
       try {
-        const path = lineup ? '?context=lineup&q=' : '?q=';
-        const response = await fetch('/api/players/search' + path + encodeURIComponent(query),
-          { signal, credentials: 'same-origin' });
+        // Only simple short inputs have an identical, prebuilt public response.
+        // A retry switches this mounted picker back to the original endpoint.
+        const prebuilt = attempt === 0 && /^[A-Za-z]{1,2}$/.test(query);
+        const path = prebuilt ? '/v1-' + context + '-' + query.toLowerCase()
+          : (lineup ? '?context=lineup&q=' : '?q=') + encodeURIComponent(query);
+        const response = await fetch('/api/players/search' + path,
+          prebuilt ? { signal, credentials: 'omit', cache: 'no-store' } : { signal, credentials: 'same-origin' });
         if (!response.ok) throw new Error('Search unavailable');
         const payload = await response.json() as { results?: PlayerSearchResult[] } | null;
         if (!Array.isArray(payload?.results) || !payload.results.every(validRow)) {

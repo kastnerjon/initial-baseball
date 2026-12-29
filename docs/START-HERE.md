@@ -1,3 +1,9 @@
+## Dec 29 ET — #815 · Short public player searches
+
+[#919 released](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8190745736) at e8dcaab. Discover now has My creations for the signed-in creator’s public games. Guest navigation verified live. Signed-in and phone-width checks used isolated fixtures.
+
+[Search CPU scope](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8190686354) covers prebuilt suggestions for one or two letters. Check the latest #815 checkpoint for independent review, full CI, exact Preview and separate release approval. Verify the hosted static route before claiming savings. Keep the dynamic path for all other queries and Retry. No #844 activation. Resume the outstanding library filters after the search decision.
+
 ## Dec 29 ET — #815 · Discover by signed-in creator
 
 [#915 is live and the CPU investigation is paused](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8189313878). Keep #916–918 unmerged. The longer sample suggests 36–46% less CPU at fixed traffic. A 50% overall saving is unproven. Check usage over a full week and compare metered CPU separately.

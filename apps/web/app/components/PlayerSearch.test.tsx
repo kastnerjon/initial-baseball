@@ -42,10 +42,12 @@ it.each([false, true])('handles pending, stale, failed and empty lookup (lineup=
     expect(fetcher).not.toHaveBeenCalled();
     expect(host.textContent).toBe('Searching…');
     await tick(1);
-    expect(fetcher.mock.calls[0]![0]).toBe('/api/players/search?' + (lineup ? 'context=lineup&' : '') + 'q=ab');
+    expect(fetcher.mock.calls[0]![0]).toBe('/api/players/search/v1-' + (lineup ? 'lineup' : 'guess') + '-ab');
+    expect(fetcher.mock.calls[0]![1]).toMatchObject({ credentials:'omit', cache:'no-store' });
     await render('abc');
     expect(fetcher.mock.calls[0]![1].signal.aborted).toBe(true);
     await tick(delay);
+    expect(fetcher.mock.calls[1]![0]).toBe('/api/players/search?' + (lineup ? 'context=lineup&' : '') + 'q=abc');
     expect(host.textContent).toContain('unavailable');
     expect(host.textContent).not.toContain('No matching');
     await act(async () => { resolveOld(Response.json({results})); });
@@ -68,6 +70,59 @@ it.each([false, true])('handles pending, stale, failed and empty lookup (lineup=
     await render('');
     expect(host.textContent).toBe('');
     expect(fetcher).toHaveBeenCalledTimes(6);
+  } finally {
+    await act(async () => { root.unmount(); });
+  }
+});
+
+it('keeps initials with spaces, punctuation, digits and accented input on the original endpoint', async () => {
+  vi.useFakeTimers();
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.stubGlobal('React', React);
+  const root = createRoot(document.createElement('div'));
+  const fetcher = vi.fn(() => Promise.resolve(Response.json({ results: [] })));
+  vi.stubGlobal('fetch', fetcher);
+  try {
+    for (const query of ['B O', "O'", 'a1', 'Á', 'ß', 'Bo ']) {
+      await act(async () => { root.render(<Search query={query} lineup={false}/>); });
+      await act(async () => { await vi.advanceTimersByTimeAsync(120); });
+      const suffix = query === 'Bo ' ? '/v1-guess-bo' : '?q=' + encodeURIComponent(query);
+      expect(fetcher).toHaveBeenLastCalledWith('/api/players/search' + suffix, expect.anything());
+    }
+    expect(fetcher).toHaveBeenCalledTimes(6);
+  } finally {
+    await act(async () => { root.unmount(); });
+  }
+});
+
+it.each([false,true])('uses one lookup per edit and retries a missing prebuilt response on the live route (lineup=%s)', async lineup => {
+  vi.useFakeTimers();
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  vi.stubGlobal('React', React);
+  const host = document.createElement('div');
+  const root = createRoot(host);
+  const fetcher = vi.fn().mockResolvedValueOnce(new Response(null, { status: 404 }))
+    .mockImplementation(() => Promise.resolve(Response.json({ results: [{ playerId: '1', displayName: 'Test Player' }] })));
+  vi.stubGlobal('fetch', fetcher);
+  const render = async (query: string) => {
+    await act(async () => { root.render(<Search query={query} lineup={lineup}/>); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(120); });
+  };
+  const path = '/api/players/search';
+  const live = path + (lineup ? '?context=lineup&q=' : '?q=');
+  const query = lineup ? 'Bo' : 'B';
+  try {
+    await render(query);
+    expect(fetcher).toHaveBeenCalledTimes(1);
+    expect(fetcher.mock.calls[0]![0]).toBe(path + (lineup ? '/v1-lineup-bo' : '/v1-guess-b'));
+    expect(host.textContent).toContain('Retry search');
+    await act(async () => { host.querySelector('button')!.click(); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(120); });
+    expect(fetcher.mock.calls[1]![0]).toBe(live + query);
+    expect(host.textContent).toContain('Test Player');
+    await render('Zo');
+    expect(fetcher.mock.calls[2]![0]).toBe(live + 'Zo');
+    expect(fetcher).toHaveBeenCalledTimes(3);
   } finally {
     await act(async () => { root.unmount(); });
   }

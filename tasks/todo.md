@@ -1,5 +1,10 @@
 # Initial Baseball — Current Work
 
+## Dec 29 ET — #815 short search CPU
+
+- [x] [#919 published](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8190745736). Main CI and production alias verified. Guest entry, Community and return passed live.
+- [ ] Verify [short public lookups](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8190686354) on the exact Preview. Compare the prepared responses against the original endpoint in each mode. Require full CI, independent review, owner approval, main and production verification. Measure requests and CPU for both routes combined, including failed lookups. Separate engineering traffic and keep #844 disabled.
+
 ## Dec 29 ET — #815 Discover filters
 
 - [CPU and source scope](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8189313878). Monitor team CPU using a three-hour metered target over 30 days. Preserve startup packaging, search timing and first-open leaderboard behavior.
