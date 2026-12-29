@@ -1,6 +1,6 @@
-## Dec 28 ET — #815 · First visit to Daily Nine
+## Dec 28 ET — #815 · Daily startup CPU
 
-[Compact lookup and opening decision](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8168579281). #911 deployed as dc9a5f4. [Main checks](https://github.com/kastnerjon/initial-baseball/actions/runs/52413601857). Inspect the first automatic tutorial on an unstarted Daily game. Expect no scores or leaderboard request while it is open. Dismiss to play immediately as both load. Verify seen help, manual reopen and restored progress separately. Require full CI, independent final review, matching Preview and owner approval before release. Check #815 for current release evidence. Avoid synthetic production play. Keep #844 off.
+[First-visit help released](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8169283351) at 85f3177. [Main verification](https://github.com/kastnerjon/initial-baseball/actions/runs/52416232153). New players can read How to play before comparisons load. Keep returning players, results and signed progress independent. Next verify player preparation at build time. Require complete ordered data parity, browser and privacy tests, independent final review, full CI and matching Preview. Check #815 for the latest deployment evidence before further work. Use organic traffic and separate cold starts from warm calls. Keep #844 off.
 
 ## Dec 28 ET — #815 L03b · public creator collections
 

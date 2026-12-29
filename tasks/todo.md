@@ -4,7 +4,7 @@
 
 - #904 through #908 verified. [CPU evidence](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8166952450) includes the change from five to three requests on an active opening. Use representative traffic before forecasting monthly spend.
 - #909 and #910 released. [Main and observed traffic](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8168067278). [Compact ID reader and tutorial scope](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8168579281). #911 deployed with exact roster parity. Assess the effect on comparison and search CPU over representative traffic.
-- Verify first-visit Daily help with no reads for averages or leaderboard until dismissal. Preserve seen and failed-open help, restored games and results. Review on both browser engines, verify Preview and full CI, obtain separate release authorization, then check organic requests at deployment. Broader leaderboard timing remains undecided. Keep #844 off.
+- [#912 verified on main and production](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8169283351). Compare build-prepared player rows to all corrected inputs in order, then check cost on actual fresh starts. Avoid duplicate accounting for requests already skipped. Broader leaderboard timing remains undecided. Keep #844 off.
 
 ## Dec 28 ET — #815 resolved at-bat priority and game library
 

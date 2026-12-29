@@ -14,3 +14,4 @@ supabase/.temp/
 .next/
 *.tsbuildinfo
 packages/baseball-data/reports/
+packages/baseball-data/src/generated/serving-players.json
