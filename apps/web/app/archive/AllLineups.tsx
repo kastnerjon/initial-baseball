@@ -5,7 +5,8 @@ import { LineupRow } from '../components/presentation/LineupRow';
 import { lineupInitials, playCount } from '../lineupIdentity';
 import { useGameLibrary } from '../useGameLibrary';
 import type { DiscoverFilter } from '../officialDiscoverQuery';
-import type { OfficialDiscoverRow } from './OfficialDiscoverRows';
+import { dailyResultPath } from '../dailyResultNavigation';
+import { officialDiscoverStatus, useLocalOfficialHistory, type OfficialDiscoverRow } from './OfficialDiscoverRows';
 import { CommunityLineupRow, communityRows, useCommunityDirectory, type PublicListing } from './CommunityDiscover';
 import { discoverDifficulty, type DiscoverMetrics } from './discoverTableModel';
 
@@ -44,12 +45,13 @@ export function AllLineups({ metrics, ...page }: Page & {
 }): JSX.Element {
   const data = useCommunityDirectory(null, false);
   const games = useGameLibrary(true);
-  if (!data) return <p role="status">Loading lineups…</p>;
-  const available = typeof data !== 'string';
+  const local = useLocalOfficialHistory(page.rows, true);
+  const available = data !== null && typeof data !== 'string';
   const publicRows = available ? communityRows(data, page.filter.title ?? '', 'Newest', '') : [];
   const items = mergeLineups(page, publicRows);
   return <>
-    {!available && <p role="status">Community lineups are unavailable. <button type="button" className="discover-reset"
+    {data === null && <p role="status">Loading Community lineups…</p>}
+    {typeof data === 'string' && <p role="status">Community lineups are unavailable. <button type="button" className="discover-reset"
       onClick={() => window.location.reload()}>Try again</button></p>}
     {available && !items.length && <p role="status">{page.throughDate ? 'No playable lineups on this page.' : 'No matching playable lineups.'}</p>}
     {items.length > 0 && <ul className="lineup-list" role="list" aria-label="All lineups">
@@ -62,15 +64,18 @@ export function AllLineups({ metrics, ...page }: Page & {
         const row = item.official;
         const id = row.identity?.puzzleId;
         const hint = games.find(game => game.date === row.date && game.id === id);
+        const status = officialDiscoverStatus(row, local.history, local.saved);
+        const href = status === 'Results' && row.identity ? dailyResultPath(row.identity) : row.href;
+        const complete = status === 'Results' || hint?.state === 'complete';
         const stats = id ? metrics?.[id] : undefined;
         const difficulty = discoverDifficulty(stats?.average);
         const date = fullDate.format(Date.parse(row.date));
         const summary = stats ? playCount(stats.plays) + ' · ' + (difficulty ?? 'Unrated') : 'Stats unavailable';
-        return <li key={row.href}><LineupRow title={row.title} href={row.href}
+        return <li key={row.href}><LineupRow title={row.title} href={href}
           badge={row.status === 'Play / resume' ? String(Number(row.date.slice(8))) : lineupInitials(row.title)}
           difficulty={difficulty} summary={'Official · ' + date + ' · ' + summary}
-          action={hint?.state === 'complete' ? 'Results' : hint?.state === 'active' ? 'Resume' : 'Play'}
-          detail={hint?.state === 'active' ? 'At bat ' + hint.at + ' of ' + hint.total : ''} /></li>;
+          action={complete ? 'Results' : hint?.state === 'active' || status === 'Resume' ? 'Resume' : 'Play'}
+          detail={!complete && hint?.state === 'active' ? 'At bat ' + hint.at + ' of ' + hint.total : ''} /></li>;
       })}
     </ul>}
   </>;

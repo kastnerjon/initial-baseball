@@ -40,10 +40,13 @@ it('keeps the All source, escaped search, day and edition in the continuation', 
     .toBe('/archive?tab=all&sort=oldest&q=A+%26+B&date=2026-12-20&afterDate=2026-12-20&afterEdition=3');
 });
 
+const historyRead = vi.hoisted(() => vi.fn());
+vi.mock('../browserCompletedGameHistory', () => ({ readBrowserCompletedGameHistory: historyRead }));
 const request = vi.fn();
 let root: ReturnType<typeof createRoot>;
 let host: HTMLDivElement;
 beforeEach(() => {
+  historyRead.mockReset().mockReturnValue({status:'ready', games:[], unreadableRecords:0});
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
   host = document.createElement('div'); document.body.append(host); root = createRoot(host);
   vi.stubGlobal('fetch', request.mockReset().mockImplementation(async () => Response.json({asOf:custom.publishedAt,items:[custom]})));
@@ -72,11 +75,11 @@ it('shares one directory across title, creator and date filters, with separate r
   expect(request.mock.calls.map(call=>call[0])).toEqual(['/api/community?view=creators']);
 });
 
-it('rechecks publication on history return and drops withdrawals', async () => {
+it.each(['pageshow', 'popstate'])('drops withdrawn lineups on %s restoration', async event => {
   await show();
   expect(host.textContent).toContain('Lefties');
   request.mockResolvedValueOnce(Response.json({asOf:custom.publishedAt,items:[]}));
-  await act(async () => { window.dispatchEvent(new PageTransitionEvent('pageshow', {persisted:true})); });
+  await act(async () => { window.dispatchEvent(event === 'pageshow' ? new PageTransitionEvent(event, {persisted:true}) : new PopStateEvent(event)); });
   expect(host.textContent).not.toContain('Lefties');
   expect(host.textContent).toContain('Official 1');
   expect(request).toHaveBeenCalledTimes(2);
@@ -88,4 +91,36 @@ it('keeps Official usable and reports an incomplete directory separately', async
   expect(host.textContent).toContain('Community lineups are unavailable');
   expect(host.textContent).toContain('Official 1');
   expect(host.textContent).not.toMatch(/sensitive|No matching/);
+});
+
+it('keeps Official links available throughout a stalled directory read and ignores an obsolete reply', async () => {
+  let finish!: (value: Response) => void;
+  request.mockReturnValueOnce(new Promise<Response>(resolve => { finish = resolve; }));
+  await show();
+  expect(host.textContent).toContain('Loading Community');
+  expect(host.textContent).not.toMatch(/unavailable|No matching/);
+  expect(host.querySelector('a.lineup-row')?.getAttribute('href')).toBe(official(1).href);
+  request.mockResolvedValueOnce(Response.json({asOf:custom.publishedAt,items:[]}));
+  await act(async () => { window.dispatchEvent(new PopStateEvent('popstate')); });
+  await act(async () => { finish(Response.json({asOf:custom.publishedAt,items:[custom]})); });
+  expect(host.textContent).not.toMatch(/Loading|Lefties/);
+  expect(host.textContent).toContain('Official 1');
+  expect(request).toHaveBeenCalledTimes(2);
+});
+
+it('uses the same exact local scorecard as Official without fetching a percentile or exposing a score', async () => {
+  const game = { ...official(1).identity, mode:'Daily', rulesetVersion:'points-v4', score:31, submissionStatus:'submitted' };
+  historyRead.mockReturnValue({status:'ready', games:[game], unreadableRecords:0});
+  await show();
+  const link = () => host.querySelector('a.lineup-row')!;
+  expect(link().getAttribute('href')).toBe('/results?dailyPuzzleId=daily-ed-v1-1&date=2026-12-20&puzzleNumber=238');
+  expect(link().textContent).toContain('Results');
+  expect(link().textContent).not.toContain('31');
+  for (const mismatch of [{puzzleNumber:237}, {puzzleDate:'2026-12-19'}, {puzzleId:'other'}, {rulesetVersion:'old'}]) {
+    historyRead.mockReturnValue({status:'ready', games:[{...game,...mismatch}], unreadableRecords:0});
+    await act(async () => { window.dispatchEvent(new StorageEvent('storage')); });
+    expect(link().getAttribute('href')).toBe(official(1).href);
+    expect(link().textContent).toContain('Play');
+  }
+  expect(request).toHaveBeenCalledTimes(1);
 });

@@ -62,8 +62,8 @@ export function useCommunityDirectory(creator: string | null, mine: boolean): St
       if (document.visibilityState === 'hidden') hide();
       else load();
     }
-    function restore(event: PageTransitionEvent) {
-      if (!event.persisted) return;
+    function restore(event: PageTransitionEvent | PopStateEvent) {
+      if ('persisted' in event && !event.persisted) return;
       hide();
       load();
     }
@@ -73,6 +73,9 @@ export function useCommunityDirectory(creator: string | null, mine: boolean): St
       window.addEventListener('pagehide', hide);
       document.addEventListener('visibilitychange', visibility);
     }
+    // Same-document Back/Forward can keep the public directory mounted.
+    // Ordinary search edits use replaceState, which does not fire popstate.
+    if (!mine) window.addEventListener('popstate', restore);
     window.addEventListener('pageshow', restore);
     load();
     return () => {
@@ -81,6 +84,7 @@ export function useCommunityDirectory(creator: string | null, mine: boolean): St
       window.removeEventListener('focus', load);
       window.removeEventListener('pagehide', hide);
       document.removeEventListener('visibilitychange', visibility);
+      window.removeEventListener('popstate', restore);
       window.removeEventListener('pageshow', restore);
     };
   }, [creator, mine]);
