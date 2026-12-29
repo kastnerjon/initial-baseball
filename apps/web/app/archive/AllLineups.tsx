@@ -3,7 +3,7 @@
 import React, { type JSX } from 'react';
 import { LineupRow } from '../components/presentation/LineupRow';
 import { lineupInitials, playCount } from '../lineupIdentity';
-import { useGameLibrary } from '../useGameLibrary';
+import { useDiscoverGames } from './DiscoverResults';
 import type { DiscoverFilter } from '../officialDiscoverQuery';
 import { dailyResultPath } from '../dailyResultNavigation';
 import { officialDiscoverStatus, useLocalOfficialHistory, type OfficialDiscoverRow } from './OfficialDiscoverRows';
@@ -44,7 +44,7 @@ export function AllLineups({ metrics, ...page }: Page & {
   metrics: Readonly<Record<string, DiscoverMetrics>> | undefined;
 }): JSX.Element {
   const data = useCommunityDirectory(null, false);
-  const games = useGameLibrary(true);
+  const { games, allowLocal, completed, custom } = useDiscoverGames();
   const local = useLocalOfficialHistory(page.rows, true);
   const available = data !== null && typeof data !== 'string';
   const publicRows = available ? communityRows(data, page.filter.title ?? '', 'Newest', '') : [];
@@ -58,13 +58,14 @@ export function AllLineups({ metrics, ...page }: Page & {
       {items.map(item => {
         if ('community' in item) {
           const row = item.community;
-          return <CommunityLineupRow key={row.puzzleId} item={row}
+          return <CommunityLineupRow key={row.puzzleId} item={row} completed={custom?.includes(row.puzzleId)}
             hint={games.find(game => game.date === null && game.id === row.puzzleId)} />;
         }
         const row = item.official;
         const id = row.identity?.puzzleId;
         const hint = games.find(game => game.date === row.date && game.id === id);
-        const status = officialDiscoverStatus(row, local.history, local.saved);
+        const status = completed(row.identity) ? 'Results' : allowLocal(row.identity)
+          ? officialDiscoverStatus(row, local.history, local.saved) : 'Play';
         const href = status === 'Results' && row.identity ? dailyResultPath(row.identity) : row.href;
         const complete = status === 'Results' || hint?.state === 'complete';
         const stats = id ? metrics?.[id] : undefined;

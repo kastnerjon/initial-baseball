@@ -1,9 +1,15 @@
 # Initial Baseball — Current Work
 
+## Dec 29 ET — #815 Discover saved results
+
+- [x] [#921 verified live](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8193318472). Official remains the default.
+- [ ] Verify [automatic Results](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8193736761) across fresh devices, account changes, exact identities, failures and local history. Require independent final review, matching CI/Preview and separate production approval.
+- [ ] Follow with reliable status before pagination and Surprise Me. Treat unknown progress separately. Keep CPU monitoring aggregate and #844 disabled.
+
 ## Dec 29 ET — #815 Discover All lineups
 
 - [x] [#920 released and verified](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8192327026). Monitor both search transports and aggregate CPU. Separate operator visits.
-- [ ] Verify [All lineups](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8192248479) by date, title, creator and page boundary with the shared controls. Require independent review, exact CI, Preview and separate release approval.
+- [x] Verify [All lineups](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8192248479) by date, title, creator and page boundary with the shared controls. Require independent review, exact CI, Preview and separate release approval.
 - [ ] Next reconcile verified signed-in completions and device progress before paging. Never infer unplayed from missing or unreadable hints. Exclude creator previews from Surprise Me. Preserve earlier games on retirement. Keep #844 disabled.
 
 ## Dec 29 ET — #815 short search CPU

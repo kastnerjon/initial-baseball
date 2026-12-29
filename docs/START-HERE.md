@@ -1,3 +1,9 @@
+## Dec 29 ET — #815 · Automatic Results in Discover
+
+[#921 verified live](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8193318472) at dcd432c. All lineups combines Official and Community. Official remains the landing page.
+
+[L03e](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8193736761) covers approved automatic cross-device Results links in Discover. One background read for a possible account, with no wait to browse. Preserve guest play and historical scores. Check #815 for final review, exact CI/Preview and separate production authorization. Next reconcile progress before pagination for Status and Surprise Me. Keep #844 disabled.
+
 ## Dec 29 ET — #815 · All lineups
 
 [#920 live](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8192327026) at a5a3c21. The production guest lookup returned five suggestions without a function invocation. Check the twice-weekly aggregate monitor for representative usage. No 50% claim.

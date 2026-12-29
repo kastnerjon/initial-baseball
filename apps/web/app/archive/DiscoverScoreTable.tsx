@@ -4,7 +4,7 @@ import { formatDailyNinePercentileOrdinal } from '../formatDailyNinePercentileOr
 import { MAIN_LINEUP_TITLE } from '../officialLineupDisplay';
 import { LineupRow } from '../components/presentation/LineupRow';
 import { lineupInitials, playCount } from '../lineupIdentity';
-import { useGameLibrary } from '../useGameLibrary';
+import { useDiscoverGames } from './DiscoverResults';
 import React, { useEffect, useState, type JSX } from 'react';
 import { getDailyNineInclusiveFinishPercentile } from '@initial-baseball/daily/comparison';
 import { createBrowserDailyNineComparisonClient } from '../dailyNineComparisonClient';
@@ -27,37 +27,50 @@ export function exactDiscoverGame(row: OfficialDiscoverRow, history: BrowserComp
     && game.puzzleDate === id.puzzleDate && game.puzzleNumber === id.puzzleNumber) : undefined;
 }
 
-function usePercentiles(rows: readonly OfficialDiscoverRow[], history: BrowserCompletedGameHistory | null) {
+type AllowLocal = ReturnType<typeof useDiscoverGames>['allowLocal'];
+
+function usePercentiles(rows: readonly OfficialDiscoverRow[], history: BrowserCompletedGameHistory | null, allowLocal: AllowLocal) {
   const [values, setValues] = useState<Readonly<Record<string, number>>>({});
+  const update = React.useRef<((allowed: AllowLocal) => void) | null>(null);
   useEffect(() => {
     const controller = new AbortController();
     const client = createBrowserDailyNineComparisonClient();
     setValues({});
-    const completed = rows.flatMap(row => {
+    const pending = rows.flatMap(row => {
       const game = exactDiscoverGame(row, history);
       if (!game || game.submissionStatus !== 'submitted') return [];
       // Primary exclusions require the original acknowledged submission ID.
       if (!game.puzzleId.startsWith('daily-ed-v1-') && !game.comparisonResultId) return [];
-      return [game];
+      return [{ game, identity: row.identity }];
     });
-    let index = 0;
-    void Promise.all(Array.from({ length: Math.min(4, completed.length) }, async () => {
-      while (!controller.signal.aborted && index < completed.length) {
-        const game = completed[index++]!;
-        if (game.puzzleNumber === null) continue;
-        try {
-          const { comparison } = await client.readCompleted({ kind: 'completed', puzzleId: game.puzzleId,
-            puzzleDate: game.puzzleDate, puzzleNumber: game.puzzleNumber, rulesetVersion: 'points-v4',
-            ...(game.comparisonResultId ? { excludedResultId: game.comparisonResultId } : {}) }, controller.signal);
-          const percentile = getDailyNineInclusiveFinishPercentile(comparison, game.score);
-          if (!controller.signal.aborted && percentile !== null) {
-            setValues(previous => ({ ...previous, [game.key]: Math.round(percentile * 100) }));
-          }
-        } catch { /* No peer comparison or unavailable authorized result. */ }
+    // Keep the same four slots and remove each game once. Rechecking Auth
+    // changes which reads can start, without replaying the rest of the list.
+    let allowed: AllowLocal = () => false;
+    let active = 0;
+    function pump() {
+      while (!controller.signal.aborted && active < 4) {
+        const i = pending.findIndex(item => allowed(item.identity));
+        if (i < 0) return;
+        active++;
+        void compare(pending.splice(i, 1)[0]!.game).finally(() => { active--; pump(); });
       }
-    }));
-    return () => controller.abort();
+    }
+    async function compare(game: BrowserCompletedGame) {
+      if (game.puzzleNumber === null) return;
+      try {
+        const { comparison } = await client.readCompleted({ kind: 'completed', puzzleId: game.puzzleId,
+          puzzleDate: game.puzzleDate, puzzleNumber: game.puzzleNumber, rulesetVersion: 'points-v4',
+          ...(game.comparisonResultId ? { excludedResultId: game.comparisonResultId } : {}) }, controller.signal);
+        const percentile = getDailyNineInclusiveFinishPercentile(comparison, game.score);
+        if (!controller.signal.aborted && percentile !== null) {
+          setValues(previous => ({ ...previous, [game.key]: Math.round(percentile * 100) }));
+        }
+      } catch { /* No peer comparison or unavailable authorized result. */ }
+    }
+    update.current = next => { allowed = next; queueMicrotask(pump); };
+    return () => { update.current = null; controller.abort(); };
   }, [rows, history]);
+  useEffect(() => { update.current?.(allowLocal); }, [rows, history, allowLocal]);
   return values;
 }
 
@@ -69,12 +82,14 @@ export function DiscoverScoreTable({ display, rows, history, saved, metrics = {}
 }): JSX.Element {
   const [sort, setSort] = useState<DiscoverSort>({ column: 'date', ascending: dateOrder === 'oldest' });
   useEffect(() => setSort({ column: 'date', ascending: dateOrder === 'oldest' }), [dateOrder, rows]);
-  const games = useGameLibrary(true);
-  const comparisons = React.useMemo(() => display
+  const { games, allowLocal, completed } = useDiscoverGames();
+  const visible = React.useMemo(() => display
     ? rows.filter(row => row.status !== 'Play / resume') : rows, [rows, display]);
-  const percentiles = usePercentiles(comparisons, history);
+  const percentiles = usePercentiles(visible, history, allowLocal);
   const records = rows.map(row => {
-    const game = exactDiscoverGame(row, history);
+    const local = allowLocal(row.identity);
+    const game = local ? exactDiscoverGame(row, history) : undefined;
+    const verified = completed(row.identity);
     const stats = row.identity ? metrics[row.identity.puzzleId] : undefined;
     const average = stats?.average ?? null;
     const difficulty = discoverDifficulty(average);
@@ -84,10 +99,10 @@ export function DiscoverScoreTable({ display, rows, history, saved, metrics = {}
     const hint = row.identity && games.find(item => item.id === row.identity?.puzzleId && item.date === row.date);
     const practice = row.status === 'Practice · no competitive score';
     const active = hint?.state === 'active';
-    const result = game || hint?.state === 'complete';
-    const resume = active || (row.identity && saved.has(row.identity.puzzleId));
+    const result = verified || game || hint?.state === 'complete';
+    const resume = active || (local && row.identity && saved.has(row.identity.puzzleId));
     const action = practice ? 'Practice' : result ? 'Results' : resume ? 'Resume' : 'Play';
-    const href = !practice && game && row.identity ? dailyResultPath(row.identity) : row.href;
+    const href = !practice && (verified || game) && row.identity ? dailyResultPath(row.identity) : row.href;
     const summary = [label, typeof data.plays === 'number' ? playCount(data.plays) : null, stats ? difficulty ?? 'Unrated' : 'Stats unavailable'];
     const score = game ? game.score + ' pts' + (typeof data.percentile === 'number'
       ? ' · ' + formatDailyNinePercentileOrdinal(data.percentile) + ' percentile' : '') : '';
