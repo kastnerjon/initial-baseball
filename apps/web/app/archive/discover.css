@@ -22,7 +22,7 @@
 .discover-sort-note { font-size: 12px; color: var(--ink-soft); margin: 0 0 6px; }
 .discover-reset { display: inline-flex; min-height: 44px; align-items: center; }
 /* Match the My Creations underlined navigation. Keep Official unchanged when disabled. */
-.discover-tabs { display: flex; gap: 18px; border-bottom: 1px solid var(--line-soft); margin-bottom: 14px; }
+.discover-tabs { display: flex; flex-wrap: wrap; gap: 0 18px; border-bottom: 1px solid var(--line-soft); margin-bottom: 14px; }
 .discover-tabs a { display: inline-flex; align-items: center; border-bottom: 3px solid transparent; min-height: 44px;
   text-decoration: none; color: var(--ink-soft); font-weight: 700; }
 .discover-tabs a[aria-current] { color: var(--clubhouse-deep); border-bottom-color: currentColor; }
@@ -44,6 +44,7 @@
 .community-report form button { background: var(--clubhouse-deep); color: var(--paper-light); }
 .community-report select { width: 100%; margin-bottom: 12px; }
 @media (max-width: 374px) {
+  .discover-tabs { column-gap: 10px; font-size: 14px; }
   .discover-tabs + form .discover-search { grid-column: 1 / -1; }
   .discover-tabs + form .discover-controls-heading { grid-row: 2; }
   .discover-tabs + form .discover-active-date { grid-row: 2; grid-column: 1; }

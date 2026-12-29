@@ -60,4 +60,37 @@ export async function verifyCreators(page,puzzleId) {
   await page.getByText('No public lineups available.',{exact:false}).first().waitFor();
   assert.equal(await page.locator('.lineup-row').count(),0);
   assert.equal(count,3);
+
+  let personal = 0;
+  accountId = '123e4567-e89b-42d3-a456-426614174099';
+  await page.route('**/api/account/public-lineups',route => {
+    personal++;
+    const asOf = '2026-12-27T00:00:00Z';
+    if (!accountId) return route.fulfill({status:401,json:{error:'authentication_required'}});
+    return route.fulfill({json:{accountId,asOf,items:[{
+      puzzleId,creatorKey:key,creator:'Renamed',title:'My Queens',plays:1,weekPlays:1,atBats:9,publishedAt:asOf,average:24,
+    }]}});
+  });
+  await page.evaluate(() => window.showDirectory(null,true));
+  await page.locator('.lineup-action').filter({hasText:'Resume'}).waitFor();
+  assert.equal(await page.locator('.discover-tabs [aria-current]').getAttribute('href'),'/archive?tab=mine');
+  for (const width of [320,390,1280]) {
+    await page.setViewportSize({width,height:840});
+    const fits = await page.locator('.discover-tabs a').evaluateAll(links => links.every(link => {
+      const box = link.getBoundingClientRect();
+      return box.left >= 0 && box.right <= innerWidth && box.height >= 44
+        && document.elementFromPoint(box.x+box.width/2,box.y+box.height/2)?.closest('a') === link;
+    }));
+    assert.equal(fits,true);
+  }
+  await input.fill('Queens');
+  const length = page.getByRole('combobox',{name:'Lineup length'});
+  await length.selectOption('3');
+  assert.equal(personal,1);
+  accountId = null;
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
+  await page.getByRole('link',{name:'Sign in',exact:true}).waitFor();
+  assert.equal(await page.locator('.lineup-row').count(),0);
+  assert.equal(personal,2);
+  assert.equal(count,3);
 }

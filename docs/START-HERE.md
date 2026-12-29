@@ -1,3 +1,9 @@
+## Dec 29 ET — #815 · Discover by signed-in creator
+
+[#915 is live and the CPU investigation is paused](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8189313878). Keep #916–918 unmerged. The longer sample suggests 36–46% less CPU at fixed traffic. A 50% overall saving is unproven. Check usage over a full week and compare metered CPU separately.
+
+L03c adds My creations to Discover for current public listings using #899 and #903. Verify current account, empty and unavailable states, filters and return after a withdrawal. Check #815 for final review, exact CI, matching Preview and separate production approval. Next reconcile mixed sources, status before pagination and Surprise Me with [the approved filters and preservation rules](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8160956480). No database change. Keep #844 off.
+
 ## Dec 28 ET — #815 · Player lookup CPU
 
 [Daily results released](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8171379103) at c5eb23d. [Main verification](https://github.com/kastnerjon/initial-baseball/actions/runs/52430260083). Finished Daily and original archive comparisons now share one request. Measure organic usage across both comparison routes. Separate the large reduction in deployment traffic from total savings.

@@ -34,7 +34,7 @@ describe('Community Discover', () => {
     host = document.createElement('div'); document.body.append(host);
     root = createRoot(host);
   });
-  afterEach(() => { act(() => root.unmount()); host.remove(); vi.unstubAllGlobals(); });
+  afterEach(() => { act(() => root.unmount()); history.replaceState(null, ''); host.remove(); vi.unstubAllGlobals(); });
   it('loads once, then searches titles and creators, filters and sorts locally', async () => {
     await act(async () => root.render(<React.StrictMode><CommunityDiscover /></React.StrictMode>));
     expect(host.textContent).not.toContain('10.0 / 12');
@@ -106,5 +106,61 @@ describe('Community Discover', () => {
       expect(JSON.parse(request.mock.calls[1]![1].body)).toEqual({ action: 'report', puzzleId: 'long', reason: 'spoiler' });
       expect(host.textContent).toContain('Sign in to report');
     } finally { HTMLDialogElement.prototype.showModal = show; }
+  });
+  const accountId = '123e4567-e89b-42d3-a456-426614174099';
+  const creatorKey = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const owned = { accountId, asOf, items: [{ ...long, creatorKey }] };
+  it('distinguishes sign-in, no listings and errors and never falls back to the public feed', async () => {
+    request.mockResolvedValueOnce(new Response(null, { status: 401 }))
+      .mockResolvedValueOnce(Response.json({ ...owned, items: [] }))
+      .mockResolvedValueOnce(new Response('private', { status: 503 }));
+    await act(async () => root.render(<CommunityDiscover mine />));
+    expect(host.querySelector('a')?.getAttribute('href')).toBe('/account');
+    const restore = () => act(async () => { window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); });
+    await restore();
+    expect(host.textContent).toContain('no public lineups');
+    expect(host.querySelector('a')?.getAttribute('href')).toBe('/account/creations');
+    await restore();
+    expect(host.textContent).toContain('unavailable');
+    expect(host.querySelector('a')?.getAttribute('href')).toBe('/archive?tab=mine');
+    expect(request.mock.calls.map(call => call[0])).toEqual(Array(3).fill('/api/account/public-lineups'));
+  });
+  it('rechecks ownership on foreground, ignores a late response and reads hints for the verified owner only', async () => {
+    const id = 'custom-lineup-v2-907f33db-c38f-43c3-8e6b-a3aaf19bbd08';
+    const key = 'ib:my-games:v1:account:' + accountId;
+    localStorage.setItem(key, JSON.stringify([{id, title:'private', date:null, at:2, total:3, state:'active'}]));
+    const first = { ...owned, items: [{ ...short, puzzleId: id, creatorKey }] };
+    let release!: (res: Response) => void;
+    request.mockResolvedValueOnce(Response.json(first)).mockReturnValueOnce(new Promise<Response>(resolve => { release = resolve; }))
+      .mockResolvedValueOnce(Response.json({ ...first, accountId: '223e4567-e89b-42d3-a456-426614174099' }));
+    try {
+      await act(async () => root.render(<React.StrictMode><CommunityDiscover mine /></React.StrictMode>));
+      expect(request).toHaveBeenCalledOnce();
+      expect(host.textContent).toContain('Resume');
+      expect(host.textContent).not.toContain(accountId);
+      act(() => { window.dispatchEvent(new Event('blur')); });
+      expect(host.querySelector('.lineup-row')).toBeNull();
+      await act(async () => { window.dispatchEvent(new Event('focus')); window.dispatchEvent(new Event('focus')); });
+      await act(async () => { window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); });
+      await act(async () => { release(Response.json(owned)); });
+      expect(host.textContent).toContain('Short');
+      expect(host.textContent).not.toContain('Long');
+      expect(host.textContent).not.toContain('Resume');
+      expect(request).toHaveBeenCalledTimes(3);
+    } finally { localStorage.removeItem(key); }
+  });
+  it('restores filters on Back without adding private identity or per-row requests', async () => {
+    request.mockImplementation(async () => Response.json(owned));
+    await act(async () => root.render(<CommunityDiscover mine />));
+    const select = host.querySelector('select')!;
+    act(() => { select.value = '1'; select.dispatchEvent(new Event('change', { bubbles: true })); });
+    expect(host.textContent).toContain('No lineups match');
+    expect(request).toHaveBeenCalledOnce();
+    expect(JSON.stringify(history.state)).not.toContain(accountId);
+    await act(async () => root.render(null));
+    await act(async () => root.render(<CommunityDiscover mine />));
+    expect(host.querySelector('select')?.value).toBe('1');
+    expect(host.textContent).toContain('No lineups match');
+    expect(request).toHaveBeenCalledTimes(2);
   });
 });

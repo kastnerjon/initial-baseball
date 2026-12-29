@@ -48,6 +48,16 @@ describe('Discover official library', () => {
     mocked.community.mockReturnValue(false);
     expect(await render({ tab: 'community' })).not.toContain('Community');
   });
+  it('selects only My creations even with a supplied byline and leaves the calendar and rollback separate', async () => {
+    mocked.community.mockReturnValue(true);
+    const html = await render({ tab: 'mine', creator: 'intruder' });
+    expect(html).toContain('href="/archive?tab=mine" aria-current="page"');
+    expect(html).not.toContain('intruder');
+    expect(mocked.archive).not.toHaveBeenCalled();
+    expect(await render({ tab: 'mine', month: '2026-12' })).not.toContain('tab=mine');
+    mocked.community.mockReturnValue(false);
+    expect(await render({ tab: 'mine' })).not.toContain('tab=mine');
+  });
   it('keeps existing rollback fallback without privileged official reads', async () => {
     mocked.visible.mockReturnValue(false);
     expect(await render()).toContain('beta-results');

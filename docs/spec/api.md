@@ -1,5 +1,11 @@
 # Daily web API specification
 
+## Discover My creations · #815 L03c
+
+`GET /api/account/public-lineups` is a private, no-store read on the configured account origin with Community enabled. Reject query parameters, mismatched Origin and foreign Fetch Metadata. Apply the Community burst guard before verifying the session. Guests receive 401. Verification and provider failures return a generic 503. Finish Auth cookie updates even for failed reads.
+
+Return the verified viewer's own `accountId` alongside `asOf` and `items` in this private response only. Use that ID in memory to select the same account's device progress without a second identity request. Never use a browser-selected account or byline. Resolve only the verified profile's public key on the server and require the same key on every row from the existing public creator directory. No profile yields an empty list without calling the unfiltered directory. An invalid key fails closed. No private creations, drafts, emails, owner fields on rows, or changes to the public endpoint.
+
 ## Public creator collections · #815 L03b
 
 GET /api/community?view=creators returns the existing no-store snapshot plus a public creatorKey on each eligible item. Optional creator=<lowercase UUIDv4> restricts the collection to one public key. Reject extra, repeated or invalid inputs. Queryless GET retains v1. The server follows at most three internal pages under the 50-listing limit. Reject partial or inconsistent traversals and retain literal browser filtering over the full collection. Do not raise capacity without replacing this bounded adapter.

@@ -9,6 +9,7 @@ import { readPrivateOfficialDiscover } from '../serverUnifiedOfficialDailyArchiv
 import { OFFICIAL_DISCOVER_START, discoverMainMatches, discoverPath, parseDiscoverFilter, type DiscoverFilter } from '../officialDiscoverQuery';
 import type { UnifiedArchivePage } from '../unifiedOfficialDailyArchiveMerge';
 import { isCommunityEnabled } from '../serverCommunity';
+import { DiscoverSources } from './DiscoverSources';
 import { CommunityDiscover } from './CommunityDiscover';
 import { ArchiveLocalResults } from './ArchiveLocalResults';
 import { DiscoverSearchControls } from './DiscoverSearchControls';
@@ -26,6 +27,7 @@ export default async function ArchivePage({ searchParams }: ArchivePageProps): P
   const query = await searchParams;
   const calendar = query.month !== undefined;
   const enabled = !calendar && isCommunityEnabled();
+  const mine = enabled && query.tab === 'mine';
   const community = enabled && query.tab === 'community';
   const creator = community && query.creator !== undefined
     ? typeof query.creator === 'string' && query.creator.length === 36 ? query.creator : 'invalid'
@@ -33,11 +35,8 @@ export default async function ArchivePage({ searchParams }: ArchivePageProps): P
   return <main className="page-shell">
     <section className="daily-card player-library official-discover">
       <header className="library-heading"><h1>{calendar ? 'Daily Nine Archive' : 'Discover'}</h1></header>
-      {enabled && <nav className="discover-tabs" aria-label="Discover lineups">
-        <a href="/archive" aria-current={!community ? 'page' : undefined}>Official</a>
-        <a href="/archive?tab=community" aria-current={community && !creator ? 'page' : undefined}>Community</a>
-      </nav>}
-      {community ? <CommunityDiscover key={creator ?? 'all'} creator={creator} /> : await officialLibrary(query)}
+      {enabled && <DiscoverSources selected={mine ? 'mine' : !community ? 'official' : creator ? null : 'community'} />}
+      {community || mine ? <CommunityDiscover key={mine ? 'mine' : creator ?? 'all'} creator={creator} mine={mine} /> : await officialLibrary(query)}
     </section>
   </main>;
 }
