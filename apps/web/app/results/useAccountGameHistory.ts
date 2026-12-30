@@ -1,10 +1,10 @@
 'use client';
 import { useEffect, useRef, useState } from 'react';
-import { AccountHistoryError, readAccountHistoryPage, readHistoryAccount } from '../accountGameResultsClient';
-import { decodeAccountLineupContext, type AccountGameResult, type AccountGameResultsPage } from '../accountGameResultsContract';
+import { type HistoryPage, AccountHistoryError, readAccountHistoryPage, readHistoryAccount } from '../accountGameResultsClient';
+import { decodeAccountLineupContext, type AccountGameResult } from '../accountGameResultsContract';
 import type { DailyResultSelection } from '../dailyResultNavigation';
 
-type Ready = { kind: 'ready'; accountId: string; page: AccountGameResultsPage };
+type Ready = { kind: 'ready'; accountId: string; page: HistoryPage };
 export type AccountHistoryState = Ready | { kind: 'selected'; result: AccountGameResult | null } | { kind: 'checking' | 'guest' | 'unavailable' | 'account_changed' };
 
 /** Private rows only live in memory; never reuse a different account's
@@ -67,12 +67,14 @@ export function useAccountGameHistory(enabled: boolean, selection: DailyResultSe
     function focus() { void refresh(); }
     void refresh();
     document.addEventListener('visibilitychange', visibility);
+    window.addEventListener('blur', hide);
     window.addEventListener('focus', focus);
     window.addEventListener('pagehide', hide);
     window.addEventListener('pageshow', restored);
     return () => {
       cancel();
       document.removeEventListener('visibilitychange', visibility);
+      window.removeEventListener('blur', hide);
       window.removeEventListener('focus', focus);
       window.removeEventListener('pagehide', hide);
       window.removeEventListener('pageshow', restored);
@@ -93,6 +95,7 @@ export function useAccountGameHistory(enabled: boolean, selection: DailyResultSe
       const seen = new Set(current.page.results.map(item => item.resultKey));
       if (next.nextCursor !== null && next.nextCursor === current.page.nextCursor) throw new Error('Invalid cursor');
       setState({ kind: 'ready', accountId: current.accountId, page: {
+        ...current.page,
         results: [...current.page.results, ...next.results.filter(item => !seen.has(item.resultKey))],
         nextCursor: next.nextCursor,
         // Empty older page does not carry aggregates. New completions may have
