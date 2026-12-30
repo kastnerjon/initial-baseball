@@ -40,7 +40,7 @@ export function decodeCustomLineupV2IssuedRow(value: unknown): CustomLineupIssue
   }
 }
 
-const COLUMNS = 'puzzle_id,schema_version,ruleset_version,canonical_player_ids,clue_snapshot,issued_at,strike_limit';
+export const CUSTOM_ISSUED_COLUMNS = 'puzzle_id,schema_version,ruleset_version,canonical_player_ids,clue_snapshot,issued_at,strike_limit';
 const ACCOUNT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export function createSupabaseCustomLineupV2IssuedReader(client: SupabaseClient) {
   return {
@@ -66,7 +66,7 @@ export function createSupabaseCustomLineupV2IssuedReader(client: SupabaseClient)
       let response;
       try {
         response = await client.from('custom_nine_issued_challenges')
-          .select(COLUMNS).match({ puzzle_id: puzzleId, schema_version: 2 }).maybeSingle();
+          .select(CUSTOM_ISSUED_COLUMNS).match({ puzzle_id: puzzleId, schema_version: 2 }).maybeSingle();
       } catch {
         throw new CustomLineupV2IssuedReadError('query');
       }

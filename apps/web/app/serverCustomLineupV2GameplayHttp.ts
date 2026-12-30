@@ -13,7 +13,8 @@ import { createServerCustomLineupV2CompetitiveRead, isCustomLineupV2CompetitiveR
 import { inspectCustomLineupV2AccountCreator } from './serverCustomLineupV2AccountCreatorExclusion';
 import { expectedCustomAccountMatches, scopedCustomAttemptsEnabled, selectCustomAttemptCookie } from './serverCustomScopedAttempt';
 import { permitsCustomAttemptRead } from './serverCustomAttemptOwnerRead';
-import { canonicalCustomAttemptsEnabled, readCanonicalCustomAttempt, type CustomAttemptAccess } from './serverCanonicalCustomAttempt';
+import { canonicalCustomAttemptsEnabled, readCanonicalCustomAttempt, readCanonicalCustomResolution,
+  type CanonicalCustomResolution, type CustomAttemptAccess } from './serverCanonicalCustomAttempt';
 import type { CustomResultAccountScope } from './supabaseCustomLineupV2ReservationRepository';
 import { accountActiveGameAdmissionsPaused } from './accountActiveGameAdmissions';
 
@@ -57,14 +58,14 @@ function serviceError(kind: string): Response {
 
 async function dispatchCustomLineupV2Action(
   request: Request, puzzleId: string, cookie: CustomAttemptAccess,
-  action: Action, verifiedOwner: boolean, accountScope: CustomResultAccountScope, canonicalBootstrap=false,
+  action: Action, verifiedOwner: boolean, accountScope: CustomResultAccountScope, canonical?: { bootstrap:true } | { resolution:CanonicalCustomResolution },
 ): Promise<Response> {
     const scopeOptions = accountScope === undefined ? undefined : { accountScope };
     const localHints = request.headers.get('x-ib-hints') === 'current-v1';
     if (action === 'bootstrap') {
       if (await hasUnexpectedCustomNinePostBody(request)) return response('invalid_request', 400);
       if (typeof cookie==='object' && cookie!==null) return response('invalid_credential',403);
-      let result = await createServerCustomLineupV2AttemptBootstrap(canonicalBootstrap
+      let result = await createServerCustomLineupV2AttemptBootstrap(canonical && 'bootstrap' in canonical
         ? {...scopeOptions,canonicalAccountAttempt:true,...(accountActiveGameAdmissionsPaused()?{canonicalAdmissionsPaused:true}:{})}:scopeOptions)
         .bootstrap(puzzleId, cookie, request.url, verifiedOwner, localHints);
       let finishBootstrap=(r:Response)=>r;
@@ -146,7 +147,8 @@ async function dispatchCustomLineupV2Action(
     }
     const guess = resolveBody(body);
     if (guess === null) return response('invalid_request', 400);
-    const result = await createServerCustomLineupV2IncorrectGuessService(scopeOptions)
+    const result = await createServerCustomLineupV2IncorrectGuessService(
+      canonical && 'resolution' in canonical ? { ...scopeOptions, resolution:canonical.resolution } : scopeOptions)
       .attempt(puzzleId, cookie, guess, localHints);
     if (result.kind !== 'incorrect' && result.kind !== 'terminal') {
       return serviceError(result.kind);
@@ -198,9 +200,15 @@ export async function handleCustomLineupV2GameplayPost(
       if (!expectedCustomAccountMatches(request, scope)) return finish(response('account_changed', 409));
       if (!access.owner) {
         if (typeof scope==='string' && canonicalCustomAttemptsEnabled()) {
-          if (action==='bootstrap') return finish(await dispatchCustomLineupV2Action(request,puzzleId,cookie,action,false,scope,true));
-          const canonical=await readCanonicalCustomAttempt(scope,puzzleId,cookie);
-          if (canonical) return finish(await dispatchCustomLineupV2Action(request,puzzleId,canonical,action,false,scope));
+          if (action==='bootstrap') return finish(await dispatchCustomLineupV2Action(request,puzzleId,cookie,action,false,scope,{bootstrap:true}));
+          if (action==='resolve') {
+            const resolution=await readCanonicalCustomResolution(scope,puzzleId,cookie);
+            if (resolution) return finish(await dispatchCustomLineupV2Action(
+              request,puzzleId,resolution.access,action,false,scope,{resolution}));
+          } else {
+            const canonical=await readCanonicalCustomAttempt(scope,puzzleId,cookie);
+            if (canonical) return finish(await dispatchCustomLineupV2Action(request,puzzleId,canonical,action,false,scope));
+          }
         }
         const selected = await selectCustomAttemptCookie(request, puzzleId, scope, action === 'bootstrap');
         if (selected.kind === 'invalid') return finish(response('invalid_credential', 403));
