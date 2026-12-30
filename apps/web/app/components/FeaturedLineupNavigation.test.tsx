@@ -18,6 +18,11 @@ const fetchMock = vi.fn<typeof fetch>();
 function response(tiles: FeaturedLineupTile[] = [tile]) {
   return new Response(JSON.stringify({ tiles }));
 }
+async function interest(type = 'pointerenter') {
+  await act(async () => {
+    host.querySelector('.featured-lineup-dropdown summary')!.dispatchEvent(new Event(type));
+  });
+}
 function selected() { return [...host.querySelectorAll('.featured-lineup-strip [aria-current]')].map(node => node.getAttribute('href')); }
 function render(path: string, identity?: React.ReactNode, enabled = true, createAvailable = false, archiveAvailable = true, chooserAvailable = true, accountOrigin: string | null = null, customAvailable = false) {
   state.path = path;
@@ -51,6 +56,8 @@ describe('optional featured navigation', () => {
     expect(host.textContent).toContain('My Account');
     expect(host.textContent).not.toContain(tile.title);
     expect(selected()).toEqual([]);
+    expect(fetchMock).not.toHaveBeenCalled();
+    await interest('focus');
     await act(async () => { resolve(response()); });
     expect(host.textContent).toContain('Practice');
     expect(host.querySelector('.featured-lineup-tile[href="'+tile.href+'"] span')?.textContent).toBe(tile.title);
@@ -69,9 +76,12 @@ describe('optional featured navigation', () => {
     fetchMock.mockImplementationOnce(() => new Promise(r => { resolveOld = r; }));
     fetchMock.mockResolvedValueOnce(response([]));
     await render('/');
+    await interest();
     const first = fetchMock.mock.calls[0]?.[1]?.signal;
     await render('/archive');
     expect(first?.aborted).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await interest('pointerdown');
     await act(async () => { resolveOld(response()); });
     expect(host.textContent).not.toContain(tile.title);
     expect(selected()).toEqual([]);
@@ -83,6 +93,7 @@ describe('optional featured navigation', () => {
     fetchMock.mockResolvedValueOnce(response()).mockRejectedValueOnce(new Error('offline'));
     await render('/', <FeaturedLineupIdentity kind="today" puzzleId="daily-current" puzzleDate="2026-12-16" path="/" />);
     expect(selected()).toEqual(['/']);
+    await interest();
     expect(host.textContent).toContain(tile.title);
     await act(async () => { await vi.advanceTimersByTimeAsync(600);
       window.dispatchEvent(new Event('focus')); window.dispatchEvent(new Event('focus')); });
@@ -104,6 +115,7 @@ describe('optional featured navigation', () => {
   it('defers featured reads on Create and avoids duplicate primary links when chooser is disabled', async () => {
     await render('/create', undefined, true, true);
     expect(host.textContent).toContain('Create');
+    await interest();
     expect(host.querySelector('.featured-lineup-dropdown summary')?.textContent).toBe('Lineups');
     expect(fetchMock).not.toHaveBeenCalled();
     fetchMock.mockResolvedValueOnce(response([]));
@@ -112,6 +124,41 @@ describe('optional featured navigation', () => {
     expect(host.querySelector('.player-navigation-inner > a[href="/"]:not(.player-navigation-brand)')).toBeNull();
     await render('/', undefined, false, false, false, false);
     expect(host.textContent).toContain('Today');
+  });
+
+  it('coalesces hover, tap, keyboard and native opening, with no closed-page traffic', async () => {
+    fetchMock.mockResolvedValueOnce(response());
+    await render('/');
+    await act(async () => { window.dispatchEvent(new Event('focus')); });
+    expect(fetchMock).not.toHaveBeenCalled();
+    await interest();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await interest('pointerdown');
+    await interest('focus');
+    await act(async () => {
+      const details = host.querySelector('details')!;
+      details.open = true;
+      details.dispatchEvent(new Event('toggle'));
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(host.textContent).toContain(tile.title);
+  });
+
+  it('loads on native opening without a prior input event and retries a failure on later interest', async () => {
+    vi.useFakeTimers();
+    fetchMock.mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce(response());
+    await render('/');
+    const details = host.querySelector('details')!;
+    await act(async () => {
+      details.open = true;
+      details.dispatchEvent(new Event('toggle'));
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(host.textContent).toContain('Daily Nine');
+    await act(async () => { details.open = false; await vi.advanceTimersByTimeAsync(600); });
+    await interest();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(host.textContent).toContain(tile.title);
   });
 
   it('dismisses on Escape, outside pointer/focus and route changes', async () => {

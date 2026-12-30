@@ -1,3 +1,4 @@
+import { MissingPreparedDaily } from '../missingPreparedDaily';
 import React from 'react';
 import { DailyGameplayHeader, type DailyGameplayHeaderContent } from './DailyGameplayHeader';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -6,6 +7,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mocked = vi.hoisted(() => ({
   bootstrap: vi.fn(), authoritative: vi.fn(), replay: vi.fn(), connection: vi.fn(), chooser: vi.fn(), selector: vi.fn(), archive: vi.fn(), today: '2026-12-06',
 }));
+vi.mock('../serverDailyGapReplay', () => ({ latestDailyReplay: async () => mocked.replay()
+  ? { date: '2026-12-05', path: '/archive/original/2026-12-05/daily-2026-12-05-editorial-ffffffff' } : null }));
 vi.mock('../serverLineupOpenHint', () => ({ lineupOpenNeedsAccountVerification: async () => false }));
 vi.mock('next/server', () => ({ connection: mocked.connection }));
 vi.mock('next/navigation', () => ({ notFound: () => { throw new Error('not-found'); }, redirect: (path: string) => { throw new Error('redirect:' + path); } }));
@@ -142,4 +145,27 @@ it('does not render a different main if midnight crosses during bootstrap', asyn
     return { puzzle: { id: 'new-day', puzzleDate: mocked.today, puzzleNumber: 225 }, rulesetVersion: 'points-v4' };
   });
   await expect(DailyModePage({ rulesetVersion: 'points-v4', requestedDate: '2026-12-06' })).rejects.toThrow('redirect:/archive?date=2026-12-06');
+});
+
+it('offers Discover only for an explicitly missing current primary', async () => {
+  mocked.authoritative.mockReturnValue(true);
+  mocked.archive.mockReturnValue(true);
+  mocked.replay.mockReturnValue(true);
+  mocked.bootstrap.mockRejectedValueOnce(new MissingPreparedDaily(mocked.today));
+  const html = renderToStaticMarkup(await DailyModePage({rulesetVersion:'points-v4'}));
+  expect(html).toContain('Play Daily Nine from 2026-12-05');
+  expect(html).not.toContain('primary-game');
+  expect(html).toContain('Browse earlier lineups');
+  expect(html).toContain('href="/archive"');
+  mocked.bootstrap.mockRejectedValueOnce(new Error('database unavailable'));
+  await expect(DailyModePage({rulesetVersion:'points-v4'})).rejects.toThrow('database unavailable');
+});
+
+it('remains retryable without archives and recovers on the next request', async () => {
+  mocked.authoritative.mockReturnValue(true);
+  mocked.bootstrap.mockRejectedValueOnce(new MissingPreparedDaily(mocked.today));
+  const html = renderToStaticMarkup(await DailyModePage({ rulesetVersion: 'points-v4' }));
+  expect(html).toContain('Check again');
+  expect(html).not.toContain('/archive');
+  expect(renderToStaticMarkup(await DailyModePage({ rulesetVersion: 'points-v4' }))).toContain('primary-game');
 });

@@ -1,5 +1,49 @@
 # Daily web API specification
 
+## Discover recommendations · #815 L03f
+
+`GET /api/community?view=highlights` takes no other selectors. Require both catalogs, the configured creator origin and existing rate guard. Make one bounded service read of `discover_highlights_v1` with the admitted official date range and competition selection. Revalidate exact ranked themed identities and current public listing metadata, then return only `{kind,items}`. A hot result has two or three rows with positive eligible play counts. A recent result has zero to three rows with null counts. Each includes the exact public puzzle ID and title plus the official date and number or public creator, key, publication date and lineup length. No personal state, private identifiers, future lineups, hints or answer data. The endpoint uses no-store responses including generic errors. Do not let a failure block today, search, results or sharing.
+
+A bare `/archive` opens All with dates and recommendations. Preserve the unfiltered Official strip at `/archive?tab=official`, existing untagged search and pagination URLs, the combined catalog at `/archive?tab=all`, and the existing private source link. On today's completed Daily load the optional module after the scorecard and read the public picks only as they approach the viewport. No polling.
+
+
+## Discover account results · #815 L03e
+
+`GET /api/account/results/discover` takes no selectors. The existing creator Auth site and `ACCOUNT_GAME_RESULTS_ENABLED` must be configured. Reject an unexpected Origin or Fetch Metadata site. Verify the current session on the server. The initial page may skip the request when there is no Auth cookie. Cookie presence never establishes identity.
+
+Return only `{ accountId, daily: [{ puzzleId, puzzleDate, puzzleNumber }], custom: [puzzleId] }` for the verified owner. Read account-bound signed Primary completions from the configured cutover and linked Custom v2 finishes with matching issued challenges when v2 gameplay is enabled. Both use points-v4. Include personal finishes regardless of public ranking. No scorecards, answers, active progress, claim, leaderboard or write operation. The existing destination rechecks ownership.
+
+All responses are private and no-store. Reject disabled/invalid requests with 404, cross-site access with 403 and a guest with 401. Return generic 503 on provider failure, invalid identity data or incomplete results, including more than 500 records per source or a count mismatch. Never classify a failure or missing shortcut as unplayed. The UI can retry without blocking the public catalog. No polling or per-row result requests.
+
+## Discover All lineups · #815 L03d
+
+`/archive?tab=all` combines the existing released Official search with `GET /api/community?view=creators` when both catalogs are enabled. Keep the existing official search URL semantics, date/edition cursor and at most 30 official entries. Search title and creator across the complete public snapshot of up to 50 before applying the date boundaries. Combine by the same dates each source displays (Pacific puzzle date and UTC publication date). Within a day, Community precedes Official and each retains its source order. Community rows belong after the preceding cursor date, excluding it, through the next cursor date inclusive in either sort direction. A day split across Official pages receives its Community rows only once. The final page includes remaining matching dates. No cursor grants access. Recheck the public directory on restored documents and same-document history traversal. Official rows remain visible while Community loads. An exact local completion opens the same saved scorecard as in Official without fetching a percentile.
+
+Device actions remain hints. Neither the Play label nor a missing local hint establishes unplayed status. Do not call per-row comparison or game-context services to build this list. No new endpoint, publication, identity or competition policy.
+
+## Discover My creations · #815 L03c
+
+`GET /api/account/public-lineups` is a private, no-store read on the configured account origin with Community enabled. Reject query parameters, mismatched Origin and foreign Fetch Metadata. Apply the Community burst guard before verifying the session. Guests receive 401. Verification and provider failures return a generic 503. Finish Auth cookie updates even for failed reads.
+
+Return the verified viewer's own `accountId` alongside `asOf` and `items` in this private response only. Use that ID in memory to select the same account's device progress without a second identity request. Never use a browser-selected account or byline. Resolve only the verified profile's public key on the server and require the same key on every row from the existing public creator directory. No profile yields an empty list without calling the unfiltered directory. An invalid key fails closed. No private creations, drafts, emails, owner fields on rows, or changes to the public endpoint.
+
+## Public creator collections · #815 L03b
+
+GET /api/community?view=creators returns the existing no-store snapshot plus a public creatorKey on each eligible item. Optional creator=<lowercase UUIDv4> restricts the collection to one public key. Reject extra, repeated or invalid inputs. Queryless GET retains v1. The server follows at most three internal pages under the 50-listing limit. Reject partial or inconsistent traversals and retain literal browser filtering over the full collection. Do not raise capacity without replacing this bounded adapter.
+
+Only the server can execute public.community_browse_v1. Keep GET /api/community on the existing snapshot contract. No browser RPC, authenticated input, account metadata, personal outcome or owner lookup here. Preserve the Community enablement, validation, origin, rate and timeout checks. Do not cache a creator identity separately from current public listings.
+
+- p_creator_key is a random UUID or null for all visible creators. p_search is a literal title or byline substring (up to 100 characters, 400 bytes, Latin accents folded). p_order accepts newest (default) or oldest. p_limit is 1–20, default 20. Reuse creator, query and order across a traversal. Reset on changes.
+- The result is {asOf, items, nextCursor}. Items carry the existing directory fields plus creatorKey. Pass asOf and afterAt with raw microsecond precision plus afterId (the exact last puzzle ID) from nextCursor as p_as_of, p_after_at and p_after_id. Never round through JS Date. A null cursor ends the traversal. Order by first publication, then ascending exact ID in both directions.
+- asOf bounds first publication, not a frozen collection. Each call checks the current public view again. A previously issued cursor confers no access. Withdrawals, changed bylines and moderation take effect immediately on read. A relisted game retains its original date and may require a refresh. Counts and means use the existing eligible population and current statement clock, including the rolling seven-day window. Never infer eligibility or a player's score from this projection.
+- Unknown, suppressed and empty collections return the same empty shape. Do not fall back to raw profile names or private records. Surface read failure separately. The verified owner and report commands, historic snapshot, administration and publication cap are unchanged.
+
+## Official library summaries · L02a
+
+The service-only discover_official_buckets_v1(p_keys jsonb) accepts up to 31 exact id, day and number objects (8 KiB). The server must first enforce the existing archive, original replay, comparison, ranked-edition and publication gates. Never accept a browser-supplied list. Preserve input order and verify each echoed identity. Each item contains the existing v2 points and result_count buckets for points-v4 without an exclusion. Derive count and mean with the existing Daily comparison code and return only those scalars to UI. This call cannot represent a personal percentile. Missing or failed responses mean unavailable, never zero plays.
+
+One database request still invokes the existing aggregate per identity internally. Independently verify service-only execution and v2 parity in populated isolated QA using supabase/tests/discover_official_buckets.sql. Obtain explicit production installation approval before using this function there. Keep the existing reader through rollout. If rolling back, revert consumers first. Revoke or remove only this new overload with separate authorization. No activation or transfer through #844.
+
 ## Custom canonical checkpoint re-entry (proposed)
 GET /api/account/game-context may return `customCheckpoint:{attemptId,revision}` only to the verified owner of a canonical Custom attempt without a completed account result, when continuity is enabled. No browser credential, nonce, digest, signed progress token or answer is present in this metadata. The client retains an unchanged game on identity revalidation, and reopens the exact canonical ledger through the existing bootstrap if the checkpoint changes. Hint-only local depth remains device-local. A signed account Daily stale action returns 409 game_conflict and the account gate revalidates and reopens authoritative progress without a manual page reload; Custom uses its existing conflict-to-bootstrap recovery. Confirmed gameplay facts and receipts remain authoritative; a pending reveal presentation may be superseded by a newer committed revision. No additional per-hint network calls.
 
@@ -218,6 +262,12 @@ Normalized queries consisting solely of two or more separated single letters ret
 
 Search-candidate construction is owned by the search route/runtime path. It is not initialized merely because `/api/daily/resolve` is invoked.
 
+### Short public player lookups
+
+The shared search picker can request an individual prebuilt response using `GET /player-suggestions/v1-guess-<letters>.json` for one or two lowercase ASCII letters, or `GET /player-suggestions/v1-lineup-<letters>.json` for exactly two. The web build writes 1,378 fixed files under public/player-suggestions. Keep them out of source control, server prerender manifests and timed regeneration. Local development uses live search. Only the path determines the response. The build uses the same canonical candidates, engine, ranking mode and public JSON as the live route. No account, active lineup, hints or reveal records participate. Never embed the responses in client bundles or preload them.
+
+Trim as before and lowercase only those ASCII keys. Keep all other searches on the existing query endpoint, including separated initials and non-ASCII input. Use the existing same-origin credential policy so protected Previews work. Request no browser storage. The files are public, identical across accounts and never set cookies. The short key is visible in the request path, including provider access logs. The application records no typed queries. After a failure, Retry uses the original live route for the rest of that mounted picker. Keep the original endpoint available for clients from previous deployments.
+
 ## Active hint-bundle restoration
 
 ### `POST /api/daily/hints`
@@ -406,6 +456,14 @@ Responses expose only status/error codes:
 Every response is `private, no-store` and contains no normalized facts, points, answer IDs/names, hints, credentials or provider details. This consistency boundary is not proof of a unique person or honest play. Browser attempt identity, atomic cross-tab ownership, immutable outbox/retry and reset/legacy behavior remain authoritative for whether the app sends observations. H3 widens those browser producer paths to exact-version points-v3/points-v4 while preserving the same schema-1 payload and ruleset-keyed journal/lock identity; this is still compatibility infrastructure because the public default remains points-v3.
 
 ## Daily Nine comparison reads
+
+**Scorecard snapshot (December 28).** GET /api/daily/comparison/at-bat with pitch=all returns an ordered array of nine schema 1 at-bat envelopes. Validate every slot and the exact exclusion. Server-only `daily_nine_scorecard_buckets_v1` groups resolved observations by slot and points in one snapshot. Include the same puzzle ID, Pacific date, number, ruleset and optional excluded attempt as the per-slot read. A missing slot has zero observations. Preserve distinct partial-game and completed-game cohorts. The caller still checks authorization, eligibility and identity. No browser grants, answer data or cross-player caching. The client cadence for primary Daily is one snapshot on open, reuse during play even for empty slots, refresh at completion and on reopen. Preserve failure recovery and private no-store responses.
+
+### Combined Daily results
+
+On the at-bat route, `pitch=all&include=completed` requires an explicit `puzzleId`, `date` and `ruleset=points-v4`. Only the primary Daily and original archive use this option. After one publication and identity check, apply the same optional `excludeResultId` to the two existing aggregate reads in parallel. Each provider read has a five-second deadline. The populations remain independent. The response is private, no-store, with `scorecard` (nine ordered schema 1 at-bat envelopes) and `completed` (one schema 1 completed envelope). A single failed part is null with HTTP 200. Common authorization errors and complete failure retain the existing error mapping. Never return provider diagnostics.
+
+The browser validates both parts separately against the exact game, ruleset and exclusion. A failed scorecard gets its existing single slots-only retry. A matching completed comparison survives it. On rollback a bare nine-entry array is still accepted and only the missing total is fetched separately. Existing callers omitting the option keep their existing response shapes. The edition credential paths are unchanged.
 
 ### `GET /api/daily/comparison/at-bat`
 ### `GET /api/daily/comparison/completed`
@@ -994,3 +1052,9 @@ The same route accepts the `x-ib-comparison: active-v1` header for an existing s
 ### Account profile settings (default-off #477 candidate)
 
 `GET /api/account/profile` and `POST /api/account/profile` are canonical-host, verified-session, private no-store routes gated by `ACCOUNT_PROFILE_ENABLED=true` and existing creator Auth admission. GET returns only `{alias: string | null, showAnonymous: boolean}`; absent row returns null/false. POST uses same-origin JSON (1 KiB bound), exactly these two fields, normalizes the optional alias via the shared display-name parser, and atomically saves both preferences. Both require `x-expected-account-id` equal to the verified session UUID solely as a stale-form fence, not identity authority; no account ID is accepted in the body or query or returned by the profile route. Wrong/disabled host 404, cross-origin 403, invalid input 400, guest 401, session mismatch 409, unavailable Auth/storage 503; no internal DB detail or provider email. Session cookie refresh uses the existing Auth adapter. Enabled account page hides/disables private UI during session recheck on tab return or bfcache restoration, preserves a draft for the same verified account and discards it on account change/refusal. An unconfirmed save requires readback of the currently committed pair; the editor retains an explicit warning that the earlier request may still finish, even after a subsequent save. No leaderboard projection or synced history yet.
+
+## Expanded terminal player cards (#815 V-024c)
+
+For Custom Lineup v2 and official editions (practice and competitive), send `x-ib-card: expanded-v1` on resolve only. This selects a display shape after normal terminal authorization. It never affects identity, eligibility, scoring, receipt issuance or progression. Older callers receive the prior reveal shape. Legacy Custom Nine stays compact. Primary Daily uses additive fields. Never include them in a puzzle, clue or nonterminal response.
+
+Expanded reveals carry a Hall label (empty when unsupported), up to 12 typed season highlights (label, display, year), and additional stat cells. Batting adds G, 2B, 3B, BB. Pitching adds G, H, ER, BB. Unknown cells use a dash. No raw awards, votes, full positions records or private provenance are sent. New clients accept old responses without enrichment. Keep this compatibility on a rollback.

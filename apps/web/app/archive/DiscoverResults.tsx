@@ -1,0 +1,131 @@
+'use client';
+
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import type { BrowserCompletedGameHistory } from '../browserCompletedGameHistory';
+import { validCompletions, type DiscoverCompletions } from '../discoverCompletions';
+import { isPrimarySignedCohort } from '../primarySignedCohort';
+import { useLibrarySnapshot } from '../useGameLibrary';
+import type { ExactSavedProgressIdentity } from './browserArchiveSavedProgress';
+
+type State = 'checking' | 'guest' | 'unavailable' | 'wrong-site' | DiscoverCompletions;
+type Cutover = string | null | false; // Disabled (null) and invalid (false) must never share the guest fallback.
+const Results = createContext<{ state: State; cutoff: Cutover } | null>(null);
+
+// Mounted above the list so changing search text or reordering rows does not
+// reverify a session. The server hint skips only the first cookieless visit.
+export function DiscoverResults({ children, origin, cutoff, initiallyGuest }: {
+  children: ReactNode; origin: string; cutoff: Cutover; initiallyGuest: boolean;
+}) {
+  const blurred = useRef(false);
+  const [attempt, setAttempt] = useState(0);
+  const [read, setRead] = useState<{ guestHint: boolean; state: State } | null>(null);
+  const state = cutoff === false ? 'unavailable' : read?.guestHint === initiallyGuest ? read.state : 'checking';
+  useEffect(() => {
+    if (cutoff === false) return;
+    if (window.location.origin !== origin) {
+      // An alias cannot use account Auth. Preserve cookieless device history.
+      setRead({ guestHint: initiallyGuest, state: initiallyGuest ? 'guest' : 'wrong-site' });
+      return;
+    }
+    let pending: AbortController | null = null;
+    let timer: ReturnType<typeof setTimeout>;
+    const update = (state: State) => setRead({ guestHint: initiallyGuest, state });
+    function clear() {
+      clearTimeout(timer);
+      pending?.abort();
+      pending = null;
+      setRead(null);
+    }
+    function refresh() {
+      if (blurred.current || document.visibilityState === 'hidden') { clear(); return; }
+      if (pending) return;
+      const controller = new AbortController();
+      pending = controller;
+      const signal = controller.signal;
+      update('checking');
+      timer = setTimeout(() => { clear(); update('unavailable'); }, 6000);
+      queueMicrotask(async () => {
+        if (signal.aborted) return;
+        try {
+          const response = await fetch('/api/account/results/discover', {
+            cache: 'no-store', credentials: 'same-origin', redirect: 'error', signal,
+          });
+          if (signal.aborted) return;
+          const value: unknown = await response.json();
+          if (signal.aborted) return;
+          if (response.status === 401 && value && typeof value === 'object'
+            && 'error' in value && value.error === 'authentication_required') { update('guest'); return; }
+          if (!response.ok || !validCompletions(value)) throw new Error();
+          update(value);
+        } catch { if (!signal.aborted) update('unavailable'); }
+        finally {
+          if (pending === controller) { clearTimeout(timer); pending = null; }
+        }
+      });
+    }
+    // A visible background window can reconnect while another account signs in.
+    // Never let a check started there satisfy the next foreground verification.
+    function blur() { blurred.current = true; clear(); }
+    // The page can also mount already unfocused, without ever receiving blur.
+    function focus() { blurred.current = false; clear(); refresh(); }
+    function restored(event: PageTransitionEvent) { if (event.persisted) { blurred.current = false; refresh(); } }
+    if (initiallyGuest && !blurred.current && !attempt && document.visibilityState !== 'hidden') update('guest');
+    else refresh();
+    window.addEventListener('blur', blur);
+    window.addEventListener('pagehide', blur);
+    window.addEventListener('pageshow', restored);
+    window.addEventListener('focus', focus);
+    window.addEventListener('online', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      clear();
+      window.removeEventListener('blur', blur);
+      window.removeEventListener('pagehide', blur);
+      window.removeEventListener('pageshow', restored);
+      window.removeEventListener('focus', focus);
+      window.removeEventListener('online', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [origin, initiallyGuest, cutoff, attempt]);
+
+  return <Results.Provider value={{ state, cutoff }}>
+    {state === 'wrong-site' && <p role="status" className="library-note">To check saved results,{' '}
+      <a href={origin + '/archive'} rel="noreferrer">open Discover on the main site</a>.</p>}
+    {state === 'unavailable' && <p role="status" className="library-note">Couldn’t check your saved results.{' '}
+      <button type="button" className="discover-reset" onClick={() => cutoff === false ? window.location.reload() : setAttempt(n => n + 1)}>Try again</button></p>}
+    {children}
+  </Results.Provider>;
+}
+
+export function useDiscoverGames(owner?: string) {
+  const context = useContext(Results);
+  const state = context?.state;
+  const results = typeof state === 'object' ? state : null;
+  const known = state === 'guest' || !!results;
+  const mismatch = owner !== undefined && known && owner !== results?.accountId;
+  const snapshot = useLibrarySnapshot(!context || (known && !mismatch), context ? results?.accountId ?? null : owner);
+  const cutoff = context?.cutoff ?? null;
+  const guest = state === 'guest';
+  const allowLocal = useCallback((id?: ExactSavedProgressIdentity) =>
+    cutoff !== false && (guest || !id || !isPrimarySignedCohort({ ...id, rulesetVersion: 'points-v4' }, cutoff)), [guest, cutoff]);
+  function completed(id?: ExactSavedProgressIdentity) {
+    return !!id && !allowLocal(id) && !!results?.daily.some(game => game.puzzleId === id.puzzleId
+      && game.puzzleDate === id.puzzleDate && game.puzzleNumber === id.puzzleNumber);
+  }
+  const games = snapshot?.list ?? [];
+  const progress = {
+    pending: state === 'checking' || (known && !mismatch && !snapshot),
+    incomplete: !known || mismatch || !snapshot || snapshot.incomplete,
+    known: known && !mismatch,
+    guest, cutoff,
+  };
+  function customStatus(id: string, history?: BrowserCompletedGameHistory | null) {
+    if (!progress.known) return null;
+    const hint = games.find(g => g.id === id && g.date === null);
+    const recorded = guest && history?.status === 'ready' && history.games.some(game =>
+      game.mode === 'Custom' && game.puzzleId === id && game.rulesetVersion === 'points-v4');
+    if (recorded || results?.custom.includes(id) || hint?.state === 'complete') return 'complete';
+    return hint?.state === 'active' ? 'active' : null;
+  }
+  return { games, progress, customStatus, allowLocal, completed, custom: mismatch ? undefined : results?.custom, mismatch };
+}

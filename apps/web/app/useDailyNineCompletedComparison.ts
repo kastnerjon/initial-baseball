@@ -6,6 +6,7 @@ import {
   isDailyNineComparisonApiRulesetVersion,
   POINTS_V4_DAILY_RULESET_VERSION,
   type DailyPointsSummary,
+  type DailyNineCompletedComparisonApiResponse,
   type DailyPublicPuzzle,
   type DailyRulesetVersion,
 } from '@initial-baseball/shared';
@@ -109,24 +110,7 @@ export function useDailyNineCompletedComparison(input: DailyNineCompletedCompari
     void controller.request(key, {
       onStart: () => setState({ status: 'loading', ownPoints }),
       execute: signal => client.readCompleted(key, signal),
-      onSuccess: ({ comparison }) => {
-        setState({
-          status: 'success',
-          ownPoints,
-          completedGameCount: comparison.completedGameCount,
-          rulesetVersion: comparison.rulesetVersion,
-          scoreHistogram: comparison.scoreHistogram,
-          averageTotalPoints: comparison.averageTotalPoints,
-          strictLowerFinishRate: ownPoints === null
-            ? null
-            : getDailyNineStrictLowerFinishRate(comparison, ownPoints),
-          ...(rulesetVersion === POINTS_V4_DAILY_RULESET_VERSION ? {
-            inclusiveFinishPercentile: ownPoints === null
-              ? null
-              : getDailyNineInclusiveFinishPercentile(comparison, ownPoints),
-          } : {}),
-        });
-      },
+      onSuccess: ({ comparison }) => setState(completedComparisonState(comparison, ownPoints)),
       onError: () => setState({ status: 'unavailable', ownPoints }),
       onSettled: () => undefined,
     });
@@ -146,4 +130,26 @@ export function useDailyNineCompletedComparison(input: DailyNineCompletedCompari
   ]);
 
   return { state, invalidate };
+}
+
+export function completedComparisonState(
+  comparison: DailyNineCompletedComparisonApiResponse['comparison'],
+  ownPoints: number | null,
+): DailyNineCompletedComparisonState {
+  return {
+    status: 'success',
+    ownPoints,
+    completedGameCount: comparison.completedGameCount,
+    rulesetVersion: comparison.rulesetVersion,
+    scoreHistogram: comparison.scoreHistogram,
+    averageTotalPoints: comparison.averageTotalPoints,
+    strictLowerFinishRate: ownPoints === null
+      ? null
+      : getDailyNineStrictLowerFinishRate(comparison, ownPoints),
+    ...(comparison.rulesetVersion === POINTS_V4_DAILY_RULESET_VERSION ? {
+      inclusiveFinishPercentile: ownPoints === null
+        ? null
+        : getDailyNineInclusiveFinishPercentile(comparison, ownPoints),
+    } : {}),
+  };
 }

@@ -1,3 +1,4 @@
+import './games-search.css';
 import './my-games.css';
 import type { JSX } from 'react';
 import type { Metadata } from 'next';
@@ -15,11 +16,7 @@ export const metadata: Metadata = {
 export default function MyResultsPage(): JSX.Element {
   const accountOrigin = process.env.ACCOUNT_GAME_RESULTS_ENABLED === 'true' ? creatorAuthEnvironment()?.origin ?? null : null;
   return <main className="page-shell"><section className="daily-card player-library">
-    <header className="library-heading">
-      
-      <h1>My Games</h1>
-      <p>Resume on this device or revisit a scorecard.</p>
-    </header>
+    <header className="library-heading"><h1>My Games</h1></header>
     <AccountGameResultsView datedMain={isOfficialDailyEditionChooserVisible() || isOfficialDailyArchiveVisible()} accountOrigin={accountOrigin} signedCutover={accountOrigin === null ? null : primarySignedCutover()} originalPrimaryReplayEnabled={isOriginalPrimaryArchiveReplayVisible()} />
   </section></main>;
 }

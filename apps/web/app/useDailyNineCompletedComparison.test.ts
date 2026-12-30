@@ -80,7 +80,7 @@ describe('Daily Nine completed comparison input', () => {
     expect(committed).toEqual(pending);
   });
 
-  it('reads completed averages during play using exact identity and first-result exclusion', () => {
+  it('builds the shared snapshot identity during play with first-result exclusion', () => {
     expect(createDailyNineCompletedComparisonInput({
       puzzle,
       rulesetVersion: POINTS_V4_DAILY_RULESET_VERSION,

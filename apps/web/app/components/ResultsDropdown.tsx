@@ -4,6 +4,8 @@ import type { PlayerSearchResult } from '@initial-baseball/engine';
 type ResultsDropdownProps = {
   results: PlayerSearchResult[];
   visible: boolean;
+  busy: boolean;
+  retry: (() => void) | null;
   selectedPlayerId: string | null;
   onSelect: (result: PlayerSearchResult) => void;
 };
@@ -11,6 +13,8 @@ type ResultsDropdownProps = {
 export function ResultsDropdown({
   results,
   visible,
+  busy,
+  retry,
   selectedPlayerId,
   onSelect,
 }: ResultsDropdownProps): JSX.Element | null {
@@ -18,8 +22,14 @@ export function ResultsDropdown({
     return null;
   }
 
+  if (busy) return <div className="results-dropdown empty" role="status">Searching…</div>;
+  if (retry) return <div className="results-dropdown empty">
+    <span role="status">Player search unavailable.</span>
+    <button type="button" className="result-option" onClick={retry}>Retry search</button>
+  </div>;
+
   if (results.length === 0) {
-    return <div className="results-dropdown empty">No matching players</div>;
+    return <div className="results-dropdown empty" role="status">No matching players</div>;
   }
 
   return (

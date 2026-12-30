@@ -1,4 +1,169 @@
+## Dec 29 ET — #844 · Signed-in gameplay continuity
+
+[#925 shipped](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8206751337) at 721de61. Discover filters In progress and Completed before pagination. Production still has device-local unfinished games. The [independent review](https://github.com/kastnerjon/initial-baseball/pull/925#pullrequestreview-6553875503), [main CI](https://github.com/kastnerjon/initial-baseball/actions/runs/52658079781) and live guest checks passed.
+
+The [#477 preflight](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-8206100786) supersedes the prior sequence. The protected QA baseline passed [readiness](https://github.com/kastnerjon/initial-baseball/actions/runs/52658328030) through Jan 17. Before transfer, repeat readiness and verify source, binding and isolated settings. After trusted integration use the [current-build sampler](operations/hosted-account-candidate-qa.md#current-build-sync-measurements) to measure both orders and restore QA. The older comparison remains pinned. Local timings do not establish hosted cost.
+
+Include active games in Discover and My Games, verify real handoffs and recovery, and report measured tradeoffs before requesting separate approval for production migration and activation. Neither is authorized. Then fix [mobile navigation](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8205749384) across player pages before Unplayed and Surprise Me.
+
+## Dec 29 ET — #815 L03g · Discover filters
+
+[#924 released](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8205037520) at 2d0e7f5 after [independent PASS](https://github.com/kastnerjon/initial-baseball/pull/924#pullrequestreview-6553430145). Main CI passed. Production served All, the Daily strip, Hot lineups and fallback behavior. The existing hourly refresh is running. Do not reinstall or schedule it again.
+
+[Current scope](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8205045671) starts with In progress and Completed before pagination. Verify the candidate's final independent reviews, full CI and matching Preview before requesting separate release approval. [Skip uncertain games](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8205089103) for Unplayed and Surprise Me. Missing device hints cannot establish a fresh start across devices. Keep #844 disabled.
+
+## Dec 29 ET — #815 L03f · Discover recommendations
+
+[#923 source verified](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8199609986) at 5109c5b. #922 remains the player baseline until [#924](https://github.com/kastnerjon/initial-baseball/pull/924) ships. The [approved All landing](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8196648154) uses Today, Hot or Recent and three navigation links. Only today's completed primary also shows picks, after sharing.
+
+[Independent review](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8200713313) reproduced retries on scrolling after failure. The revised candidate waits for Try again or a fresh visit and retires picks at Pacific midnight. Check the latest #815 comment for exact review, CI, Preview and hosted evidence. Follow the [release sequence](../supabase/README.md#discover-highlights). [Production migration and scheduler verified](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8201264737). One active job refreshed three public picks at 22:00 UTC. Web exposure requires separate approval. Keep #844 disabled and all competition gates unchanged.
+
+## Dec 29 ET — #815 · Automatic Results in Discover
+
+[#921 verified live](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8193318472) at dcd432c. All lineups combines Official and Community. Official remains the landing page.
+
+[L03e](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8193736761) covers approved automatic cross-device Results links in Discover. One background read for a possible account, with no wait to browse. Preserve guest play and historical scores. Check #815 for final review, exact CI/Preview and separate production authorization. Next reconcile progress before pagination for Status and Surprise Me. Keep #844 disabled.
+
+## Dec 29 ET — #815 · All lineups
+
+[#920 live](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8192327026) at a5a3c21. The production guest lookup returned five suggestions without a function invocation. Check the twice-weekly aggregate monitor for representative usage. No 50% claim.
+
+[L03d](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8192248479) adds the combined Discover source while preserving Official as the landing page. Follow the latest #815 checkpoint for exact review, CI, Preview and separate production approval. Status filters and Surprise Me need trustworthy evidence before pagination. Preserve owner isolation and historical results. #844 stays disabled.
+
+## Dec 29 ET — #815 · Short public player searches
+
+[#919 released](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8190745736) at e8dcaab. Discover now has My creations for the signed-in creator’s public games. Guest navigation verified live. Signed-in and phone-width checks used isolated fixtures.
+
+[Search CPU scope](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8190686354) covers prebuilt suggestions for one or two letters. Check the latest #815 checkpoint for independent review, full CI, exact Preview and separate release approval. Verify the [plain files](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8191155284) on Vercel before claiming savings. Keep the dynamic path for all other queries and Retry. No #844 activation. Resume the outstanding library filters after the search decision.
+
+## Dec 29 ET — #815 · Discover by signed-in creator
+
+[#915 is live and the CPU investigation is paused](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8189313878). Keep #916–918 unmerged. The longer sample suggests 36–46% less CPU at fixed traffic. A 50% overall saving is unproven. Check usage over a full week and compare metered CPU separately.
+
+L03c adds My creations to Discover for current public listings using #899 and #903. Verify current account, empty and unavailable states, filters and return after a withdrawal. Check #815 for final review, exact CI, matching Preview and separate production approval. Next reconcile mixed sources, status before pagination and Surprise Me with [the approved filters and preservation rules](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8160956480). No database change. Keep #844 off.
+
+## Dec 28 ET — #815 · Player lookup CPU
+
+[Daily results released](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8171379103) at c5eb23d. [Main verification](https://github.com/kastnerjon/initial-baseball/actions/runs/52430260083). Finished Daily and original archive comparisons now share one request. Measure organic usage across both comparison routes. Separate the large reduction in deployment traffic from total savings.
+
+Next verify that the prepared search can skip impossible player matches with unchanged order and metadata. Require parity on real generated players, mixed contexts, duplicate identities and initials, full CI, matching Preview, final independent review and production approval. Check #815 for current release status. Keep #844 off.
+
+## Dec 28 ET — #815 L03b · public creator collections
+
+#902 shipped. [Creator page scope and evidence](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8161015897). #899 is installed. No migrations or cap changes. Require independent review, CI, matching Preview and owner approval before exposing persistent links in production. Verify rename, withdrawal and navigation. Keep #844 off.
+
+## Dec 28 ET — #815 V-024d · phone season table
+
+[#901 shipped](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8157198167). The owner then found Team and CIN stacking letter by letter. [Regression scope](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8157320047). Verify whole team codes on single and multi-club rows before and after scrolling in both browser engines. Confirm #902 review, CI, Preview and production in #815 before returning to creator pages. Physical iPhone retest remains separate.
+
+## Dec 28 ET — #815 V-024c · expanded player cards
+
+[#900 shipped](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8155848564). [Approved card extension](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8156246556) adds Hall recognition, season highs, richer tables and career totals from authorized reveals only. Verify exact head, CI, Preview, main and production per #815 before resuming creator pages. Physical phone acceptance remains separate.
+
+## Dec 28 ET — #815 V-024b · resolved at-bat correction
+
+[Owner priority and acceptance](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8155149355). #893 shipped the 4×2 grids. The companion change pairs the two disclosures beneath the scores, shortens pitcher metadata, tightens the outcome spacing and labels Avg Score in shared points-v4 play. Verify review, exact CI, Preview, main and deployment against the latest #815 checkpoint. Real iPhone acceptance remains separate.
+
+## Dec 28 ET — #815 L03a · public creator identity
+
+[#899 database-only release](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8155003664) installed and verified on production after main 2139f820 passed. Do not replay the migration. [Owner decision and boundaries](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8154410466). Resume the service projection, creator links and collection after V-024b. Keep the existing Community snapshot live until integrated and verified. Recheck listing eligibility on every request. Explain persistent links across renames before exposing keys. Keep #844 off, leagues deferred and protected QA gates intact.
+
+## Dec 28 ET — #815 L04b · account games and stats
+
+[#815 design and verification scope](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8140347896). #896 main CI 52231196595 passed. #897 merged at 3c58c09c after full CI 52232811768 and independent final review. It integrates the same scorecard action into signed selection. This change separates signed Games from My Stats. Test returning to an open game summary, state after an account switch, decade sample sizes and widths. No change to calculations, eligibility or the existing verified account query. Guest and exact selections stay distinct.
+
+Next confirm creator links across a rename before changing profile identity. Mixed directory, Surprise Me, active and completed row adaptation, hiding, creations and navigation remain scoped in #815. Keep #844 off and leagues deferred.
+
+## Dec 28 ET — #815 L04a · return to the scorecard
+
+[#896 live checks and current work](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8140266688). The Official landing strip and monthly archive are live at ba54394a. Verify this read-only follow-up for exact signed selection, device fallback, one return link, unavailable history, replay disabled and account changes. Preserve the original receipt requirement. Do not start a production game to test a link.
+
+Next resume [L03a](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8140127109). A rollback-only paging test passed with stand-in IDs. No creator migration is approved. Confirm the cross-rename decision before adding identity behavior. Keep #844 off. Leagues deferred.
+
+## Dec 28 ET — #815 L02b · Daily dates
+
+[#815 release evidence](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8140012032). #894 live on both Discover tabs. #895 merged at af609e56, QA assertions passed and the owner approved only its production function. Applied and verified body and permissions. This change connects the Official strip, themed preview, full Official results and monthly archive. Confirm exact-head tests, review, Preview and main, then inspect the public routes without playing. Signed-in and device acceptance remain separate.
+
+Next build the bounded mixed directory and stable creator navigation before combining tabs. Preserve visibility and moderation, user isolation, publication limits, read budgets, immutable links and existing competition gates. Keep #844 off. Leagues deferred.
+
+## Dec 27 ET — #815 L02a · calendar data
+
+L01 shared rows merged in #894 at 76b87a7b. The new bounded comparison wrapper was exercised in isolated QA only. Service-role rollback assertions passed including 31 identities, malformed inputs, permissions and nonempty v2 equivalence. No production SQL or reader activation. Check [#815](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8139768491) for approval state before rollout. Build the Daily strip and archive on admitted exact metadata. Keep the current provider until the database gate clears. Keep #844 off.
+
+## Dec 27 ET — #815 game library · L01
+
+Search and recovery #892 merged into dbf7de3c. Owner resumed the existing game redesign. See [decisions and scope](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8139578864). L01 introduces the shared row on Official and Community. Verify scan, open, return, sort, report and keyboard flow before building the Daily strip and archive. Preserve eligibility, immutable links, server capacity and rollback. Keep #844 off. Leagues deferred.
+
+## Dec 27 ET — #815 resumed · search and editor recovery
+
+Owner resumed the game library redesign. #893 career summaries shipped at f364d8c4. Integrate recovery first, then shared library rows. See #815 for the active scope. Leagues deferred.
+
+Check the [index](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8137830242) for pending decisions. V-012 shares player lookup status and cancellation across guessing and creation. V-013 and V-021 keep the unsaved editor open while managing drafts and confirm before conflict discard. V-016a uses a separate Clear search action in My Games and My Creations. Preserve the queue, identity, draft journal and account checks. Test with synthetic data. Keep #844 off.
+
+## Dec 27 ET — #815 V-024 only
+
+#891 deployed at 49eb03fd. [Pause](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8138429180) remains for other work including #892. Owner resumed only [resolved career summaries](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8138661341). Check both four-column grids, restored data, fractional innings, expanded batting stats and mobile fit. Follow #815 for final release evidence. Keep #844 disabled.
+
+## Dec 27 ET — #815 Batch 1 sharing and chart controls
+
+#890 removes repeated progress and corrects comparisons and board context. The owner chose immediate inline Share Result on every eligible result, including reopened games. Preserve Custom link access wording and share eligibility. Inspect the last-column chart control on creator and player rows. Next is search and draft recovery. Check [#815](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8137830242) for evidence and remaining decisions. Keep #844 disabled.
+
+## Dec 27 ET — #815 Batch 1 scorecard corrections
+
+#889 established design impact review. Check the [live index](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8137830242) and newer comments. This slice removes repeated active details, gates Reveal, separates points color from percentile, removes Custom percent of maximum, differentiates chart samples and fixes leaderboard context. No changes to sharing, #844, scoring or data. Compare Daily, themed, Custom, creator charts and reopened results. Next handle remaining V-009 choices and search recovery.
+
+## Dec 27 ET — Cross-site design decisions (#815)
+
+#888 live at e1619c70, main 52212800103 passed. The owner approved four batches and the permanent [design assessment](engineering/web-visual-system.md#design-decisions). Check #815 for the latest decisions before each batch. Start with active through reopened scorecards, then search and recovery, navigation and history, then visual standards. Defer Discover redesign and any material unapproved treatment. Keep #844 off. This foundation changes engineering guidance and inventory checks only.
+
+## Dec 27 ET — Custom link access and browser discard (#815 V-010)
+
+The map landed in #887 at ce366a94. The owner selected V-010 first. Custom result sharing explains that anyone with the link can play. Confirm the named browser copy before clearing it. Check cancel, competing tabs, retry and unaffected drafts with synthetic data. Keep account deletion, visibility, share payload and #844 unchanged. Other audit findings remain in #815 for triage.
+
+## Dec 27 ET — Player experience map and audit (#815)
+
+[Production checkpoint for #886](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8136403685) supersedes the older release notes below. Players can expand the same at-bat table during play and after finishing. Main 2771e8ae passed run 52206887933. Keep #844 off.
+
+For UI work start with the [journey and component map](engineering/web-visual-system.md) and [current audit](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8136643201). Check the surrounding controls as well as the shared component. Update the map with the change. The audit adds a web inventory test and review guidance only. Confirm prioritization before batching product changes. Start with public link wording and guest discard safety, then the scorecard and alternate entry points. Use isolated fixtures for draft or gameplay actions.
+
+## Dec 27 ET — Direct Public saves (#441)
+#881 adds v2 functions. #883 adds admin removal and the small flag. This creator client matches protected #882. After all gates and isolated hosted acceptance verify the production alias, grants and directory. New eligible drafts default Public, Unlisted is saved in the draft, and old review-only commands never publish. No pending backfill. Keep #844 off.
+
+## Dec 27 ET — Community removal and reports (#441)
+After the #881 schema, add Manage community lineups under /admin/daily. A first-party authenticated confirmation hides the selected revision only. Reports are advisory. The small flag retains a 44px target. Existing games and scores remain reachable by link. QA runner community mode now targets the upcoming immediate Publish UI and is only for that matching protected transfer, never the older approval UI. Creator activation follows protected verification. Keep #844 off.
+
+## Dec 27 ET — Immediate Community publication (#441)
+#880 live on 665ec39, six public listings verified (441 comment 8131037839). Owner approved immediate listing and administrator removal after checks. First stage adds inactive v2 and service-only admin functions. Verify isolated rollback, independent review, exact CI, Preview and migration grants before wiring Admin and then creator saves. Keep #844 off. See #441 comment 8134557314 and tasks/plans/community-custom-lineups.md for the new policy.
+
 # Initial Baseball — Start Here
+
+## Dec 27 ET — Community live, Public default candidate (#441)
+The reviewed Community directory is live on c733b3f. Both reviewed migrations and production activation were explicitly approved. Public browser verified. See #441 comment 8129330444. This follow-up defaults the signed-in save control to Public with an explicit submission button and an Unlisted alternative. Moderation remains required. Autosave and opening a draft do not submit anything. Check exact CI, Preview, review and production deployment. Leave cross-device #844 off.
+
+## Dec 27 ET — Community UI candidate (#441)
+#876 and #877 integrated the isolated publication and directory contracts. Both migrations are installed in isolated QA only. This UI adds an opt-in review request after save and in My Creations, plus a searchable Community tab. No automatic listing. Keep COMMUNITY_LINEUPS_ENABLED off outside the protected QA branch until verified two-account acceptance, explicit approval and production migrations. Search and sorting use one bounded snapshot. See #441 for exact heads, review, latency and rollout evidence. Keep #844 off.
+
+## Dec 27 ET — Community publishing (#441)
+Searchable My Games shipped on 699990c (#875, verification in #477 comment 8127440072). Community publication is a separate opt-in metadata contract. No release or backfill in this slice. Check #441 for independent review, isolated QA and activation state. Next come bounded discovery reads, server admission, creator controls and the Community tab. Keep #844 off.
+
+## Dec 27 ET — Searchable My Games (#477, #815)
+Production baseline ac04690 (#874) verified in #477 comment 8126004314. Completed games now follow the resume list layout in this candidate. Search and sort use the existing history reader, with separate device and account lists. Owner approved current public game usernames for past and future Custom links and release after verification. Use only non-anonymous display aliases with profile, Auth and gameplay enabled. Never expose account keys or email. Legacy attribution remains gated for deployments without profiles. Keep #844 off. Verify the newest PR and #477 checkpoint for release state.
+
+## Dec 27 ET — My Games and at-bat comparisons (#477, #815)
+Production baseline 93a4204 (#873). Same-browser resume lists each game once. Verified history shows points per nine at-bats, average game percentile, completion ranks and personal decade standings. Live and resolved at-bats use the completed scorecard chart. No friend sharing or #844 activation.
+
+Owner approved deployment after checks, including only the service-role read in 20261227180000_account_game_insights. Hosted isolated SQL covered 42 games and 240 AB, 24 eligible comparisons. Recheck final review, CI, Preview and #477 release evidence. If absent or invalid, history falls back to the existing reader. Roll back the app first and leave the additive read unused. No score changes.
+
+## Dec 27 ET — Player layout and Create drafts (#815)
+Production baseline f883da0 (#872) restored prepared Daily admin parity and missing-day recovery. The earlier player layout and inline distribution work is already in main. Finish visual acceptance with a dated Daily, Discover, My Games, My Account, My Creations and Create. Signed-in Create opens /account/creations?tab=drafts through the existing save check. Verify failed saves stay in the editor, retry, switching tabs, refreshing and resuming. Guest drafts stay browser-local. Check the latest #815 release comment for deployment evidence. Keep #844 off.
+
+## Dec 27 ET — Completed lineup score distributions
+Production baseline 3ef11c1 (#477 comment 8112371120). Candidate for #815 adds inline charts to completed Daily, Custom and private creator reports. Verify both PRs, isolated creator histogram migration and rollback regression, then hosted QA including phone layout. Production migration and release need separate approval. Keep #844 off.
+
+## Dec 26 ET — Approved account and creator release
+- Integration #862 includes reviewed #858, #860, #862 paths from protected QA e4073057 with Custom share text changes. #477 checkpoint 8111699706 covers the creator schema and QA. Owner approved the release and the two isolated production scorecard reads. Require final review, full CI, exact Preview and production verification.
+- Sign-in return stays on the same device. My Games records prospective visits and offers same-browser resume. Creator-only Lineup shows points per player and a private profile byline. Custom shares use completed initials and points only, never answers or identity. Discover retains sorting.
+- Apply only 20261227030000_creator_scorecards then 20261227040000_creator_lineup_averages. Never apply unrelated pending migrations. #844 remains OFF in production.
 
 ## Dec 25 ET — #844 hosted acceptance and release hold
 - Independent source verdict for 51c3489931b49579f2846f66efcd6e4afe55e189 recorded in review 6504410856. The gameplay runtime remains byte-identical to the protected QA candidate a356d18. This reconciliation incorporates trusted operator-only main through #850. Recheck exact integrated review, full CI, database-race CI and matching Preview before any release.

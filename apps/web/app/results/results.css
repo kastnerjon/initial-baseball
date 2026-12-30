@@ -15,10 +15,12 @@
 .my-result-full-title { overflow-wrap: anywhere; font-weight: 700; }
 .my-result-detail { padding: 0 14px 14px; border-top: 1px solid var(--line-soft); }
 .my-result-status { font-size: 12px; color: var(--ink-soft); }
-.my-result-table { width: 100%; border-collapse: collapse; table-layout: fixed; margin-top: 12px; font-variant-numeric: tabular-nums; }
-.my-result-table caption { text-align: left; font-size: 12px; padding-bottom: 8px; }
-.my-result-table th, .my-result-table td { padding: 9px 4px; text-align: left; overflow-wrap: anywhere; border-bottom: 1px solid var(--line-soft); }
-.my-result-table th:first-child { width: 12%; }
+.my-result-table { width: 100%; border-collapse: separate; border-spacing: 0; overflow: hidden; border-radius: 12px; background: var(--paper-light); table-layout: fixed; margin-top: 12px; font-variant-numeric: tabular-nums; }
+.my-result-table caption { overflow-wrap: anywhere; text-align: left; font-size: 12px; padding-bottom: 8px; }
+.my-result-table th, .my-result-table td { padding: 10px 5px; text-align: left; overflow-wrap: anywhere; }
+.my-result-table thead { background: var(--ib-table-head); color: white; text-transform: uppercase; font-size: clamp(10px, 2.75vw, 12px); letter-spacing: .04em; }
+.my-result-table tbody tr:nth-child(even) { background: var(--ib-row-tint); }
+.my-result-table th:first-child { text-align: center; width: 12%; }
 .my-result-table td:last-child, .my-result-table th:last-child { text-align: right; }
 .my-results-pagination { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 16px 0; font-size: 12px; color: var(--ink-soft); }
 @media (max-width: 480px) {
@@ -26,9 +28,76 @@
 }
 
 .account-result-stats { margin: 16px 0 24px; }
-.account-result-stat-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; margin: 12px 0; }
-.account-result-stat-grid div { background: var(--surface-sage); padding: 12px; border-radius: 8px; min-width: 0; }
-.account-result-stat-grid dt { font-size: 12px; color: var(--ink-soft); }
-.account-result-stat-grid dd { margin: 4px 0 0; font-size: 20px; font-weight: 700; color: var(--clubhouse-deep); font-variant-numeric: tabular-nums; }
+.account-result-stat-grid {
+  display: grid; grid-template-columns: .75fr 1fr 1.25fr 1fr;
+  margin: 12px 0 8px; padding-block: 12px; background: var(--surface-sage);
+  border-radius: 12px; color: var(--clubhouse-deep); text-align: center;
+}
+.account-result-stat-grid div { display: grid; grid-template-rows: 1fr auto; min-width: 0; padding-inline: 3px; }
+.account-result-stat-grid div + div { border-left: 1px solid var(--line); }
+.account-result-stat-grid dt { align-self: center; font-size: clamp(10px, 2.7vw, 12px); font-weight: 700; text-transform: uppercase; }
+.account-result-stat-grid dd { margin: 4px 0 0; font: 700 clamp(16px, 4.6vw, 22px)/1.2 var(--display-font); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.account-result-stats h2 { margin: 22px 0 8px; }
+.account-era-table { table-layout: auto; margin: 8px 0; font-size: .9rem; }
+.account-era-table td:first-child { text-align: center; }
+.account-era-table :is(td,th):nth-child(3) { text-align: right; }
+.account-era-table :is(td,th):last-child { width: 42%; padding-right: 12px; }
+.account-game-rank strong { white-space: normal; overflow-wrap: anywhere; }
 .account-device-history { margin-top: 28px; border-top: 1px solid var(--line-soft); padding-top: 12px; }
 .account-device-history summary { cursor: pointer; min-height: 44px; font-size: 14px; font-weight: 600; }
+
+.library-views {
+  display: flex;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 16px;
+}
+.library-views button {
+  appearance: none;
+  padding: 8px 18px;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  min-height: 46px;
+  font: 600 1rem/1.3 var(--body-font);
+  color: var(--ink-soft);
+  background: transparent;
+  cursor: pointer;
+}
+.library-views [aria-pressed="true"] {
+  color: var(--clubhouse-deep);
+  border-bottom-color: currentColor;
+  font-weight: 700;
+}
+.library-views button:focus-visible, .stats-explainer summary:focus-visible {
+  outline: 2px solid var(--clubhouse);
+  outline-offset: -2px;
+}
+.stats-explainer {
+  border-block: 1px solid var(--line);
+  margin-top: 18px;
+  font-size: .9375rem;
+}
+.stats-explainer summary {
+  color: var(--clubhouse-deep);
+  font: 700 1.125rem/1.3 var(--display-font);
+  cursor: pointer;
+  min-height: 46px;
+  padding-block: 12px;
+}
+.stats-explainer p { margin: 0 0 12px; line-height: 1.5; }
+.account-era-table th:first-child { width: auto; }
+.decade-average {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) 4ch;
+  gap: .5rem;
+  align-items: center;
+}
+.decade-track { height: 10px; background: var(--surface-sage); border-radius: 3px; }
+.decade-track > span { display: block; background: var(--clubhouse-deep); height: 100%; border-radius: inherit; }
+@media (max-width: 440px) {
+  .account-era-table :is(td,th) { padding-inline: 3px; }
+  .account-era-table :is(td,th):last-child { width: 35%; padding-right: 5px; }
+  .account-result-stat-grid { grid-template-columns: repeat(2,minmax(0,1fr)); row-gap: 14px; }
+  .account-result-stat-grid div:nth-child(3) { border-left: none; }
+  .account-result-stat-grid dt { font-size: .8rem; }
+  .account-result-stat-grid dd { font-size: 1.375rem; }
+}

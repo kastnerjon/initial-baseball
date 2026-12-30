@@ -1,3 +1,4 @@
+import { compatibleResolution } from './playerCardTransport';
 import 'server-only';
 import {
   createCustomNineIssuedChallengeService,
@@ -143,7 +144,7 @@ export function createServerCustomNineHintService({
           predecessorToken: value,
           successorToken: response.progressionToken,
         });
-        return { ...response, terminalReceipt };
+        return { ...compatibleResolution(response), terminalReceipt };
       }),
 
   };

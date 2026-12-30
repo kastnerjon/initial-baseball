@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom';
 export type DailyGameplayHeaderContent = {
   identity: JSX.Element;
   howTo: JSX.Element;
+  deferScoresDuringTutorial?: boolean;
 };
 
 export function DailyGameplayHeader({ identity, howTo, progress, progressRef, hideHelp = false }: DailyGameplayHeaderContent & {

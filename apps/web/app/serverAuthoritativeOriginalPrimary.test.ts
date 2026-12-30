@@ -11,9 +11,10 @@ import { loadCurrentDailyBootstrap } from './currentDailyBootstrap';
 import type { DailyBootstrap } from './dailyRuntimeContracts';
 
 vi.mock('server-only', () => ({}));
-vi.mock('./serverCanonicalData', () => ({
-  resolveCanonicalPlayerId: (id: string) => 'canonical:' + id,
-}));
+vi.mock('./serverCanonicalData', () => {
+  const resolveCanonicalPlayerId = (id: string) => 'canonical:' + id;
+  return { resolveCanonicalPlayerId, createDailyPlayerIdResolver: () => resolveCanonicalPlayerId };
+});
 vi.mock('@initial-baseball/baseball-data', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@initial-baseball/baseball-data')>();
   const template = actual.dailyEligiblePlayers.find(player => player.careerStats !== null)!;
@@ -313,4 +314,15 @@ it('Discover identity never triggers release or returns unfrozen primary metadat
     puzzleId: live.id, puzzleDate: date, puzzleNumber: getDailyPuzzleNumber(date),
   });
   expect(rpc).toHaveBeenCalledTimes(2);
+});
+
+it('only signals a confirmed gap for today, including a draft without a snapshot', async () => {
+  const { MissingPreparedDaily } = await import('./missingPreparedDaily');
+  for (const editorial of [null, { ...row(), status: 'draft', scheduled_by: null, scheduled_at: null, prepared_snapshot: null }]) {
+    const { source, select, rpc } = fixture({ ...response(), editorial }, date, date);
+    await expect(source(date)).rejects.toBeInstanceOf(MissingPreparedDaily);
+    expect(select).not.toHaveBeenCalled();
+    expect(rpc).toHaveBeenCalledTimes(1);
+  }
+  await expect(fixture(response(), date, date).source(date)).rejects.not.toBeInstanceOf(MissingPreparedDaily);
 });

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {runReadiness,gameplayStageReporter,dismissFirstDailyTutorial} from './qa-hosted-gameplay.mjs';
+import {runReadiness,gameplayStageReporter,dismissFirstDailyTutorial,waitForCompletedContext} from './qa-hosted-gameplay.mjs';
 import {ORIGIN} from './qa-hosted-account-guard.mjs';
 
 test('readiness uses exact protected GET, refuses generic HTML and requires real main markers',async t=>{
@@ -102,4 +102,19 @@ test('matched latency summaries preserve sample count and use nearest-rank perce
   assert.deepEqual(summarizeTimings([300,900,500,200,400]),{n:5,p50:400,p95:900});
   assert.throws(()=>summarizeTimings([]));
   assert.throws(()=>summarizeTimings([200,NaN]));
+});
+
+test('completion polling uses each device’s first successful read without a duplicate GET',async()=>{
+  const wait=async check=>{
+    for(let i=0;i<3;i++)if(await check())return;
+    throw Error('Condition did not settle');
+  };
+  let calls=0;
+  const first={result:{points:0},primaryCheckpoint:undefined},second={result:{points:3}};
+  assert.equal(await waitForCompletedContext(wait,async()=>++calls===1?{result:null}:first),first);
+  assert.equal(calls,2);
+  assert.equal(await waitForCompletedContext(wait,async()=>{calls++;return second;}),second);
+  assert.equal(calls,3);
+  await assert.rejects(waitForCompletedContext(wait,async()=>({result:null})),/did not settle/);
+  await assert.rejects(waitForCompletedContext(wait,async()=>{throw Error('account changed');}),/account changed/);
 });

@@ -1,7 +1,11 @@
 'use client';
 
-import React, { useEffect, useId, useRef, type JSX, type MouseEvent } from 'react';
+import React, { createContext, useContext, useEffect, useId, useRef, type JSX, type MouseEvent } from 'react';
 import type { DailyHowToContent } from '../dailyHowTo';
+
+// Only the initial Daily opening waits for this decision. The banner portal
+// keeps the session context, including when mounted after saved-state restore.
+export const DailyTutorialReady = createContext<((ready: true) => void) | null>(null);
 
 type DailyHowToDialogProps = {
   content: DailyHowToContent;
@@ -40,9 +44,13 @@ export function DailyHowToDialog({ content }: DailyHowToDialogProps): JSX.Elemen
   const titleId = useId();
 
   const tutorialKey = content.tutorialKey;
+  const markReady = useContext(DailyTutorialReady);
   useEffect(() => {
     if (tutorialKey === undefined || !hasSeen(tutorialKey)) openDialog();
-  }, [tutorialKey]);
+    // Seen, unsupported or failed to open. A replayed effect must still wait
+    // if this instance has already opened the native dialog and marked it seen.
+    if (!dialogRef.current?.open) markReady?.(true);
+  }, [tutorialKey, markReady]);
 
   return (
     <>
@@ -60,7 +68,7 @@ export function DailyHowToDialog({ content }: DailyHowToDialogProps): JSX.Elemen
         ref={dialogRef}
         className="daily-how-to-dialog"
         aria-labelledby={titleId}
-        onClose={focusTrigger}
+        onClose={handleClose}
         onClick={handleBackdropClick}
       >
         <div className="daily-how-to-dialog-panel">
@@ -139,7 +147,8 @@ export function DailyHowToDialog({ content }: DailyHowToDialogProps): JSX.Elemen
     if (dialog?.open) dialog.close();
   }
 
-  function focusTrigger(): void {
+  function handleClose(): void {
+    markReady?.(true);
     const trigger = triggerRef.current as unknown as FocusControl | null;
     trigger?.focus();
   }

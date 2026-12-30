@@ -144,3 +144,17 @@ describe('Authenticated primary Daily history read model', () => {
     expect(first[0]?.puzzleNumber).toBe(1);
   });
 });
+
+it('never presents generated substitutes after the prepared cutoff', async () => {
+  vi.stubEnv('ORIGINAL_PRIMARY_AUTHORITATIVE_READ_ENABLED', 'true');
+  vi.stubEnv('ORIGINAL_PRIMARY_REQUIRED_FROM', '2026-11-22');
+  vi.stubEnv('ORIGINAL_PRIMARY_RELEASE_MODE', 'prepared');
+  try {
+    const { pool, rows, workflow } = setup('2026-11-23');
+    rows.set('2026-11-22', draft('2026-11-22', pool));
+    const history = await workflow.getHistory('2026-11-23', 3);
+    expect(history.map(x => [x.status, x.players.length])).toEqual([
+      ['missing', 0], ['missing', 0], ['fallback', 9],
+    ]);
+  } finally { vi.unstubAllEnvs(); }
+});

@@ -86,3 +86,45 @@ A private additive schema migration stages nullable `owner_capability_digest` on
 ## Owner-code issuance stage (October 18)
 
 The default-disabled ordinary-user issuer creates a fresh 32-byte CSPRNG capability, stores only SHA-256 of its base64url text alongside the immutable roster and title in one INSERT, and returns the code only to the creator in a private, no-store JSON response. The no-account creation UI shows a copyable owner code to save privately and warns it cannot be recovered without an account. The code is independent of the friend URL and creator-preview cookie. Existing admin issuance, v1/v2 historical challenges, signed attempts and scoring remain unchanged. Management verification, publishing, search, leaderboards, and release activation are out of scope.
+
+## December 27, 2026 • moderated rollout (#441)
+
+Only account-owned named v2 lineups qualify. Existing links retain their current behavior. Submit from a verified owner session after showing the exact title and current non-anonymous profile name. Changing the name suppresses the old listing while the names differ. A new name requires a new review. Always compare the expected revision on state transitions. Reports never alter visibility by themselves. Operators can hide even after a withdrawal. Ten submissions and ten reports per account per rolling day, five pending, one active normalized-case title per owner. A hard initial ceiling of 50 approved listings keeps a single snapshot bounded for local search, ordering and paging. Reassess indexed aggregation and move to server cursors before lifting it.
+
+### Operator review
+
+Use trusted SQL on the intended project, never a browser client. Inspect pending submissions and reports privately.
+
+```sql
+select l.puzzle_id, l.revision, l.title, l.byline, l.state, r.reason, count(r.reason) as reports
+from public.community_lineups l left join public.community_reports r using (puzzle_id)
+where l.state='pending' or (l.state='public' and r.revision=l.revision)
+group by l.puzzle_id,r.reason order by l.changed_at;
+```
+
+Reject spam, duplicate content, impersonation, links, contact info, abusive names and spoilers. Only after owner approval of the displayed metadata, call
+`select public.moderate_community_v1('<id>', <revision>, 'approve')` or use `'hide'` to block a puzzle. A false result requires refreshing the queue, checking capacity and reviewing again. Never edit the issued challenge, profile, or results. Keep the web gate off until isolated QA, independent review and production authorization. Roll back by disabling the web feature, leaving metadata intact.
+
+## December 27 launch and owner-directed default update
+
+Community launched with manual review. This supersedes the earlier default in Create. For account drafts the final save choice defaults to Public, with visible username disclosure and a Save & submit for review button. Unlisted preserves the existing friend-link flow. This is a final-save setting, not an autosaved draft field. The current editor retains the choice across background refreshes. Reopening the editor starts with the displayed default. Existing links do not migrate when viewed.
+
+Only explicit submission intent on a verified fresh save can request review. Read the public username once per account editor. Send the exact displayed name as an expectation. The service-only issue_community_draft_v1 wrapper locks the same draft as Unlisted issuance, delegates issuance and requests review only for the first save with the verified stored title and matching profile. Apply before deploying the UI. Recovered receipts, missing intent, disabled Community, nonpublic profiles and previously managed listings never generate a new submission. On uncertain publication, preserve the issued link and direct the creator to check status. Review, withdrawal, report limits and the bounded directory remain unchanged. One bounded profile preview on an enabled account editor, no per-edit or additional save HTTP calls. Existing user lineups remain subject to separate permission for retroactive listing.
+
+
+## Dec 27 owner revision — immediate publication (#441, supersedes review above)
+
+A new explicit Public save or Publish request with matching preview identity lists immediately. No automatic conversion of old pending requests. Version 1 remains for older review-intent clients. Version 2 writes one submit event and one revision, sets the initial publication date once, and locks capacity alongside legacy approvals. The directory still holds 50 public lineups, with 10 submissions per account per rolling day and one active title per owner. On failed optional publication the friend link survives. Unlisted remains an explicit choice. Autosave and replay never publish.
+
+Only the authenticated admin handler may list current reports and remove a public entry at its expected revision via the service. Reports alone do nothing to visibility. A hidden listing cannot be republished by its creator. Never erase gameplay, scores, titles or shared links for this operation. Roll back web usage to v1 if necessary. No grant on the legacy operator function, table or policy changes, automatic retroactive listing or #844 activation.
+
+### Draft privacy and removal
+
+New eligible drafts start Public. Choosing Unlisted sets the optional unlisted:true marker on the account draft, subject to the same save queue, revision conflicts, recovery and expiry as the lineup. Changing the selector never publishes. A stale or mismatched publication attempt cannot override an Unlisted revision. The new explicit Publish now and Save & publish clients use distinct commands from the old review requests. On older drafts without a stored choice, check the visibility shown before saving. If a draft is already issued, use Community listing on My Creations.
+
+Under Daily administration → Manage community lineups, use Remove from Discover and confirm the exact listing. A stale revision requires refresh. Report counts are advisory. Removal is listing-only and cannot be reversed by creator actions. Existing links, immutable gameplay, statistics and scores remain. No in-game friend features or automatic report thresholds.
+
+## Dec 28 · creator links (#815, approved direction)
+
+A creator's public URL stays with them after a rename, even if two people use the same name. It can therefore connect old and new names. Show this consequence at publication and username editing. A link may show only currently visible listings and their current public byline. Renaming suppresses mismatched listings until the credit matches again or the owner explicitly republishes under the new name. No automatic publication. No eligible listing means no creator information. Preserve direct unlisted play links, existing result access, moderation, capacity and private ownership checks. See [owner decision and boundaries](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8154410466) and docs/spec/api.md. The first database slice has no public consumer.
+

@@ -1,4 +1,4 @@
-import { searchCanonicalPlayers } from '@initial-baseball/engine';
+import { prepareCanonicalPlayerSearch } from '@initial-baseball/engine';
 import { NextResponse } from 'next/server';
 import { getCanonicalSearchCandidates } from '../../../serverCanonicalData';
 
@@ -7,6 +7,8 @@ import { getCanonicalSearchCandidates } from '../../../serverCanonicalData';
 // Matches the Custom gameplay client's existing 100-character ceiling.
 const MAX_CANONICAL_SEARCH_QUERY_LENGTH = 100;
 
+let search: ReturnType<typeof prepareCanonicalPlayerSearch> | undefined;
+
 export function GET(request: Request): NextResponse {
   const { searchParams } = new URL(request.url);
   const query = searchParams.get('q')?.trim() ?? '';
@@ -14,9 +16,7 @@ export function GET(request: Request): NextResponse {
     return NextResponse.json({ results: [] });
   }
 
-  const candidates = getCanonicalSearchCandidates();
-  const results = searchParams.get('context') === 'lineup'
-    ? searchCanonicalPlayers(query, candidates, { preferExactNames: true })
-    : searchCanonicalPlayers(query, candidates);
+  search ??= prepareCanonicalPlayerSearch(getCanonicalSearchCandidates());
+  const results = search(query, { preferExactNames: searchParams.get('context') === 'lineup' });
   return NextResponse.json({ results });
 }

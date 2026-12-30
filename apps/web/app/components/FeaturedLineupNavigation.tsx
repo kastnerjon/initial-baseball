@@ -51,8 +51,10 @@ function useFeaturedTiles(path: string, disclosure: { current: HTMLDetailsElemen
     let timer: ReturnType<typeof setTimeout> | undefined;
     let started = -Infinity;
 
+    let stale = true;
     async function refresh(): Promise<void> {
       if (disposed || pending || Date.now() - started < FOCUS_COALESCE_MS) return;
+      stale = false;
       started = Date.now();
       const controller = new AbortController();
       pending = controller;
@@ -64,36 +66,45 @@ function useFeaturedTiles(path: string, disclosure: { current: HTMLDetailsElemen
           // endpoint never uses cookies for application admission or personalization.
           cache: 'no-store', credentials: 'same-origin', signal: controller.signal,
         });
-        if (!response.ok) return;
+        if (!response.ok) { stale = true; return; }
         const body: unknown = await response.json();
         if (!disposed && pending === controller && !controller.signal.aborted) {
           const tiles = body !== null && typeof body === 'object' && 'tiles' in body ? body.tiles : null;
           setState({ path, tiles: readFeaturedTiles(tiles) });
         }
-      } catch { /* Optional navigation: the permanent Daily Nine link remains. */ }
+      } catch { stale = true; /* Retry on later interest. Daily Nine stays available. */ }
       finally {
         if (timer !== undefined) clearTimeout(timer);
         if (pending === controller) pending = null;
       }
     }
     const node = disclosure.current;
-    // Editing a draft shouldn't spend a request on optional navigation.
-    const deferred = path === '/create' || path.startsWith('/account/creations/');
-    let stale = deferred;
+    // Editing stays open-only. Elsewhere, start on intent, never on a closed mount.
+    const editing = path === '/create' || path.startsWith('/account/creations/');
+    const trigger = editing ? null : node?.querySelector('summary');
+    function interested() {
+      if (stale) void refresh();
+    }
     function focus() {
       if (node?.open) void refresh();
       else if (Date.now() - started >= FOCUS_COALESCE_MS) stale = true;
     }
     function opened() {
-      if (stale && node?.open) { stale = false; void refresh(); }
+      if (node?.open) interested();
     }
+    trigger?.addEventListener('pointerenter', interested);
+    trigger?.addEventListener('pointerdown', interested);
+    trigger?.addEventListener('focus', interested);
     node?.addEventListener('toggle', opened);
     const visible = () => { if (document.visibilityState === 'visible') focus(); };
-    if (!deferred || node?.open) void refresh();
+    if (node?.open || (trigger && document.activeElement === trigger)) interested();
     window.addEventListener('focus', focus);
     window.addEventListener('pageshow', focus);
     document.addEventListener('visibilitychange', visible);
     return () => {
+      trigger?.removeEventListener('pointerenter', interested);
+      trigger?.removeEventListener('pointerdown', interested);
+      trigger?.removeEventListener('focus', interested);
       node?.removeEventListener('toggle', opened);
       disposed = true;
       pending?.abort();

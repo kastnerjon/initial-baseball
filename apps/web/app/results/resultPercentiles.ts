@@ -40,19 +40,27 @@ export async function loadResultPercentile(game: BrowserCompletedGame, client: C
 export async function readResultPercentiles(
   games: readonly BrowserCompletedGame[], client: Client, signal: AbortSignal,
   onResult: (key: string, percentile: string | null) => void,
+  cache?: WeakMap<BrowserCompletedGame, string | null>,
 ): Promise<void> {
   let cursor = 0;
   async function worker() {
     while (!signal.aborted && cursor < games.length) {
       const game = games[cursor++]!;
-      const percentile = await loadResultPercentile(game, client, signal);
-      if (!signal.aborted) onResult(game.key, percentile);
+      // Reuse comparisons when filtering the same in-memory history. A fresh
+      // storage read produces new game objects, even for a corrected result.
+      const cached = cache?.get(game);
+      const percentile = cached === undefined ? await loadResultPercentile(game, client, signal) : cached;
+      if (!signal.aborted) {
+        cache?.set(game, percentile);
+        onResult(game.key, percentile);
+      }
     }
   }
   await Promise.all(Array.from({ length: Math.min(MAX_CONCURRENT_READS, games.length) }, worker));
 }
 
-export function useResultPercentiles(games: readonly BrowserCompletedGame[]) {
+export function useResultPercentiles(games: readonly BrowserCompletedGame[],
+  cache?: WeakMap<BrowserCompletedGame, string | null>) {
   const [snapshot, setSnapshot] = useState<{ games: readonly BrowserCompletedGame[]; values: Map<string, string | null> } | null>(null);
   useEffect(() => {
     const controller = new AbortController();
@@ -63,8 +71,8 @@ export function useResultPercentiles(games: readonly BrowserCompletedGame[]) {
         if (previous?.games !== games) return previous;
         return { games, values: new Map(previous.values).set(key, value) };
       });
-    });
+    }, cache);
     return () => controller.abort();
-  }, [games]);
+  }, [games, cache]);
   return snapshot?.games === games ? snapshot.values : undefined;
 }

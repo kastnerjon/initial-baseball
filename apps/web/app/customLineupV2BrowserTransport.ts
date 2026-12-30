@@ -1,3 +1,4 @@
+import { cardHeader } from './playerCardTransport';
 import { normalizeDailyTerminalAtBat } from '@initial-baseball/engine';
 import { isCustomLineupHintType } from './customCreationRules';
 import type { CustomLineupStrikeLimit } from '@initial-baseball/daily';
@@ -71,6 +72,7 @@ export function createCustomLineupV2BrowserTransport(
         ...(signal === undefined ? {} : { signal }),
         ...(localHints || body !== undefined || expectedAccount !== undefined ? { headers: {
           ...(expectedAccount === undefined ? {} : { 'x-expected-account-id': expectedAccount ?? 'guest' }),
+          ...(action === 'resolve' ? cardHeader : {}),
           ...(localHints ? { 'x-ib-hints': 'current-v1' } : {}),
           ...(body !== undefined ? { 'content-type': 'application/json' } : {}),
         } } : {}),

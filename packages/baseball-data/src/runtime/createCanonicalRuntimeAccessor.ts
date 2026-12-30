@@ -49,13 +49,8 @@ export function createCanonicalRuntimeAccessor({
   loadRevealShard,
 }: CreateCanonicalRuntimeAccessorInput): CanonicalRuntimeAccessor {
   assertSchemaVersion(playerIndex.schemaVersion, 'player index');
-  assertSchemaVersion(redirects.schemaVersion, 'legacy redirects');
 
   const playerById = new Map<string, CanonicalPlayerIndexEntry>();
-  const exclusionsByLegacyId = new Map(
-    redirects.excludedRedirects.map((entry) => [entry.legacyPlayerId, entry]),
-  );
-
   for (const player of playerIndex.players) {
     assertCanonicalPlayerIndexEntry(player);
     if (playerById.has(player.playerId)) {
@@ -64,13 +59,7 @@ export function createCanonicalRuntimeAccessor({
     playerById.set(player.playerId, player);
   }
 
-  for (const [legacyPlayerId, canonicalPlayerId] of Object.entries(redirects.redirects)) {
-    if (!playerById.has(canonicalPlayerId)) {
-      throw new CanonicalRuntimeDataError(
-        `Legacy redirect ${legacyPlayerId} targets missing runtime player ${canonicalPlayerId}.`,
-      );
-    }
-  }
+  const resolvePlayerId = createRuntimeIdResolver(playerById, redirects);
 
   return {
     getPlayerIndex: () => playerIndex.players,
@@ -102,8 +91,27 @@ export function createCanonicalRuntimeAccessor({
       return readCanonicalReveal(canonicalPlayerId, indexEntry.revealShard, loadRevealShard);
     },
   };
+}
 
-  function resolvePlayerId(playerId: string): CanonicalIdResolution {
+/** Keep the full index and the compact projection on exactly the same identity policy. */
+export function createRuntimeIdResolver(
+  playerById: { has(playerId: string): boolean },
+  redirects: CanonicalRedirectPayload,
+): CanonicalRuntimeAccessor['resolvePlayerId'] {
+  assertSchemaVersion(redirects.schemaVersion, 'legacy redirects');
+  const exclusionsByLegacyId = new Map(
+    redirects.excludedRedirects.map((entry) => [entry.legacyPlayerId, entry]),
+  );
+
+  for (const [legacyPlayerId, canonicalPlayerId] of Object.entries(redirects.redirects)) {
+    if (!playerById.has(canonicalPlayerId)) {
+      throw new CanonicalRuntimeDataError(
+        `Legacy redirect ${legacyPlayerId} targets missing runtime player ${canonicalPlayerId}.`,
+      );
+    }
+  }
+
+  return function resolvePlayerId(playerId: string): CanonicalIdResolution {
     if (playerById.has(playerId)) return { status: 'canonical', playerId };
     const redirectedPlayerId = redirects.redirects[playerId];
     if (redirectedPlayerId !== undefined) {
@@ -119,7 +127,7 @@ export function createCanonicalRuntimeAccessor({
       };
     }
     return { status: 'unknown', requestedPlayerId: playerId };
-  }
+  };
 }
 
 export function readCanonicalReveal(

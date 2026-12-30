@@ -98,3 +98,101 @@ it('bounds platform bursts before Auth and clears the short-lived limit', async 
     expect((await request()).status).toBe(200);
   } finally { vi.useRealTimers(); }
 });
+
+const key = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+const creators = url + '?view=creators';
+const creatorUrl = creators + '&creator=' + key;
+const byline = { ...item, creatorKey: key };
+it('projects current creator rows only and never accepts external cursors', async () => {
+  for (const path of [url+'?creator='+key, creators+'&creator=', creatorUrl+'&creator='+key,
+    creators+'&view=creators', creators+'&afterId='+puzzleId, creators+'&creator=Yaakov']) {
+    expect((await GET(new NextRequest(path))).status).toBe(404);
+  }
+  expect(rpc).not.toHaveBeenCalled();
+  respond({ asOf, items: [{ ...byline, owner_id:'private', answers:['secret'] }], nextCursor:null });
+  const response = await GET(new NextRequest(creatorUrl));
+  expect(response.headers.get('cache-control')).toContain('no-store');
+  expect(await response.json()).toEqual({ asOf, items:[byline] });
+  expect(rpc).toHaveBeenCalledWith('community_browse_v1',expect.objectContaining({p_creator_key:key}));
+  expect(user).not.toHaveBeenCalled();
+  respond({ asOf, items:[], nextCursor:null });
+  expect(await (await GET(new NextRequest(creatorUrl))).json()).toEqual({asOf,items:[]});
+});
+it('rejects mismatched keys, duplicate rows, impossible dates and partial snapshots', async () => {
+  for (const items of [[item],[{...byline,creatorKey:key.replace('a','b')}],[byline,byline],
+    [{...byline,publishedAt:'2026-12-28T00:00:00Z'}]]) {
+    respond({asOf,items,nextCursor:null});
+    expect((await GET(new NextRequest(creatorUrl))).status).toBe(503);
+  }
+  respond({asOf,items:[byline],nextCursor:{asOf,afterAt:asOf}});
+  expect((await GET(new NextRequest(creators))).status).toBe(503);
+});
+it('preserves microseconds and creator scope through a bounded traversal', async () => {
+  const cutoff = '2026-12-27T00:00:00.123456+00:00';
+  const afterAt = '2026-12-27T00:00:00.123455+00:00';
+  const items = Array.from({length:20},(_,i)=>({...byline,publishedAt:afterAt,
+    puzzleId:puzzleId.slice(0,-2)+String(i).padStart(2,'0')}));
+  const afterId = items[19]!.puzzleId;
+  respond({asOf:cutoff,items,nextCursor:{asOf:cutoff,afterAt,afterId}});
+  respond({asOf:cutoff,items:[byline],nextCursor:null});
+  const result = await GET(new NextRequest(creatorUrl));
+  expect(result.status).toBe(200);
+  expect((await result.json()).items).toHaveLength(21);
+  expect(rpc).toHaveBeenLastCalledWith('community_browse_v1',{
+    p_creator_key:key,p_as_of:cutoff,p_after_at:afterAt,p_after_id:afterId,
+  });
+});
+
+const picks = () => GET(new NextRequest(url + '?view=highlights'));
+const enablePicks = () => {
+  for (const flag of ['OFFICIAL_DAILY_EDITION_ARCHIVE_ENABLED','OFFICIAL_DAILY_EDITION_PRACTICE_UI_ENABLED',
+    'OFFICIAL_DAILY_EDITION_HTTP_ENABLED','OFFICIAL_DAILY_EDITION_PRIVATE_RUNTIME_ENABLED',
+    'OFFICIAL_DAILY_EDITION_CHOICE_ENABLED','OFFICIAL_DAILY_ISSUANCE_BOUND_COMPETITION_ENABLED',
+    'OFFICIAL_DAILY_EDITION_COMPETITIVE_HTTP_ENABLED','OFFICIAL_DAILY_COMPETITIVE_UI_QA']) vi.stubEnv(flag,'true');
+  vi.stubEnv('VERCEL_ENV','preview');
+};
+const customPick = { ...item, creatorKey:'de0c2065-005c-4daf-9c7b-51932937e87d', plays: 4 };
+const themedPick = { puzzle_id: 'daily-ed-v1-907f33db-c38f-43c3-8e6b-a3aaf19bbd08',
+  puzzle_date: '2026-12-07', puzzle_number: 225, title:'Another nine', edition_number:2, edition_key:'another-nine',
+  competition_mode:'ranked', schema_version:1,ruleset_version:'points-v4',plays:3 };
+
+it('reads at most three public picks without an account, a public cache or private metadata', async () => {
+  enablePicks();
+  vi.useFakeTimers().setSystemTime(new Date('2026-12-29T07:15:00Z'));
+  try {
+    respond({ kind:'hot', items:[{ ...customPick, account_id:'private' }, { ...themedPick, clue_snapshot:'private' }] });
+    const response = await picks();
+    expect(response.status).toBe(200);
+    expect(response.headers.get('cache-control')).toContain('no-store');
+    expect(await response.json()).toEqual({ kind:'hot', items:[
+      { puzzleId, ...preview, creatorKey:customPick.creatorKey, publishedAt:asOf, atBats:9, plays:4 },
+      { puzzleId:themedPick.puzzle_id, title:themedPick.title, puzzleDate:'2026-12-07', puzzleNumber:225, plays:3 },
+    ] });
+    expect(rpc).toHaveBeenCalledWith('discover_highlights_v1', {
+      p_first_day:'2026-12-06',p_last_day:'2026-12-28',p_ranked_ids:null,
+    });
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(user).not.toHaveBeenCalled();
+  } finally { vi.useRealTimers(); }
+});
+it('preserves archive admission, rejects extra inputs and fails closed on invalid highlights', async () => {
+  enablePicks();
+  vi.stubEnv('OFFICIAL_DAILY_EDITION_ARCHIVE_ENABLED','false');
+  expect((await picks()).status).toBe(404);
+  enablePicks();
+  expect((await GET(new NextRequest(url+'?view=highlights&count=99'))).status).toBe(404);
+  expect(rpc).not.toHaveBeenCalled();
+  for (const items of [[customPick],[customPick,customPick],[customPick,{...themedPick,edition_number:1}],
+    [customPick,{...themedPick,competition_mode:'legacy-practice'}],[customPick,{...themedPick,puzzle_date:'2099-12-31'}],
+    [customPick,{...themedPick,plays:0}],[customPick,{...themedPick,puzzle_number:7}],
+    [customPick,customPick,customPick,customPick]]) {
+    respond({kind:'hot',items});
+    expect((await picks()).status).toBe(503);
+  }
+  vi.stubEnv('OFFICIAL_DAILY_COMPETITIVE_UI_QA','false');
+  respond({kind:'recent',items:[themedPick]});
+  expect((await picks()).status).toBe(503);
+  respond({kind:'recent',items:[{ ...customPick,publishedAt:'2026-12-06T12:00:00Z' }]});
+  expect((await (await picks()).json()).items[0].plays).toBeNull();
+  expect(rpc).toHaveBeenLastCalledWith('discover_highlights_v1',expect.objectContaining({p_ranked_ids:[]}));
+});

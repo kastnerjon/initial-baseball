@@ -343,3 +343,20 @@ function completedPayload(
 function baseComparison(): DailyNineComparisonApiKey {
   return { ...BASE };
 }
+
+it('reads one private snapshot and rejects incomplete or mixed identities', async () => {
+  const rows = Array.from({ length: 9 }, (_, i) => atBatPayload({ pitchNumber: i + 1, excludedResultId: 'own' }));
+  const request = vi.fn().mockResolvedValue(response(200, rows));
+  const client = createDailyNineComparisonClient({ request });
+  const signal = new AbortController().signal;
+  const read = () => client.readScorecard({ ...BASE, excludedResultId: 'own' }, signal);
+  await expect(read()).resolves.toHaveLength(9);
+  expect(request).toHaveBeenCalledOnce();
+  expect(request).toHaveBeenCalledWith(expect.stringContaining('pitch=all&excludeResultId=own'),
+    { method: 'GET', cache: 'no-store', signal });
+  for (const invalid of [rows.slice(1), rows.slice().reverse(),
+    [atBatPayload({ pitchNumber: 1 }), ...rows.slice(1)]]) {
+    request.mockResolvedValue(response(200, invalid));
+    await expect(read()).rejects.toThrow();
+  }
+});

@@ -93,3 +93,23 @@ it('reviews and commits a prepared replacement at the exact scheduled revision',
     p_record: expect.objectContaining({ id: target.id, revision: 4, status: 'scheduled', ...prepared }),
   }));
 });
+
+it('permits only the missing Dec 27 initial schedule during that Pacific date', async () => {
+  vi.useFakeTimers();
+  try {
+    vi.setSystemTime(new Date('2026-12-27T15:00:00Z'));
+    const req = { ...requested, puzzleDate: '2026-12-27' };
+    const run = (requested: unknown) => processPrimaryDailyNotification(db, { lease:'review', requested, reviewed:null },false);
+    await expect(run(req)).rejects.toThrow('Prepared primary');
+    mock.prepare.mockResolvedValue({prepared_snapshot:{schemaVersion:1}});
+    await run(req);
+    expect(mock.rpc.mock.calls[0]![0]).toBe('finish_daily_batch_item');
+    await expect(run({...req,expectedRevision:1})).rejects.toThrow('Future schedule');
+    mock.getByDate.mockResolvedValue({status:'scheduled'});
+    await expect(run(req)).rejects.toThrow('already exists');
+    vi.setSystemTime(new Date('2026-12-28T08:00:00Z'));
+    await expect(run(req)).rejects.toThrow('Future schedule');
+    await expect(run({...req,puzzleDate:'2026-12-28'})).rejects.toThrow('Future schedule');
+    expect(mock.rpc).toHaveBeenCalledTimes(1);
+  } finally { vi.useRealTimers(); }
+});

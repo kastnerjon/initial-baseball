@@ -221,6 +221,14 @@ it('projects only scalar prepared metadata for past dates and preserves exact or
     expect(columns).not.toMatch(/(?:^|,)prepared_snapshot(?:,|$)|clueSnapshot|selections/);
     expect(db.query.or.mock.calls[0]![0]).toContain('prepared_snapshot.not.is.null');
     expect(db.query.not).not.toHaveBeenCalled();
+    const recovered = {...value,...row('2026-12-27',245),status:'scheduled',published_at:null,
+      revision:1,prepared_revision:'1',prepared_date:'2026-12-27',prepared_number:'245',
+      prepared_id:'daily-2026-12-27-editorial-12345678',prepared_at:'2026-12-27T14:00:00Z'};
+    const list = (item: typeof recovered) => listPrivateLegacyPrimaryDailyPublications(
+      database([item]).client,{},new Date('2026-12-28T08:00:01Z'),true,{order:'newest'});
+    expect((await list(recovered)).publications[0]?.sealedPrimaryPuzzleId).toBe(recovered.prepared_id);
+    await expect(list({...recovered,revision:2,prepared_revision:'2'})).rejects.toThrow();
+    await expect(list({...recovered,prepared_at:'2026-12-28T08:00:00Z'})).rejects.toThrow();
     for(const invalid of [{...value,prepared_revision:'1'},{...value,prepared_at:'2026-12-10T12:00:00Z'}])
       await expect(listPrivateLegacyPrimaryDailyPublications(database([invalid]).client,{},now,true,{order:'newest'})).rejects.toThrow();
   } finally { vi.unstubAllEnvs(); }

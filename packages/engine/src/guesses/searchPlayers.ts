@@ -57,11 +57,64 @@ export function searchCanonicalPlayers(
   return searchPlayerCandidates(query, players, false, options?.preferExactNames === true);
 }
 
+function normalizedFields(player: PlayerSearchCandidate) {
+  const fields = [{ normalizedField: normalizeGuess(player.displayName), matchSourcePriority: 0 }];
+  // The identical fallback full name can never outrank the display name.
+  if (player.fullName && player.fullName !== player.displayName) {
+    fields.push({ normalizedField: normalizeGuess(player.fullName), matchSourcePriority: 1 });
+  }
+  for (const alias of player.aliases) {
+    fields.push({ normalizedField: normalizeGuess(alias), matchSourcePriority: 2 });
+  }
+  return fields;
+}
+
+// A match must contain every normalized query character. A bit collision
+// only causes an extra check. The ordinary matcher decides all results.
+function characterMask(text: string): number {
+  let mask = 0;
+  for (let i = 0; i < text.length; i++) mask |= 1 << (text.charCodeAt(i) & 31);
+  return mask;
+}
+
+type PreparedSearch = {
+  masks: Int32Array;
+  fields: ReturnType<typeof normalizedFields>[];
+  counts: Map<string, number>;
+  uniqueIds: boolean;
+};
+
+/** Bind to one immutable roster. Never retain queries, results or user state. */
+export function prepareCanonicalPlayerSearch(players: readonly PlayerSearchCandidate[]) {
+  // Count rows in this pass. Only duplicate IDs need distinct-ID sets per name.
+  const ids = new Set<string>();
+  const counts = new Map<string, number>();
+  const masks = new Int32Array(players.length);
+  const fields = players.map((player, index) => {
+    const row = normalizedFields(player);
+    ids.add(player.id);
+    const name = row[0]?.normalizedField ?? '';
+    counts.set(name, (counts.get(name) ?? 0) + 1);
+    let mask = 0;
+    for (const field of row) mask |= characterMask(field.normalizedField);
+    masks[index] = mask;
+    return row;
+  });
+  const uniqueIds = ids.size === players.length;
+  const prepared = {
+    fields, masks, uniqueIds,
+    counts: uniqueIds ? counts : buildPlayerCountsByVisibleName(players, fields),
+  };
+  return (query: string, options?: { preferExactNames?: boolean }) =>
+    searchPlayerCandidates(query, players, false, options?.preferExactNames === true, prepared);
+}
+
 function searchPlayerCandidates(
   query: string,
   players: readonly PlayerSearchCandidate[],
   collapseSameVisibleName: boolean,
   preferExactNames = false,
+  prepared?: PreparedSearch,
 ): PlayerSearchResult[] {
   const normalizedQuery = normalizeGuess(query);
 
@@ -73,43 +126,42 @@ function searchPlayerCandidates(
   const acceptedPlayerIdsByVisibleName = collapseSameVisibleName
     ? buildAcceptedPlayerIdsByVisibleName(players)
     : new Map<string, string[]>();
-  const playerCountsByVisibleName = buildPlayerCountsByVisibleName(players);
-  const rankedResults = players
-    .map((player) => rankPlayerSearchResult(
-      normalizedQuery,
-      player,
-      acceptedPlayerIdsByVisibleName,
-      playerCountsByVisibleName,
-      collapseSameVisibleName,
-      preferExactNames,
-    ))
-    .filter((result): result is RankedPlayerSearchResult => result !== null)
-    .sort(compareRankedResults);
+  const playerCountsByVisibleName = prepared?.counts ?? buildPlayerCountsByVisibleName(players);
+  const tokens = normalizedQuery.includes(' ') ? normalizedQuery.split(' ') : null;
+  const rankedResults: RankedPlayerSearchResult[] = [];
+  // Only the unique-ID canonical roster has no later eligibility or grouping decision.
+  // In that case a candidate below tenth place can never enter the final response.
+  const bounded = prepared?.uniqueIds === true && !collapseSameVisibleName;
+  const mask = prepared ? characterMask(normalizedQuery) : 0;
+  for (let index = 0; index < players.length; index++) {
+    if (prepared && (prepared.masks[index]! & mask) !== mask) continue;
+    const player = players[index]!;
+    const fields = prepared?.fields[index] ?? normalizedFields(player);
+    const match = getBestSearchMatch(normalizedQuery, fields, preferExactNames, tokens);
+    if (!match) continue;
+    const cutoff = bounded ? rankedResults[SEARCH_RESULT_LIMIT - 1] : undefined;
+    if (cutoff) {
+      const rank = { ...match, displayName: player.displayName, playerId: player.id };
+      if (compareRankedResults(rank, cutoff) >= 0) continue;
+      rankedResults.pop();
+    }
+    rankedResults.push(createRankedResult(player, match, fields[0]?.normalizedField ?? '',
+      acceptedPlayerIdsByVisibleName, playerCountsByVisibleName, collapseSameVisibleName));
+    if (bounded && rankedResults.length === SEARCH_RESULT_LIMIT) rankedResults.sort(compareRankedResults);
+  }
 
-  return dedupeRankedResults(rankedResults, collapseSameVisibleName)
-    .slice(0, SEARCH_RESULT_LIMIT);
+  return dedupeRankedResults(rankedResults.sort(compareRankedResults), collapseSameVisibleName);
 }
 
-function rankPlayerSearchResult(
-  query: string,
+function createRankedResult(
   player: PlayerSearchCandidate,
+  bestMatch: PlayerSearchMatch,
+  normalizedDisplayName: string,
   acceptedPlayerIdsByVisibleName: Map<string, string[]>,
   playerCountsByVisibleName: Map<string, number>,
   collapseSameVisibleName: boolean,
-  preferExactNames: boolean,
-): RankedPlayerSearchResult | null {
+): RankedPlayerSearchResult {
   const fullName = player.fullName ?? player.displayName;
-  const bestMatch = getBestSearchMatch(query, [
-    { field: player.displayName, matchSourcePriority: 0 },
-    { field: fullName, matchSourcePriority: 1 },
-    ...player.aliases.map((alias) => ({ field: alias, matchSourcePriority: 2 as const })),
-  ], preferExactNames);
-
-  if (bestMatch === null) {
-    return null;
-  }
-
-  const normalizedDisplayName = normalizeGuess(player.displayName);
   const requiresYearDisambiguation = !collapseSameVisibleName
     && (playerCountsByVisibleName.get(normalizedDisplayName) ?? 0) > 1;
   const metadata: NonNullable<PlayerSearchResult['metadata']> = {
@@ -139,28 +191,28 @@ function rankPlayerSearchResult(
 
 function getBestSearchMatch(
   query: string,
-  searchableFields: readonly {
-    field: string;
-    matchSourcePriority: 0 | 1 | 2;
-  }[],
+  searchableFields: ReturnType<typeof normalizedFields>,
   preferExactNames: boolean,
+  tokens: string[] | null,
 ): PlayerSearchMatch | null {
   let bestMatch: PlayerSearchMatch | null = null;
 
-  for (const { field, matchSourcePriority } of searchableFields) {
-    const normalizedField = normalizeGuess(field);
+  for (const { normalizedField, matchSourcePriority } of searchableFields) {
     // Alternate names must not make a hidden middle name look like a given name.
     // Keep one-word nicknames searchable; displayed names retain normal matching.
-    if (matchSourcePriority > 0 && query.includes(' ')) {
-      const firstToken = query.split(' ')[0] ?? '';
+    if (matchSourcePriority > 0 && tokens) {
+      const firstToken = tokens[0] ?? '';
       const startsWithQuery = normalizedField.startsWith(firstToken)
         || (matchSourcePriority === 2 && normalizedField.startsWith('the ' + firstToken));
       if (!startsWithQuery) continue;
     }
-    const bestIndex = getSearchMatchIndex(query, normalizedField);
-
-    if (bestIndex === null) {
-      continue;
+    let bestIndex = normalizedField.indexOf(query);
+    if (bestIndex < 0) {
+      // A prefix match in token order still has to contain the first token.
+      if (!tokens || !normalizedField.includes(tokens[0] ?? '')) continue;
+      const orderedIndex = getTokenOrderMatchIndex(tokens, normalizedField);
+      if (orderedIndex === null) continue;
+      bestIndex = orderedIndex;
     }
 
     const match: PlayerSearchMatch = {
@@ -172,6 +224,8 @@ function getBestSearchMatch(
       bestIndex,
     };
 
+    // Only the display field can have priority zero. Exact-name mode demotes loose matches.
+    if (match.matchSourcePriority === 0) return match;
     if (bestMatch === null || compareSearchMatches(match, bestMatch) < 0) {
       bestMatch = match;
     }
@@ -180,18 +234,7 @@ function getBestSearchMatch(
   return bestMatch;
 }
 
-function getSearchMatchIndex(query: string, field: string): number | null {
-  const directIndex = field.indexOf(query);
-
-  if (directIndex >= 0) {
-    return directIndex;
-  }
-
-  return getTokenOrderMatchIndex(query, field);
-}
-
-function getTokenOrderMatchIndex(query: string, field: string): number | null {
-  const queryTokens = query.split(' ').filter(Boolean);
+function getTokenOrderMatchIndex(queryTokens: string[], field: string): number | null {
   const fieldTokens = field.split(' ').filter(Boolean);
   let nextFieldTokenIndex = 0;
   let firstMatchIndex: number | null = null;
@@ -241,11 +284,12 @@ function buildAcceptedPlayerIdsByVisibleName(players: readonly PlayerSearchCandi
 
 function buildPlayerCountsByVisibleName(
   players: readonly PlayerSearchCandidate[],
+  fields?: PreparedSearch['fields'],
 ): Map<string, number> {
   const playerIdsByVisibleName = new Map<string, Set<string>>();
 
-  for (const player of players) {
-    const visibleNameKey = normalizeGuess(player.displayName);
+  for (const [index, player] of players.entries()) {
+    const visibleNameKey = fields?.[index]?.[0]?.normalizedField ?? normalizeGuess(player.displayName);
     const playerIds = playerIdsByVisibleName.get(visibleNameKey) ?? new Set<string>();
     playerIds.add(player.id);
     playerIdsByVisibleName.set(visibleNameKey, playerIds);
@@ -274,7 +318,9 @@ function compareSearchMatches(left: PlayerSearchMatch, right: PlayerSearchMatch)
   );
 }
 
-function compareRankedResults(left: RankedPlayerSearchResult, right: RankedPlayerSearchResult): number {
+type SearchRank = PlayerSearchMatch & Pick<PlayerSearchResult, 'displayName' | 'playerId'>;
+
+function compareRankedResults(left: SearchRank, right: SearchRank): number {
   return (
     compareSearchMatches(left, right)
     || left.displayName.localeCompare(right.displayName)
@@ -296,6 +342,7 @@ function dedupeRankedResults(
 
   return fullNameDedupedResults
     .sort(compareRankedResults)
+    .slice(0, SEARCH_RESULT_LIMIT)
     .map(({
       matchSourcePriority: _matchSourcePriority,
       matchPriority: _matchPriority,

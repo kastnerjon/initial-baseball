@@ -6,20 +6,9 @@ import {
   type ChosenCustomNinePlayer, type CustomLineupSlots,
 } from './customNineCreatorSelection';
 
-const PLAYER_SEARCH_DEBOUNCE_MS = 80;
+import { usePlayerSearch } from '../../usePlayerSearch';
 
-type Candidate = {
-  playerId: string;
-  displayName: string;
-  metadata?: { firstYear?: number | null; lastYear?: number | null; teamsDisplay?: string };
-};
-
-function isCandidate(value: unknown): value is Candidate {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
-  const item = value as Record<string, unknown>;
-  return typeof item.playerId === 'string' && item.playerId.length > 0
-    && typeof item.displayName === 'string' && item.displayName.trim().length > 0;
-}
+import type { PlayerSearchResult as Candidate } from '@initial-baseball/engine';
 
 function yearLabel(candidate: Candidate): string {
   const { firstYear, lastYear } = candidate.metadata ?? {};
@@ -37,9 +26,6 @@ export function CustomLineupSlotPicker({ slots, setSlots, editable, searchFirst 
   const [editing, setEditing] = useState<number | null>(null);
   const [swapFrom, setSwapFrom] = useState<number | null>(null);
   const [query, setQuery] = useState('');
-  const [results, setResults] = useState<Candidate[]>([]);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
   const [dropSlot, setDropSlot] = useState<number | null>(null);
   const list = useRef<HTMLOListElement>(null);
   const drag = useRef<{ x: number; y: number; frame: number } | null>(null);
@@ -51,35 +37,7 @@ export function CustomLineupSlotPicker({ slots, setSlots, editable, searchFirst 
   const target = editing ?? (searchFirst && firstEmpty >= 0 ? firstEmpty : null);
   const canSearch = target !== null && editable;
 
-  useEffect(() => {
-    const trimmed = query.trim();
-    setError(false);
-    if (!canSearch || trimmed.length < 2 || trimmed.length > 100) {
-      setResults([]);
-      setBusy(false);
-      return;
-    }
-    const controller = new AbortController();
-    setBusy(true);
-    const timer = setTimeout(() => {
-      void fetch('/api/players/search?context=lineup&q=' + encodeURIComponent(trimmed), {
-        credentials: 'same-origin', signal: controller.signal,
-      }).then(async response => {
-        if (!response.ok) throw new Error('search unavailable');
-        const payload: unknown = await response.json();
-        if (payload === null || typeof payload !== 'object'
-          || !('results' in payload) || !Array.isArray(payload.results)) {
-          throw new Error('invalid response');
-        }
-        if (!controller.signal.aborted) setResults(payload.results.filter(isCandidate).slice(0, 10));
-      }).catch(() => {
-        if (!controller.signal.aborted) { setResults([]); setError(true); }
-      }).finally(() => {
-        if (!controller.signal.aborted) setBusy(false);
-      });
-    }, PLAYER_SEARCH_DEBOUNCE_MS);
-    return () => { clearTimeout(timer); controller.abort(); };
-  }, [query, canSearch]);
+  const { results, busy, error, retry, enabled } = usePlayerSearch(canSearch ? query : '', 'lineup');
 
   useEffect(() => {
     if (!searchFirst || !editable || focusAfterSearch.current === null) return;
@@ -94,7 +52,6 @@ export function CustomLineupSlotPicker({ slots, setSlots, editable, searchFirst 
   function cancelSearch(): void {
     setEditing(null);
     setQuery('');
-    setResults([]);
   }
 
   function finishSearch(): void {
@@ -113,7 +70,6 @@ export function CustomLineupSlotPicker({ slots, setSlots, editable, searchFirst 
     if (searchFirst) focusAfterSearch.current = index;
     setEditing(searchFirst && !slots[index] ? null : index);
     setQuery('');
-    setResults([]);
   }
 
   function movePlayer(playerId: string, destination: number): void {
@@ -174,7 +130,7 @@ export function CustomLineupSlotPicker({ slots, setSlots, editable, searchFirst 
         placeholder={searchFirst ? 'Search for a player' : 'Search player name'} value={query}
         onChange={event => {
           if ('value' in event.target && typeof event.target.value === 'string') {
-            setQuery(event.target.value); setResults([]);
+            setQuery(event.target.value);
           }
         }}
         onKeyDown={event => {
@@ -184,9 +140,10 @@ export function CustomLineupSlotPicker({ slots, setSlots, editable, searchFirst 
           }
         }} />
       {canSearch && busy ? <p role="status">Searching…</p> : null}
-      {canSearch && error ? <p role="status">Player search unavailable. Try again.</p> : null}
-      {canSearch && query.trim().length >= 2 && !busy && !error && results.length === 0
-        ? <p>No matches. Try another name.</p> : null}
+      {canSearch && error ? <div><p role="status">Player search unavailable.</p>
+        <button type="button" className="button-secondary" onClick={retry}>Retry search</button></div> : null}
+      {enabled && !busy && !error && results.length === 0
+        ? <p role="status">No matching players</p> : null}
       {canSearch && results.length > 0 && !busy ? (
         <ul aria-label={searchFirst ? 'Matching players' : 'Matching players for slot ' + ((target ?? 0) + 1)}>
           {results.map(candidate => {

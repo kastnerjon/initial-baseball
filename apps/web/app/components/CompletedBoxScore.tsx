@@ -1,5 +1,7 @@
 'use client';
-import React,{useState,type JSX} from 'react';
+import React, { useEffect, useState, type JSX } from 'react';
+import type { DailyNineDistributionPresentation } from '../dailyNineAtBatDistributionPresentation';
+import { DailyNineAtBatDistribution } from './DailyNineAtBatDistribution';
 import {ScoreBreakdownRow} from './ScoreBreakdownRow';
 import type {ScoreBars} from '../atBatBars';
 
@@ -11,18 +13,24 @@ export type CompletedBoxScoreRow = Readonly<{
   revealed: boolean;
   accessibleLabel: string;
   score: string;
-  status: 'pending' | 'above' | 'at-or-below';
-  distribution?: ScoreBars|null;
+  status: 'pending' | 'above' | 'tied' | 'below';
+  distribution?: ScoreBars | null;
+  liveDetail?: DailyNineDistributionPresentation | string;
   comparison: Readonly<{ average: string; percentile: string }> | null;
 }>;
 
-export function CompletedBoxScore({ rows, practiceOnly }: {
+export function CompletedBoxScore({ rows, practiceOnly, initialExpandedAtBat = null }: {
   rows: readonly CompletedBoxScoreRow[];
   practiceOnly: boolean;
+  initialExpandedAtBat?: number | null;
 }): JSX.Element {
-  const [active,select]=useState<number|null>(null);
+  const [active, select] = useState<number | null>(initialExpandedAtBat);
+  useEffect(() => {
+    // A reset or switch to practice must not reopen the previous selection.
+    if (active !== null && (practiceOnly || !rows.some(row => row.pitchNumber === active))) select(null);
+  }, [active, practiceOnly, rows]);
   return (
-    <table className="your-nine-stat-sheet" aria-label="Your Nine box score">
+    <table className="your-nine-stat-sheet" aria-label="At-bat scores">
       <thead>
         <tr>
           <th scope="col">Player</th>
@@ -32,9 +40,12 @@ export function CompletedBoxScore({ rows, practiceOnly }: {
       </thead>
       <tbody>
         {rows.map(row => (
-          <ScoreBreakdownRow key={row.pitchNumber} number={row.pitchNumber} columns={4}
-            active={active} select={select} data={practiceOnly?null:row.distribution??null}
-            className={`your-nine-stat-row your-nine-row-${row.status}`} label={row.accessibleLabel}
+          <ScoreBreakdownRow peers key={row.pitchNumber} number={row.pitchNumber} columns={practiceOnly ? 2 : 4}
+            active={active} select={select} data={practiceOnly ? null : row.distribution ?? null}
+            detail={practiceOnly || row.liveDetail === undefined ? null : typeof row.liveDetail === 'string'
+              ? <p className="your-nine-distribution-unavailable" role="status">{row.liveDetail}</p>
+              : <DailyNineAtBatDistribution presentation={row.liveDetail} />}
+            className={`your-nine-stat-row your-nine-row-${practiceOnly ? 'pending' : row.status}`} label={row.accessibleLabel}
             name={row.revealed ? <span className="your-nine-answer">{row.player}</span> : row.player}>
             <td className="your-nine-stat-points">{row.score}</td>
             {!practiceOnly && <>

@@ -30,13 +30,17 @@ export async function GET(request: Request) {
       'compose',
       () => import('../../../../serverDailyNineComparison'),
     );
-    const result = await server.readDailyNineAtBatComparison({
+    const identity = {
       puzzleId: search.get('puzzleId'),
       puzzleDate: search.get('date'),
       rulesetVersion: search.get('ruleset'),
-      pitchNumber: search.get('pitch'),
       excludedResultId: search.get('excludeResultId'),
-    }, stageTimings);
+    };
+    const result = search.get('pitch') === 'all'
+      ? search.get('include') === 'completed'
+        ? await server.readDailyNineResults(identity, stageTimings)
+        : await server.readDailyNineScorecard(identity, stageTimings)
+      : await server.readDailyNineAtBatComparison({ ...identity, pitchNumber: search.get('pitch') }, stageTimings);
     return withDailyNineComparisonTiming(
       dailyNineComparisonPrivateJson(result),
       startedAt,

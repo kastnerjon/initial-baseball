@@ -16,6 +16,7 @@ import { restorePreparedPrimary } from './serverPreparedPrimary';
 import { decodeOriginalPrimaryReceipt } from './serverOriginalPrimaryStore';
 import { decodeDailyPuzzleRow } from './supabaseDailyPuzzleRowCodec';
 
+import { MissingPreparedDaily } from './missingPreparedDaily';
 const unavailable = () => new Error('Unable to read authoritative Daily puzzle.');
 const object = (value: unknown): Record<string, unknown> => {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw unavailable();
@@ -23,19 +24,13 @@ const object = (value: unknown): Record<string, unknown> => {
 };
 type Client = Pick<SupabaseClient, 'rpc'>;
 
-async function readCoherent(client: Client, date: string, today: () => string, signal?: AbortSignal,
-  publication?: () => Promise<unknown>) {
+async function readCoherent(client: Client, date: string, today: () => string, signal?: AbortSignal) {
   validateIssuedDailyCalendarDate(date);
   if (date > today()) throw unavailable();
-  if (!publication) {
-    const request = client.rpc('read_authoritative_original_primary', { p_date: date });
-    publication = async () => {
-      const { data, error } = await (signal ? request.abortSignal(signal) : request);
-      if (error) throw unavailable();
-      return data;
-    };
-  }
-  const response = object(await publication());
+  const request = client.rpc('read_authoritative_original_primary', { p_date: date });
+  const { data, error } = await (signal ? request.abortSignal(signal) : request);
+  if (error) throw unavailable();
+  const response = object(data);
   const observed = response.observed_at;
   if (typeof observed !== 'string' || !/T.*(?:Z|[+-]\d{2}:\d{2})$/.test(observed)
     || !Number.isFinite(Date.parse(observed))) throw unavailable();
@@ -147,11 +142,16 @@ export function createAuthoritativeOriginalPrimarySource(
   today: () => string = getPacificDailyDateString,
   requiredFrom: string | null = null,
   preparedFrom: string | null = requiredPreparedPrimaryStart(),
-): (date: string, publication?: () => Promise<unknown>) => Promise<DailyRuntimePuzzle> {
-  return async (date, publication) => {
+): (date: string) => Promise<DailyRuntimePuzzle> {
+  return async date => {
     try {
-      const state = await readCoherent(client, date, today, undefined, publication);
+      const state = await readCoherent(client, date, today);
       requireReadablePolicy(state, requiredFrom, preparedFrom, today());
+      if (state.preparedFrom !== null && date >= state.preparedFrom && date === state.observedDate
+          && date === today() && state.receipt === null && !state.marked
+          && (state.raw === null || (state.record?.status === 'draft' && state.raw.prepared_snapshot === null))) {
+        throw new MissingPreparedDaily(date);
+      }
       const prepared = preparedPuzzle(date, state);
       if (prepared) return prepared;
       if (state.marked) return restoreMarked(date, state);
@@ -160,7 +160,10 @@ export function createAuthoritativeOriginalPrimarySource(
       return await createPublicDailyPuzzleSource({
         repository: { getByDate: async () => state.record }, selectDeterministicPlayers,
       })(date);
-    } catch { throw unavailable(); }
+    } catch (error) {
+      if (error instanceof MissingPreparedDaily) throw error;
+      throw unavailable();
+    }
   };
 }
 

@@ -6,6 +6,8 @@
  * Does NOT prove hosted database, scoring submission, OAuth or mobile Safari behavior.
  */
 import assert from 'node:assert/strict';
+import { verifyWebKitOpening, watchOpeningReads } from './qa-daily-opening.mjs';
+import { verifyShortSearch } from './qa-short-search.mjs';
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -17,7 +19,7 @@ const playwrightPath = process.env.IB_DEFAULT_OFF_SMOKE_PLAYWRIGHT_MODULE;
 assert.ok(playwrightPath && isAbsolute(playwrightPath)
   && playwrightPath.endsWith('/playwright/index.mjs'),
 'IB_DEFAULT_OFF_SMOKE_PLAYWRIGHT_MODULE must be an absolute QA-only Playwright module');
-const { chromium } = await import(pathToFileURL(playwrightPath).href);
+const { chromium, webkit } = await import(pathToFileURL(playwrightPath).href);
 const webRoot = fileURLToPath(new URL('../', import.meta.url));
 const nextBinary = fileURLToPath(new URL('../node_modules/next/dist/bin/next', import.meta.url));
 
@@ -141,13 +143,15 @@ try {
           restoredHintRequestStatus = response.status();
         }
       });
+      const dismiss = watchOpeningReads(page);
       const home = await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
       assert.equal(home?.status(), 200, 'Default Daily home must return HTTP 200');
       await page.getByRole('heading', { name: 'Daily Nine', exact: true }).waitFor();
       assert.match(await page.locator('.daily-masthead .compact-puzzle-meta time').getAttribute('datetime') ?? '', /^\d{4}-\d{2}-\d{2}$/, 'Official date heading must retain a machine-readable date');
       assert.equal(await page.locator('.official-date-selector').count(), 0, 'Default-OFF chooser must not expose a dropdown');
-      await page.getByRole('button', { name: 'Got it', exact: true }).click();
+      await dismiss(viewport.width > 600);
       await assertTutorialSeen(page);
+      if (viewport.width === 390) await verifyShortSearch(page, base);
       await page.locator('.game-shell').waitFor();
       const nav = page.getByRole('navigation', { name: 'Main navigation', exact: true });
       assert.equal(await page.getByRole('link', { name: 'Create a Lineup' }).count(), 0,
@@ -157,9 +161,10 @@ try {
       assert.equal(await nav.getByRole('link', { name: 'Today', exact: true }).getAttribute('href'), '/',
         'Default-OFF Today must retain the primary game');
       await nav.getByRole('link', { name: 'My Account', exact: true }).click();
-      for (const name of ['My Games','In Progress','Shared With Me','Completed']) {
+      for (const name of ['My Games','In Progress','Completed']) {
         await page.getByRole('heading', { name, exact: true }).waitFor();
       }
+      assert.equal(await page.getByRole('heading', { name: 'Shared With Me', exact: true }).count(), 0);
       await nav.getByRole('link', { name: 'Today', exact: true }).click();
       await page.getByRole('heading', { name: 'Daily Nine', exact: true }).waitFor();
       assert.match(await page.locator('.daily-masthead .compact-puzzle-meta time').getAttribute('datetime') ?? '', /^\d{4}-\d{2}-\d{2}$/, 'Official date heading must retain a machine-readable date');
@@ -302,6 +307,10 @@ try {
       await scorecard.click();
       assert.equal(await scorecard.getAttribute('aria-expanded'),'true');
       await page.locator('.your-nine-refined .your-nine-body').waitFor();
+      const emptyPanel = page.locator('.your-nine-refined .your-nine-body');
+      assert.equal(await emptyPanel.locator('[role=switch]').count(), 0);
+      assert.doesNotMatch(await emptyPanel.innerText(), /Upcoming|DAILY #|GAME AVG|of 9 completed/i);
+      assert.match(await emptyPanel.innerText(), /NOW BATTING/i);
       const clueExpanded = await page.locator('.refined-clue').boundingBox();
       assert.equal(clueExpanded.height,clueBefore.height,'expansion preserves clue size');
       assert.ok(clueExpanded.y>clueBefore.y,'scorecard opens above clues in normal flow');
@@ -481,21 +490,38 @@ try {
       assert.equal(await revealCard.locator('.refined-reveal-outcome').evaluate(e=>getComputedStyle(e).backgroundColor),'rgb(238, 214, 208)');
       assert.equal(await revealCard.locator('.refined-reveal-outcome').evaluate(e=>getComputedStyle(e).textTransform),'uppercase');
       const season = revealCard.locator('.player-season-stats');
-      await season.locator('summary').click();
-      assert.notEqual(await season.getAttribute('open'), null);
-      await season.locator('summary').focus();
+      const career = revealCard.getByRole('button', {name:'Full career stats',exact:true});
+      assert.deepEqual(await revealCard.locator('.completed-comparison-label').allTextContents(),
+        ['Your Score','Avg Score','Percentile']);
+      assert.equal(await career.getAttribute('aria-expanded'), 'false');
+      await career.click();
+      await season.waitFor({state:'visible'});
+      assert.equal(await career.getAttribute('aria-expanded'), 'true');
+      await career.focus();
       await page.keyboard.press('Enter');
-      assert.equal(await season.getAttribute('open'), null);
+      await season.waitFor({state:'hidden'});
+      assert.equal(await career.getAttribute('aria-expanded'), 'false');
       const revealViewport = page.viewportSize();
       for (const width of [320,390,430,768,1280]) {
         await page.setViewportSize({width,height:700});
         const fits = await page.evaluate(() => {
           const card = document.querySelector('.at-bat-card-resolved-tiles');
           const header = document.querySelector('.your-nine-refined .your-nine-header');
-          const stats = [...card.querySelectorAll('.refined-career-grid > div')];
+          const grids = [...card.querySelectorAll('.refined-career-grid')];
+          const badge = card.querySelector('.refined-reveal-outcome').getBoundingClientRect();
+          const name = card.querySelector('.player-reveal-name').getBoundingClientRect();
+          const controls = card.querySelector('.at-bat-detail-controls').getBoundingClientRect();
+          const scores = card.querySelector('.at-bat-summary-metrics').getBoundingClientRect();
           return document.documentElement.scrollWidth <= innerWidth + 1
             && header.getBoundingClientRect().bottom <= card.getBoundingClientRect().top + 1
-            && stats.length > 0 && stats.every(e=>e.scrollWidth<=e.clientWidth+1)
+            && name.top >= badge.bottom && name.top - badge.bottom < 12
+            && controls.height >= 44 && controls.top >= scores.bottom
+            && card.querySelector('.button-next-at-bat').getBoundingClientRect().top >= controls.bottom
+            && grids.length > 0 && grids.every(grid => {
+              const stats = [...grid.children];
+              return stats.length === 8 && new Set(stats.map(e=>e.offsetTop)).size === 2
+                && stats.every(e=>e.scrollWidth<=e.clientWidth+1);
+            })
             && getComputedStyle(card).borderTopWidth === '0px';
         });
         assert.ok(fits,'Resolved layout stays readable and borderless at '+width);
@@ -504,8 +530,39 @@ try {
       await page.getByRole('button', { name: 'Next At Bat', exact: true }).click();
       await page.getByText('At bat 2 of 9', {exact:true})
         .waitFor({ timeout: 15_000 });
-      assert.equal(await page.locator('.your-nine-row-toggle').filter({has:page.locator('.your-nine-ab',{hasText:/^01$/})}).count(), 1,
+      assert.equal(await page.locator('.your-nine-stat-row th[aria-label^="At-bat 1:"]').count(), 1,
         'Completed first at-bat must be retained');
+      const live = page.locator('.your-nine-refined');
+      await live.locator('.your-nine-header[aria-expanded=false]').click();
+      const liveTable = live.getByRole('table', {name:'At-bat scores'});
+      await liveTable.waitFor();
+      assert.deepEqual(await liveTable.locator('thead th').allTextContents(),['Player','PTS','AVG','PCT']);
+      assert.equal(await liveTable.locator('tbody .your-nine-stat-row').count(),1);
+      assert.equal(await liveTable.locator('.your-nine-answer').count(),0);
+      const liveButton = liveTable.locator('.ab-toggle');
+      await liveTable.locator('.your-nine-beat').click();
+      await liveTable.locator('.ab-detail').waitFor();
+      assert.equal(await liveButton.getAttribute('aria-expanded'),'true');
+      const liveSize=page.viewportSize();
+      for(const width of [320,390,1280]){
+        await page.setViewportSize({width,height:844});
+        assert.ok(await liveTable.evaluate(table=>{
+          const last = table.querySelector('.your-nine-beat');
+          const button = table.querySelector('.ab-toggle');
+          const arrow = getComputedStyle(last,'::after');
+          return document.documentElement.scrollWidth <= innerWidth+1
+            && table.scrollWidth <= table.clientWidth+2
+            && last.scrollWidth <= last.clientWidth+1
+            && getComputedStyle(button,'::after').content === 'none'
+            && arrow.content!=='none' && parseFloat(arrow.right)<16
+            && Math.abs(last.getBoundingClientRect().right-table.getBoundingClientRect().right)<3
+            && button.getBoundingClientRect().height>=44;
+        }), 'Active scorecard and trailing chevron fit at '+width);
+      }
+      if(liveSize) await page.setViewportSize(liveSize);
+      await liveButton.press('Enter');
+      assert.equal(await liveTable.locator('.ab-detail').count(),0);
+      await live.locator('.your-nine-header').click();
       await assertHintDepth(page, 0);
       await page.getByRole('img', { name: '0 of 3 strikes', exact: true }).waitFor();
       assert.equal(await page.getByRole('region', {
@@ -535,7 +592,7 @@ try {
       await assertHintDepth(page, 0);
       assert.equal(await page.locator('.your-nine-at-bat').textContent(), 'At bat 2 of 9',
       'Reload must preserve advancement to the exact next at-bat');
-      assert.equal(await page.locator('.your-nine-row-toggle').filter({has:page.locator('.your-nine-ab',{hasText:/^01$/})}).count(), 1,
+      assert.equal(await page.locator('.your-nine-stat-row th[aria-label^="At-bat 1:"]').count(), 1,
         'Reload must preserve the earlier terminal result');
       assert.equal(await page.locator('.revealed-hint').count(), 0,
         'Reload must not expose prior at-bat hints on the next player');
@@ -543,6 +600,17 @@ try {
       // Complete the remaining eight at-bats using only real signed Daily
       // give-up/resolve transitions. The browser may display revealed answers,
       // but this runner never reads or logs them, or any signed credentials.
+      // Count requests only. The loopback fixture need not have a statistics provider.
+      const resultReads = [];
+      const isPair = request => {
+        const url = new URL(request.url());
+        return url.pathname === '/api/daily/comparison/at-bat'
+          && url.searchParams.get('pitch') === 'all' && url.searchParams.get('include') === 'completed';
+      };
+      page.on('request', request => {
+        if (isPair(request)) resultReads.push('paired');
+        if (new URL(request.url()).pathname === '/api/daily/comparison/completed') resultReads.push('separate');
+      });
       for (let atBat = 2; atBat <= 9; atBat++) {
         await page.getByText(`At bat ${atBat} of 9`, {exact:true}).waitFor({ timeout: 15_000 });
         await assertHintDepth(page, 0);
@@ -635,20 +703,18 @@ try {
         }).click();
         if (atBat < 9) {
           await page.getByText(`At bat ${atBat + 1} of 9`, {exact:true}).waitFor({ timeout: 15_000 });
-          assert.equal(await page.locator('.your-nine-row-toggle').filter({
-            has:page.locator('.your-nine-ab',{hasText:new RegExp('^'+String(atBat).padStart(2,'0')+'$')})
-          }).count(), 1,
+          assert.equal(await page.locator(`.your-nine-stat-row th[aria-label^="At-bat ${atBat}:"]`).count(), 1,
           'The resolved at-bat must not be lost when advancing');
         }
       }
       const resultSummary = page.getByRole('region', {name:'Summary', exact:true});
       await resultSummary.waitFor({ timeout: 15_000 });
       assert.equal(await page.getByText('Game recovery', { exact: true }).count(), 0, 'No completed-game reset');
-      const completedNine = page.getByRole('region', { name: 'Your Nine at-bat results' });
-      const completedToggle = completedNine.getByRole('button', {name:'Your Nine', exact:true});
+      const completedNine = page.getByRole('region', { name: 'Your results' });
+      const completedToggle = completedNine.getByRole('button', {name:'Your results', exact:true});
       assert.equal(await completedToggle.getAttribute('aria-expanded'),'false');
       await completedToggle.click();
-      const boxScore=completedNine.getByRole('table',{name:'Your Nine box score'});
+      const boxScore=completedNine.getByRole('table',{name:'At-bat scores'});
       await boxScore.waitFor();
       assert.equal(await boxScore.locator('tbody tr').count(), 9,
         'A finished Daily must display every resolved at-bat row');
@@ -792,7 +858,11 @@ try {
         }
         return false;
       }, null, { timeout: 10_000 });
-      await page.reload({ waitUntil: 'domcontentloaded' });
+      assert.deepEqual(resultReads, ['paired'], 'One paired comparison on terminal reveal and finish');
+      await Promise.all([
+        page.waitForRequest(isPair, { timeout: 15_000 }),
+        page.reload({ waitUntil: 'domcontentloaded' }),
+      ]);
       await assertTutorialSeen(page);
       await resultSummary.waitFor({ timeout: 15_000 });
       await completedToggle.waitFor();
@@ -805,6 +875,8 @@ try {
         finishedPoints, 'Reload must preserve the exact completed points total');
       assert.equal(await page.locator('.your-nine-refined .your-nine-at-bat').count(),
         0, 'Completed Daily must not reopen an unfinished at-bat after reload');
+
+      assert.deepEqual(resultReads, ['paired', 'paired'], 'One more paired comparison on reopen');
 
       // A separate, empty browser context verifies a real correct answer using
       // ONLY a prior server-authorized terminal reveal (never hidden source data).
@@ -897,9 +969,15 @@ try {
       await context.close();
     }
   }
+  await verifyWebKitOpening(webkit, base, assertTutorialSeen);
+  console.log('PASS Daily initial tutorial: deferred reads, dismissal and focus in Chromium and WebKit');
   console.log('PASS default-OFF native Chromium: Daily real three-strike K plus fresh-context correct HR, nine completed at-bats, default-OFF routes, mobile/desktop viewports');
   console.log('Hosted Supabase, scoring, OAuth and physical-device acceptance are NOT established.');
 } finally {
   await browser?.close();
   stop(child);
 }
+
+// Isolated mounted UI, separate from the real default-OFF checks above.
+const { verifyForegroundTaps } = await import('./qa-foreground-taps.mjs');
+await verifyForegroundTaps([chromium, webkit]);

@@ -79,9 +79,11 @@ async function rejectStale(page,path,recoveryPath,expectedErrors){
 }
 export async function resolved(page,path,samples,guess=false){
   if(!guess) await give(page).click();
-  const start=performance.now(),pending=gameResponse(page,path);
-  await (guess?page.getByRole('button',{name:'Submit Guess',exact:true}):page.getByRole('button',{name:'Yes, give up',exact:true})).click();
-  const response=await pending;assert.equal(response.status(),200,'Game action failed');
+  const confirm=async()=>page.getByRole('button',{name:guess?'Submit Guess':'Yes, give up',exact:true}).click();
+  const start=performance.now();
+  // Register the wait first and handle both failures, even on a late page close.
+  const [response]=await Promise.all([gameResponse(page,path),confirm()]);
+  assert.equal(response.status(),200,'Game action failed');
   const result=await response.json();await next(page).waitFor({timeout:25000});
   samples.push(Math.round(performance.now()-start));return result;
 }
@@ -129,6 +131,17 @@ export async function issueGameplayFixture({creator,issuer,open,admin}){
   assert.ok(!issuedRow.error&&issuedRow.data.creator_account_id===issuer&&issuedRow.data.display_title===title);
   await cp.close();
   return id;
+}
+
+// Reuse the first successful context poll only within this device and assertion.
+export async function waitForCompletedContext(wait,readContext){
+  let context;
+  await wait(async()=>{
+    context=await readContext();
+    return Boolean(context.result);
+  });
+  assert.ok(context.result,'Missing hosted completion');
+  return context;
 }
 
 export async function runGameplay({request,context,login,gameEmails,json,navigate,headers,binding,wait,open,admin,setStage}){
@@ -215,8 +228,7 @@ export async function runGameplay({request,context,login,gameEmails,json,navigat
   // The old desktop context has the same verified account, but no terminal
   // proof or final response. Opening triggers the existing server receipt recovery.
   await p.reload({waitUntil:'domcontentloaded'});
-  await wait(async()=>!!(await read(a,owner,daily)).result);
-  const completed=(await read(a,owner,daily)).result;
+  const {result:completed}=await waitForCompletedContext(wait,()=>read(a,owner,daily));
   assert.equal(completed.lineupId,daily);assert.equal(completed.points,0);
   assert.equal(completed.atBats.length,9);assert.ok(completed.atBats.every(x=>x.outcome==='K'));
   assert.equal(completed.populationAdmitted,true);
@@ -226,8 +238,7 @@ export async function runGameplay({request,context,login,gameEmails,json,navigat
   const atBatCount=await admin.from('daily_at_bat_results').select('attempt_id',{count:'exact',head:true}).eq('attempt_id',sid);
   assert.ok(!resultCount.error&&!atBatCount.error);assert.equal(resultCount.count,1);assert.equal(atBatCount.count,9);
   const mobileDone=await b.newPage();await navigate(mobileDone,'/');
-  await wait(async()=>!!(await read(b,owner,daily)).result);
-  assert.deepEqual((await read(b,owner,daily)).result,completed);
+  assert.deepEqual((await waitForCompletedContext(wait,()=>read(b,owner,daily))).result,completed);
   await p.locator('.game-shell-completed-refined,.complete-card').first().waitFor({timeout:25000});
   await mobileDone.locator('.game-shell-completed-refined,.complete-card').first().waitFor({timeout:25000});
   await mobileDone.close();await p.close();
@@ -279,11 +290,10 @@ export async function runGameplay({request,context,login,gameEmails,json,navigat
     assert.equal(terminalResult(await resolved(y,resolve,samples.custom)).outcome,'K');
     await next(y).click();
   }
-  await wait(async()=>!!(await read(b,owner,id)).result);
-  const customResult=(await read(b,owner,id)).result;
+  const {result:customResult}=await waitForCompletedContext(wait,()=>read(b,owner,id));
   assert.equal(customResult.atBats.length,3);assert.equal(customResult.points,3);
-  await x.reload({waitUntil:'domcontentloaded'});await wait(async()=>!!(await read(a,owner,id)).result);
-  assert.deepEqual((await read(a,owner,id)).result,customResult);
+  await x.reload({waitUntil:'domcontentloaded'});
+  assert.deepEqual((await waitForCompletedContext(wait,()=>read(a,owner,id))).result,customResult);
   await x.getByRole('region',{name:'Summary',exact:true}).waitFor({timeout:25000});
   const otherCompleted=resilience?await b.newPage():y;
   if(resilience)await navigate(otherCompleted,path);

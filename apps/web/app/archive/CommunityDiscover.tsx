@@ -1,10 +1,100 @@
 'use client';
 
 import React, { useEffect, useRef, useState, type JSX } from 'react';
+import { LineupRow } from '../components/presentation/LineupRow';
+import { lineupInitials, playCount } from '../lineupIdentity';
+import type { LibraryGame } from '../gameLibrary';
+import { DiscoverStatus, ProgressNote, useDiscoverStatus, useStatusSuffix } from './DiscoverStatus';
+import { useLocalOfficialHistory } from './OfficialDiscoverRows';
+import { useDiscoverGames } from './DiscoverResults';
 import type { CommunityListing } from '../community';
 import { discoverDifficulty } from './discoverTableModel';
+import { ACCOUNT_ID } from '../accountGameResultsContract';
 
-type Snapshot = Readonly<{ items: readonly CommunityListing[]; asOf: string }>;
+export type PublicListing = CommunityListing & { creatorKey?: string };
+type Snapshot = Readonly<{ items: readonly PublicListing[]; asOf: string }>;
+type Directory = Snapshot & { accountId?: string };
+const noOfficialRows = [] as const;
+type State = Directory | 'error' | 'guest' | null;
+
+export function useCommunityDirectory(creator: string | null, mine: boolean, enabled = true): State {
+  const [data, setData] = useState<State>(null);
+  useEffect(() => {
+    if (!enabled) { setData(null); return; }
+    let current: AbortController | null = null;
+    let timeout: ReturnType<typeof setTimeout>;
+    function cancel() {
+      current?.abort();
+      current = null;
+      clearTimeout(timeout);
+    }
+    function hide() {
+      cancel();
+      setData(null);
+    }
+    function load() {
+      if (current || (mine && document.visibilityState === 'hidden')) return;
+      const controller = new AbortController();
+      current = controller;
+      const signal = controller.signal;
+      timeout = setTimeout(() => { cancel(); setData('error'); }, 8000);
+      // Skip a synchronous unmount and coalesce pageshow/visibility/focus.
+      queueMicrotask(async () => {
+        if (signal.aborted) return;
+        try {
+          const url = mine ? '/api/account/public-lineups'
+            : '/api/community?view=creators' + (creator ? '&creator=' + encodeURIComponent(creator) : '');
+          const response = await fetch(url, { signal, cache: 'no-store', credentials: 'same-origin' });
+          if (signal.aborted) return;
+          if (mine && response.status === 401) { setData('guest'); return; }
+          if (!response.ok) throw new Error();
+          const value: Directory = await response.json();
+          if (!Array.isArray(value?.items) || value.items.length > 50 || !Number.isFinite(Date.parse(value.asOf))) throw new Error();
+          if (value.items.some(row => !Number.isFinite(Date.parse(row.publishedAt)))) throw new Error();
+          if (mine && (typeof value.accountId !== 'string' || !ACCOUNT_ID.test(value.accountId)
+              || value.items.some(row => !row.creatorKey || row.creatorKey !== value.items[0]?.creatorKey))) throw new Error();
+          if (creator && value.items.some(row => row.creatorKey !== creator)) throw new Error();
+          if (!signal.aborted) setData(value);
+        } catch {
+          if (!signal.aborted) setData('error');
+        } finally {
+          if (current === controller) clearTimeout(timeout);
+        }
+      });
+    }
+    function visibility() {
+      if (document.visibilityState === 'hidden') hide();
+      else load();
+    }
+    function restore(event: PageTransitionEvent | PopStateEvent) {
+      if ('persisted' in event && !event.persisted) return;
+      hide();
+      load();
+    }
+    if (mine) {
+      window.addEventListener('blur', hide);
+      window.addEventListener('focus', load);
+      window.addEventListener('pagehide', hide);
+      document.addEventListener('visibilitychange', visibility);
+    }
+    // Same-document Back/Forward can keep the public directory mounted.
+    // Ordinary search edits use replaceState, which does not fire popstate.
+    if (!mine) window.addEventListener('popstate', restore);
+    window.addEventListener('pageshow', restore);
+    load();
+    return () => {
+      cancel();
+      window.removeEventListener('blur', hide);
+      window.removeEventListener('focus', load);
+      window.removeEventListener('pagehide', hide);
+      document.removeEventListener('visibilitychange', visibility);
+      window.removeEventListener('popstate', restore);
+      window.removeEventListener('pageshow', restore);
+    };
+  }, [creator, mine, enabled]);
+  return enabled ? data : null;
+}
+
 const orders = ['Newest', 'This Week', 'All Time', 'New Today', 'Difficulty', 'Avg Score'] as const;
 type Order = typeof orders[number];
 const published = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
@@ -35,7 +125,7 @@ export function communityRows(snapshot: Snapshot, search: string, order: Order, 
   });
 }
 
-function Report({ item, close }: { item: CommunityListing; close: () => void }) {
+function Report({ item, close }: { item: Pick<CommunityListing,'puzzleId'|'title'|'creator'>; close: () => void }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [message, setMessage] = useState('');
   useEffect(() => { if (!dialog.current?.open) dialog.current?.showModal(); }, []);
@@ -72,89 +162,139 @@ function Report({ item, close }: { item: CommunityListing; close: () => void }) 
   </dialog>;
 }
 
-export function CommunityDiscover(): JSX.Element {
-  const [data, setData] = useState<Snapshot | 'error' | null>(null);
-  const [order, setOrder] = useState<Order>('Newest');
-  const [length, setLength] = useState('');
-  const [search, setSearch] = useState('');
-  const [target, setTarget] = useState<CommunityListing | null>(null);
-  const input = useRef<HTMLInputElement>(null);
+type Filters = { search: string; order: Order; length: string };
+type LocalQuery = { owner: string; search: string } | null;
+
+// Keep filters on this browser history entry. Never put account or listing
+// data in history or send local search text to the server.
+function restoredFilters(): Filters {
+  const fallback: Filters = { search: '', order: 'Newest', length: '' };
+  try {
+    const saved = window.history.state?.ibCommunityFilters;
+    if (typeof saved?.search === 'string' && saved.search.length <= 80 && orders.includes(saved.order)
+        && ['', '1', '2', '3'].includes(saved.length)) return saved;
+  } catch { /* History may be restricted. */ }
+  return fallback;
+}
+
+export function CommunityDiscover({ creator = null, mine = false, controls = false }: {
+  creator?: string | null; mine?: boolean; controls?:boolean;
+}): JSX.Element {
+  const suffix = useStatusSuffix();
+  const query = useRef<LocalQuery>(null);
+  const data = useCommunityDirectory(creator, mine);
   useEffect(() => {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => { controller.abort(); setData('error'); }, 8000);
-    // Skip mounts discarded synchronously (e.g. development Strict Mode).
-    queueMicrotask(async () => {
-      if (controller.signal.aborted) return;
-      try {
-        const response = await fetch('/api/community', { signal: controller.signal, cache: 'no-store' });
-        if (!response.ok) throw new Error();
-        const value: Snapshot = await response.json();
-        if (!Array.isArray(value?.items) || !Number.isFinite(Date.parse(value.asOf))) throw new Error();
-        if (!controller.signal.aborted) setData(value);
-      } catch {
-        if (!controller.signal.aborted) setData('error');
-      } finally { clearTimeout(timeout); }
-    });
-    return () => { clearTimeout(timeout); controller.abort(); };
-  }, []);
-  if (data === 'error') return <p role="status">Community lineups are unavailable. <a href="/archive?tab=community">Try again</a></p>;
+    if (data && (typeof data === 'string' || data.accountId !== query.current?.owner)) query.current = null;
+  }, [data]);
+  const href = mine ? '/archive?tab=mine' : '/archive?tab=community' + (creator ? '&creator=' + encodeURIComponent(creator) : '');
+  if (data === 'guest') return <p role="status"><a href="/account">Sign in</a> to see your public lineups.</p>;
+  if (data === 'error') return <p role="status">Community lineups are unavailable. <a href={href + suffix}>Try again</a></p>;
   if (!data) return <p role="status">Loading community lineups…</p>;
+  if (mine && !data.items.length) return <p role="status">You have no public lineups. <a href="/account/creations">Manage my creations</a></p>;
+  if (creator && !data.items.length) return <p role="status">No public lineups available. <a href={'/archive?tab=community' + suffix}>All community lineups</a></p>;
   if (!data.items.length) return <p role="status">No community lineups yet. <a href="/create">Create a lineup</a></p>;
-  const rows = communityRows(data, search, order, length);
+  return <CommunityCollection controls={controls} key={mine ? data.accountId : href} query={query} data={data} creator={creator} owner={mine ? data.accountId : undefined} />;
+}
+
+function CommunityCollection({ data, creator, owner, query, controls }: {
+  controls:boolean;
+  query: React.RefObject<LocalQuery>;
+  data: Snapshot; creator: string | null; owner: string | undefined;
+}) {
+  const [filters, setFilters] = useState(() => {
+    const saved = restoredFilters();
+    if (!owner) return saved;
+    return { ...saved, search: query.current?.owner === owner ? query.current.search : '' };
+  });
+  const { order, length, search } = filters;
+  function update(change: Partial<Filters>) {
+    const next = { ...filters, ...change };
+    setFilters(next);
+    // A private search may survive BFCache, never an account switch or a new document.
+    if (owner) query.current = { owner, search: next.search };
+    try {
+      window.history.replaceState({ ...window.history.state, ibCommunityFilters: owner ? { ...next, search: '' } : next }, '');
+    } catch { /* Local filtering still works without history. */ }
+  }
+  const { games, custom, mismatch, progress, customStatus } = useDiscoverGames(owner);
+  const input = useRef<HTMLInputElement>(null);
+  const selection = useDiscoverStatus();
+  const status = controls ? selection?.value ?? '' : '';
+  const local = useLocalOfficialHistory(noOfficialRows, !!status && progress.guest);
+  const pending = progress.pending || (progress.guest && !local.history);
+  if (mismatch) return <p role="status">Your account changed. <a href="/archive?tab=mine">Refresh My creations</a></p>;
+  const rows = communityRows(data, search, order, length).filter(row => !status ||
+    (!pending && customStatus(row.puzzleId, local.history) === status));
   return <>
+    {owner && <p className="library-note">Only your public lineups appear here. <a href="/account/creations">Manage all creations</a></p>}
+    {creator && <h2 className="creator-collection-heading">Lineups by <bdi>{data.items[0]?.creator}</bdi></h2>}
     <div className="discover-controls community-filters">
       <div className="discover-search">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
           <circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" strokeLinecap="round" />
         </svg>
         <input type="search" aria-label="Search by lineup or creator" placeholder="Search by lineup or creator"
-          ref={input} maxLength={80} autoComplete="off" value={search} onChange={event => setSearch(event.target.value)} />
-        {search && <button className="discover-clear" aria-label="Clear search" onClick={() => { setSearch(''); input.current?.focus(); }}>×</button>}
+          ref={input} maxLength={80} autoComplete="off" value={search} onChange={event => update({ search: event.target.value })} />
+        {search && <button className="discover-clear" aria-label="Clear search" onClick={() => { update({ search: '' }); input.current?.focus(); }}>×</button>}
       </div>
       <div className="discover-controls-heading">
         <label className="discover-sort">
-          <select aria-label="Lineup length" value={length} onChange={event => setLength(event.target.value)}>
+          <select aria-label="Lineup length" value={length} onChange={event => update({ length: event.target.value })}>
             <option value="">All lengths</option>
             <option value="1">1–3 AB</option><option value="2">4–6 AB</option><option value="3">7–10 AB</option>
           </select>
         </label>
         <label className="discover-sort">
-          <select aria-label="Sort community lineups" value={order} onChange={event => setOrder(event.target.value as Order)}>
+          <select aria-label="Sort community lineups" value={order} onChange={event => update({ order: event.target.value as Order })}>
             {orders.map(name => <option key={name}>{name}</option>)}
           </select>
         </label>
       </div>
+      {controls && selection && <DiscoverStatus value={status} onChange={selection.change} />}
     </div>
+    {status ? <ProgressNote pending={pending} incomplete={progress.incomplete ||
+      (progress.guest && (local.history?.status !== 'ready' || local.history.unreadableRecords > 0))} count={rows.length} /> :
     <p className="discover-sort-note" role="status">{!rows.length ? 'No lineups match these filters.' :
-      order === 'This Week' ? (rows[0]?.weekPlays ? 'Finishes in the last 7 days. Averages include all finishes.' :
-        'No finishes in the last 7 days. Averages include all finishes.') :
+      order === 'This Week' ? (rows[0]?.weekPlays ? 'Finishes in the last 7 days.' :
+        'No finishes in the last 7 days.') :
       order === 'New Today' ? 'First published today (UTC).' : order === 'Difficulty' ? 'Hardest first, based on points per at-bat.' :
-      'Plays count eligible finishes.'}</p>
-    {rows.length > 0 && <table className="discover-score-table community-table" aria-label="Community lineups">
-      <thead><tr>
-        <th scope="col">Lineup</th><th scope="col">{order === 'This Week' ? '7 days' : 'Plays'}</th>
-        <th scope="col">Avg Score</th><th scope="col" aria-label="Report" />
-      </tr></thead>
-      <tbody>{rows.map(item => {
-        const perAB = averagePerAB(item);
-        // Compare with the Official tiers on a nine-at-bat scale.
-        const difficulty = discoverDifficulty(perAB === null ? null : perAB * 9);
-        return <tr key={item.puzzleId}>
-          <td><a className="discover-lineup-title" href={'/custom/' + encodeURIComponent(item.puzzleId)}>
-            <span>{item.title}</span>
-            <small>by {item.creator} · {item.atBats}&nbsp;AB · <time dateTime={item.publishedAt}>{published.format(Date.parse(item.publishedAt))}</time></small>
-          </a></td>
-          <td>{order === 'This Week' ? <>{item.weekPlays}<small>{item.plays} total</small></> : item.plays}</td>
-          <td>{item.average === null ? '—' : item.average.toFixed(1) + ' / ' + item.atBats * 4}
-            {difficulty && <span className="discover-difficulty" data-difficulty={difficulty}>{difficulty}</span>}</td>
-          <td><button type="button" aria-label={'Report ' + item.title} title="Report lineup" aria-haspopup="dialog" onClick={() => setTarget(item)}>
-            <svg width="13" height="13" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" fill="none" aria-hidden="true">
-              <path d="M5 22V4c5-5 9 4 15 0v10c-6 4-10-5-15 0" />
-            </svg>
-          </button></td>
-        </tr>;
-      })}</tbody>
-    </table>}
-    {target && <Report item={target} close={() => setTarget(null)} />}
+      'Plays count eligible finishes.'}</p>}
+    {rows.length > 0 && <ul role="list" className="lineup-list" aria-label="Community lineups">
+      {rows.map(item => <CommunityLineupRow key={item.puzzleId} item={item} order={order} creator={creator} completed={status === 'complete' || custom?.includes(item.puzzleId)}
+        hint={games.find(game => game.date === null && game.id === item.puzzleId)} />)}
+    </ul>}
+  </>;
+}
+
+export function CommunityLineupRow({ item, order = 'Newest', creator = null, hint, completed }: {
+  item: PublicListing; order?: Order; creator?: string | null; hint: LibraryGame | undefined; completed?: boolean | undefined;
+}) {
+  const suffix = useStatusSuffix();
+  const perAB = averagePerAB(item);
+  const difficulty = discoverDifficulty(perAB === null ? null : perAB * 9);
+  const active = !completed && hint?.state === 'active';
+  const plays = order === 'This Week' ? item.weekPlays + ' this week · ' + item.plays + ' total' : playCount(item.plays);
+  const byline = !creator && item.creatorKey
+    ? { name: item.creator, href: '/archive?tab=community&creator=' + encodeURIComponent(item.creatorKey) + suffix }
+    : undefined;
+  const summary = (creator || byline ? '' : 'by ' + item.creator + ' · ') + plays + ' · ' + (difficulty ?? 'Unrated');
+  const detail = active ? 'At bat ' + hint.at + ' of ' + hint.total
+    : item.atBats + ' AB · ' + published.format(Date.parse(item.publishedAt));
+  return <li>
+    <LineupRow title={item.title} href={'/custom/' + encodeURIComponent(item.puzzleId)}
+      badge={lineupInitials(item.title)} difficulty={difficulty} summary={summary} byline={byline} detail={detail}
+      action={active ? 'Resume' : completed || hint?.state === 'complete' ? 'Results' : 'Play'} />
+    <LineupReport item={item} />
+  </li>;
+}
+export function LineupReport({ item }: { item: Pick<CommunityListing,'puzzleId'|'title'|'creator'> }) {
+  const [reporting, setReporting] = useState(false);
+  return <>
+    <button type="button" aria-label={'Report ' + item.title} title="Report lineup" aria-haspopup="dialog" onClick={() => setReporting(true)}>
+      <svg width="13" height="13" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2" fill="none" aria-hidden="true">
+        <path d="M5 22V4c5-5 9 4 15 0v10c-6 4-10-5-15 0" />
+      </svg>
+    </button>
+    {reporting && <Report item={item} close={() => setReporting(false)} />}
   </>;
 }

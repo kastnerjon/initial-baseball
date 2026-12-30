@@ -10,6 +10,16 @@ The runner is `apps/web/scripts/qa-default-off-browser.mjs`. CI pins
 Playwright 1.56.1 in an external temporary directory; it does not add a
 runtime dependency or make network calls from the web app to a baseball API.
 
+## Additional foreground tap check
+
+After the built-route checks, the same runner uses the CI-installed Chromium and WebKit
+to mount the real account gate and Custom game on a synthetic loopback origin at 390px.
+It injects window focus during a touch with the account read delayed. The third hint
+on AB9 must appear once without waiting for the read or opening a second attempt.
+It also checks Give up, Cancel and the scorecard. All HTTP is simulated in this
+separate check. This is neither a physical iPhone test nor hosted account proof.
+For local runs install both browsers from the same pinned Playwright module.
+
 ## What it asserts
 
 - The public Daily Nine home page loads at desktop and 390px mobile viewports.
@@ -66,13 +76,13 @@ when running the build. Never use a production signing key. Then:
 
 ```sh
 npm install --prefix /tmp/ib-default-off-smoke --no-package-lock playwright@1.56.1
-/tmp/ib-default-off-smoke/node_modules/.bin/playwright install chromium
+/tmp/ib-default-off-smoke/node_modules/.bin/playwright install chromium webkit
 IB_DEFAULT_OFF_SMOKE_PLAYWRIGHT_MODULE=/tmp/ib-default-off-smoke/node_modules/playwright/index.mjs \
   node apps/web/scripts/qa-default-off-browser.mjs
 ```
 
-If Chromium lacks system libraries, install the dependencies through the
-Playwright CLI (`install --with-deps chromium`) as CI does.
+If either browser lacks system libraries, install the dependencies through the
+Playwright CLI (`install --with-deps chromium webkit`) as CI does.
 
 ## What it does **not** prove
 

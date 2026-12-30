@@ -1,4 +1,6 @@
-import type { JSX } from 'react';
+'use client';
+
+import { useId, useState, type JSX } from 'react';
 import type { DailyNineAtBatComparisonState } from '../dailyNineAtBatComparisonState';
 import { DailyNineAtBatDistribution } from './DailyNineAtBatDistribution';
 import { createDailyNineAtBatDistributionPresentation } from '../dailyNineAtBatDistributionPresentation';
@@ -12,12 +14,13 @@ type DailyNineAtBatComparisonProps = {
   /** Present only for resolved points-v4 play; comparison data may still be loading. */
   summaryPoints?: number;
   summaryOutcome?: string;
+  careerStats?: JSX.Element | undefined;
   /** No competitive comparison or distribution exists for practice editions. */
   practiceOnly?: boolean;
 };
 
 export function DailyNineAtBatComparison({
-  state, summaryPoints, summaryOutcome, practiceOnly = false,
+  state, summaryPoints, summaryOutcome, careerStats, practiceOnly = false,
 }: DailyNineAtBatComparisonProps): JSX.Element | null {
   if (state.status === 'idle' && summaryPoints === undefined) return null;
 
@@ -28,8 +31,8 @@ export function DailyNineAtBatComparison({
 
   if (summaryPoints !== undefined) {
     return (
-      <section className="at-bat-comparison at-bat-comparison-tiles" aria-label={practiceOnly ? 'At-bat score' : 'At-bat comparison'} aria-live="polite">
-        <div className="completed-comparison-metrics at-bat-summary-metrics" aria-label="Your at-bat performance">
+      <section className="at-bat-comparison at-bat-comparison-tiles" aria-label={practiceOnly ? 'At-bat score' : 'At-bat comparison'}>
+        <div className="completed-comparison-metrics at-bat-summary-metrics" aria-label="Your at-bat performance" aria-live="polite">
           <div className="completed-comparison-tile completed-comparison-tile-score">
             <span className="completed-comparison-label">Your Score</span>
             <strong className="completed-comparison-score">{formatDailyScorecardPoints(summaryPoints)}</strong>
@@ -37,7 +40,7 @@ export function DailyNineAtBatComparison({
           </div>
           {practiceOnly ? null : <>
           <div className="completed-comparison-tile">
-            <span className="completed-comparison-label">AVG</span>
+            <span className="completed-comparison-label">Avg Score</span>
             <strong className="completed-comparison-value">{presentation?.average ?? '—'}</strong>
           </div>
           <div className="completed-comparison-tile">
@@ -46,14 +49,14 @@ export function DailyNineAtBatComparison({
           </div>
           </>}
         </div>
-        {practiceOnly ? null : distribution !== null ? (
-          <details className="at-bat-distribution-disclosure">
-            <summary>How everyone scored on this at-bat</summary>
-            <DailyNineAtBatDistribution presentation={distribution} average={presentation?.average ?? '—'} hideHeading />
-          </details>
-        ) : (
-          <p className="at-bat-comparison-note">{presentation?.note ?? 'Loading comparison…'}</p>
+        {!practiceOnly && distribution === null && (
+          <p className="at-bat-comparison-note" role="status">{presentation?.note ?? 'Loading comparison…'}</p>
         )}
+        <AtBatDetails
+          careerStats={careerStats}
+          scores={!practiceOnly && distribution !== null
+            ? <DailyNineAtBatDistribution presentation={distribution} /> : null}
+        />
       </section>
     );
   }
@@ -64,7 +67,7 @@ export function DailyNineAtBatComparison({
   if (distribution !== null) {
     return (
       <section className="at-bat-comparison" aria-label="At-bat comparison" aria-live="polite">
-        <DailyNineAtBatDistribution presentation={distribution} average={presentation?.average ?? '—'} />
+        <DailyNineAtBatDistribution presentation={distribution} standaloneAverage={presentation.average} />
       </section>
     );
   }
@@ -96,6 +99,44 @@ export function DailyNineAtBatComparison({
       <p className="at-bat-comparison-note">{presentation.note}</p>
     </section>
   );
+}
+
+function AtBatDetails({ careerStats, scores }: {
+  careerStats: JSX.Element | undefined;
+  scores: JSX.Element | null;
+}): JSX.Element | null {
+  const id = useId();
+  const [open, setOpen] = useState<'career' | 'scores' | null>(null);
+  // A late comparison must not reopen a previously withdrawn distribution.
+  if (open === 'scores' && !scores) setOpen(null);
+  if (!careerStats && !scores) return null;
+
+  return <>
+    <div className="at-bat-detail-controls">
+      {careerStats && (
+        <button type="button" aria-controls={id + '-career'} aria-expanded={open === 'career'}
+          onClick={() => setOpen(open === 'career' ? null : 'career')}>
+          Full career stats
+        </button>
+      )}
+      {scores && (
+        <button type="button" aria-controls={id + '-scores'} aria-expanded={open === 'scores'}
+          onClick={() => setOpen(open === 'scores' ? null : 'scores')}>
+          How others scored
+        </button>
+      )}
+    </div>
+    {careerStats && (
+      <div id={id + '-career'} className="player-season-stats" hidden={open !== 'career'}>
+        {careerStats}
+      </div>
+    )}
+    {scores && (
+      <div id={id + '-scores'} className="at-bat-distribution-disclosure" hidden={open !== 'scores'}>
+        {scores}
+      </div>
+    )}
+  </>;
 }
 
 function createPresentation(

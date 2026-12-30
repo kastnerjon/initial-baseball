@@ -1,11 +1,15 @@
 'use client';
+import { useGameCreators } from './useGameCreators';
 import { LastPlace, MyGames } from './MyGames';
-import React, { useSyncExternalStore, type JSX } from 'react';
-import type { AccountGameResult, AccountGameStats, AccountGameResultsPage } from '../accountGameResultsContract';
+import React, { useEffect, useMemo, useRef, useSyncExternalStore, type JSX } from 'react';
+import { AccountGameViews } from './AccountGameViews';
+import { type AccountGameResult, type AccountGameResultsPage } from '../accountGameResultsContract';
+import { formatDailyNinePercentileOrdinal } from '../formatDailyNinePercentileOrdinal';
 import { readDailyResultSelection } from '../dailyResultNavigation';
 import { originalPrimaryReplayPath } from '../originalPrimaryReplayIdentity';
 import { isPrimarySignedCohort } from '../primarySignedCohort';
-import { ResultsView } from './ResultsView';
+import { BackToMyGames, ResultsView } from './ResultsView';
+import { useGameSearch, type GameSearchItem } from './useGameSearch';
 import { useAccountGameHistory } from './useAccountGameHistory';
 
 function subscribeToOrigin(): () => void { return () => {}; }
@@ -38,32 +42,37 @@ export function AccountGameResultsView({ datedMain = false, accountOrigin, signe
   </>;
   if (state.kind === 'checking') return <p role="status">Checking your account…</p>;
   if (state.kind === 'selected') return <>
-    <p><a href="/results">Show all saved results</a></p>
-    {state.result ? <ul className="my-results-list scorebook-list" aria-label="Selected account result">
-      <AccountResultCard result={state.result} expanded />
-    </ul> : <>
+    {state.result ? <>
+      <BackToMyGames />
+      <ul className="games-completed" aria-label="Selected account result">
+        <AccountResultCard result={state.result} expanded originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />
+      </ul>
+    </> : <>
       <p>No completed result is saved to your account for this lineup.</p>
       <DeviceHistory originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />
     </>}
   </>;
   if (state.kind !== 'ready') return <>
+    {selection && <BackToMyGames />}
     <p role="status">{state.kind === 'account_changed' ? 'Your account changed. Refresh to see its results.' : 'Account results are temporarily unavailable.'}</p>
     <button className="button-secondary" type="button" onClick={() => { void refresh(); }}>Refresh</button>
   </>;
-  return <>
-    <MyGames datedMain={datedMain} replay={originalPrimaryReplayEnabled} key={state.accountId} owner={state.accountId} completed={state.page.results.map(result=>result.lineupId)}/>
-    <AccountResultsList owner={state.accountId} page={state.page} originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />
-    {state.page.nextCursor !== null && <p className="my-results-pagination">
-      <button type="button" className="button-secondary" disabled={loadingOlder} onClick={() => { void loadOlder(); }}>
-        {loadingOlder ? 'Loading…' : 'Show older games'}
-      </button>
-    </p>}
-    {olderError && <p role="status">Older results are temporarily unavailable. Try again.</p>}
-    <details className="account-device-history">
-      <summary>Older results saved on this device</summary>
-      <DeviceHistory originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />
-    </details>
-  </>;
+  return <AccountGameViews key={state.accountId} stats={state.page.stats}>
+    {visible => <>
+      <MyGames datedMain={datedMain} replay={originalPrimaryReplayEnabled} owner={state.accountId} completed={state.page.results.map(result=>result.lineupId)}/>
+      <AccountResultsList visible={visible} owner={state.accountId} page={state.page} pagination={{loadingOlder, olderError, loadOlder}} originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />
+      {state.page.nextCursor !== null && <p className="my-results-pagination">
+        <button type="button" className="button-secondary" disabled={loadingOlder} onClick={() => { void loadOlder(); }}>
+          {loadingOlder ? 'Loading…' : olderError ? 'Retry older games' : 'Show older games'}
+        </button>
+      </p>}
+      {olderError && <p role="status">Older results are temporarily unavailable. Try again.</p>}
+      <details className="account-device-history">
+        <summary>Older results saved on this device</summary>
+        <DeviceHistory originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />
+      </details>
+    </>}
+  </AccountGameViews>;
 }
 
 function DeviceHistory({ originalPrimaryReplayEnabled }: { originalPrimaryReplayEnabled: boolean }) {
@@ -72,54 +81,75 @@ function DeviceHistory({ originalPrimaryReplayEnabled }: { originalPrimaryReplay
     <ResultsView originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />
   </>;
 }
-export function AccountStats({ stats }: { stats: AccountGameStats }): JSX.Element {
-  const average = stats.maximumPoints > 0 ? (stats.points / stats.maximumPoints * 100).toFixed(1) + '%' : '—';
-  const correct = stats.atBats - stats.strikeouts;
-  return <section className="account-result-stats" aria-label="Lifetime account statistics">
-    <h2>My Stats</h2>
-    <dl className="account-result-stat-grid">
-      <div><dt>Games played</dt><dd>{stats.games}</dd></div>
-      <div><dt>Avg. score</dt><dd>{average}</dd></div>
-      <div><dt>Players guessed</dt><dd>{correct} / {stats.atBats}</dd></div>
-      <div><dt>Strikeouts</dt><dd>{stats.strikeouts}</dd></div>
-    </dl>
-    <p className="my-results-legend">All verified account results, including noncompetitive games. Average score is points earned as a percentage of possible points.</p>
-  </section>;
+function accountGameTitle(result: AccountGameResult): string {
+  return result.lineupNumber === null ? result.lineupTitle : result.lineupTitle + ' #' + result.lineupNumber;
 }
-export function AccountResultsList({ owner, page, originalPrimaryReplayEnabled = false }: { owner?:string; page: AccountGameResultsPage; originalPrimaryReplayEnabled?: boolean }): JSX.Element {
+
+// Same inclusive, self-excluding comparison as the lifetime percentile.
+function accountPercentile({ rank }: AccountGameResult): number | null {
+  return rank ? 100 * (rank.total - rank.place) / (rank.total - 1) : null;
+}
+
+type Paging = Pick<ReturnType<typeof useAccountGameHistory>, 'loadingOlder' | 'olderError' | 'loadOlder'>;
+
+export function AccountResultsList({ owner, page, originalPrimaryReplayEnabled = false, pagination, visible = true }: {
+  visible?: boolean; owner?: string; page: AccountGameResultsPage; originalPrimaryReplayEnabled?: boolean; pagination?: Paging;
+}): JSX.Element {
+  const {names:creators,pending} = useGameCreators(page.results.filter(result => result.lineupDate === null).map(result => result.lineupId));
+  const items = useMemo(() => page.results.map((result): GameSearchItem => ({
+    key: result.resultKey, title: accountGameTitle(result),
+    date: result.lineupDate ?? result.recordedAt, recordedAt: result.recordedAt, creator: creators[result.lineupId],
+    type: result.lineupDate === null ? 'custom' : 'daily',
+    score: result.points, percentile: accountPercentile(result),
+  })), [page.results, creators]);
+  const byKey = useMemo(() => new Map(page.results.map(result => [result.resultKey, result])), [page.results]);
+  const { keys, controls, active } = useGameSearch(items, pending || !!page.nextCursor && !!pagination && !pagination.olderError, true, !!pagination?.olderError);
+  const requested = useRef(new Set<string>());
+  const { nextCursor } = page;
+  useEffect(() => {
+    // Only fetch beyond the visible page for an explicit search, filter or sort.
+    // Failed pages can be retried using the existing manual control.
+    if (!visible || !active || !nextCursor || !pagination || pagination.loadingOlder || pagination.olderError
+      || requested.current.has(nextCursor)) return;
+    requested.current.add(nextCursor);
+    void pagination.loadOlder();
+  }, [visible, active, nextCursor, pagination]);
   return <>
-    <AccountStats stats={page.stats} />
     <h2>Completed</h2>
-    <p className="library-note">Saved to your account · available across devices.</p>
     {page.results.length === 0 ? <p>No completed games saved to your account yet.</p> : <>
-      <div className="my-results-count"><strong>{page.results.length} of {page.stats.games} completed games</strong><span>Newest first</span></div>
-      <div className="scorebook-header scorebook-results-grid" aria-hidden="true">
-        <span>Lineup</span><span>Score</span><span>Score %</span><span />
-      </div>
-      <ul className="my-results-list scorebook-list" aria-label="Your account results">
-        {page.results.map(result => <AccountResultCard {...(owner ? {owner} : {})} key={result.resultKey} result={result} originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />)}
-      </ul>
+      {controls}
+      {!active && <p className="library-note" role="status">{keys.length} of {page.stats.games} completed games</p>}
+      {keys.length > 0 && <ul className="games-completed" aria-label="Your account results">
+        {keys.map(key => {
+          const result = byKey.get(key)!;
+          return <AccountResultCard key={key} owner={owner} result={result}
+            creator={creators[result.lineupId]} originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />;
+        })}
+      </ul>}
     </>}
   </>;
 }
-export function AccountResultCard({ owner, result, expanded = false, originalPrimaryReplayEnabled = false }: { owner?:string; result: AccountGameResult; expanded?: boolean; originalPrimaryReplayEnabled?: boolean }): JSX.Element {
-  const title = result.lineupNumber === null ? result.lineupTitle : result.lineupTitle + ' #' + result.lineupNumber;
+export function AccountResultCard({ owner, creator, result, expanded = false, originalPrimaryReplayEnabled = false }: { owner?: string | undefined; creator?: string | undefined; result: AccountGameResult; expanded?: boolean; originalPrimaryReplayEnabled?: boolean }): JSX.Element {
+  const title = accountGameTitle(result);
+  const percentile = accountPercentile(result);
   const date = result.lineupDate ?? result.recordedAt;
   const dateValue = result.lineupDate === null ? new Date(date) : new Date(date + 'T00:00:00Z');
   return <li><details className="my-result" open={expanded || undefined}>
-    <summary className="scorebook-row scorebook-results-grid">
-      <span className="my-result-title">
-        <strong title={title}>{title}</strong>
-        <time dateTime={date}>{dateFormat.format(dateValue)}</time>{owner && <LastPlace key={owner+result.lineupId} owner={owner} id={result.lineupId}/>}
+    <summary className="games-completed-row">
+      <span className="games-info">
+        <strong>{title}</strong>
+        <small><time dateTime={date}>{dateFormat.format(dateValue)}</time>{creator && <> · by {creator}</>}</small>
+        {result.rank && percentile !== null && <small>#{result.rank.place} of {result.rank.total} · {formatDailyNinePercentileOrdinal(Math.round(percentile))} Percentile</small>}
       </span>
-      <span className="my-result-metric"><span className="my-result-label">Score</span><strong>{result.points} / {result.maximumPoints}</strong></span>
-      <span className="my-result-metric"><span className="my-result-label">Score percentage</span><strong>{(100 * result.points / result.maximumPoints).toFixed(1)}%</strong></span>
-      <span className="my-result-open" aria-hidden="true">⌄</span>
+      <span className="games-score"><span className="my-result-label">Score </span>{result.points} pts</span>
+      <span className="games-chevron" aria-hidden="true"/>
     </summary>
     <div className="my-result-detail">
+      <p className="my-result-full-title">{result.points} / {result.maximumPoints} pts</p>
       <p className="my-result-status">Saved to your account{result.populationAdmitted ? '' : ' · Noncompetitive result'}</p>
+      {!result.rank && owner && <LastPlace key={owner+result.lineupId} owner={owner} id={result.lineupId}/>}
       {!expanded && result.lineupDate === null && <p><a href={'/custom/' + result.lineupId}>Open lineup</a></p>}
-      {!expanded && result.lineupDate !== null && originalPrimaryReplayEnabled && <p><a href={originalPrimaryReplayPath(result.lineupDate, result.lineupId)}>Open lineup</a></p>}
+      {result.lineupDate !== null && originalPrimaryReplayEnabled && <p><a href={originalPrimaryReplayPath(result.lineupDate, result.lineupId)}>Open scorecard</a></p>}
       <table className="my-result-table">
         <caption>{title} · At-bat results</caption>
         <thead><tr><th scope="col">AB</th><th scope="col">Initials</th><th scope="col">Outcome</th><th scope="col">Points</th></tr></thead>

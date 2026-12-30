@@ -5,6 +5,10 @@ import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import {action, gamePath, library, libraryCompletion, placement, rememberGame, rememberRank, type LibraryGame} from '../gameLibrary';
 import {MyGames} from './MyGames';
 
+vi.mock('./useGameCreators', () => ({
+  useGameCreators: (ids: string[]) => ({names:Object.fromEntries(ids.map(id => [id, 'Casey'])),pending:false}),
+}));
+
 const id='custom-lineup-v2-123e4567-e89b-42d3-a456-426614174099';
 const link:LibraryGame={id,date:null,title:'Lefties',at:1,total:9,state:'opened'};
 beforeEach(()=>{Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true,React});localStorage.clear();});
@@ -35,19 +39,24 @@ it('derives exact routes and ignores forged or inaccessible storage',()=>{
   vi.spyOn(Storage.prototype,'getItem').mockImplementation(()=>{throw new Error('blocked');});
   expect(library(null)).toEqual([]);
 });
-it('keeps opened links separate from active play and drops them on owner switch',async()=>{
+it('shows only started games once, and hides saved completions and other owners’ games',async()=>{
   const host=document.createElement('div');
   const root=createRoot(host);
   rememberGame('one',link);
   await act(async()=>root.render(<MyGames owner="one"/>));
-  expect(host.querySelector('a')?.textContent).toContain('Play');
-  expect(host.textContent).not.toContain('Resume');
+  expect(host.textContent).not.toContain('Shared With Me');
+  expect(host.textContent).toContain('On this device');
+  expect(host.querySelector('a')).toBeNull();
   await act(async()=>rememberGame('one',{...link,state:'active',at:3}));
   expect(host.textContent).toContain('At bat 3 of 9');
+  expect(host.textContent).toContain('by Casey');
+  expect(host.querySelectorAll('a')).toHaveLength(1);
+  expect(host.querySelectorAll('.games-progress > span')).toHaveLength(9);
+  expect(host.querySelectorAll('.games-progress > [data-complete=true]')).toHaveLength(2);
+  expect(host.textContent).toContain('Resume');
   expect(host.querySelector('a')?.getAttribute('href')).toBe('/custom/'+id);
   await act(async()=>root.render(<MyGames owner="one" completed={[id]}/>));
-  expect(host.textContent).not.toContain('Resume');
-  expect(host.textContent).toContain('View Results');
+  expect(host.textContent).not.toContain('Lefties');
   await act(async()=>root.render(<MyGames owner="two"/>));
   expect(host.textContent).not.toContain('Lefties');
   act(()=>root.unmount());
@@ -66,13 +75,15 @@ it('restores guest rows on returning to a hidden tab after a storage event',asyn
   const root=createRoot(host);
   await act(async()=>root.render(<MyGames owner={null}/>));
   await act(async()=>{
-    rememberGame(null,link);
+    rememberGame(null,{...link,state:'active',total:3});
     window.dispatchEvent(new StorageEvent('storage'));
   });
   expect(host.textContent).not.toContain('Lefties');
   visibility.mockReturnValue('visible');
   await act(async()=>{document.dispatchEvent(new Event('visibilitychange'));});
   expect(host.textContent).toContain('Lefties');
+  expect(host.querySelectorAll('.games-progress > span')).toHaveLength(3);
+  expect(host.querySelectorAll('.games-progress > [data-complete=true]')).toHaveLength(0);
   act(()=>root.unmount());
 });
 
@@ -81,10 +92,14 @@ it('keeps a local finish reachable until the account scorecard arrives',async()=
   const root=createRoot(host);
   const daily={...link,id:'daily-2025-12-23-editorial-abcdef12',date:'2025-12-23',state:'complete' as const};
   rememberGame('one',daily);
+  rememberGame('one',{...link,at:9,state:'complete'});
   await act(async()=>root.render(<MyGames owner="one" replay/>));
-  expect(host.querySelector('a')?.getAttribute('href')).toBe('/archive/original/2025-12-23/'+daily.id);
+  expect([...host.querySelectorAll('a')].map(a=>a.getAttribute('href'))).toEqual([
+    '/custom/'+id, '/archive/original/2025-12-23/'+daily.id,
+  ]);
   expect(host.textContent).toContain('View Results');
-  await act(async()=>root.render(<MyGames owner="one" replay completed={[daily.id]}/>));
+  expect(host.querySelector('.games-progress')).toBeNull();
+  await act(async()=>root.render(<MyGames owner="one" replay completed={[daily.id,id]}/>));
   expect(host.textContent).not.toContain('Finished on this device');
   act(()=>root.unmount());
 });

@@ -119,6 +119,8 @@ export type CanonicalRedirectPayload = {
   schemaVersion: 1;
   redirects: Record<string, string>;
   excludedRedirects: CanonicalRedirectExclusion[];
+  /** Derived from the same verified player index. Absent on older builds. */
+  canonicalPlayerIds?: string[];
 };
 
 export type CanonicalRevealShardPayload = {
