@@ -5,7 +5,9 @@ import { validateCustomLineupPuzzleId } from '@initial-baseball/daily';
 import { createCustomLineupV2AttemptBrowserCredential } from './customNineAttemptBrowserCredential';
 import { createCustomLineupV2CreatorBrowserMarker } from './customNineCreatorBrowser';
 import { createServerSupabaseClient } from './serverSupabaseClient';
-import { isCustomAccountUuid } from './customNineAttemptRowCodec';
+import { decodeCustomLineupV2AttemptRow, isCustomAccountUuid } from './customNineAttemptRowCodec';
+import { CUSTOM_ISSUED_COLUMNS, decodeCustomLineupV2IssuedRow } from './supabaseCustomLineupV2IssuedReader';
+import { SCOPED_ATTEMPT_COLUMNS } from './supabaseCustomLineupV2ReservationRepository';
 
 const DIGEST=/^[a-f0-9]{64}$/;
 const ATTEMPT=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
@@ -35,17 +37,43 @@ function key(value:unknown,accountId:string,challengeId:string,cookieHeader:stri
  * a different browser. The HTTP boundary already verified the account. */
 export async function readCanonicalCustomAttempt(accountId:string,challengeId:string,cookieHeader:string|null,
   db:Pick<SupabaseClient,'from'>=createServerSupabaseClient()):Promise<(CanonicalCustomAttempt & {revision:number})|null> {
+  const data = await canonicalRow(db,accountId,challengeId,
+    'attempt_id,browser_key_digest,result_account_bound,result_account_id,result_account_verified_revision,revision,creator_seen');
+  return data && { ...key(data,accountId,challengeId,cookieHeader), revision:data.revision };
+}
+
+async function canonicalRow(db:Pick<SupabaseClient,'from'>, accountId:string, challengeId:string, columns:string):
+  Promise<(Record<string,unknown> & {revision:number})|null> {
   scope(accountId,challengeId);
   const {data,error}=await db.from('custom_nine_attempt_states')
-    .select('attempt_id,browser_key_digest,result_account_bound,result_account_id,result_account_verified_revision,revision,creator_seen')
+    .select<string, Record<string, unknown>>(columns)
     .eq('challenge_id',challengeId).eq('result_account_id',accountId).eq('canonical_account_attempt',true).maybeSingle();
   if (error) throw unavailable();
   if (data===null) return null;
   if (!record(data) || data.result_account_bound!==true || data.result_account_id!==accountId
     || data.creator_seen!==false || typeof data.revision!=='number' || !Number.isSafeInteger(data.revision) || data.revision<0
     || data.result_account_verified_revision!==data.revision) throw unavailable();
-  return {...key(data,accountId,challengeId,cookieHeader),revision:data.revision};
+  return { ...data, revision:data.revision };
 }
+
+/** Only after verified non-creator admission, only for a guess. Keep the
+ * attempt as the outer row: a missing issued challenge must fail closed,
+ * never look like a missing canonical attempt eligible for legacy fallback.
+ * These private inputs live for one request. The existing CAS still decides
+ * which device may commit and receive the outcome. */
+export async function readCanonicalCustomResolution(accountId:string, challengeId:string, cookieHeader:string|null,
+  db:Pick<SupabaseClient,'from'>=createServerSupabaseClient()) {
+  const row=await canonicalRow(db,accountId,challengeId,SCOPED_ATTEMPT_COLUMNS
+    + ',canonical_account_attempt,issued:custom_nine_issued_challenges(' + CUSTOM_ISSUED_COLUMNS + ')');
+  if (row===null) return null;
+  if (row.canonical_account_attempt!==true || row.challenge_id!==challengeId) throw unavailable();
+  const access=key(row,accountId,challengeId,cookieHeader);
+  const challenge=decodeCustomLineupV2IssuedRow(row.issued);
+  if (challenge.puzzleId!==challengeId) throw unavailable();
+  const state=decodeCustomLineupV2AttemptRow(row,challenge.canonicalPlayerIds.length,challenge.strikeLimit);
+  return { access, challenge, state };
+}
+export type CanonicalCustomResolution = NonNullable<Awaited<ReturnType<typeof readCanonicalCustomResolution>>>;
 
 /** Actual bootstrap only, after verifying the exact frozen opening. */
 export async function selectCanonicalCustomAttempt(accountId:string,challengeId:string,initialToken:string,cookieHeader:string|null,

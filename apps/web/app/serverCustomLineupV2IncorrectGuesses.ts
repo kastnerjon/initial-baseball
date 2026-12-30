@@ -3,7 +3,7 @@ import { cloneCustomLineupIssuedChallenge, validateCustomLineupPuzzleId, type Cu
 import { normalizeDailyTerminalAtBat } from '@initial-baseball/engine';
 import type { DailyCompletedAtBat, Player } from '@initial-baseball/shared';
 import type { CanonicalPlayerReveal } from '@initial-baseball/baseball-data/runtime';
-import { inspectCustomAttemptAccess, type CustomAttemptAccess } from './serverCanonicalCustomAttempt';
+import { inspectCustomAttemptAccess, type CanonicalCustomResolution, type CustomAttemptAccess } from './serverCanonicalCustomAttempt';
 import type { CustomNineAttemptState } from './customNineAttemptRowCodec';
 import { DailyProgressionTokenError, type DailyProgressionClaims } from './dailyProgressionToken';
 import { getDailyProgressionSecret } from './dailyProgressionSecret';
@@ -64,9 +64,9 @@ function exactIncorrectStep(before: DailyProgressionClaims, after: DailyProgress
  * distinguishable outcome is returned, including correct and terminal guesses.
  */
 export function createServerCustomLineupV2IncorrectGuessService({
-  environment = process.env, dependencies = DEFAULT, accountScope,
+  environment = process.env, dependencies = DEFAULT, accountScope, resolution: snapshot,
 }: { environment?: Record<string, string | undefined>; dependencies?: Dependencies;
-  accountScope?: CustomResultAccountScope } = {}) {
+  accountScope?: CustomResultAccountScope; resolution?: CanonicalCustomResolution } = {}) {
   return {
     async attempt(puzzleId: unknown, cookieHeader: CustomAttemptAccess, request: unknown, localHints = false)
       : Promise<CustomLineupV2IncorrectGuessResult> {
@@ -88,7 +88,9 @@ export function createServerCustomLineupV2IncorrectGuessService({
         return { kind: 'invalid_progression' };
       }
 
-      const row = await dependencies.readChallenge(puzzleId, environment);
+      if (snapshot && (snapshot.access !== cookieHeader || snapshot.access.accountId !== accountScope
+        || snapshot.access.challengeId !== puzzleId)) return { kind:'invalid_credential' };
+      const row = snapshot ? snapshot.challenge : await dependencies.readChallenge(puzzleId, environment);
       if (row === null) return { kind: 'not_found' };
       const challenge = cloneCustomLineupIssuedChallenge(row);
       if (challenge.puzzleId !== puzzleId) throw new Error('Custom v2 incorrect challenge identity mismatch.');
@@ -109,10 +111,11 @@ export function createServerCustomLineupV2IncorrectGuessService({
       const repository = accountScope === undefined
         ? dependencies.repository(environment, n, challenge.strikeLimit)
         : dependencies.repository(environment, n, challenge.strikeLimit, accountScope);
-      const state = await repository.getByKey({
+      const state = snapshot ? snapshot.state : await repository.getByKey({
         challengeId: puzzleId, browserKeyDigest: browser.browserKeyDigest,
       });
-      if (state === null || state.creatorSeen === true || (typeof cookieHeader==='object' && cookieHeader!==null
+      if (state === null || state.challengeId !== puzzleId || state.browserKeyDigest !== browser.browserKeyDigest
+        || state.creatorSeen === true || (typeof cookieHeader==='object' && cookieHeader!==null
         && (state.attemptId!==cookieHeader.attemptId || state.resultAccount?.id!==accountScope
           || state.resultAccount?.verifiedRevision!==state.revision))) return { kind: 'invalid_credential' };
       if (state.status === 'completed') return { kind: 'completed' };

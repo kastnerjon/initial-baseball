@@ -2,7 +2,8 @@
 
 ## Dec 29 ET — #844 · Signed-in gameplay continuity first
 
-- [ ] After trusted integration and protected transfer, [measure on and off](../docs/operations/hosted-account-candidate-qa.md#current-build-sync-measurements) on identical current code. Compare first and later Daily and Custom latency, failures and invocation CPU. Resolve measured bottlenecks and repeat. Restore isolated settings.
+- [x] [#926 and #927](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-8208179276) integrated. [Measure both orders](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-8208485683) on the same protected tree, match invocation counts and restore both isolated settings.
+- [ ] Verify the Custom joined read on the exact reviewed build using the [protected sampler](../docs/operations/hosted-account-candidate-qa.md#current-build-sync-measurements). Retain it only with measured benefit and acceptance. Preserve the authoritative Daily admission, read and write checks.
 - [ ] Verify owner-only active games across devices, Discover and My Games. Cover account changes, first action, concurrent play, interrupted requests and recovery, duplicate scoring, rollover, mobile and the admission pause. Obtain final independent review, isolated hosted acceptance and a release decision. Keep production migration and activation behind explicit approval.
 - [ ] Then align IB, Discover, Create and Account with and without help on every player page. Follow with Unplayed and Surprise Me, creator deletion preserving games and results, unfinished game hide and restore, account and library consistency, then cross-page mobile acceptance. Evaluate sign-in prompts and optional emails with the owner afterward.
 
