@@ -2,6 +2,7 @@ import 'server-only';
 import { ACCOUNT_ID } from './accountGameResultsContract';
 import { DISCOVER_RESULT_LIMIT, validCompletions, type DiscoverCompletions } from './discoverCompletions';
 import { primarySignedCutover } from './primarySignedCohort';
+import { readAccountProgress } from './serverAccountProgress';
 import { createServerSupabaseClient } from './serverSupabaseClient';
 
 function unavailable(): never { throw new Error('Account results unavailable.'); }
@@ -13,7 +14,7 @@ export async function readDiscoverCompletions(accountId: string): Promise<Discov
   const db = createServerSupabaseClient();
   const cutoff = primarySignedCutover();
   const signal = AbortSignal.timeout(3500);
-  const [daily, custom] = await Promise.all([
+  const [daily, custom, active] = await Promise.all([
     cutoff !== null && db.from('primary_daily_signed_completions')
       .select('puzzle_id,puzzle_date,number:result_row->puzzle_number', { count: 'exact' })
       .eq('account_id', accountId).eq('account_bound', true).eq('ruleset_version', 'points-v4')
@@ -24,6 +25,7 @@ export async function readDiscoverCompletions(accountId: string): Promise<Discov
       .eq('account_id', accountId).eq('result.schema_version', 2).eq('result.ruleset_version', 'points-v4')
       .eq('result.issued.schema_version', 2).eq('result.issued.ruleset_version', 'points-v4')
       .limit(DISCOVER_RESULT_LIMIT).abortSignal(signal),
+    readAccountProgress(db, accountId, cutoff, signal),
   ]);
   // Fail closed even if the provider has a smaller range cap than requested.
   for (const response of [daily, custom]) {
@@ -37,5 +39,8 @@ export async function readDiscoverCompletions(accountId: string): Promise<Discov
     custom: custom ? custom.data!.map(row => row.result?.issued?.schema_version === 2 ? row.result.challenge_id : unavailable()) : [],
   };
   if (!validCompletions(result)) return unavailable();
-  return result;
+  if (active === undefined) return result;
+  // The reads can straddle a completion. A verified finish always wins.
+  const done = new Set([...result.daily.map(game => game.puzzleId), ...result.custom]);
+  return { ...result, active: active === null ? null : active.filter(game => !done.has(game.id)) };
 }

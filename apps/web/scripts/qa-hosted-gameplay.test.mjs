@@ -1,7 +1,21 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {runReadiness,gameplayStageReporter,dismissFirstDailyTutorial,waitForCompletedContext} from './qa-hosted-gameplay.mjs';
+import {runReadiness,gameplayStageReporter,dismissFirstDailyTutorial,waitForCompletedContext,verifyProgressList} from './qa-hosted-gameplay.mjs';
 import {ORIGIN} from './qa-hosted-account-guard.mjs';
+
+test('a progress check requires the verified owner and exact saved row without private data',()=>{
+  const accountId='test-owner', expected={id:'test-game',date:null,at:2,total:3};
+  const row={...expected,state:'active',title:'Test'};
+  verifyProgressList({accountId,active:[]},accountId);
+  verifyProgressList({accountId,active:[row]},accountId,expected);
+  for(const active of [undefined,null,[],[row,row],[{...row,at:1}],[{...row,id:'other'}],
+    [{...row,date:'2026-12-10'}],[{...row,state:'complete'}],[{...row,credential:'private-value'}]]){
+    assert.throws(()=>verifyProgressList({accountId,active},accountId,expected),
+      e=>e.code==='ERR_ASSERTION'&&!e.message.includes('private-value'));
+  }
+  assert.throws(()=>verifyProgressList({accountId,active:[row]},'other',expected));
+  assert.throws(()=>verifyProgressList({accountId,active:[row]},accountId));
+});
 
 test('readiness uses exact protected GET, refuses generic HTML and requires real main markers',async t=>{
   const request={mode:'readiness',date:'2026-12-10',lineupId:'daily-2026-12-10-editorial-abcdef01',sha:'a'.repeat(40),deployment:'dpl_test0123456789'};

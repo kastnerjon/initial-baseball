@@ -1,5 +1,4 @@
 import 'server-only';
-import { createHmac } from 'node:crypto';
 import {
   createCustomNineIssuedChallengeService,
   validateCustomNinePuzzleId,
@@ -15,24 +14,13 @@ import {
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getCanonicalDailyPlayer } from './canonicalDailyPlayerLookup';
 import { createPlayerIdentity } from './dailyPuzzleAdapters';
-import {
-  createDailyProgressionTokenCodec,
-  type DailyProgressionTokenCodec,
-} from './dailyProgressionToken';
+import { CUSTOM_NINE_SESSION_DATE, createCustomNineProgressionTokens } from './serverCustomProgression';
 import { getDailyProgressionSecret } from './dailyProgressionSecret';
 import { createDailyRuntimeService } from './dailyRuntimeService';
 import { createServerSupabaseClient } from './serverSupabaseClient';
 import { createSupabaseCustomNineIssuedChallengeRepository } from './supabaseCustomNineIssuedChallengeRepository';
 
-// A fixed noncalendar sentinel only for the legacy Daily claims shape.
-// It is not an issuance date and is never included in the public response.
-export const CUSTOM_NINE_SESSION_DATE = '1970-01-01';
-const CUSTOM_SIGNING_DOMAIN = 'initial-baseball:custom-nine:progression:v1';
-
-export function createCustomNineProgressionTokens(secret: string): DailyProgressionTokenCodec {
-  const domainSecret = createHmac('sha256', secret).update(CUSTOM_SIGNING_DOMAIN).digest('hex');
-  return createDailyProgressionTokenCodec(domainSecret);
-}
+export { CUSTOM_NINE_SESSION_DATE, createCustomNineProgressionTokens } from './serverCustomProgression';
 
 export type CustomNineBootstrapResponse = Readonly<{
   puzzleId: string;
