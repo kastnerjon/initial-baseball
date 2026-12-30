@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useEffect, useState, type JSX } from 'react';
+import { scopedSignedGameStorage } from '../signedGameLocalStorage';
+import { isPrimarySignedCohort } from '../primarySignedCohort';
 import { readBrowserCompletedGameHistory, type BrowserCompletedGameHistory } from '../browserCompletedGameHistory';
 import { DiscoverScoreTable, exactDiscoverGame } from './DiscoverScoreTable';
 import type { DiscoverMetrics } from './discoverTableModel';
@@ -24,7 +26,7 @@ export function officialDiscoverStatus(row: OfficialDiscoverRow, history: Browse
 
 const fullDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
-export function useLocalOfficialHistory(rows: readonly OfficialDiscoverRow[], compact: boolean) {
+export function useLocalOfficialHistory(rows: readonly OfficialDiscoverRow[], compact: boolean, guestCutoff: string | null = null) {
   const [local, setLocal] = useState<{ history: BrowserCompletedGameHistory | null; saved: ReadonlySet<string> }>({
     history: null, saved: new Set(),
   });
@@ -33,9 +35,14 @@ export function useLocalOfficialHistory(rows: readonly OfficialDiscoverRow[], co
     function readLocal() {
       try {
         const storage = globalThis.localStorage;
-        setLocal({ history: readBrowserCompletedGameHistory(storage),
-          saved: readBrowserExactSavedProgress(storage, rows.flatMap(row => row.identity ? [row.identity] : [])) });
-      } catch { setLocal({ history: null, saved: new Set() }); }
+        const identities = rows.flatMap(row => row.identity ? [row.identity] : []);
+        const signed = (id:ExactSavedProgressIdentity) =>
+          isPrimarySignedCohort({ ...id, rulesetVersion:'points-v4' },guestCutoff);
+        const saved = readBrowserExactSavedProgress(storage, identities.filter(id => !signed(id)));
+        const scoped = guestCutoff ? readBrowserExactSavedProgress(scopedSignedGameStorage(storage,'guest'),
+          identities.filter(signed)) : [];
+        setLocal({ history: readBrowserCompletedGameHistory(storage), saved: new Set([...saved, ...scoped]) });
+      } catch { setLocal({ history: { status: 'unavailable' }, saved: new Set() }); }
     }
     readLocal();
     globalThis.addEventListener('pageshow', readLocal);
@@ -44,7 +51,7 @@ export function useLocalOfficialHistory(rows: readonly OfficialDiscoverRow[], co
       globalThis.removeEventListener('pageshow', readLocal);
       globalThis.removeEventListener('storage', readLocal);
     };
-  }, [compact, rows]);
+  }, [compact, rows, guestCutoff]);
 
   return local;
 }

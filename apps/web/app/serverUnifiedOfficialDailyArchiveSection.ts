@@ -49,7 +49,7 @@ export async function readPrivateUnifiedOfficialDailyArchive(
 /** Global released metadata filtering, before keyset lookahead, not after rendering. */
 export async function readPrivateOfficialDiscover(
   query: ArchiveQuery,
-  options: { environment?: Environment; createClient?: () => SupabaseClient; now?: Date; signal?: AbortSignal; view?: 'strip' | 'recent' | 'calendar' } = {},
+  options: { environment?: Environment; createClient?: () => SupabaseClient; now?: Date; signal?: AbortSignal; view?: 'status' | 'strip' | 'recent' | 'calendar' } = {},
 ): Promise<UnifiedArchivePage | null> {
   if (!isOfficialDailyArchiveVisible(options.environment)) return null;
   const now = options.now ?? new Date();
@@ -67,17 +67,43 @@ export async function readPrivateOfficialDiscover(
     || (filter.date !== undefined && cursor.after.puzzleDate !== filter.date))) throw new DiscoverQueryError();
   if (today < OFFICIAL_DISCOVER_START || (filter.date !== undefined
     && (filter.date < OFFICIAL_DISCOVER_START || filter.date > today))) return { dates: [], nextCursor: null };
+  const personal = options.view === 'status';
+  if (personal && cursor.after) throw new DiscoverQueryError();
+  const timeout = personal ? AbortSignal.timeout(4500) : null;
+  const signal = timeout && options.signal ? AbortSignal.any([timeout, options.signal]) : timeout ?? options.signal;
   const client = (options.createClient ?? createServerSupabaseClient)();
   const mainMatches = discoverMainMatches(filter, filter.date ?? today);
   const sources: UnifiedArchiveSources = {
     primary: (q, clock) => isOriginalPrimaryArchiveReplayVisible(options.environment) && mainMatches
-      ? listPrivateLegacyPrimaryDailyPublications(client, q, clock, true, filter, options.signal)
+      ? listPrivateLegacyPrimaryDailyPublications(client, q, clock, true, filter, signal)
       : Promise.resolve({ publications: [], nextCursor: null }),
     secondary: (q, clock) => listPrivateOfficialDailyArchivePage(client, q, clock, {
       ...filter, includeToday: isOfficialDailyEditionChooserVisible(options.environment),
-    }, options.signal),
+    }, signal),
   };
   const discover = { order: filter.order, currentPrimary: discoverMainMatches(filter, today) };
+  if (personal) {
+    // Never use a prefix of the catalog for personalized filters or a draw.
+    const dates: UnifiedArchivePage['dates'][number][] = [];
+    const seen = new Set<string>();
+    let after: NonNullable<UnifiedArchivePage['nextCursor']> | null = null;
+    for (let i = 0; i < 5; i++) {
+      const page: UnifiedArchivePage = await mergePrivateOfficialDailyArchive(sources, {
+        pageSize: 99, discover, ...(after ? { after } : {}),
+      }, now);
+      for (const group of page.dates) {
+        for (const entry of group.editions) {
+          if (!entry.puzzleId) continue;
+          if (seen.has(entry.puzzleId)) throw new UnifiedDailyArchiveError('unavailable');
+          seen.add(entry.puzzleId);
+        }
+        dates.push(group);
+      }
+      after = page.nextCursor;
+      if (!after) return { dates, nextCursor: null };
+    }
+    throw new UnifiedDailyArchiveError('unavailable');
+  }
   if (!options.view) return mergePrivateOfficialDailyArchive(sources, { ...cursor, pageSize: 30, discover }, now);
 
   // Separate bounded readers so a day with many themed editions cannot displace Daily dates.

@@ -117,3 +117,19 @@ it('keeps All lineups while editing, reordering or clearing and drops the old pa
   act(() => (host.querySelector('[aria-label="Clear search"]') as HTMLButtonElement).click());
   expect(mock.replace).toHaveBeenLastCalledWith('/archive?tab=all&sort=oldest',{ scroll:false });
 });
+
+it('combines the pending search with status, preserves it on sort and clears it without changing source',async()=>{
+  act(()=>root.render(<DiscoverSearchControls all controls initialText="" initialOrder="newest"/>));
+  type('Mets');
+  const select=host.querySelector('.discover-progress select') as HTMLSelectElement;
+  const choose=(value:string)=>act(()=>{select.value=value;select.dispatchEvent(new Event('change',{bubbles:true}));});
+  choose('active');
+  act(()=>vi.advanceTimersByTime(500));
+  expect(mock.replace).toHaveBeenCalledOnce();
+  expect(mock.replace).toHaveBeenLastCalledWith('/archive?tab=all&search=Mets&status=active',{scroll:false});
+  const order=host.querySelector('select[name=sort]') as HTMLSelectElement;
+  act(()=>{order.value='oldest';order.dispatchEvent(new Event('change',{bubbles:true}));});
+  expect(mock.replace).toHaveBeenLastCalledWith('/archive?tab=all&search=Mets&sort=oldest&status=active',{scroll:false});
+  choose('');
+  expect(mock.replace).toHaveBeenLastCalledWith('/archive?tab=all&search=Mets&sort=oldest',{scroll:false});
+});

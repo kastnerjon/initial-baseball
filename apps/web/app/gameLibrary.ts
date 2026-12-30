@@ -29,12 +29,25 @@ function valid(x: LibraryGame): boolean {
     && (x.date === null || (typeof x.date === 'string' && x.state !== 'opened')) && gamePath(x,true,x.date ?? '') !== null;
 }
 export function library(owner: string | null): LibraryGame[] {
+  return readLibrarySnapshot(owner).list;
+}
+export function readLibrarySnapshot(owner: string | null): {list:LibraryGame[]; incomplete:boolean} {
+  const unknown = { list: [], incomplete:true };
   try {
     const raw = localStorage.getItem(key(owner));
-    if (!raw || raw.length > 150000) return [];
+    if (!raw || raw.length > 150000) return unknown;
     const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed.slice(0,250).filter(valid) : [];
-  } catch { return []; }
+    if (!Array.isArray(parsed)) return unknown;
+    const list = parsed.slice(0,250).filter(valid);
+    const seen = new Set<string>();
+    const repeated = new Set<string>();
+    for (const game of list) {
+      if (seen.has(game.id)) repeated.add(game.id);
+      seen.add(game.id);
+    }
+    return { list: repeated.size ? list.filter(game => !repeated.has(game.id)) : list,
+      incomplete: !list.length || list.length !== parsed.length || list.length >= 250 || repeated.size > 0 };
+  } catch { return unknown; }
 }
 export function rememberGame(owner: string | null, game: LibraryGame) {
   try {

@@ -232,3 +232,21 @@ it('uses the full official reader in All, preserving its own return, reset and c
   mocked.community.mockReturnValue(false);
   expect(await render({tab:'all'})).not.toContain('tab=all');
 });
+
+it('uses the whole matching catalog for personal filters even on a prior page, but never on calendar or rollback',async()=>{
+  mocked.community.mockReturnValue(true);
+  for (const flag of ['CREATOR_AUTH_ENABLED','ACCOUNT_GAME_RESULTS_ENABLED']) vi.stubEnv(flag,'true');
+  vi.stubEnv('SUPABASE_URL','https://qa.supabase.co');
+  vi.stubEnv('SUPABASE_PUBLISHABLE_KEY','fixture');
+  vi.stubEnv('CREATOR_AUTH_SITE_URL','https://game.example');
+  try {
+    const html = await render({tab:'all',status:'active',afterDate:'2026-12-06',afterEdition:'2',search:'Retro'});
+    expect(mocked.archive).toHaveBeenLastCalledWith(expect.objectContaining({search:'Retro',afterDate:undefined,afterEdition:undefined}),
+      {now:expect.any(Date),view:'status'});
+    expect(html).toContain('Game status');
+    expect(html).not.toContain('Lineup recommendations');
+    expect(await render({month:'2026-12',status:'active'})).not.toContain('Game status');
+    mocked.community.mockReturnValue(false);
+    expect(await render({tab:'all',status:'active'})).not.toContain('Game status');
+  } finally { vi.unstubAllEnvs(); }
+});
