@@ -147,3 +147,32 @@ it('passes global filters to storage and excludes nonmatching virtual mains befo
     .toEqual({ dates: [], nextCursor: null });
   expect(mocked.secondary).not.toHaveBeenCalled();
 });
+
+describe('status catalog before display pagination', () => {
+  const options = { environment: ON, view:'status' as const, now:new Date('2026-12-28T19:00:00Z') };
+  const editions = Array.from({length:501}, (_,i)=>({
+    puzzleId: ID.slice(0,-4)+String(i).padStart(4,'0'), title:'Lineup '+i,
+    puzzleDate:'2026-12-06', puzzleNumber:224, editionNumber:i+2,
+  }));
+  function directory(count:number) {
+    mocked.secondary.mockImplementation((_db, {after,pageSize}) => {
+      const offset = after ? after.editionNumber-1 : 0;
+      return { dates:[{puzzleDate:'2026-12-06',editions:editions.slice(0,count).slice(offset,offset+pageSize)}], nextCursor:null };
+    });
+  }
+  it.each(['oldest','newest'])('retains every slot including split days, %s', async sort=>{
+    directory(110);
+    const page=await readPrivateOfficialDiscover({sort,q:'Lineup'},options);
+    expect(page?.dates.flatMap(d=>d.editions.map(e=>e.puzzleId))).toEqual(editions.slice(0,110).map(e=>e.puzzleId));
+    expect(page?.nextCursor).toBeNull();
+    expect(mocked.secondary).toHaveBeenCalledTimes(2);
+    expect(mocked.client).toHaveBeenCalledTimes(1);
+  });
+  it('refuses a partial catalog, an external starting cursor or an excessive traversal', async ()=>{
+    directory(501);
+    await expect(readPrivateOfficialDiscover({afterDate:'2026-12-06',afterEdition:'30'},options)).rejects.toMatchObject({kind:'invalid'});
+    expect(mocked.client).not.toHaveBeenCalled();
+    await expect(readPrivateOfficialDiscover({q:'Lineup'},options)).rejects.toMatchObject({kind:'unavailable'});
+    expect(mocked.secondary).toHaveBeenCalledTimes(5);
+  });
+});

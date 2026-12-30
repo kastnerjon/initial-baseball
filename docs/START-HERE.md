@@ -1,3 +1,9 @@
+## Dec 29 ET — #815 L03g · Discover filters
+
+[#924 released](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8205037520) at 2d0e7f5 after [independent PASS](https://github.com/kastnerjon/initial-baseball/pull/924#pullrequestreview-6553430145). Main CI passed. Production served All, the Daily strip, Hot lineups and fallback behavior. The existing hourly refresh is running. Do not reinstall or schedule it again.
+
+[Current scope](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8205045671) starts with In progress and Completed before pagination. Verify the candidate's final independent reviews, full CI and matching Preview before requesting separate release approval. [Skip uncertain games](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8205089103) for Unplayed and Surprise Me. Missing device hints cannot establish a fresh start across devices. Keep #844 disabled.
+
 ## Dec 29 ET — #815 L03f · Discover recommendations
 
 [#923 source verified](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8199609986) at 5109c5b. #922 remains the player baseline until [#924](https://github.com/kastnerjon/initial-baseball/pull/924) ships. The [approved All landing](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8196648154) uses Today, Hot or Recent and three navigation links. Only today's completed primary also shows picks, after sharing.

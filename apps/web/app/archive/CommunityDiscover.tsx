@@ -4,6 +4,8 @@ import React, { useEffect, useRef, useState, type JSX } from 'react';
 import { LineupRow } from '../components/presentation/LineupRow';
 import { lineupInitials, playCount } from '../lineupIdentity';
 import type { LibraryGame } from '../gameLibrary';
+import { DiscoverStatus, ProgressNote, useDiscoverStatus, useStatusSuffix } from './DiscoverStatus';
+import { useLocalOfficialHistory } from './OfficialDiscoverRows';
 import { useDiscoverGames } from './DiscoverResults';
 import type { CommunityListing } from '../community';
 import { discoverDifficulty } from './discoverTableModel';
@@ -12,11 +14,13 @@ import { ACCOUNT_ID } from '../accountGameResultsContract';
 export type PublicListing = CommunityListing & { creatorKey?: string };
 type Snapshot = Readonly<{ items: readonly PublicListing[]; asOf: string }>;
 type Directory = Snapshot & { accountId?: string };
+const noOfficialRows = [] as const;
 type State = Directory | 'error' | 'guest' | null;
 
-export function useCommunityDirectory(creator: string | null, mine: boolean): State {
+export function useCommunityDirectory(creator: string | null, mine: boolean, enabled = true): State {
   const [data, setData] = useState<State>(null);
   useEffect(() => {
+    if (!enabled) { setData(null); return; }
     let current: AbortController | null = null;
     let timeout: ReturnType<typeof setTimeout>;
     function cancel() {
@@ -87,8 +91,8 @@ export function useCommunityDirectory(creator: string | null, mine: boolean): St
       window.removeEventListener('popstate', restore);
       window.removeEventListener('pageshow', restore);
     };
-  }, [creator, mine]);
-  return data;
+  }, [creator, mine, enabled]);
+  return enabled ? data : null;
 }
 
 const orders = ['Newest', 'This Week', 'All Time', 'New Today', 'Difficulty', 'Avg Score'] as const;
@@ -173,7 +177,10 @@ function restoredFilters(): Filters {
   return fallback;
 }
 
-export function CommunityDiscover({ creator = null, mine = false }: { creator?: string | null; mine?: boolean }): JSX.Element {
+export function CommunityDiscover({ creator = null, mine = false, controls = false }: {
+  creator?: string | null; mine?: boolean; controls?:boolean;
+}): JSX.Element {
+  const suffix = useStatusSuffix();
   const query = useRef<LocalQuery>(null);
   const data = useCommunityDirectory(creator, mine);
   useEffect(() => {
@@ -181,15 +188,16 @@ export function CommunityDiscover({ creator = null, mine = false }: { creator?: 
   }, [data]);
   const href = mine ? '/archive?tab=mine' : '/archive?tab=community' + (creator ? '&creator=' + encodeURIComponent(creator) : '');
   if (data === 'guest') return <p role="status"><a href="/account">Sign in</a> to see your public lineups.</p>;
-  if (data === 'error') return <p role="status">Community lineups are unavailable. <a href={href}>Try again</a></p>;
+  if (data === 'error') return <p role="status">Community lineups are unavailable. <a href={href + suffix}>Try again</a></p>;
   if (!data) return <p role="status">Loading community lineups…</p>;
   if (mine && !data.items.length) return <p role="status">You have no public lineups. <a href="/account/creations">Manage my creations</a></p>;
-  if (creator && !data.items.length) return <p role="status">No public lineups available. <a href="/archive?tab=community">All community lineups</a></p>;
+  if (creator && !data.items.length) return <p role="status">No public lineups available. <a href={'/archive?tab=community' + suffix}>All community lineups</a></p>;
   if (!data.items.length) return <p role="status">No community lineups yet. <a href="/create">Create a lineup</a></p>;
-  return <CommunityCollection key={mine ? data.accountId : href} query={query} data={data} creator={creator} owner={mine ? data.accountId : undefined} />;
+  return <CommunityCollection controls={controls} key={mine ? data.accountId : href} query={query} data={data} creator={creator} owner={mine ? data.accountId : undefined} />;
 }
 
-function CommunityCollection({ data, creator, owner, query }: {
+function CommunityCollection({ data, creator, owner, query, controls }: {
+  controls:boolean;
   query: React.RefObject<LocalQuery>;
   data: Snapshot; creator: string | null; owner: string | undefined;
 }) {
@@ -208,10 +216,15 @@ function CommunityCollection({ data, creator, owner, query }: {
       window.history.replaceState({ ...window.history.state, ibCommunityFilters: owner ? { ...next, search: '' } : next }, '');
     } catch { /* Local filtering still works without history. */ }
   }
-  const { games, custom, mismatch } = useDiscoverGames(owner);
+  const { games, custom, mismatch, progress, customStatus } = useDiscoverGames(owner);
   const input = useRef<HTMLInputElement>(null);
+  const selection = useDiscoverStatus();
+  const status = controls ? selection?.value ?? '' : '';
+  const local = useLocalOfficialHistory(noOfficialRows, !!status && progress.guest);
+  const pending = progress.pending || (progress.guest && !local.history);
   if (mismatch) return <p role="status">Your account changed. <a href="/archive?tab=mine">Refresh My creations</a></p>;
-  const rows = communityRows(data, search, order, length);
+  const rows = communityRows(data, search, order, length).filter(row => !status ||
+    (!pending && customStatus(row.puzzleId, local.history) === status));
   return <>
     {owner && <p className="library-note">Only your public lineups appear here. <a href="/account/creations">Manage all creations</a></p>}
     {creator && <h2 className="creator-collection-heading">Lineups by <bdi>{data.items[0]?.creator}</bdi></h2>}
@@ -237,14 +250,17 @@ function CommunityCollection({ data, creator, owner, query }: {
           </select>
         </label>
       </div>
+      {controls && selection && <DiscoverStatus value={status} onChange={selection.change} />}
     </div>
+    {status ? <ProgressNote pending={pending} incomplete={progress.incomplete ||
+      (progress.guest && (local.history?.status !== 'ready' || local.history.unreadableRecords > 0))} count={rows.length} /> :
     <p className="discover-sort-note" role="status">{!rows.length ? 'No lineups match these filters.' :
       order === 'This Week' ? (rows[0]?.weekPlays ? 'Finishes in the last 7 days.' :
         'No finishes in the last 7 days.') :
       order === 'New Today' ? 'First published today (UTC).' : order === 'Difficulty' ? 'Hardest first, based on points per at-bat.' :
-      'Plays count eligible finishes.'}</p>
+      'Plays count eligible finishes.'}</p>}
     {rows.length > 0 && <ul role="list" className="lineup-list" aria-label="Community lineups">
-      {rows.map(item => <CommunityLineupRow key={item.puzzleId} item={item} order={order} creator={creator} completed={custom?.includes(item.puzzleId)}
+      {rows.map(item => <CommunityLineupRow key={item.puzzleId} item={item} order={order} creator={creator} completed={status === 'complete' || custom?.includes(item.puzzleId)}
         hint={games.find(game => game.date === null && game.id === item.puzzleId)} />)}
     </ul>}
   </>;
@@ -253,13 +269,13 @@ function CommunityCollection({ data, creator, owner, query }: {
 export function CommunityLineupRow({ item, order = 'Newest', creator = null, hint, completed }: {
   item: PublicListing; order?: Order; creator?: string | null; hint: LibraryGame | undefined; completed?: boolean | undefined;
 }) {
+  const suffix = useStatusSuffix();
   const perAB = averagePerAB(item);
-  // Compare with the Official tiers on a nine-at-bat scale.
   const difficulty = discoverDifficulty(perAB === null ? null : perAB * 9);
   const active = !completed && hint?.state === 'active';
   const plays = order === 'This Week' ? item.weekPlays + ' this week · ' + item.plays + ' total' : playCount(item.plays);
   const byline = !creator && item.creatorKey
-    ? { name: item.creator, href: '/archive?tab=community&creator=' + encodeURIComponent(item.creatorKey) }
+    ? { name: item.creator, href: '/archive?tab=community&creator=' + encodeURIComponent(item.creatorKey) + suffix }
     : undefined;
   const summary = (creator || byline ? '' : 'by ' + item.creator + ' · ') + plays + ' · ' + (difficulty ?? 'Unrated');
   const detail = active ? 'At bat ' + hint.at + ' of ' + hint.total
@@ -271,7 +287,6 @@ export function CommunityLineupRow({ item, order = 'Newest', creator = null, hin
     <LineupReport item={item} />
   </li>;
 }
-
 export function LineupReport({ item }: { item: Pick<CommunityListing,'puzzleId'|'title'|'creator'> }) {
   const [reporting, setReporting] = useState(false);
   return <>

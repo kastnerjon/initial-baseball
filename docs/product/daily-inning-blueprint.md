@@ -2,6 +2,8 @@
 
 ## December 29 — Discover sources
 
+[Discover progress](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8205045671) defaults to All statuses. In progress and Completed combine with the source and search before pagination. Use the existing Results and Resume evidence for each exact game. Account finishes take precedence over device hints. An opening alone does not count as progress. Clear private matches while verifying an account change. Surface incomplete history, and keep game pages responsible for validating saves and results. [Owner decision](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8205089103) for the next step requires skipping every uncertain candidate, even if no picks remain. Keep Unplayed and Surprise Me unavailable until the site can verify eligibility.
+
 [Approved L03f](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8196648154) supersedes the earlier default. With Community and Official available, IB takes the player to today's Daily Nine. Keep Discover, Create and Account. Open All on the Daily strip and show up to three ranked themed or public Community lineups by eligible finishes in the preceding 24 hours, refreshed hourly. With fewer than two or an expired ranking, use Recent lineups. Show the same picks below today's Daily Nine share card. Browse all retains chronological browsing. Move the public My creations shortcut under Account → My Creations. Maintain existing links, private management, exact identities and archive access.
 
 

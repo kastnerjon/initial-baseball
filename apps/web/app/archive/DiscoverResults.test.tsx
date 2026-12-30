@@ -5,6 +5,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { BrowserCompletedGameHistory } from '../browserCompletedGameHistory';
 import { AllLineups } from './AllLineups';
 import { CommunityDiscover } from './CommunityDiscover';
+import { DiscoverBrowser } from './DiscoverStatus';
 import { DiscoverResults } from './DiscoverResults';
 import { DiscoverScoreTable } from './DiscoverScoreTable';
 
@@ -221,4 +222,132 @@ it('checks each guest comparison once across focus and suppresses it after sign-
   expect(host.textContent).not.toContain('31 pts');
   expect(host.textContent).toContain('18 pts');
   expect(readCompleted).toHaveBeenCalledTimes(2);
+});
+
+const personal = (progressFilter:'complete'|'active', officialOnly = false) =>
+  <AllLineups rows={[...Array.from({length:35}, (_,i)=>({...row,href:'/other/'+i,title:'Other '+i,
+    identity:{...identity,puzzleId:'daily-ed-v1-'+String(i)}})),row]} filter={{order:'newest'}} afterDate={null}
+    throughDate={null} metrics={undefined} progressFilter={progressFilter} officialOnly={officialOnly}/>;
+
+it('matches beyond the first page, excludes missing activity, clears on account switch and skips Community on Official',async()=>{
+  await render(personal('complete',true));
+  expect(host.querySelectorAll('.lineup-row')).toHaveLength(1);
+  expect(link().getAttribute('href')).toBe(resultsUrl);
+  expect(http).toHaveBeenCalledOnce();
+  await event('blur');
+  expect(link()).toBeNull();
+  check.mockResolvedValueOnce(Response.json({accountId:other,daily:[],custom:[]}));
+  await event('focus');
+  expect(link()).toBeNull();
+});
+
+it('filters both sources after verified finishes override in-progress device hints',async()=>{
+  localStorage.setItem('ib:my-games:v1:account:'+owner,JSON.stringify([
+    {id:identity.puzzleId,date,title:'Daily',at:1,total:9,state:'active'},
+    {id:custom.puzzleId,date:null,title:'Old',at:2,total:9,state:'active'},
+  ]));
+  await render(personal('active'));
+  expect(link()).toBeNull();
+  await render(personal('complete'));
+  expect(host.querySelectorAll('.lineup-row')).toHaveLength(2);
+  expect(host.textContent).not.toContain('Resume');
+  expect(check).toHaveBeenCalledOnce();
+  await event('blur');
+  check.mockResolvedValueOnce(Response.json({accountId:owner,daily:[],custom:[]}));
+  await event('focus');
+  await render(personal('active'));
+  expect(host.querySelectorAll('.lineup-row')).toHaveLength(2);
+  expect(host.textContent?.match(/Resume/g)).toHaveLength(2);
+});
+
+it('does not use a guest shortcut on failed verification or classify an untouched opening as active',async()=>{
+  localStorage.setItem('ib:my-games:v1:guest',JSON.stringify([
+    {id:identity.puzzleId,date,title:'Daily',at:4,total:9,state:'active'},
+    {id:custom.puzzleId,date:null,title:'Only opened',at:1,total:9,state:'opened'},
+  ]));
+  check.mockRejectedValueOnce(new Error('offline'));
+  await render(personal('active'));
+  expect(link()).toBeNull();
+  expect(host.textContent).toContain('Try again');
+  check.mockResolvedValueOnce(Response.json({error:'authentication_required'},{status:401}));
+  await event('focus');
+  expect(host.querySelectorAll('.lineup-row')).toHaveLength(1);
+  expect(link().textContent).toContain('Resume');
+});
+
+it('keeps the status across public source links, never leaking My creations search or stale account matches', async()=>{
+  history.replaceState({},'', '/archive?tab=mine');
+  try {
+    await render(<DiscoverBrowser initial="" selected="mine"><CommunityDiscover controls mine /></DiscoverBrowser>);
+    const choose = host.querySelector('.discover-progress select') as HTMLSelectElement;
+    const search = host.querySelector('input[type=search]') as HTMLInputElement;
+    await act(async()=>{
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(search,'Lefties');
+      search.dispatchEvent(new Event('input',{bubbles:true}));
+    });
+    await act(async()=>{choose.value='complete'; choose.dispatchEvent(new Event('change',{bubbles:true}));});
+    expect(location.search).toBe('?tab=mine&status=complete');
+    expect(JSON.stringify(history.state)).not.toContain('Lefties');
+    expect(host.querySelector('.discover-tabs a')?.getAttribute('href')).toBe('/archive?tab=all&status=complete');
+    expect(host.querySelectorAll('.lineup-row')).toHaveLength(1);
+    await event('blur');
+    expect(host.querySelector('.lineup-row')).toBeNull();
+    check.mockResolvedValueOnce(Response.json({accountId:other,daily:[],custom:[]}));
+    await event('focus');
+    expect(host.textContent).toContain('Your account changed');
+    expect(host.querySelector('.lineup-row')).toBeNull();
+  } finally { history.replaceState(null,'','/'); }
+});
+
+it('still shows verified account results when the browser blocks storage', async()=>{
+  const saved = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')!;
+  try {
+    Object.defineProperty(globalThis,'localStorage',{configurable:true, get(){throw new Error('blocked');}});
+    await render(personal('complete',true));
+    expect(link().getAttribute('href')).toBe(resultsUrl);
+    expect(host.textContent).toContain('Some progress may be missing');
+    expect(host.textContent).not.toContain('Checking saved games');
+  } finally { Object.defineProperty(globalThis,'localStorage',saved); }
+});
+
+it('paginates the filtered list and suppresses ambiguous shortcuts', async()=>{
+  const daily = Array.from({length:36}, (_,i)=>({...identity,
+    puzzleId:'daily-'+date+'-editorial-'+String(i).padStart(8,'0')}));
+  const rows = daily.map((game,i)=>({...row,identity:game,href:'/game/'+i}));
+  const hint = {id:daily[0]!.puzzleId,date,title:'Daily',at:4,total:9,state:'active'};
+  localStorage.setItem('ib:my-games:v1:account:'+owner,JSON.stringify([hint,{...hint,state:'complete'}]));
+  check.mockResolvedValueOnce(Response.json({accountId:owner,daily:daily.slice(1),custom:[]}));
+  await render(<AllLineups rows={rows} filter={{order:'newest'}} afterDate={null} throughDate={null}
+    metrics={undefined} progressFilter="complete" officialOnly/>);
+  expect(host.querySelectorAll('.lineup-row')).toHaveLength(30);
+  await act(async()=>host.querySelector('button')!.click());
+  expect(host.querySelectorAll('.lineup-row')).toHaveLength(35);
+  expect(host.textContent).not.toContain('More lineups');
+  expect(check).toHaveBeenCalledOnce();
+});
+
+it.each(['all','community','mine'] as const)('carries only status and creator from %s to a creator page',async selected=>{
+  history.replaceState({},'', '/archive?tab='+selected+'&status=complete');
+  try {
+    await render(<DiscoverBrowser selected={selected} initial="complete">
+      {selected==='all' ? personal('complete') : <CommunityDiscover controls mine={selected==='mine'} />}
+    </DiscoverBrowser>);
+    expect(host.querySelector('a[href*="creator="]')?.getAttribute('href')).toBe(
+      '/archive?tab=community&creator='+custom.creatorKey+'&status=complete');
+  } finally { history.replaceState(null,'','/'); }
+});
+
+it.each(['community','mine','creator'])('retries %s with its source and status and no private search',async source=>{
+  const creator = source==='creator' ? custom.creatorKey : null;
+  const tab = source==='mine' ? 'mine' : 'community';
+  const target = '/archive?tab='+tab+(creator ? '&creator='+creator : '')+'&status=active';
+  history.replaceState({ibCommunityFilters:{search:'private'}},'',target);
+  try {
+    http.mockImplementation(async (url:string)=>url.includes('results/discover') ? Response.json(snapshot)
+      : new Response('',{status:503}));
+    await render(<DiscoverBrowser selected={creator ? null : tab} initial="active">
+      <CommunityDiscover controls creator={creator} mine={source==='mine'} />
+    </DiscoverBrowser>);
+    expect(host.querySelector('p[role=status] a')?.getAttribute('href')).toBe(target);
+  } finally { history.replaceState(null,'','/'); }
 });

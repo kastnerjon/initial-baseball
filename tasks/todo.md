@@ -1,5 +1,11 @@
 # Initial Baseball — Current Work
 
+## Dec 29 ET — #815 L03g · Discover filters
+
+- [x] [#924 deployed and verified](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8205037520) including exact-head independent review, main CI, production guest checks and an isolated fallback test.
+- [ ] Verify and release In progress and Completed across Discover sources. Confirm account switching, blocked storage, mixed results beyond page one, mobile and keyboard interaction. Separate release approval required.
+- [ ] Establish positive evidence for [Unplayed and Surprise Me](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8205089103). Exclude uncertain games, creator exclusions and ineligible listings. Verify a second pick and return to the filtered list. Keep #844 off.
+
 ## Dec 29 ET — #815 L03f · Discover recommendations
 
 - [x] [#922 deployed and verified](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8195413650). Automatic Discover Results for exact eligible account completions.

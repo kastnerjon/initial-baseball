@@ -7,6 +7,7 @@ import type { OfficialDailyEditionChoicePage } from '../serverOfficialDailyEditi
 import { discoverPath, MAIN_LINEUP_TITLE, type DiscoverFilter } from '../officialDiscoverQuery';
 
 import type { DiscoverMetricsPage } from './discoverTableModel';
+import type { ProgressFilter } from './DiscoverStatus';
 import { AllLineups } from './AllLineups';
 import { OfficialDiscoverRows, type OfficialDiscoverRow } from './OfficialDiscoverRows';
 type EditionEligibility = Pick<OfficialDailyCatalogEdition, 'puzzleId' | 'competitionMode'>;
@@ -15,9 +16,10 @@ function editionPath(id: string, date: string) {
 }
 
 /** One library of playable exact official occurrences, never beta copies. */
-export function UnifiedOfficialDailyArchiveSection({ mixed, display, page, practiceAvailable, competitiveAvailable,
+export function UnifiedOfficialDailyArchiveSection({ mixed, progressFilter, display, page, practiceAvailable, competitiveAvailable,
   today = null, current = null, officialUnavailable = false, currentUnavailable = false, discoverFilter, metrics, paginated = false,
 }: {
+  progressFilter?: ProgressFilter;
   mixed?: { afterDate: string | null } | undefined;
   display?: Readonly<{ today: string; earliest: string; strip?: boolean; month?: string }> | undefined;
   page: UnifiedArchivePage;
@@ -78,7 +80,11 @@ export function UnifiedOfficialDailyArchiveSection({ mixed, display, page, pract
   const visibleRows = discoverFilter === undefined ? rows : rows.filter(row => row.status !== 'Practice · no competitive score');
   const all = !!mixed && !!discoverFilter;
   return <section className="official-library" aria-label={all ? 'All lineups' : 'Official lineups'}>
-    {all && !officialUnavailable ? <AllLineups rows={visibleRows} filter={discoverFilter} metrics={metrics?.byPuzzleId}
+    {progressFilter && discoverFilter && !officialUnavailable ?
+      <AllLineups key={JSON.stringify([progressFilter,discoverFilter,all])}
+        rows={visibleRows} filter={discoverFilter} metrics={metrics?.byPuzzleId}
+        progressFilter={progressFilter} officialOnly={!all} afterDate={null} throughDate={null} />
+    : all && !officialUnavailable ? <AllLineups rows={visibleRows} filter={discoverFilter} metrics={metrics?.byPuzzleId}
       afterDate={mixed.afterDate} throughDate={page.nextCursor?.puzzleDate ?? null} />
     : visibleRows.length > 0 || display?.month ? <>
       {discoverFilter === undefined && <div className="scorebook-header scorebook-archive-grid" aria-hidden="true">

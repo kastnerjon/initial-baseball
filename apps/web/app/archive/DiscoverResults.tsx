@@ -1,9 +1,10 @@
 'use client';
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import type { BrowserCompletedGameHistory } from '../browserCompletedGameHistory';
 import { validCompletions, type DiscoverCompletions } from '../discoverCompletions';
 import { isPrimarySignedCohort } from '../primarySignedCohort';
-import { useGameLibrary } from '../useGameLibrary';
+import { useLibrarySnapshot } from '../useGameLibrary';
 import type { ExactSavedProgressIdentity } from './browserArchiveSavedProgress';
 
 type State = 'checking' | 'guest' | 'unavailable' | 'wrong-site' | DiscoverCompletions;
@@ -102,7 +103,7 @@ export function useDiscoverGames(owner?: string) {
   const results = typeof state === 'object' ? state : null;
   const known = state === 'guest' || !!results;
   const mismatch = owner !== undefined && known && owner !== results?.accountId;
-  const games = useGameLibrary(!context || (known && !mismatch), context ? results?.accountId ?? null : owner);
+  const snapshot = useLibrarySnapshot(!context || (known && !mismatch), context ? results?.accountId ?? null : owner);
   const cutoff = context?.cutoff ?? null;
   const guest = state === 'guest';
   const allowLocal = useCallback((id?: ExactSavedProgressIdentity) =>
@@ -111,5 +112,20 @@ export function useDiscoverGames(owner?: string) {
     return !!id && !allowLocal(id) && !!results?.daily.some(game => game.puzzleId === id.puzzleId
       && game.puzzleDate === id.puzzleDate && game.puzzleNumber === id.puzzleNumber);
   }
-  return { games, allowLocal, completed, custom: mismatch ? undefined : results?.custom, mismatch };
+  const games = snapshot?.list ?? [];
+  const progress = {
+    pending: state === 'checking' || (known && !mismatch && !snapshot),
+    incomplete: !known || mismatch || !snapshot || snapshot.incomplete,
+    known: known && !mismatch,
+    guest, cutoff,
+  };
+  function customStatus(id: string, history?: BrowserCompletedGameHistory | null) {
+    if (!progress.known) return null;
+    const hint = games.find(g => g.id === id && g.date === null);
+    const recorded = guest && history?.status === 'ready' && history.games.some(game =>
+      game.mode === 'Custom' && game.puzzleId === id && game.rulesetVersion === 'points-v4');
+    if (recorded || results?.custom.includes(id) || hint?.state === 'complete') return 'complete';
+    return hint?.state === 'active' ? 'active' : null;
+  }
+  return { games, progress, customStatus, allowLocal, completed, custom: mismatch ? undefined : results?.custom, mismatch };
 }

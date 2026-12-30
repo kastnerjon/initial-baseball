@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState, useTransition, type JSX } from 'react';
+import { DiscoverStatus, useDiscoverStatus, type ProgressFilter } from './DiscoverStatus';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { DiscoverOrder } from '../officialDiscoverQuery';
 
@@ -15,11 +16,15 @@ export function discoverSearchUrl(text: string, order: DiscoverOrder, fixedDate?
 }
 
 /** Debounced server navigation, not a filter of the already-loaded page. */
-export function DiscoverSearchControls({ initialText, initialOrder, fixedDate, initialLiteralTitle = false, landing = false, all = false }: {
-  initialText: string; initialOrder: DiscoverOrder; all?: boolean; landing?: boolean; fixedDate?: string | undefined; initialLiteralTitle?: boolean;
+export function DiscoverSearchControls({ initialText, initialOrder, fixedDate, initialLiteralTitle = false, landing = false, all = false, controls = false, status = '' }: {
+  controls?: boolean; status?: ProgressFilter; initialText: string; initialOrder: DiscoverOrder; all?: boolean; landing?: boolean; fixedDate?: string | undefined; initialLiteralTitle?: boolean;
 }): JSX.Element {
   const router = useRouter();
   const routeKey = useSearchParams()?.toString() ?? '';
+  const selection = useDiscoverStatus();
+  const [standalone, setStandalone] = useState(status);
+  const choice = selection?.value ?? standalone;
+  const setChoice = selection?.change ?? setStandalone;
   const [value, setValue] = useState(initialText);
   const [order, setOrder] = useState(initialOrder);
   const [date, setDate] = useState(fixedDate);
@@ -40,11 +45,12 @@ export function DiscoverSearchControls({ initialText, initialOrder, fixedDate, i
     if (timer.current !== null) clearTimeout(timer.current);
     timer.current = null;
     ownNavigations.current.clear();
+    setChoice(status);
     setValue(initialText);
     setOrder(initialOrder);
     setDate(fixedDate);
     setLiteralTitle(initialLiteralTitle);
-  }, [routeKey, initialText, initialOrder, fixedDate, initialLiteralTitle]);
+  }, [routeKey, initialText, initialOrder, fixedDate, initialLiteralTitle, status, setChoice]);
 
   useEffect(() => {
     const cancel = () => {
@@ -56,13 +62,14 @@ export function DiscoverSearchControls({ initialText, initialOrder, fixedDate, i
     return () => { window.removeEventListener('popstate', cancel); cancel(); };
   }, []);
 
-  function navigate(text: string, nextOrder: DiscoverOrder, nextDate: string | undefined, asTitle: boolean, debounce = false) {
+  function navigate(text: string, nextOrder: DiscoverOrder, nextDate: string | undefined, asTitle: boolean, debounce = false, filter = choice) {
     if (timer.current !== null) clearTimeout(timer.current);
     timer.current = null;
     const currentRevision = ++revision.current;
     const commit = () => {
       timer.current = null;
-      const url = discoverSearchUrl(text, nextOrder, nextDate, asTitle, !landing, all);
+      const base = discoverSearchUrl(text, nextOrder, nextDate, asTitle, !landing, all);
+      const url = filter ? base + '&status=' + filter : base;
       const key = url.split('?')[1] ?? '';
       ownNavigations.current.set(key, currentRevision);
       if (ownNavigations.current.size > 16) {
@@ -109,6 +116,9 @@ export function DiscoverSearchControls({ initialText, initialOrder, fixedDate, i
         Date: {date} ×
       </button>
     </div>}
+    {controls && <DiscoverStatus value={choice} onChange={next => {
+      setChoice(next); navigate(value, order, date, literalTitle, false, next);
+    }} />}
     <button type="submit" className="sr-only">Search</button>
     <span className="sr-only" role="status">{pending ? 'Updating lineups' : ''}</span>
   </form>;

@@ -1,7 +1,7 @@
 'use client';
 import { useEffect, useState } from 'react';
 import { readHistoryAccount } from './accountGameResultsClient';
-import { changed, hasAccountHints, library, rememberGame, type LibraryGame } from './gameLibrary';
+import { changed, hasAccountHints, readLibrarySnapshot, rememberGame, type LibraryGame } from './gameLibrary';
 
 export function useGameEntry(owner: string|null, entry: LibraryGame|null) {
   const serialized = entry && JSON.stringify(entry);
@@ -13,7 +13,10 @@ export function useGameEntry(owner: string|null, entry: LibraryGame|null) {
 // A known owner comes from the existing verified history response. Catalogs
 // resolve identity once for the list only when there is private local progress.
 export function useGameLibrary(enabled:boolean, owner?:string|null) {
-  const [rows,setRows] = useState<{owner:string|null|undefined; list:LibraryGame[]} | null>(null);
+  return useLibrarySnapshot(enabled,owner)?.list ?? [];
+}
+export function useLibrarySnapshot(enabled:boolean, owner?:string|null) {
+  const [rows,setRows] = useState<({owner:string|null|undefined} & ReturnType<typeof readLibrarySnapshot>) | null>(null);
   useEffect(()=>{
     if (!enabled) { setRows(null); return; }
     let pending:AbortController|null=null;
@@ -22,13 +25,13 @@ export function useGameLibrary(enabled:boolean, owner?:string|null) {
       if (document.visibilityState==='hidden') { clear(); return; }
       if (pending) return;
       if (owner !== undefined || !hasAccountHints()) {
-        setRows({owner,list:library(owner ?? null)}); return;
+        setRows({owner,...readLibrarySnapshot(owner ?? null)}); return;
       }
       setRows(null);
       const controller=new AbortController();
       pending=controller;
       void readHistoryAccount(controller.signal).then(id=>{
-        if (!controller.signal.aborted) setRows({owner,list:library(id)});
+        if (!controller.signal.aborted) setRows({owner,...readLibrarySnapshot(id)});
       }).catch(()=>{}).finally(()=>{if(pending===controller) pending=null;});
     }
     function storage(e:StorageEvent) { if (!e.key || e.key.startsWith('ib:my-games:')) refresh(); }
@@ -52,5 +55,5 @@ export function useGameLibrary(enabled:boolean, owner?:string|null) {
       document.removeEventListener('visibilitychange',refresh);
     };
   },[enabled,owner]);
-  return enabled && rows && rows.owner===owner ? rows.list : [];
+  return enabled && rows && rows.owner===owner ? rows : null;
 }
