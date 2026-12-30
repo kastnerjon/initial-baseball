@@ -1,3 +1,7 @@
+import { createPrimaryDailyProofCodec } from '../../../../primaryDailyAttemptProof';
+import { createDailyProgressionTokenCodec } from '../../../../dailyProgressionToken';
+import { createCustomLineupV2ProgressionTokens } from '../../../../serverCustomLineupV2Bootstrap';
+import { CUSTOM_NINE_SESSION_DATE } from '../../../../serverCustomNineBootstrap';
 import { NextRequest, NextResponse } from 'next/server';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 
@@ -10,7 +14,7 @@ vi.mock('@supabase/ssr', () => ({
   },
 }));
 import { GET } from './route';
-import { DISCOVER_RESULT_LIMIT } from '../../../../discoverCompletions';
+import { DISCOVER_RESULT_LIMIT, validCompletions } from '../../../../discoverCompletions';
 
 const site = 'https://game.example';
 const url = site + '/api/account/results/discover';
@@ -40,7 +44,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', read.mockImplementation(async (input: string) =>
     reply(input.toString().includes('primary_daily_') ? [primary] : [linked])));
 });
-afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.resetAllMocks(); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); vi.resetAllMocks(); });
 
 it('accepts no selectors and rejects disabled, cross-origin or invalid cookie reads before auth', async () => {
   expect((await get({},url+'?accountId='+id)).status).toBe(404);
@@ -115,4 +119,158 @@ it('fails closed for truncation, mismatched identities, malformed joins or faile
     expect(response.cookies.has('test-refresh')).toBe(true);
     expect(await response.json()).toEqual({error:'results_unavailable'});
   }
+});
+
+const secret = 'test-verified-activity-private-key-1234';
+const other = '123e4567-e89b-42d3-a456-426614174088';
+const inner = createDailyProgressionTokenCodec(secret,9);
+const proofs = createPrimaryDailyProofCodec(secret);
+const customTokens = createCustomLineupV2ProgressionTokens(secret);
+const start = '2026-12-29T02:00:00.000Z';
+const base = { version:1, rulesetVersion:'points-v4', pitchNumber:1, revealCount:0, strikeCount:1,
+  outCount:0, completed:false, puzzleId, puzzleDate:primary.puzzle_date } as const;
+
+function dailyRow(account = id, started = start) {
+  const proof = proofs.mint({ puzzleId, puzzleDate:primary.puzzle_date, purpose:'ranked', checkpointed:true,
+    verifiedAccountId:account, startedAt: Date.parse(started), progressionToken:inner.sign(base), browserDigest:'a'.repeat(64) });
+  return {account_id:account, puzzle_id:puzzleId, puzzle_date:primary.puzzle_date, purpose:'ranked', ruleset_version:'points-v4',
+    attempt_id:proof.attemptId, started_at:started, revision:1, progression_token:proofs.sign(proof)};
+}
+const issued = { puzzle_id:custom, schema_version:2, ruleset_version:'points-v4', creator_account_id:other,
+  display_title:'Friends only', strike_limit:3, ...Object.fromEntries(Array.from({length:10},(_,i)=>['slot'+i,i<3?i+1:null])) };
+const customClaims = {...base,puzzleId:custom,puzzleDate:CUSTOM_NINE_SESSION_DATE,pitchNumber:2,strikeCount:0} as const;
+const attempt = { challenge_id:custom, result_account_id:id, canonical_account_attempt:true, creator_seen:false, status:'active',
+  result_account_bound:true, result_account_verified_revision:1, revision:1, issued,
+  current_progression_token:customTokens.sign(customClaims) };
+const savedCustom = { id:custom, date:null, state:'active', title:'Friends only', at:2, total:3 };
+function enableProgress() {
+  vi.useFakeTimers({toFake:['Date']});
+  vi.setSystemTime(new Date('2026-12-30T04:00:00Z'));
+  vi.stubEnv('DAILY_PROGRESSION_SECRET',secret);
+  for(const flag of ['PRIMARY_DAILY_ACCOUNT_CHECKPOINTS_ENABLED','CUSTOM_CANONICAL_ACCOUNT_ATTEMPTS_ENABLED',
+    'CUSTOM_RESULT_ACCOUNT_LINKS_ENABLED']) vi.stubEnv(flag,'true');
+}
+function routes(checkpoints:unknown[], attempts:unknown[], completed=false, fault?:Response) {
+  read.mockImplementation(async (input:string) => {
+    const url = new URL(input);
+    switch(url.pathname.split('/').at(-1)) {
+      case 'primary_daily_signed_completions': return reply(completed ? [primary] : []);
+      case 'custom_result_account_links': return reply(completed ? [linked] : []);
+      case 'primary_daily_account_checkpoints': return reply(checkpoints);
+      case 'custom_nine_attempt_states': return fault ?? reply(attempts);
+      default: throw new Error('Unexpected request');
+    }
+  });
+}
+
+it('projects only current navigation fields from a signed strike and a verified canonical attempt',async()=>{
+  enableProgress();
+  const daily = dailyRow();
+  routes([daily],[attempt]);
+  const response = await get({'x-expected-account-id':other});
+  expect(response.status).toBe(200);
+  expect(response.headers.get('cache-control')).toBe('private, no-store');
+  const body = await response.json();
+  expect(body).toEqual({accountId:id,daily:[],custom:[],active:[
+    {id:puzzleId,date:primary.puzzle_date,title:expect.stringMatching(/^Daily Nine #\d+$/),state:'active',at:1,total:9},
+    savedCustom,
+  ]});
+  expect(validCompletions(body)).toBe(true);
+  expect(read).toHaveBeenCalledTimes(4);
+  const urls = read.mock.calls.map(([input])=>new URL(input));
+  const query = (table:string)=>Object.fromEntries(urls.find(u=>u.pathname.endsWith(table))!.searchParams);
+  expect(query('primary_daily_account_checkpoints')).toMatchObject({account_id:'eq.'+id,purpose:'eq.ranked',
+    ruleset_version:'eq.points-v4',terminal_at_bats:'is.null',terminal_browser_digest:'is.null',
+    started_at:'gte.2026-11-30T04:00:00.000Z',limit:'500'});
+  const scoped = query('custom_nine_attempt_states');
+  expect(scoped).toMatchObject({result_account_id:'eq.'+id,canonical_account_attempt:'eq.true',creator_seen:'eq.false',
+    result_account_bound:'eq.true',revision:'gt.0',status:'eq.active',limit:'500'});
+  expect(scoped.select).toContain('issued:custom_nine_issued_challenges(');
+  expect(scoped.select).toContain('slot9:clue_snapshot->pitches->9->pitchNumber');
+  expect(scoped.select).not.toMatch(/canonical_player|hintValues|browser_key|terminal_at_bats|clue_snapshot[,)]/);
+});
+
+it('prefers both completed receipts over overlapping active snapshots and keeps admissions pause readable',async()=>{
+  enableProgress();
+  vi.stubEnv('ACCOUNT_ACTIVE_GAME_ADMISSIONS_PAUSED','true');
+  routes([dailyRow()],[attempt],true);
+  expect(await (await get()).json()).toMatchObject({active:[],custom:[custom],daily:[{puzzleId}]});
+  vi.stubEnv('PRIMARY_DAILY_ACCOUNT_CHECKPOINTS_ENABLED','false');
+  routes([],[attempt]);
+  expect((await (await get()).json()).active).toEqual([savedCustom]);
+  vi.stubEnv('CUSTOM_CANONICAL_ACCOUNT_ATTEMPTS_ENABLED','false');
+  expect(await (await get()).json()).toEqual({accountId:id,custom:[],daily:[]});
+  expect(read).toHaveBeenCalledTimes(4+3+2);
+});
+
+it('counts confirmed actions only, including the final strike, on a past Daily with local hints',async()=>{
+  enableProgress();
+  vi.stubEnv('CUSTOM_CANONICAL_ACCOUNT_ATTEMPTS_ENABLED','false');
+  const row = dailyRow(), proof = proofs.verify(row.progression_token);
+  const signed = proofs.sign({...proof, progressionToken:inner.sign({...base,pitchNumber:2,outCount:1,strikeCount:0}),
+    atBats:[{pitchNumber:1,initials:'AB',hintsRevealed:2,outcome:'K',wrongGuesses:3,resolution:'strikeout'}]});
+  routes([{...row,progression_token:signed,revision:3}],[]);
+  expect((await (await get()).json()).active).toMatchObject([{id:puzzleId,at:2,total:9}]);
+  routes([{...row,progression_token:signed,revision:5}],[]);
+  expect((await (await get()).json()).active).toBeNull();
+  vi.setSystemTime(new Date('2027-01-29T04:00:00Z'));
+  routes([row],[]);
+  expect((await (await get()).json()).active).toBeNull();
+  routes([],[]);
+  expect((await (await get()).json()).active).toEqual([]);
+});
+
+it('withholds partial history on stale ownership, an invalid proof or mismatched challenge without hiding finishes',async()=>{
+  enableProgress();
+  const valid = dailyRow();
+  const foreign = dailyRow(other);
+  const rejected = async()=>{
+    const response=await get();
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual({accountId:id,daily:[{puzzleId,puzzleDate:primary.puzzle_date,puzzleNumber:246}],
+      custom:[custom],active:null});
+  };
+  for(const row of [foreign,{...foreign,account_id:id},{...valid,purpose:'practice'},{...valid,attempt_id:other},
+    {...valid,revision:0},{...valid,progression_token:valid.progression_token+'x'},
+    {...valid,puzzle_date:'2026-12-27'}, {...valid,started_at:'2026-11-28T00:00:00Z'}]){
+    routes([row],[attempt],true);
+    await rejected();
+  }
+  for(const patch of [{issued:null},{issued:{...issued,puzzle_id:other}},{issued:{...issued,slot1:null}},
+    {issued:{...issued,creator_account_id:id}},{result_account_id:other},{canonical_account_attempt:false},
+    {result_account_verified_revision:0},{result_account_bound:false},{creator_seen:true},{status:'completed'},
+    {revision:0,result_account_verified_revision:0},{revision:8,result_account_verified_revision:8},
+    {current_progression_token:customTokens.sign({...customClaims,outCount:2})},
+    {current_progression_token:attempt.current_progression_token+'x'},
+    {current_progression_token:customTokens.sign({...customClaims,pitchNumber:1})},
+    {current_progression_token:customTokens.sign({...customClaims,pitchNumber:4})}]){
+    routes([valid],[{...attempt,...patch}],true);
+    await rejected();
+  }
+  routes([],[attempt,attempt],true);
+  await rejected();
+  for(const fault of [reply([attempt],2),new Response('private error',{status:403})]){
+    routes([valid],[],true,fault);
+    await rejected();
+  }
+});
+
+it('accepts a first Custom strike with a local hint committed alongside it, including a ten-player issuance',async()=>{
+  enableProgress();
+  const current = customTokens.sign({...customClaims,pitchNumber:1,revealCount:1,strikeCount:1});
+  const allSlots = Object.fromEntries(Array.from({length:10},(_,i)=>['slot'+i,i+1]));
+  routes([],[{...attempt,issued:{...issued,...allSlots},revision:2,result_account_verified_revision:2,
+    current_progression_token:current}]);
+  expect((await (await get()).json()).active).toEqual([{...savedCustom,at:1,total:10}]);
+  routes([],[{...attempt,current_progression_token:current}]);
+  expect((await (await get()).json()).active).toBeNull();
+});
+
+it('rejects invalid navigation metadata and extra fields on the client',()=>{
+  const valid = (active:unknown)=>validCompletions({accountId:id,daily:[],custom:[],active});
+  for(const input of [false,{},[savedCustom,savedCustom],[{...savedCustom,at:4}],[{...savedCustom,at:0}],
+    [{...savedCustom,date:primary.puzzle_date}],[{...savedCustom,token:'hidden'}],[{...savedCustom,state:'complete'}]]) {
+    expect(valid(input)).toBe(false);
+  }
+  for(const input of [undefined,null,[],[savedCustom]])expect(valid(input)).toBe(true);
 });
