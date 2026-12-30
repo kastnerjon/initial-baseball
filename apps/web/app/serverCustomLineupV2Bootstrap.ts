@@ -1,5 +1,4 @@
 import 'server-only';
-import { createHmac } from 'node:crypto';
 import {
   cloneCustomLineupIssuedChallenge, validateCustomLineupPuzzleId,
   type CustomLineupIssuedChallenge, type CustomLineupStrikeLimit,
@@ -7,23 +6,14 @@ import {
 import type { Player } from '@initial-baseball/shared';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { getCanonicalDailyPlayer } from './canonicalDailyPlayerLookup';
-import { createDailyProgressionTokenCodec } from './dailyProgressionToken';
+import { createCustomLineupV2ProgressionTokens } from './serverCustomProgression';
 import { getDailyProgressionSecret } from './dailyProgressionSecret';
 import { createDailyRuntimeService } from './dailyRuntimeService';
 import { CUSTOM_NINE_SESSION_DATE, materializeCustomNineSessionPuzzle } from './serverCustomNineBootstrap';
 import { createServerSupabaseClient } from './serverSupabaseClient';
 import { createSupabaseCustomLineupV2IssuedReader } from './supabaseCustomLineupV2IssuedReader';
 
-const SIGNING_DOMAIN = 'initial-baseball:custom-lineup-v2:progression:v1';
-
-/** An independent signing domain and explicit 10-pitch limit; Daily/v1 stay nine-only. */
-export function createCustomLineupV2ProgressionTokens(secret: string) {
-  // Check master-key strength before HMAC domain derivation: the resulting
-  // digest length says nothing about the entropy of the input secret.
-  if (secret.length < 32) throw new Error('Custom Lineup progression secret must be at least 32 characters.');
-  const domainSecret = createHmac('sha256', secret).update(SIGNING_DOMAIN).digest('hex');
-  return createDailyProgressionTokenCodec(domainSecret, 10);
-}
+export { createCustomLineupV2ProgressionTokens } from './serverCustomProgression';
 
 type Dependencies = {
   createSupabaseClient: (env: Record<string, string | undefined>) => SupabaseClient;
