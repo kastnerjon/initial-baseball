@@ -48,7 +48,7 @@ function sameFacts(raw: unknown, facts: DailyCompletedAtBat[]): boolean {
   });
 }
 
-const PRIMARY_PLAY_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
+export const PRIMARY_PLAY_WINDOW_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** Private coordinator. A verified session supplies scope;
  * the trusted runtime resolves an actual action using the exact frozen puzzle.

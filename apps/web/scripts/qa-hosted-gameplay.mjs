@@ -29,6 +29,19 @@ export async function runReadiness({request,browser,headers,binding}){
 
 export const RESOLVE='/api/daily/resolve', RESUME='/api/daily/account-resume';
 export const statePath=id=>'/api/account/game-context?lineupId='+encodeURIComponent(id);
+const libraryPath='/api/account/results/discover';
+
+// Each run uses new synthetic accounts. Check the entire set before navigating
+// on the second device. Do not print account data, titles or response bodies.
+export function verifyProgressList(value,owner,expected=null){
+  assert.ok(value?.accountId===owner&&Array.isArray(value.active),'Verified progress unavailable');
+  assert.ok(value.active.length===(expected?1:0),'Unexpected progress count');
+  if(!expected)return;
+  const row=value.active[0];
+  assert.ok(row&&Object.keys(row).sort().join(',')==='at,date,id,state,title,total','Unexpected progress fields');
+  assert.ok(row.id===expected.id&&row.state==='active'&&row.date===expected.date&&row.at===expected.at
+    &&row.total===expected.total&&typeof row.title==='string'&&row.title.length>0,'Wrong saved game');
+}
 export const customPath=id=>'/custom/'+id;
 export const attempt=(id,action)=>'/api/custom-lineup/challenges/'+id+'/attempt/'+action;
 export const gameResponse=(page,path)=>page.waitForResponse(r=>new URL(r.url()).origin===ORIGIN
@@ -155,6 +168,7 @@ export async function runGameplay({request,context,login,gameEmails,json,navigat
   const other=await login(foreign,gameEmails.other),issuer=await login(creator,gameEmails.creator);
   assert.equal(new Set([owner,other,issuer]).size,3);
   const read=(c,id,lineup)=>json(c,statePath(lineup),id);
+  const progress=async(c,id,expected)=>verifyProgressList(await json(c,libraryPath,id),id,expected);
   const p=await a.newPage();
   stage('Daily first device navigation and exact account context');
   // Capture actual identity, not just a requested lineup that might not be open.
@@ -172,6 +186,8 @@ export async function runGameplay({request,context,login,gameEmails,json,navigat
   stage('Daily first desktop tutorial dismissal');
   await dismissFirstDailyTutorial(p);
   await localHint(p,'/api/daily/',stage,'Daily');
+  stage('Local hint alone leaves the other browser empty');
+  await progress(b,owner);
   if(resilience){
     stage('Daily precommit network interruption and reopen');
     await abortBeforeAdmission(p,wait);
@@ -187,6 +203,9 @@ export async function runGameplay({request,context,login,gameEmails,json,navigat
   await next(p).click();await active(p,2,9,wait);
   stage('Daily first authoritative checkpoint');
   const first=snapshot(await read(a,owner,daily),owner,'primaryCheckpoint');assert.equal(first.revision,1);
+  stage('Daily account progress before second device navigation');
+  await progress(b,owner,{id:daily,date:request.date,at:2,total:9});
+  await progress(foreign,other);
 
   stage('Daily fresh mobile browser and stale action');
   const q=await b.newPage();const resume=gameResponse(q,RESUME);
@@ -253,6 +272,8 @@ export async function runGameplay({request,context,login,gameEmails,json,navigat
   assert.equal(start.attemptMode,'reserved');assert.equal(start.attemptProgress.completedAtBats.length,0);
   stage('Custom first active scorecard and controls');
   await active(x,1,3,wait);await localHint(x,attempt(id,''),stage,'Custom');
+  stage('Completed Daily and Custom opening excluded from active games');
+  await progress(b,owner);
   stage('Custom first confirmed correct guess');
   // Correct actual search selection from the issued synthetic lineup.
   await x.getByLabel('Guess the player',{exact:true}).fill('Derek Jeter');
@@ -260,6 +281,10 @@ export async function runGameplay({request,context,login,gameEmails,json,navigat
   assert.equal(terminalResult(await resolved(x,resolve,samples.custom,true)).kind,'correct');
   await next(x).click();await active(x,2,3,wait);
   const customFirst=snapshot(await read(a,owner,id),owner,'customCheckpoint');
+  stage('Custom account progress before second device navigation');
+  await progress(b,owner,{id,date:null,at:2,total:3});
+  await progress(foreign,other);
+  await progress(creator,issuer);
   const y=await b.newPage(),openedCustom=gameResponse(y,boot);
   await navigate(y,path);const resumed=await (await openedCustom).json();
   assert.equal(resumed.attemptMode,'reserved');assert.equal(resumed.attemptProgress.completedAtBats.length,1);
@@ -303,6 +328,9 @@ export async function runGameplay({request,context,login,gameEmails,json,navigat
   assert.ok(!ledger.error);assert.equal(ledger.data.length,1);
   assert.equal(ledger.data[0].attempt_id,customFirst.attemptId);assert.equal(ledger.data[0].status,'completed');
   assert.equal(ledger.data[0].creator_seen,false);assert.equal(ledger.data[0].canonical_account_attempt,true);
+  stage('Verified completions leave no active entries');
+  await progress(a,owner);
+  console.log('PASS owner-only Daily and Custom progress before navigation, empty openings and completion precedence');
   console.log('PASS Custom same-account resume, correct guess, stale fence, creator and guest isolation, shared completion');
   if(!resilience)for(const [mode,values] of Object.entries(samples)){
     assert.ok(values.length>=3);console.log(JSON.stringify({kind:'hosted-action-latency-ms',mode,count:values.length,
