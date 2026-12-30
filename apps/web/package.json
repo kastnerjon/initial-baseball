@@ -4,7 +4,7 @@
   "version": "0.0.1",
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "node --experimental-strip-types scripts/build-short-search.mjs && next build",
     "postbuild": "node scripts/qa-hidden-answer-build.mjs",
     "start": "next start",
     "lint": "tsc --noEmit",

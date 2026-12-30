@@ -2,6 +2,7 @@
 
 import {
   DAILY_NINE_COMPARISON_API_SCHEMA_VERSION,
+  POINTS_V4_DAILY_RULESET_VERSION,
   isDailyNineComparisonApiRulesetVersion,
   type DailyNineAtBatComparisonApiResponse,
   type DailyNineComparisonApiErrorCode,
@@ -54,7 +55,54 @@ export function createBrowserDailyNineComparisonClient() {
 }
 
 export function createDailyNineComparisonClient({ request }: { request: ComparisonRequest }) {
+  async function readCompleted(
+    key: DailyNineCompletedComparisonRequestKey,
+    signal: AbortSignal,
+  ): Promise<DailyNineCompletedComparisonApiResponse> {
+    const response = await request(completedPath(key), requestInit(signal));
+    if (!response.ok) throwHttpError(response.status, await readOptionalPayload(response));
+    const decoded = decodeCompletedResponse(await readPayload(response));
+    if (!sameBaseIdentity(key, decoded.comparison)) identityMismatch();
+    return decoded;
+  }
+
+  async function readSlots(key: DailyNineComparisonApiKey, signal: AbortSignal, results: boolean) {
+    if (isSecondaryOfficialDailyEditionId(key.puzzleId)) identityMismatch();
+    const params = new URLSearchParams({ date: key.puzzleDate, ruleset: key.rulesetVersion, pitch: 'all' });
+    if (results || isArchiveDailyPuzzleId(key.puzzleId)) params.set('puzzleId', key.puzzleId);
+    if (results) params.set('include', 'completed');
+    appendExcludedResultId(params, key.excludedResultId);
+    const response = await request('/api/daily/comparison/at-bat?' + params, requestInit(signal));
+    if (!response.ok) throwHttpError(response.status, await readOptionalPayload(response));
+    return readPayload(response);
+  }
+
   return {
+    readCompleted,
+    async readScorecard(key: DailyNineComparisonApiKey, signal: AbortSignal) {
+      return decodeSlots(key, await readSlots(key, signal, false));
+    },
+
+    async readResults(key: DailyNineComparisonApiKey, signal: AbortSignal) {
+      if (key.rulesetVersion !== POINTS_V4_DAILY_RULESET_VERSION) identityMismatch();
+      const body = await readSlots(key, signal, true);
+      // Older deployments ignore include. Keep their valid scorecard and fetch only the total.
+      if (Array.isArray(body)) {
+        const scorecard = decodeSlots(key, body);
+        signal.throwIfAborted();
+        const completed = await readCompleted({ ...key, kind: 'completed' }, signal).catch(() => null);
+        return { scorecard, completed };
+      }
+      const payload = object(body, 'results');
+      const scorecard = decodePart(() => decodeSlots(key, payload.scorecard));
+      const completed = decodePart(() => {
+        const result = decodeCompletedResponse(payload.completed);
+        if (!sameBaseIdentity(key, result.comparison)) identityMismatch();
+        return result;
+      });
+      return { scorecard, completed };
+    },
+
     async readAtBat(
       key: DailyNineAtBatComparisonRequestKey,
       signal: AbortSignal,
@@ -66,18 +114,25 @@ export function createDailyNineComparisonClient({ request }: { request: Comparis
         || key.pitchNumber !== decoded.comparison.pitchNumber) identityMismatch();
       return decoded;
     },
-
-    async readCompleted(
-      key: DailyNineCompletedComparisonRequestKey,
-      signal: AbortSignal,
-    ): Promise<DailyNineCompletedComparisonApiResponse> {
-      const response = await request(completedPath(key), requestInit(signal));
-      if (!response.ok) throwHttpError(response.status, await readOptionalPayload(response));
-      const decoded = decodeCompletedResponse(await readPayload(response));
-      if (!sameBaseIdentity(key, decoded.comparison)) identityMismatch();
-      return decoded;
-    },
   };
+}
+
+// An invalid/missing part must never blank the other independently validated result.
+function decodePart<T>(decode: () => T): T | null {
+  try { return decode(); }
+  catch (error) {
+    if (error instanceof DailyNineComparisonClientError) return null;
+    throw error;
+  }
+}
+
+function decodeSlots(key: DailyNineComparisonApiKey, rows: unknown) {
+  if (!Array.isArray(rows) || rows.length !== 9) invalidResponse('Expected nine at-bats.');
+  return rows.map((row, index) => {
+    const { comparison } = decodeAtBatResponse(row);
+    if (!sameBaseIdentity(key, comparison) || comparison.pitchNumber !== index + 1) identityMismatch();
+    return comparison;
+  });
 }
 
 function requestInit(signal: AbortSignal) {

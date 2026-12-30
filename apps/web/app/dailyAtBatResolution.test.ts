@@ -201,7 +201,8 @@ describe('AtBatCard terminal output', () => {
     expect(html).toContain('>Strikeout</p>');
     expect(html).toContain('refined-career-tile');
     expect(html).toContain(firstReveal.displayName);
-    expect(html).toContain(`${firstReveal.yearsPlayedDisplay} · Hitter · ${firstReveal.primaryPosition}`);
+    expect(html).toContain(`${firstReveal.yearsPlayedDisplay} · ${firstReveal.primaryPosition}`);
+    expect(html).not.toContain(' · Hitter · ');
     expect(html).toContain('<dt><abbr title="On-base plus slugging">OPS</abbr></dt>');
     expect(html).toContain('<dt><abbr title="Home runs">HR</abbr></dt><dd>630</dd>');
     expect(html).not.toContain('Outcome distribution will appear once public results are collected.');

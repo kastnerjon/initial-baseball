@@ -1,3 +1,4 @@
+import { cardHeader } from './playerCardTransport';
 import { restoreCompetitiveScorecard } from './restoreCompetitiveScorecard';
 import { isOfficialDailyOccurrenceId, validateIssuedDailyCalendarDate } from '@initial-baseball/daily/official-edition-identity';
 import type { DailyBootstrap, DailyHintBundleResponse, DailyResolutionRequest, DailyResolutionResponse } from './dailyRuntimeContracts';
@@ -21,7 +22,7 @@ async function postJson(fetcher: Fetch, path: string, body: object): Promise<Res
   try {
     return await fetcher(path, {
       method: 'POST', credentials: 'same-origin', redirect: 'error',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', ...(path.endsWith('/resolve') ? cardHeader : {}) },
       body: JSON.stringify(body),
     });
   } catch {

@@ -102,7 +102,8 @@ export default function AccountProfileEditor({ accountId, email, onNamed }: { ac
         {!named && <p>Choose a display name to finish setting up your account.</p>}
         <label>Leaderboard name <input type="text" value={alias} maxLength={32} placeholder="Your name" required
           autoComplete="off" disabled={status === 'saving'} onChange={event => { setAlias(event.target.value); setMessage(''); }} /></label>
-        <p>This name appears on account-linked leaderboards. Your email stays private.</p>
+        <p>This name appears on account-linked leaderboards and on custom lineups you create, including past lineups. Your email stays private.</p>
+        <p>Your public lineup link stays the same when you change your name. People with an old link can see your new name on public lineups.</p>
         <div className="creator-account-name-actions">
           <button className="creator-account-primary" type="submit" disabled={status === 'saving' || !draft}>{status === 'saving' ? 'Saving…' : 'Save name'}</button>
           {named && <button className="creator-account-secondary" type="button" disabled={status === 'saving'} onClick={() => { setAlias(savedProfile?.alias ?? ''); setEditing(false); setMessage(''); }}>Cancel</button>}

@@ -83,7 +83,7 @@ export function CreationRow({ accountScope, creation, copyStatus, onCopy, attrib
   </li>;
 }
 
-export default function MyCreationsClient({initialTab='saved',reportsEnabled=true,attributionEnabled=false,cloudDraftsEnabled=false}:{initialTab?:'saved'|'drafts';reportsEnabled?:boolean;attributionEnabled?:boolean;cloudDraftsEnabled?:boolean}={}): JSX.Element {
+export default function MyCreationsClient({publicBrowse=false,initialTab='saved',reportsEnabled=true,attributionEnabled=false,cloudDraftsEnabled=false}:{publicBrowse?:boolean;initialTab?:'saved'|'drafts';reportsEnabled?:boolean;attributionEnabled?:boolean;cloudDraftsEnabled?:boolean}={}): JSX.Element {
   const [creations, setCreations] = useState<readonly Creation[] | null>(null);
   const [oldestFirst,setOldestFirst]=useState(false);
   const [tab, setTab] = useState<'saved' | 'drafts'>(initialTab);
@@ -94,6 +94,7 @@ export default function MyCreationsClient({initialTab='saved',reportsEnabled=tru
     window.history.replaceState(null, '', url);
     setTab(next);
   }
+  const searchField = useRef<HTMLInputElement>(null);
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [searchError, setSearchError] = useState(false);
@@ -302,13 +303,17 @@ export default function MyCreationsClient({initialTab='saved',reportsEnabled=tru
         <div className="ib-between"><a href="/account">‹ My Account</a>
           <a className="ib-action" href={cloudDraftsEnabled?"/create?new=1":"/create"}>{cloudDraftsEnabled?"+ New lineup":"Open builder"}</a>
         </div>
+        {publicBrowse && <a className="discover-reset" href="/archive?tab=mine">View my public lineups ›</a>}
       </header>
       <div className="creator-account-tabs" role="group" aria-label="Lineup status">
         <button type="button" aria-pressed={tab === 'saved'} onClick={() => selectTab('saved')}>Saved{!checking&&!error&&creations?' ('+creations.length+(nextCursor?'+':'')+')':''}</button>
         <button type="button" aria-pressed={tab === 'drafts'} onClick={() => selectTab('drafts')}>Drafts{!checking&&error===null?(cloudDraftsEnabled&&accountDrafts.length?' ('+accountDrafts.length+')':draft?' (1)':''):''}</button>
       </div>
       <form className="creator-account-search" role="search" onSubmit={event => { event.preventDefault(); submitSearch(searchInput); }}>
-        <label><span className="creator-account-sr-only">Search lineups</span><input type="search" value={searchInput} maxLength={60} placeholder="Search lineups" onChange={event => { setSearchInput(event.target.value); setSearchError(false); if (!event.target.value.trim()) submitSearch(''); }}/></label>
+        {searchInput && <button type="button" aria-label="Clear search" onClick={() => {
+          setSearchInput(''); submitSearch(''); searchField.current?.focus();
+        }}>Clear</button>}
+        <label><span className="creator-account-sr-only">Search lineups</span><input ref={searchField} type="search" value={searchInput} maxLength={60} placeholder="Search lineups" onChange={event => { setSearchInput(event.target.value); setSearchError(false); if (!event.target.value.trim()) submitSearch(''); }}/></label>
         <button type="submit" aria-label="Search"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
       </form>
       {searchError && <p role="alert">Use a title search without asterisks or control characters.</p>}

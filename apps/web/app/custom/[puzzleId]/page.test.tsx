@@ -1,6 +1,8 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+vi.mock('../../serverGameCreators',()=>({gameUsernamesEnabled:vi.fn(()=>false),lineupWithUsername:vi.fn(async()=>null)}));
+import {gameUsernamesEnabled,lineupWithUsername} from '../../serverGameCreators';
 vi.mock('server-only', () => ({}));
 vi.mock('next/navigation', () => ({
   notFound: vi.fn(() => { throw Error('NOT_FOUND'); }),
@@ -110,4 +112,13 @@ it('projects only an explicitly saved alias with unlisted metadata, never into i
   expect(html).toContain('Opted &amp; in');
   expect(readCustomLineupV2DisplayTitle).not.toHaveBeenCalled();
   expect(JSON.stringify(metadata)).not.toContain('Opted');
+});
+
+it('renders the current public username on a shared link and never puts it in page metadata',async()=>{
+  vi.mocked(isCustomLineupV2GameplayTransportEnabled).mockReturnValue(true);
+  vi.mocked(gameUsernamesEnabled).mockReturnValueOnce(true);
+  vi.mocked(lineupWithUsername).mockResolvedValueOnce({title:'Fixture lineup',creatorAlias:'Casey'});
+  const html=renderToStaticMarkup(await CustomLineupPage({params:Promise.resolve({puzzleId:ID})}));
+  expect(html).toContain('Casey');
+  expect(JSON.stringify(metadata)).not.toContain('Casey');
 });

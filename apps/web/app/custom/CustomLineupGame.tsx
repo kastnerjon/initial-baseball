@@ -253,7 +253,7 @@ function CustomLineupGameSession({ puzzleId, displayTitle, creatorAlias, complet
           </section>
         ) : null}
         {!loading && game !== null ? (
-          <div className={finished ? "game-shell game-shell-completed-refined" : "game-shell game-shell-refined"}>
+          <div data-active-lineup={game.attemptMode === 'reserved' ? '' : undefined} className={finished ? "game-shell game-shell-completed-refined" : "game-shell game-shell-refined"}>
             {game.attemptMode !== 'creator_preview' && !finished && <CustomLineupScorecard answers={answers} strikeLimit={game.strikeLimit}
               strikeCount={game.attemptMode === 'reserved' ? game.attemptProgress.strikeCount : 0}
               atBats={pitches} completedAtBats={fact ? [...facts, fact] : facts}

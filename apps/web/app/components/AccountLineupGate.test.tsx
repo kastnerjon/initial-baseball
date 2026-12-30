@@ -2,6 +2,7 @@
 import React, { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { beforeEach, afterEach, describe, expect, it, vi } from 'vitest';
+import { AtBatCard } from './AtBatCard';
 import { AccountLineupGate, useAccountLineupContext, useAccountLineupRefresh } from './AccountLineupGate';
 import type { AccountGameResult } from '../accountGameResultsContract';
 const owner = '123e4567-e89b-42d3-a456-426614174099';
@@ -283,4 +284,130 @@ it('explicit recovery remounts only after the verified response, even for the sa
   expect(mounts).toBe(1);expect(host.querySelector('[inert]')).not.toBeNull();
   await act(async()=>{finish(Response.json(state));});
   expect(mounts).toBe(2);expect(host.querySelector('[inert]')).toBeNull();
+});
+
+describe('foreground gameplay controls', () => {
+  const session = {accountId:owner,saveScope:'a'.repeat(64),result:null};
+  async function mount(lineupId = id) {
+    mockFetch.mockResolvedValueOnce(Response.json(session));
+    await act(async () => {
+      root.render(<AccountLineupGate lineupId={lineupId} initiallyGuest={false}>
+        <div data-active-lineup="">
+          <button><span>Hint</span></button><summary>Leaderboard</summary>
+          <label><span>Reveal</span><input type="checkbox" /></label>
+          <button disabled>Submit</button>
+        </div>
+        <button className="outside">Other</button>
+      </AccountLineupGate>);
+    });
+    let reply!: (response: Response) => void;
+    mockFetch.mockImplementationOnce(() => new Promise(resolve => { reply = resolve; }));
+    return async (response: Response) => act(async () => { reply(response); });
+  }
+  const tap = (selector: string) => host.querySelector(selector)!.dispatchEvent(new Event('pointerdown',{bubbles:true}));
+  const signal = (name: string) => window.dispatchEvent(new Event(name));
+  it.each([id,'daily-2026-12-24-editorial-abcdef01'])('keeps controls usable while rechecking %s', async lineupId => {
+    const finish = await mount(lineupId);
+    const button = host.querySelector('button')!;
+    const click = vi.fn();
+    button.addEventListener('click', click);
+    await act(async () => { signal('blur'); tap('button span'); signal('focus'); signal('focus'); });
+    expect(mockFetch).toHaveBeenCalledTimes(2);
+    expect(button.closest('[hidden],[inert]')).toBeNull();
+    expect(click).not.toHaveBeenCalled();
+    button.click();
+    await finish(Response.json(session));
+    expect(host.querySelector('button')).toBe(button);
+    expect(click).toHaveBeenCalledTimes(1);
+  });
+  it.each(['summary','label span','input'])('clears the prior board on account change after tapping %s', async selector => {
+    const finish = await mount();
+    const target = host.querySelector(selector)!;
+    await act(async () => { tap(selector); signal('focus'); });
+    expect(target.closest('[hidden],[inert]')).toBeNull();
+    await finish(Response.json({accountId:other,saveScope:'b'.repeat(64),result:null}));
+    expect(target.isConnected).toBe(false);
+  });
+  it.each(['disabled','outside','blur','cancel','expired','unmounted','pagehide','online','clicked'])(
+    'blocks stale or unrelated touches during verification (%s)', async reason => {
+      const finish = await mount();
+      const button = host.querySelector('button')!;
+      await act(async () => {
+        tap('button');
+        if (reason === 'disabled') tap('button:disabled');
+        if (reason === 'outside') tap('.outside');
+        if (reason === 'cancel') button.dispatchEvent(new Event('pointercancel',{bubbles:true}));
+        if (reason === 'clicked') button.click();
+        if (reason === 'expired') vi.spyOn(performance,'now').mockReturnValue(performance.now()+1000);
+        if (reason === 'unmounted') button.remove();
+        if (reason === 'blur' || reason === 'pagehide' || reason === 'online') signal(reason);
+        signal('focus');
+      });
+      expect(host.querySelector('[hidden][inert]')).not.toBeNull();
+      await finish(Response.json(session));
+      expect(host.querySelector('[hidden]')).toBeNull();
+    });
+  it('fails closed if an in-place check fails', async () => {
+    const finish = await mount();
+    await act(async () => { tap('button'); signal('focus'); });
+    await finish(new Response(null,{status:503}));
+    expect(host.querySelector('[data-active-lineup]')).toBeNull();
+    expect(host.textContent).toContain('Could not verify your saved game');
+  });
+});
+
+it('delivers each enabled at-bat action just once during an incidental focus check', async () => {
+  const session = {accountId:owner,saveScope:'a'.repeat(64),result:null};
+  mockFetch.mockResolvedValueOnce(Response.json(session));
+  const submit = vi.fn(), giveUp = vi.fn(), advance = vi.fn(), select = vi.fn();
+  const card = (mode: 'search' | 'ready' | 'next' | 'finish') => {
+    const terminal = mode === 'next' || mode === 'finish';
+    return <AccountLineupGate lineupId={id} initiallyGuest={false}>
+      <div data-active-lineup="">
+        <AtBatCard atBat={{pitchNumber:1,initials:'AB'}} rulesetVersion="points-v4"
+          state={{query:'Fixture',selectedPlayerId:mode === 'search' ? null : 'fixture',
+            revealCount:0,revealedHints:[],strikeCount:0,reveal:null,
+            submittedResult:terminal ? {kind:'strikeout',outcome:'K',source:'strikeout',strikeCount:3,revealedCount:0} : null}}
+          terminalAwardedPoints={terminal ? 0 : null} requestPending={false} giveUpPending={false}
+          nextActionLabel={mode === 'finish' ? 'View results' : 'Next At Bat'}
+          comparison={{status:'idle'}} requestError={null} onQueryChange={vi.fn()}
+          onSelectPlayer={select} onRevealHint={vi.fn()} onSubmit={submit} onGiveUp={giveUp} onNextPitch={advance}/>
+      </div>
+    </AccountLineupGate>;
+  };
+  mockFetch.mockResolvedValueOnce(Response.json({results:[{playerId:'fixture',displayName:'Fixture'}]}));
+  vi.useFakeTimers({toFake:['setTimeout','clearTimeout']});
+  try {
+    await act(async () => { root.render(card('search')); });
+    await act(async () => { await vi.advanceTimersByTimeAsync(150); });
+  } finally { vi.useRealTimers(); }
+  let reply!: (response:Response) => void;
+  mockFetch.mockImplementationOnce(() => new Promise(resolve => { reply = resolve; }));
+  async function tap(selector:string) {
+    const target = host.querySelector<HTMLElement>(selector)!;
+    await act(async () => {
+      target.dispatchEvent(new Event('pointerdown',{bubbles:true}));
+      window.dispatchEvent(new Event('focus'));
+    });
+    expect(target.closest('[hidden],[inert]')).toBeNull();
+    await act(async () => { target.click(); });
+  }
+  await tap('.result-option span');
+  expect(select).toHaveBeenCalledTimes(1);
+  await act(async () => { root.render(card('ready')); });
+  await tap('.refined-guess-bar button');
+  await tap('.button-give-up');
+  await tap('.refined-give-up-buttons .button-secondary');
+  expect(giveUp).not.toHaveBeenCalled();
+  await tap('.button-give-up');
+  await tap('.give-up-confirmation-yes');
+  await act(async () => { root.render(card('next')); });
+  await tap('.button-next-at-bat');
+  await act(async () => { root.render(card('finish')); });
+  await tap('.button-next-at-bat');
+  await act(async () => { reply(Response.json(session)); });
+  expect(submit).toHaveBeenCalledTimes(1);
+  expect(giveUp).toHaveBeenCalledTimes(1);
+  expect(advance).toHaveBeenCalledTimes(2);
+  expect(mockFetch).toHaveBeenCalledTimes(3); // Opening, search, one coalesced check.
 });

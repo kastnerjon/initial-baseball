@@ -13,7 +13,7 @@ import { createCustomCompetitivePresentation } from '../customCompetitivePresent
 import { readCustomCompetitiveSnapshot } from '../customCompetitiveBrowserTransport';
 import { CustomLineupScorecard } from './CustomLineupScorecard';
 import { CustomLineupCompletionDisplay } from './CustomLineupCompletionDisplay';
-import { DailyShareCard } from '../components/DailyShareCard';
+import { ResultShareSection } from '../components/ResultShareSection';
 import { CustomLineupLeaderboard } from './CustomLineupLeaderboard';
 import { ResultsDisclosure } from '../components/ResultsDisclosure';
 import { createCustomLineupResultShareText } from './customLineupResultShare';
@@ -66,15 +66,16 @@ export function CustomLineupCompletedResults(props:Props): JSX.Element {
   const comparison:DailyNineCompletedComparisonState|undefined=!comparisonEnabled||admission==='private'?undefined:
     presentation?.completed ?? {status:admission==='error'||state?.kind==='unavailable'?'unavailable':'loading',ownPoints:score};
   return <>
+    {admission === 'saving' && <p role="status">Saving your result…</p>}
+    {admission === 'private' && <p role="status">Your first eligible score remains on the leaderboard.</p>}
+    {admission === 'error' && <section className="custom-lineup-finished">
+      <p role="alert">Could not save the result yet.</p>
+      <button type="button" className="custom-lineup-secondary" onClick={retryAdmission}>Retry saving result</button>
+    </section>}
     <CustomLineupScorecard atBats={atBats} completedAtBats={completedAtBats} currentPitch={null}
       strikeLimit={strikeLimit} answers={answers}
       {...(comparison===undefined?{}:{completedComparison:comparison})}
       {...(presentation===null?{}:{comparisons:presentation.comparisons})}/>
-    <section className="custom-lineup-finished">
-      <p aria-live="polite">{admission==='saved'?'Result saved.':admission==='private'?'Result saved to your account. Your first eligible score remains on the leaderboard.':admission==='saving'?'Saving your result…':
-        admission==='error'?'Could not save the result yet.':'Result complete.'}</p>
-      {admission==='error' && <button type="button" className="custom-lineup-secondary" onClick={retryAdmission}>Retry saving result</button>}
-    </section>
     {canRead && <ResultsDisclosure title="Leaderboard" defaultOpen={false}>
       <CustomLineupLeaderboard
         snapshot={state?.kind === 'ready' ? state.snapshot : undefined}
@@ -83,10 +84,7 @@ export function CustomLineupCompletedResults(props:Props): JSX.Element {
     </ResultsDisclosure>}
     {completionDisplayEnabled && admission==='saved' &&
       <CustomLineupCompletionDisplay key={puzzleId} puzzleId={puzzleId} onSaved={refresh}/>}
-    {shareText!==null && <ResultsDisclosure title="Share Result" defaultOpen={false}>
-      <div><p>Includes the private friend link. Anyone with that link can play.</p>
-        <DailyShareCard shareText={shareText} showHeading={false} compact/>
-      </div>
-    </ResultsDisclosure>}
+    {shareText!==null && <ResultShareSection shareText={shareText}
+      description="Your result includes a link to the lineup. Anyone with the link can play." />}
   </>;
 }

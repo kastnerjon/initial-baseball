@@ -36,29 +36,31 @@ const props: DailyNineYourNineProps = {
 };
 
 describe('Daily Nine Your Nine presentation', () => {
-  it('keeps the running score in the expanded scorecard and all completed outcomes and progress without an old table', () => {
+  it('uses the final box score columns for terminal at-bats while retaining progress and outcomes', () => {
     const html = renderToStaticMarkup(<DailyNineYourNine {...props} />);
     expect(html).not.toContain('<span class="your-nine-heading">Your Nine</span>');
-    expect(html).toContain('DAILY #164');
+    expect(html).not.toContain('DAILY #164');
     expect(html).toContain('6.5');
     expect(html).toContain('4 of 9 completed');
     expect(html).toContain('2B');
     expect(html).toContain('HR');
     expect(html).toContain('K');
     expect(html).toContain('BB');
-    expect(html).toContain('AVG 1.3');
-    expect(html).toContain('100th Percentile');
-    expect(html).toContain('Percentile —');
+    expect(html).toContain('class="your-nine-stat-average">1.3</td>');
+    expect(html).toContain('class="your-nine-beat">100th</td>');
+    expect(html).toContain('class="your-nine-beat">—</td>');
     expect(html).not.toContain('BEAT');
-    expect(html).toContain('width:50%');
-    expect(html).toContain('width:100%');
+    expect(html).not.toContain('your-nine-track');
+    expect(html).not.toContain('your-nine-expand-icon');
     expect(html).toContain('role="switch"');
     expect(html).not.toContain('checked=""');
-    expect(html).not.toContain('<table');
+    expect(html).toContain('<table class="your-nine-stat-sheet"');
+    expect(html.match(/class="your-nine-stat-row /g)).toHaveLength(4);
+    expect(html.indexOf('</table>')).toBeLessThan(html.indexOf('NOW BATTING'));
     expect(html).not.toContain('daily-nine-detail-card');
     expect(html).toContain('NOW BATTING');
     expect(html).toContain('AR');
-    expect(html).toContain('06–09');
+    expect(html).not.toContain('06–09');
   });
 
   it('uses compact at-bat text as the default-collapsed keyboard-operable scorecard toggle', () => {
@@ -81,7 +83,7 @@ describe('Daily Nine Your Nine presentation', () => {
     expect(css).toContain('.your-nine-body[hidden] { display: none; }');
   });
 
-  it('preserves authoritative pregame completed-game AVG while showing no made-up percentile', () => {
+  it('keeps the current at-bat AVG but hides game AVG and reveal before the first result', () => {
     const html = renderToStaticMarkup(<DailyNineYourNine {...props}
       rows={[]} points={{}} totalPoints={0} currentAtBatNumber={1}
       completedComparison={{
@@ -90,9 +92,12 @@ describe('Daily Nine Your Nine presentation', () => {
       }} />);
     expect(html).toContain('aria-label="Current at-bat average: 1.3 points"');
     expect(html).toContain('At bat 1 of 9');
-    expect(html).toContain('GAME AVG 18.4');
+    expect(html).not.toContain('GAME AVG');
+    expect(html).not.toContain('Reveal players');
+    expect(html).not.toContain('Upcoming');
     expect(html).not.toContain('0th Percentile');
     expect(html).toContain('0 of 9 completed');
+    expect(html).not.toContain('your-nine-stat-sheet');
   });
 
   it('shows current strikes in the active scorecard only', () => {
@@ -142,22 +147,29 @@ describe('Daily Nine Your Nine presentation', () => {
 
   it('makes completed rows keyboard-accessible expanders without showing charts by default', () => {
     const html = renderToStaticMarkup(<DailyNineYourNine {...props} />);
-    expect((html.match(/class="your-nine-row-toggle"/g) ?? []).length).toBe(4);
+    expect((html.match(/class="ab-toggle"/g) ?? []).length).toBe(4);
     expect((html.match(/aria-expanded="false"/g) ?? []).length).toBe(5);
-    expect(html).toContain('Show score distribution');
+    expect(html).toContain('100th percentile, score distribution');
     expect(html).toContain('average 1.3 points, 100th percentile');
     expect(html).toContain('average unavailable, percentile unavailable');
-    expect(html).not.toContain('at-bat-distribution-bars');
+    expect(html).not.toContain('class="ab-chart"');
     expect(html).not.toContain('your-nine-distribution"');
     expect(html).not.toContain('Future answer must not appear');
     expect(html).toContain('At bat 5 of 9');
     expect(html).not.toContain('At-bat 5: AR');
   });
 
-  it('keeps the button-safe score-strength spans as visible bars', () => {
-    const css = readFileSync(new URL('../daily-your-nine.css', import.meta.url), 'utf8');
-    expect(css).toMatch(/\.your-nine-track\s*\{[^}]*display:\s*block;/);
-    expect(css).toMatch(/\.your-nine-fill\s*\{[^}]*display:\s*block;/);
+  it('uses the same column order and row values before and after the final results transition', () => {
+    const { currentAtBatNumber, currentAtBatInitials, ...common } = props;
+    const active = renderToStaticMarkup(<DailyNineYourNine {...props} currentAtBatNumber={null} />);
+    const finished = renderToStaticMarkup(<DailyNineYourNine {...common} completedRefined />);
+    const cells = (html: string) => html.match(/<table[\s\S]*?<\/table>/)![0]
+      .replace(/<[^>]*>/g, '|').split('|').filter(Boolean);
+    expect(cells(active)).toEqual(cells(finished));
+    expect(cells(active).slice(0, 8)).toEqual(['Player', 'PTS', 'AVG', 'PCT', 'BH', '2', '1.3', '100th']);
+    expect(active).not.toContain('NOW BATTING');
+    expect(active).not.toContain('05–09');
+    expect(finished).not.toContain('Upcoming');
   });
 
   it('expands an AB with consistent tie-inclusive percentile in its row and histogram', () => {
@@ -174,16 +186,16 @@ describe('Daily Nine Your Nine presentation', () => {
       revealPlayers={false} />);
     expect((html.match(/aria-expanded="true"/g) ?? []).length).toBe(1);
     expect((html.match(/aria-expanded="false"/g) ?? []).length).toBe(3);
-    expect(html).toContain('Hide score distribution');
+    expect(html).toContain('aria-controls=');
     expect(html).toContain('At-bat 1 score distribution');
-    expect(html).toContain('How everyone scored on this at-bat');
-    expect(html).toContain('Based on 2 other results');
+    expect(html).toContain('class="ab-chart"');
+    expect(html).toContain('2 other results');
     expect(html).toContain('100th Percentile · Your score was at or above 100% of other results (ties count).');
-    expect((html.match(/class="at-bat-distribution-column/g) ?? []).length).toBe(6);
+    expect((html.match(/class="ab-bar"/g) ?? []).length).toBe(6);
     expect(html).toContain('2 points (2B): 1 result, 50%, your score');
-    expect(html).toContain('>1 result</span>');
-    expect(html).toContain('>Percent / results</p>');
-    expect(html).toContain('>YOU</span>');
+    expect(html).toContain('title="1 of 2">50%</span>');
+    expect(html).not.toContain('at-bat-distribution-column');
+    expect(html).toContain('2 pts<b> · You</b>');
     expect(html).not.toContain('BEAT');
     expect(html).not.toContain('Bryce Harper');
     expect(html).not.toContain('Future answer must not appear');
@@ -192,8 +204,19 @@ describe('Daily Nine Your Nine presentation', () => {
   it('shows a factual unavailable state for missing histograms, rather than invented bars', () => {
     const html = renderToStaticMarkup(<DailyNineYourNineRows {...props} initialExpandedAtBat={4} revealPlayers={false} />);
     expect(html).toContain('Score distribution unavailable for this at-bat');
-    expect(html).not.toContain('at-bat-distribution-bars');
+    expect(html).not.toContain('class="ab-chart"');
     expect(html).not.toContain('Future answer must not appear');
+  });
+
+  it('retains loading and empty feedback inside live rows without made-up bars', () => {
+    const render = (state: DailyNineYourNineProps['comparisons'][number]) =>
+      renderToStaticMarkup(<DailyNineYourNineRows {...props} comparisons={{ 1: state }}
+        initialExpandedAtBat={1} revealPlayers={false} />);
+    const loading = render({ status: 'loading' });
+    const empty = render({ status: 'success', averagePoints: null, resolvedAtBatCount: 0 });
+    expect(loading).toContain('Loading score distribution');
+    expect(empty).toContain('Waiting for another player');
+    expect(loading + empty).not.toContain('class="ab-chart"');
   });
 
   it('never serializes resolved names when the player toggle is off', () => {
@@ -204,10 +227,10 @@ describe('Daily Nine Your Nine presentation', () => {
     expect(html).not.toContain('Future answer must not appear');
   });
 
-  it('reveals only names associated with existing terminal rows, placed beside initials', () => {
+  it('replaces initials only for existing terminal rows with authorized names', () => {
     const html = renderToStaticMarkup(<DailyNineYourNineRows {...props} revealPlayers />);
-    expect(html).toContain('BH</strong><span class="your-nine-answer-separator"> - </span><span class="your-nine-answer">Bryce Harper');
-    expect(html).toContain('KGJ</strong><span class="your-nine-answer-separator"> - </span><span class="your-nine-answer">Ken Griffey Jr.');
+    expect(html).toContain('class="your-nine-answer">Bryce Harper</span>');
+    expect(html).toContain('class="your-nine-answer">Ken Griffey Jr.</span>');
     expect(html).toContain('AR');
     expect(html).not.toContain('Future answer must not appear');
   });
@@ -216,18 +239,19 @@ describe('Daily Nine Your Nine presentation', () => {
     const html = renderToStaticMarkup(
       <DailyNineYourNineRows {...props} answers={{ 1: 'Bryce Harper' }} revealPlayers />,
     );
-    expect(html).toContain('>KGJ</strong>');
+    expect(html).toContain('>KGJ</button>');
     expect(html).not.toContain('Answer unavailable');
   });
 
-  it('renders current batting and upcoming without disclosing future players or preemptively granting points', () => {
+  it('renders only the current batter without disclosing future players or preemptively granting points', () => {
     const html = renderToStaticMarkup(
       <DailyNineYourNine {...props} rows={[]} points={{}} totalPoints={0}
         currentAtBatNumber={1} currentAtBatInitials="BH" />,
     );
     expect(html).toContain('0 of 9 completed');
+    expect(html).not.toContain('your-nine-stat-sheet');
     expect(html).toContain('NOW BATTING');
-    expect(html).toContain('02–09');
+    expect(html).not.toContain('02–09');
     expect(html).not.toContain('2B');
     expect(html).not.toContain('Bryce Harper');
     expect(html).not.toContain('KGJ');
@@ -242,7 +266,21 @@ describe('Daily Nine Your Nine presentation', () => {
         revealPlayers={false} />,
     );
     expect(html).toContain('your-nine-row-above');
-    expect(html).not.toContain('your-nine-row-at-or-below');
+    expect(html).not.toContain('your-nine-row-below');
+  });
+
+  it('keeps perfect ties neutral and never treats a future name as a resolved one', () => {
+    const html = renderToStaticMarkup(<DailyNineYourNine {...props}
+      answers={{ 5: 'Future' }} comparisons={{
+        2: { status: 'success', resolvedAtBatCount: 1, averagePoints: 4,
+          rulesetVersion: 'points-v4', scoreHistogram: [0,0,0,0,0,0,0,0,1] },
+        4: { status: 'success', resolvedAtBatCount: 1, averagePoints: 1 },
+      }} />);
+    expect(html).not.toContain('Reveal players');
+    expect(html).not.toContain('Future');
+    expect(html).toMatch(/your-nine-row-tied[^]*?4<\/td>[^]*?100th<\/td>/);
+    expect(html.match(/your-nine-row-below/g)).toHaveLength(1);
+    expect(html.match(/4 of 9 completed/g)).toHaveLength(1);
   });
 
   it('shows all nine results at completion without an active or upcoming row', () => {
@@ -257,14 +295,14 @@ describe('Daily Nine Your Nine presentation', () => {
       }]))}
       totalPoints={36} currentAtBatNumber={null} />);
     expect(html).toContain('9 of 9 completed');
-    expect((html.match(/class="your-nine-row your-nine-row-above"/g) ?? []).length).toBe(9);
+    expect((html.match(/class="your-nine-stat-row your-nine-row-above"/g) ?? []).length).toBe(9);
     expect(html).not.toContain('NOW BATTING');
     expect(html).not.toContain('Upcoming');
   });
 });
 
 
-describe('refined completed Your Nine box score', () => {
+describe('refined completed At-bat scores', () => {
   const { currentAtBatNumber, currentAtBatInitials, ...completed } = props;
   const box = { ...completed, totalAtBats: 4, completedRefined: true };
 
@@ -272,7 +310,7 @@ describe('refined completed Your Nine box score', () => {
     const html = renderToStaticMarkup(<DailyNineYourNine {...box}
       completedComparison={{ status:'loading', ownPoints:6.5 }} />);
     expect(html).toContain('your-nine-completed');
-    expect(html).toContain('aria-label="Your Nine box score"');
+    expect(html).toContain('aria-label="At-bat scores"');
     const headers = ['>Player</th>', '>PTS</th>', '>AVG</th>', '>PCT</th>'].map(s => html.indexOf(s));
     expect(headers.every(i => i >= 0)).toBe(true);
     expect(headers).toEqual([...headers].sort((a,b) => a-b));
@@ -285,7 +323,7 @@ describe('refined completed Your Nine box score', () => {
     expect(html).toContain('class="your-nine-beat">100th</td>');
     expect(html).toContain('class="your-nine-beat">—</td>');
     expect(html).toContain('your-nine-row-above');
-    expect(html).toContain('your-nine-row-at-or-below');
+    expect(html).toContain('your-nine-row-tied');
     expect(html).toContain('your-nine-row-pending');
     for (const removed of ['your-nine-ab"', 'your-nine-total', 'your-nine-track', 'your-nine-fill',
       'your-nine-average-marker', 'your-nine-row-toggle', 'your-nine-expand-icon', 'your-nine-distribution', 'Show score distribution']) {
@@ -332,14 +370,15 @@ describe('practice-only Your Nine results', () => {
     />);
     expect(html).toContain('6.5');
     expect(html).toContain('2B');
-    expect(html).toContain('4 PTS');
+    expect(html).toContain('class="your-nine-stat-points">4</td>');
     expect(html).toContain('Reveal players');
     expect(html).not.toContain('AVG');
     expect(html).not.toContain('Percentile');
     expect(html).not.toContain('Loading score distribution');
     expect(html).not.toContain('Show score distribution');
-    expect(html).toContain('your-nine-row-practice');
-    expect(html).toContain('disabled=""');
+    expect(html).not.toContain('class="ab-toggle"');
+    expect(html).not.toContain('data-chart=');
+    expect(html).not.toContain('>PCT</th>');
     expect(html).not.toContain('Future answer must not appear');
   });
 

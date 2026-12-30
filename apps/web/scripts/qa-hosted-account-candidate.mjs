@@ -1,6 +1,7 @@
 // Trusted-main runner. Never execute candidate checkout or pass the QA admin key to a browser.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { runSyncSample } from './qa-hosted-sync-sample.mjs';
 import { runReadiness, runGameplay } from './qa-hosted-gameplay.mjs';
 import { awaitPausedDeployment, runAdmissionPause } from './qa-hosted-admission-pause.mjs';
 import { awaitComparisonAlias, runAccountComparison } from './qa-hosted-account-comparison.mjs';
@@ -12,11 +13,13 @@ const request=parseRequest(process.env.QA_REQUEST);
 if(request.mode==='comparison')assert.ok(request.sha===COMPARISON_SHA&&!isComparisonFixture(request),'Comparison starts on the current candidate');
 let bindingTarget=request;
 const gameplayModes=['gameplay','gameplay-webkit','gameplay-resilience','pause','comparison'];
+const sampling=request.mode==='sample-on'||request.mode==='sample-off';
 const ownerEmail='qa-robot-owner-initial-baseball@example.com';
 const otherEmail='qa-robot-other-initial-baseball@example.com';
 const title='QA hosted draft '+Date.now().toString(36);
 const gameRun=randomUUID();
 const gameEmails={player:'qa-robot-game-player-'+gameRun+'@example.com',creator:'qa-robot-game-creator-'+gameRun+'@example.com',other:'qa-robot-game-other-'+gameRun+'@example.com'};
+const sampleEmails=sampling?Array.from({length:4},(_,i)=>'qa-robot-game-sample-'+gameRun+'-'+i+'@example.com'):[];
 const comparisonEmails=Array.from({length:3},(_,i)=>({
   candidate:'qa-robot-game-candidate-'+gameRun+'-'+i+'@example.com',
   baseline:'qa-robot-game-baseline-'+gameRun+'-'+i+'@example.com',
@@ -101,7 +104,7 @@ const intent=p=>p.evaluate(k=>JSON.parse(sessionStorage.getItem(k+':guest-intent
 const list=async(c,id)=>(await json(c,'/api/account/drafts',id)).drafts;
 const draft=(c,id,d)=>json(c,'/api/account/drafts?id='+encodeURIComponent(d),id);
 async function login(c,email,page){
-  const allowed=[ownerEmail,otherEmail,...(gameplayModes.includes(request.mode)?Object.values(gameEmails):[])];
+  const allowed=sampling?sampleEmails:[ownerEmail,otherEmail,...(gameplayModes.includes(request.mode)?Object.values(gameEmails):[])];
   if(request.mode==='comparison')allowed.push(...comparisonEmails.flatMap(pair=>Object.values(pair)));
   assert.ok(allowed.includes(email),'Only dedicated synthetic accounts');
   const {data,error}=await admin.auth.admin.generateLink({type:'magiclink',email});
@@ -147,6 +150,58 @@ try{
   if(request.mode==='readiness') {
     stage='read-only exact original-primary admission';
     await runReadiness({request,browser,headers,binding});
+  } else if(request.mode==='community') {
+    stage='community synthetic ownership';
+    const c=await context(), other=await context(true), guest=await context();
+    const id=await login(c,ownerEmail), foreign=await login(other,otherEmail);
+    const fixture=await admin.from('custom_nine_issued_challenges').select('puzzle_id')
+      .eq('creator_account_id',id).like('display_title','QA hosted draft %')
+      .order('issued_at',{ascending:true}).limit(1).single();
+    const puzzleId=fixture.data?.puzzle_id;
+    assert.ok(!fixture.error && /^custom-lineup-v2-[a-f0-9-]{36}$/.test(puzzleId));
+    const path='/api/community', data={action:'status',puzzleId};
+    const status=()=>json(c,path,id,200,{method:'POST',data});
+    const initial=await status();
+    assert.equal(initial.state,'unlisted');
+    assert.equal(initial.creator,'QA Community');
+    await json(other,path,foreign,404,{method:'POST',data});
+    await json(guest,path,null,401,{method:'POST',data});
+    const page=await c.newPage();
+    stage='community immediate publication';
+    await navigate(page,'/account/creations/'+puzzleId);
+    await page.getByRole('button',{name:/Community listing/}).click({timeout:15000});
+    try {
+      await page.getByRole('button',{name:'Publish now'}).click({timeout:15000});
+      await page.getByRole('button',{name:'Unlist'}).waitFor({timeout:15000});
+      assert.equal((await status()).state,'public');
+      stage='community public directory';
+      const directory=await json(guest,path,null);
+      assert.ok(directory.items.some(row=>row.puzzleId===puzzleId && row.creator===initial.creator));
+      const view=await guest.newPage();
+      await navigate(view,'/archive?tab=community');
+      await view.getByRole('link',{name:'Community',exact:true}).waitFor({timeout:15000});
+      await view.locator('ul[aria-label="Community lineups"], p[role="status"]:has-text("No community lineups yet")')
+        .first().waitFor({timeout:15000});
+      assert.equal(await view.locator('a[href="/custom/'+puzzleId+'"]').count(),1);
+      stage='community report control';
+      const row=view.getByRole('listitem').filter({has:view.locator('a[href="/custom/'+puzzleId+'"]')});
+      const flag=row.getByRole('button',{name:/^Report /});
+      const target=await flag.boundingBox(), icon=await flag.locator('svg').boundingBox();
+      assert.ok(target?.height>=44 && target?.width>=44 && icon?.width<=16 && icon?.height<=16);
+      await flag.click({timeout:5000});
+      await view.getByRole('dialog',{name:'Report lineup'}).getByRole('button',{name:'Cancel'}).click({timeout:5000});
+      stage='community withdrawal';
+      await page.getByRole('button',{name:'Unlist'}).click();
+      await page.getByRole('button',{name:'Publish now'}).waitFor({timeout:15000});
+      assert.equal((await status()).state,'unlisted');
+      assert.ok(!(await json(guest,path,null)).items.some(row=>row.puzzleId===puzzleId));
+    } finally {
+      const current=await status();
+      if(current.state==='public' && current.revision===initial.revision+1)
+        await json(c,path,id,200,{method:'POST',data:{action:'unlist',puzzleId,revision:current.revision}});
+    }
+  } else if(sampling) {
+    await runSyncSample({request,context,login,sampleEmails,json,navigate,binding,wait,admin,setStage:value=>{stage=value;}});
   } else if(request.mode==='comparison') {
     await runAccountComparison({request,context,login,gameEmails,comparisonEmails,json,navigate,binding,wait,open,admin,
       setStage:value=>{stage=value;},
@@ -210,7 +265,14 @@ try{
   await p2.getByText('Draft saved to your account',{exact:true}).waitFor({timeout:25000});
   await wait(async()=>{const value=await draft(b,id,d);return value.payload.slots.length===3&&value.payload.slots.filter(Boolean).length===3;});
   const saved=await draft(b,id,d);assert.equal(saved.payload.title,title+' edited');
-  const expectedIssue={draftId:d,draftRevision:saved.revision};
+  const visibility=p2.getByRole('combobox',{name:'Visibility',exact:true});
+  await p2.getByText('Checking public username…',{exact:true}).waitFor({state:'hidden'});
+  if(await visibility.isVisible()){
+    assert.equal(await visibility.inputValue(),'public');
+    await visibility.selectOption('unlisted');
+    await wait(async()=> (await draft(b,id,d)).payload.unlisted===true);
+  }
+  const expectedIssue={draftId:d,draftRevision:(await draft(b,id,d)).revision};
   let committed=false;
   await p2.route(ORIGIN+'/api/custom-lineup/create',async route=>{
     try{
@@ -230,7 +292,7 @@ try{
   await p2.getByText('Could not confirm issuance. Retry safely; this draft can only be issued once.',{exact:true}).waitFor({timeout:25000});
   assert.ok(committed);
   const receipt=await draft(b,id,d);
-  assert.deepEqual(receipt,{kind:'issued',puzzleId:'custom-lineup-v2-'+d,revision:saved.revision});
+  assert.deepEqual(receipt,{kind:'issued',puzzleId:'custom-lineup-v2-'+d,revision:expectedIssue.draftRevision});
   assert.ok(!(await list(b,id)).some(x=>x.id===d));
   const [retry]=await Promise.all([p2.waitForResponse(r=>new URL(r.url()).pathname==='/api/custom-lineup/create'&&r.request().method()==='POST'),p2.getByRole('button',{name:'Save & share'}).click()]);
   assert.equal(retry.status(),201);

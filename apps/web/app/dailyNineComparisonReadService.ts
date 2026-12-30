@@ -68,7 +68,58 @@ export function createDailyNineComparisonReadService({
     return puzzle;
   }
 
+  async function authorize(request: DailyNineComparisonBaseRequest) {
+    const { puzzleId, puzzleDate, rulesetVersion, excludedResultId } = requireBaseRequest(
+      request, getCurrentDailyDate(),
+    );
+    const puzzle = await loadComparisonPuzzle(puzzleDate, puzzleId);
+    return {
+      puzzleId: puzzle.id, puzzleDate, puzzleNumber: puzzle.puzzleNumber, rulesetVersion,
+      ...(excludedResultId === undefined ? {} : { excludedResultId }),
+    };
+  }
+
+  type Cohort = Awaited<ReturnType<typeof authorize>>;
+
+  async function scorecard(key: Cohort) {
+    const sourceReadAt = requireIsoTimestamp(now());
+    return Promise.all(Array.from({ length: DAILY_AT_BAT_COUNT }, async (_, index): Promise<DailyNineAtBatComparisonApiResponse> => ({
+      schemaVersion: DAILY_NINE_COMPARISON_API_SCHEMA_VERSION,
+      kind: 'at-bat',
+      comparison: await comparison.getAtBat({ ...key, pitchNumber: index + 1 }),
+      freshness: { sourceReadAt, cacheStatus: 'live' },
+    })));
+  }
+
+  async function completed(key: Cohort): Promise<DailyNineCompletedComparisonApiResponse> {
+    const sourceReadAt = requireIsoTimestamp(now());
+    return {
+      schemaVersion: DAILY_NINE_COMPARISON_API_SCHEMA_VERSION,
+      kind: 'completed',
+      comparison: await comparison.getCompletedGames(key),
+      freshness: { sourceReadAt, cacheStatus: 'live' },
+    };
+  }
+
   return {
+    async readResults(request: DailyNineComparisonBaseRequest) {
+      if (request.rulesetVersion !== POINTS_V4_DAILY_RULESET_VERSION || !request.puzzleId) {
+        invalidRequest('Combined results require an exact points-v4 puzzle.');
+      }
+      const key = await authorize(request);
+      // Only the common authorization gates both reads. Never serialize provider errors.
+      const [slots, total] = await Promise.allSettled([scorecard(key), completed(key)]);
+      if (slots.status === 'rejected' && total.status === 'rejected') throw slots.reason;
+      return {
+        scorecard: slots.status === 'fulfilled' ? slots.value : null,
+        completed: total.status === 'fulfilled' ? total.value : null,
+      };
+    },
+
+    async readScorecard(request: DailyNineComparisonBaseRequest) {
+      return scorecard(await authorize(request));
+    },
+
     async readAtBat(
       request: DailyNineAtBatComparisonReadRequest,
     ): Promise<DailyNineAtBatComparisonApiResponse> {
@@ -99,32 +150,8 @@ export function createDailyNineComparisonReadService({
       };
     },
 
-    async readCompleted(
-      request: DailyNineCompletedComparisonReadRequest,
-    ): Promise<DailyNineCompletedComparisonApiResponse> {
-      const { puzzleId, puzzleDate, rulesetVersion, excludedResultId } = requireBaseRequest(
-        request,
-        getCurrentDailyDate(),
-      );
-      const puzzle = await loadComparisonPuzzle(puzzleDate, puzzleId);
-      const sourceReadAt = requireIsoTimestamp(now());
-      const aggregate = await comparison.getCompletedGames({
-        puzzleId: puzzle.id,
-        puzzleDate: puzzle.puzzleDate,
-        puzzleNumber: puzzle.puzzleNumber,
-        rulesetVersion,
-        ...(excludedResultId === undefined ? {} : { excludedResultId }),
-      });
-
-      return {
-        schemaVersion: DAILY_NINE_COMPARISON_API_SCHEMA_VERSION,
-        kind: 'completed',
-        comparison: aggregate,
-        freshness: {
-          sourceReadAt,
-          cacheStatus: 'live',
-        },
-      };
+    async readCompleted(request: DailyNineCompletedComparisonReadRequest) {
+      return completed(await authorize(request));
     },
   };
 }

@@ -1,6 +1,6 @@
 import type { Player } from '@initial-baseball/shared';
 import type { DailyLineupCandidate } from './dailyLineupQuality';
-import type { ResolveCanonicalPlayerId } from './dailyPuzzleSelection';
+import { comparePlayersByRecognizability, type ResolveCanonicalPlayerId } from './dailyPuzzleSelection';
 
 export function createCanonicalDailyLineupCandidates(
   rankedPlayers: readonly Player[],
@@ -29,6 +29,33 @@ export function createCanonicalDailyEditorialCandidates(
         recognizabilityRank: null,
       }];
     });
+}
+
+/**
+ * Restoring an issued lineup needs a player per identity, never a global rank.
+ * The first player in the stable ranked list is the best within that identity.
+ * Keep the first on ties. Editorial order and manual eligibility stay shared.
+ */
+export function createCanonicalDailyPlayerLookup(
+  eligiblePlayers: readonly Player[],
+  editorialPlayers: readonly Player[],
+  resolveCanonicalPlayerId: ResolveCanonicalPlayerId,
+): ReadonlyMap<string, Player> {
+  const best = new Map<string, DailyLineupCandidate>();
+  for (const player of eligiblePlayers) {
+    const canonicalPlayerId = resolveCanonicalPlayerId(player.id);
+    if (canonicalPlayerId === null) continue;
+    const current = best.get(canonicalPlayerId);
+    if (current && comparePlayersByRecognizability(player, current.player) >= 0) continue;
+    best.set(canonicalPlayerId, {
+      canonicalPlayerId, player, revealReady: isRevealReady(player), recognizabilityRank: null,
+    });
+  }
+
+  const candidates = createCanonicalDailyEditorialCandidates(
+    [...best.values()], editorialPlayers, resolveCanonicalPlayerId,
+  );
+  return new Map(candidates.map(candidate => [candidate.canonicalPlayerId, candidate.player]));
 }
 
 export function createLegacySourceRankCanonicalDailyLineupCandidates(

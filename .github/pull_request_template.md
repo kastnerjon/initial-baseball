@@ -20,6 +20,14 @@
 - **Scope check:**
 - **Review disposition:**
 
+## Web experience impact
+
+<!-- Every user-facing proposal starts in docs/engineering/web-visual-system.md before a design is chosen. -->
+- **Scope and standard affected** (Local / Component-wide / Global)
+- **Automatic consumers and separate implementations**
+- **Recommended propagation, intentional differences and owner decisions** (#815)
+- **Map changes, complete journeys and adjacent states checked** (include mobile/desktop evidence, keyboard, touch, failures and remaining gaps)
+
 ## Documentation impact
 
 <!-- Check the applicable lines and name the files. -->

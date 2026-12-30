@@ -87,6 +87,47 @@ export function createSupabaseDailyNineComparisonRepository(
   };
 }
 
+/** Display-only points-v4 cohorts. Admission and personal comparisons stay with their callers. */
+export async function readDiscoverCompletedSources(
+  client: SupabaseClient,
+  identities: readonly Pick<DailyNineComparisonKey, 'puzzleId' | 'puzzleDate' | 'puzzleNumber'>[],
+  signal: AbortSignal,
+): Promise<DailyNineCompletedComparisonSource[]> {
+  if (!identities.length) return [];
+  if (identities.length > 31 || new Set(identities.map(i => i.puzzleId)).size !== identities.length) {
+    invalid('Expected up to 31 distinct Discover identities.');
+  }
+  const keys = identities.map(i => ({ id: i.puzzleId, day: i.puzzleDate, number: i.puzzleNumber }));
+  const { data, error } = await client.rpc('discover_official_buckets_v1', { p_keys: keys }).abortSignal(signal);
+  if (error !== null) throwQueryError('read Discover comparisons', error);
+  const rows = rowArray(data, 'Discover comparisons');
+  if (rows.length !== keys.length) invalid('Missing or extra Discover comparison.');
+  return keys.map(({ id, day, number }, index) => {
+    const row = record(rows[index], 'Discover comparison');
+    if (row.id !== id || row.day !== day || row.number !== number) invalid('Mismatched Discover identity.');
+    const source = decodeCompletedSource(row.buckets);
+    if (source.scoreBuckets.some((b, i, all) => i > 0 && b.points <= all[i - 1]!.points)) {
+      invalid('Unordered Discover buckets.');
+    }
+    return source;
+  });
+}
+
+/** One immutable cohort per call. Missing slots are genuinely empty. */
+export async function readScorecardSources(client: SupabaseClient, key: DailyNineComparisonKey, signal?: AbortSignal) {
+  const request = client.rpc('daily_nine_scorecard_buckets_v1', completedParams(key));
+  const { data, error } = await (signal ? request.abortSignal(signal) : request);
+  if (error !== null) throwQueryError('read Daily Nine scorecard', error);
+  const slots = Array.from({ length: 9 }, (): unknown[] => []);
+  for (const candidate of rowArray(data, 'Daily Nine scorecard')) {
+    const row = record(candidate, 'scorecard row');
+    const slot = slots[positiveSafeInteger(row.pitch_number, 'pitch_number') - 1];
+    if (!slot) invalid('Unexpected scorecard slot.');
+    slot.push(row);
+  }
+  return slots.map(decodeAtBatSource);
+}
+
 function atBatParams(query: DailyNineAtBatComparisonQuery) {
   return {
     p_puzzle_id: query.puzzleId,

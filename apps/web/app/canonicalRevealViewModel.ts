@@ -5,6 +5,8 @@ import type {
   CanonicalPlayerReveal,
 } from '@initial-baseball/baseball-data/runtime';
 
+import { cardHighlights, hallOfFameLabel, gamesPlayed, type CardHighlight } from './playerCardStats';
+
 export type RevealStatKind = 'hitter' | 'pitcher';
 export type RevealStatValues = Record<string, number | string>;
 
@@ -15,6 +17,8 @@ export type CanonicalRevealStatLine = {
 
 export type CanonicalRevealViewModel = {
   playerId: string;
+  hallOfFame?: string;
+  highlights?: CardHighlight[];
   displayName: string;
   playerType: 'hitter' | 'pitcher' | 'two-way';
   primaryPosition: string | null;
@@ -36,6 +40,8 @@ export function createCanonicalRevealViewModel(
 ): CanonicalRevealViewModel {
   return {
     playerId: reveal.playerId,
+    hallOfFame: hallOfFameLabel(reveal.career.achievements),
+    highlights: cardHighlights(reveal),
     displayName: reveal.displayName,
     playerType: reveal.playerType,
     primaryPosition: reveal.career.primaryPosition,
@@ -44,6 +50,7 @@ export function createCanonicalRevealViewModel(
     career: {
       lines: buildStatLines({
         playerType: reveal.playerType,
+        games: gamesPlayed(reveal),
         batting: reveal.career.batting,
         pitching: reveal.career.pitching,
         advanced: reveal.career.advanced,
@@ -56,6 +63,7 @@ export function createCanonicalRevealViewModel(
       teamIds: displayTeamIds(season.teamIdentities, season.teamIds),
       lines: buildStatLines({
         playerType: reveal.playerType,
+        games: season.positions,
         batting: season.batting,
         pitching: season.pitching,
         advanced: season.advanced,
@@ -74,24 +82,26 @@ function displayTeamIds(
 
 function buildStatLines({
   playerType,
+  games,
   batting,
   pitching,
   advanced,
 }: {
   playerType: CanonicalPlayerReveal['playerType'];
+  games: Record<string, number | null> | null;
   batting: CanonicalBattingLine | null;
   pitching: CanonicalPitchingLine | null;
   advanced: CanonicalAdvancedLine | null;
 }): CanonicalRevealStatLine[] {
   if (playerType === 'hitter') {
-    return [{ kind: 'hitter', stats: formatBatting(batting, advanced) }];
+    return [{ kind: 'hitter', stats: { G: value(games?.gamesAll), ...formatBatting(batting, advanced) } }];
   }
   if (playerType === 'pitcher') {
-    return [{ kind: 'pitcher', stats: formatPitching(pitching) }];
+    return [{ kind: 'pitcher', stats: { G: value(games?.gamesPitcher), ...formatPitching(pitching) } }];
   }
   return [
-    { kind: 'hitter', stats: formatBatting(batting, advanced) },
-    { kind: 'pitcher', stats: formatPitching(pitching) },
+    { kind: 'hitter', stats: { G: value(games?.gamesAll), ...formatBatting(batting, advanced) } },
+    { kind: 'pitcher', stats: { G: value(games?.gamesPitcher), ...formatPitching(pitching) } },
   ];
 }
 
@@ -101,6 +111,9 @@ function formatBatting(
 ): RevealStatValues {
   return {
     AB: value(batting?.atBats),
+    '2B': value(batting?.doubles),
+    '3B': value(batting?.triples),
+    BB: value(batting?.walks),
     H: value(batting?.hits),
     HR: value(batting?.homeRuns),
     BA: rate(batting?.battingAverage),
@@ -116,6 +129,9 @@ function formatBatting(
 function formatPitching(pitching: CanonicalPitchingLine | null): RevealStatValues {
   return {
     W: value(pitching?.wins),
+    H: value(pitching?.hitsAllowed),
+    ER: value(pitching?.earnedRuns),
+    BB: value(pitching?.walksAllowed),
     L: value(pitching?.losses),
     SV: value(pitching?.saves),
     ERA: fixed(pitching?.earnedRunAverage, 2),

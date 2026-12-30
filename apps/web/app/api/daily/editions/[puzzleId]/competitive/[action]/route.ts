@@ -1,3 +1,4 @@
+import { compatibleResolution } from '../../../../../../playerCardTransport';
 import { isIssuanceBoundCompetitionEnabled } from '../../../../../../officialDailyCompetitionMode';
 import { readReleasedOfficialDailyEdition } from '../../../../../../serverOfficialDailyEditionCatalog';
 import { createServerSupabaseClient } from '../../../../../../serverSupabaseClient';
@@ -71,7 +72,7 @@ export async function POST(request: Request, context: Context) {
     const response = action === 'scorecard' ? respond(await game.getScorecard(date!))
       : action === 'bootstrap' ? respond(await game.getBootstrap(date!))
       : action === 'hints' ? respond(await game.getHintBundle(play!.progressionToken))
-      : respond(await game.resolveAtBat(play!));
+      : respond(compatibleResolution(await game.resolveAtBat(play!), request));
     if (identity.replacementSetCookie) {
       response.headers.set('set-cookie', identity.replacementSetCookie);
     }

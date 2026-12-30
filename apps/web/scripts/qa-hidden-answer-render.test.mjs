@@ -64,3 +64,21 @@ it('fails the build even when Next handles uncaught exceptions', () => {
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+it('scans both empty home and real recovery replay in HTML and Flight', async () => {
+  const probe = (home = '', replay = 'initialProgressionToken initialHintBundle', date = '2027-01-02') =>
+    checkRenderedHome((req,res) => {
+      const flight = req.headers.rsc === '1';
+      res.writeHead(200,{'Content-Type':flight?'text/x-component':'text/html'});
+      const path = '/archive/original/' + date + '/daily-' + date + '-editorial-abcdef01';
+      res.end(req.url === '/' ? (flight ? '"data-missing-primary":"2027-01-05"' : 'data-missing-primary="2027-01-05"')
+        + ' Browse earlier lineups ' + (flight ? '"href":"' + path + '"' : 'href="' + path + '"') + home
+        : req.url + ' ' + replay);
+    }, new Date('2027-01-06T07:59:00Z'));
+  await probe();
+  await expect(probe('', undefined, '2027-01-05')).rejects.toThrow();
+  await expect(probe('initialHintBundle')).rejects.toThrow();
+  await expect(probe('correctPlayerId')).rejects.toThrow();
+  await expect(probe('', 'initialProgressionToken')).rejects.toThrow();
+  await expect(probe('', 'initialProgressionToken initialHintBundle revealShard')).rejects.toThrow();
+});

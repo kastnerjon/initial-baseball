@@ -209,7 +209,8 @@ async function assertProfile(browser, context, page, base, accountId) {
     assert.equal((await context.request.post(url,{headers,data:restore})).status(),200);
   }
   await page.reload();
-  await page.getByRole('link',{name:/My Creations/}).waitFor();
+  await page.getByRole('link',{name:'Drafts',exact:true}).waitFor();
+  assert.equal(await page.getByText('Sign in to save and share.',{exact:false}).count(),0);
 }
 
 async function loginThroughBrowser(context,page,email) {
@@ -348,8 +349,9 @@ try {
   const profileUrl=new URL('/api/account/profile',base).href;
   assert.equal((await guest.request.get(profileUrl,{headers:{'x-expected-account-id':ownerId}})).status(),401);
   await assertProfile(browser,owner,ownerPage,base,ownerId);
-  await ownerPage.getByRole('link',{name:/My Creations/}).click();
-  await ownerPage.getByRole('button',{name:/^Drafts/}).click();
+  await ownerPage.getByRole('link',{name:'Drafts',exact:true}).click();
+  await ownerPage.locator('button[aria-pressed="true"]').filter({hasText:/^Drafts/}).waitFor();
+  assert.equal(new URL(ownerPage.url()).searchParams.get('tab'),'drafts');
   await ownerPage.getByRole('listitem').filter({has:ownerPage.getByText(testName,{exact:true})}).getByRole('link',{name:'Resume draft'}).click();
   await assertRestoredDraft(ownerPage);
   const draftId=new URL(ownerPage.url()).searchParams.get('draft');
@@ -553,7 +555,8 @@ try {
   }
   assert.deepEqual(await jsonResponse(await guest.request.post(attempt(base,id,'submit'),{
     headers:{origin:base.origin}}),200),{status:'existing'});
-  await guestPage.getByText('Result saved.',{exact:true}).waitFor();
+  await guestPage.getByRole('region',{name:'Share Result',exact:true}).locator('.share-text').waitFor();
+  await guestPage.getByRole('button',{name:'Your results',exact:true,expanded:false}).waitFor();
   assert.equal(guestHintRequests,0,'Anonymous local hint must not call the server');
   await guestPage.getByRole('heading',{name:testName,exact:true}).waitFor();
   await guestPage.locator('.compact-puzzle-meta').waitFor();
@@ -562,11 +565,16 @@ try {
   await guestPage.getByLabel('Display name (optional)').fill('QA Guest');
   await guestPage.getByRole('button',{name:'Save name',exact:true}).click();
   await guestPage.getByText('Name saved:',{exact:false}).waitFor();
-  await guestPage.getByRole('button',{name:'Share Result',exact:true}).click();
+  const shareRegion=guestPage.getByRole('region',{name:'Share Result',exact:true});
+  await shareRegion.getByRole('heading',{name:'Share Result',exact:true}).waitFor();
+  assert.equal(await shareRegion.getByRole('button',{name:'Share Result',exact:true}).count(),0);
+  assert.ok(await shareRegion.locator('.share-copy-inline').isVisible());
   const share=await guestPage.locator('.share-text').innerText();
   assert.ok(share.includes(new URL('/custom/'+id,base).href));
-  assert.ok(share.includes('11/12 PTS'));
-  for(const privateValue of ['QA Creator','QA Guest',testName,...fixtureIds]) assert.ok(!share.includes(privateValue));
+  assert.ok(share.includes('\n11 PTS\n'));
+  assert.equal(share.match(/^[A-Z0-9]+: [0-4](?:\.5)? PTS$/gm)?.length,3);
+  assert.ok(share.startsWith(testName+'\nby Initial Baseball'));
+  for(const privateValue of ['QA Creator','QA Guest',...fixtureIds]) assert.ok(!share.includes(privateValue));
 
   // Different authenticated account remains eligible as a player, not an owner.
   const friend=await browser.newContext({serviceWorkers:'block'});
@@ -674,7 +682,8 @@ try {
       name:pitch===3?'View results':'Next At Bat',exact:true,
     }).click();
   }
-  await friendPage.getByText('Result saved.',{exact:true}).waitFor();
+  await friendPage.getByRole('region',{name:'Share Result',exact:true}).locator('.share-text').waitFor();
+  await friendPage.getByRole('button',{name:'Your results',exact:true,expanded:false}).waitFor();
   await friendPage.getByRole('button',{name:'Leaderboard',exact:true}).click();
   await friendPage.getByText('QA Guest',{exact:true}).waitFor();
   assert.equal(hintRequests,0,'Revealing an authorized hint should not call the server');

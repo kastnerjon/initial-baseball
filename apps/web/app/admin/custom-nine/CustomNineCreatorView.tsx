@@ -2,13 +2,14 @@
 
 import { CUSTOM_LINEUP_HINT_OPTIONS, DEFAULT_CUSTOM_LINEUP_HINTS, isCustomLineupHintType,
   usesDefaultCustomLineupHints, validCreationLength } from '../../customCreationRules';
+import { OtherBrowserDrafts } from './OtherBrowserDrafts';
 import React, { useEffect, useLayoutEffect, useRef, useState, type JSX } from 'react';
 import { parseCustomLineupTitle, type HintType } from '@initial-baseball/shared';
 import type { CustomLineupStrikeLimit } from '@initial-baseball/daily';
 import { CustomLineupShareLink } from '../custom-lineup/CustomLineupShareLink';
 import { CustomLineupSlotPicker } from './CustomLineupSlotPicker';
 import { CUSTOM_LINEUP_DRAFT_KEY, creatorDraftStorage, parseCustomLineupDraft, type CustomLineupDraft } from './customLineupDraftSession';
-import { beginDurableGuestDraft, listDurableGuestDrafts, clearDurableGuestDraft, withAccountDraftDeadline, type GuestDraftEditor } from '../../accountCustomDraftBrowser';
+import { beginDurableGuestDraft, clearDurableGuestDraft, withAccountDraftDeadline, type GuestDraftEditor } from '../../accountCustomDraftBrowser';
 import { createCustomNineCreatorIssueGate } from './customNineCreatorIssueGate';
 import {
   appendCustomNinePlayer,
@@ -94,7 +95,6 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
   const [draftHydrated, setDraftHydrated] = useState(false);
   const guestIdentity=useRef<GuestDraftEditor|null>(null);
   const [guestDurable,setGuestDurable]=useState(true);
-  const [,refreshGuestList]=useState(0);
   const [needsSignIn, setNeedsSignIn] = useState(false);
   const [copyMessage, setCopyMessage] = useState<string | null>(null);
   const draftEditable = isCustomNineDraftEditable(createdId, issuing) && !cloudDraft?.readOnly && (!durableGuestDraft||draftHydrated);
@@ -302,7 +302,6 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
     }
   }
 
-  const otherGuestDrafts=durableGuestDraft&&draftHydrated?listDurableGuestDrafts().filter(d=>d.id!==guestIdentity.current?.id):[];
   const openSlots = slots.filter(player => player === null).length;
 
   return (
@@ -326,7 +325,8 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
         </> : null}
       </header>
       {cloudDraft && createdId===null && cloudDraft.notice}
-      {otherGuestDrafts.length>0&&<details><summary>Other drafts on this browser</summary><ul>{otherGuestDrafts.map(d=><li key={d.id}><a href={'/create?guestDraft='+encodeURIComponent(d.id)}>{d.title}</a> <button type="button" onClick={()=>{void clearDurableGuestDraft(d.id).then(()=>refreshGuestList(n=>n+1)).catch(()=>setIssueError('Close the other editing tab before discarding this draft.'));}}>Discard browser copy</button></li>)}</ul></details>}
+      {durableGuestDraft && draftHydrated && guestIdentity.current &&
+        <OtherBrowserDrafts currentId={guestIdentity.current.id} />}
       {durableGuestDraft&&!guestDurable&&<p role="alert">Could not save this draft to browser storage. Keep this page open or sign in to save it.</p>}
       {isPublic && !validCreationLength(slots.length) ? <p role="status">
         Choose 3–9 slots to save this draft. Remove extra players first.

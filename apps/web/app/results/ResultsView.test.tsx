@@ -15,10 +15,13 @@ describe('My Results presentation', () => {
   it('renders score and accessible earned at-bat details without attempt credentials or navigation by date', () => {
     const html = renderToStaticMarkup(<ResultsList history={{ status: 'ready', games: [game], unreadableRecords: 0 }} />);
     expect(html).toContain('<details');
-    expect(html).toContain('<summary class="scorebook-row scorebook-results-grid">');
-    expect(html).toContain('scorebook-header scorebook-results-grid');
+    expect(html).toContain('<summary class="games-completed-row">');
+    expect(html).toContain('class="games-score"');
+    expect(html).toContain('3.5 pts');
+    expect(html).toContain('Filter games');
+    expect(html).not.toContain('Highest percentile');
     expect(html).toContain('3.5 / 36');
-    expect(html).toContain('<caption>Daily #1');
+    expect(html).toContain('<caption>Daily Nine #1');
     expect(html).toContain('scope="col">Initials');
     expect(html).toContain('AB</td>');
     expect(html).toContain('3B</td>');
@@ -58,8 +61,9 @@ describe('My Results presentation', () => {
       archivePuzzleId="archive-beta-v1-daily-7"
       history={{ status: 'ready', unreadableRecords: 0,
         games: [game, another, target] }} />);
+    expect(html).not.toContain('Filter games');
     expect(html).toContain('22 / 36');
-    expect(html).toContain('Show all saved results');
+    expect(html).toContain('Back to My Games');
     expect(html).not.toContain('19 / 36');
     expect(html).not.toContain('3.5 / 36');
     expect(html).not.toContain('archive-target');
@@ -79,6 +83,7 @@ it('names the edition and reopens its exact dated scorecard', () => {
   const html = renderToStaticMarkup(<ResultsList history={{ status: 'ready', unreadableRecords: 0,
     games: [{ ...game, puzzleId, editionTitle: 'Night game' }] }} />);
   expect(html).toContain('Night game');
+  expect(html).not.toContain('Daily #');
   expect(html).toContain('href="/daily/editions/' + puzzleId + '?date=2026-10-01"');
 });
 
@@ -86,7 +91,7 @@ it('renders an ordinal percentile next to the score without leaking the exclusio
   const html = renderToStaticMarkup(<ResultCard game={{ ...game, comparisonResultId: 'private-anonymous-id' }} percentile="75th" />);
   expect(html).toContain('3.5 / 36');
   expect(html).toContain('75th');
-  expect(html).toContain('Percentile');
+  expect(html).toContain('75th percentile');
   expect(html).toContain('Oct 1, 2026');
   expect(html).not.toContain('private-anonymous-id');
   expect(renderToStaticMarkup(<ResultCard game={game} percentile={null} />)).toContain('Percentile unavailable');
@@ -96,8 +101,8 @@ it('bounds the first rendered page and exposes pagination', () => {
   const history = { status: 'ready' as const, unreadableRecords: 0, games: Array.from({ length: 25 }, (_, i) =>
     ({ ...game, key: 'row-' + i, puzzleNumber: i + 1 })) };
   const html = renderToStaticMarkup(<ResultsList history={history} />);
-  expect((html.match(/<summary class="scorebook-row scorebook-results-grid">/g) ?? []).length).toBe(15);
-  expect(html).toContain('25 completed lineups');
+  expect((html.match(/<summary class="games-completed-row">/g) ?? []).length).toBe(15);
+  expect(html).toContain('25 completed games');
   expect(html).toContain('1–15 of 25');
 });
 
@@ -105,6 +110,9 @@ it('deep links the exact retained Daily scorecard even when gameplay is reset', 
   const puzzleId = 'daily-ed-v1-907f33db-c38f-43c3-8e6b-a3aaf19bbd08';
   const selected = { puzzleId, puzzleDate: game.puzzleDate, puzzleNumber: game.puzzleNumber! };
   const target = { ...game, ...selected, key: 'target', score: 22 };
+  const unavailable = renderToStaticMarkup(<ResultsList history={{status:'unavailable'}} dailySelection={selected} />);
+  expect(unavailable).toContain('Back to My Games');
+  expect(unavailable).not.toContain('Open scorecard');
   const history = { status: 'ready' as const, unreadableRecords: 0, games: [target,
     { ...target, key: 'sibling', puzzleId: 'sibling', score: 19 },
     { ...target, key: 'wrong-date', puzzleDate: '2026-10-02', score: 15 },
@@ -112,8 +120,9 @@ it('deep links the exact retained Daily scorecard even when gameplay is reset', 
     { ...target, key: 'archive', mode: 'Archive' as const, score: 8 }] };
   const html = renderToStaticMarkup(<ResultsList history={history} dailySelection={selected} />);
   expect(html).toContain('22 / 36');
+  expect(html).not.toContain('Filter games');
   expect(html).toContain('<details class="my-result" open="">');
-  expect(html).toContain('Show all saved results');
+  expect(html).toContain('Back to My Games');
   for (const score of [19, 15, 10, 8]) expect(html).not.toContain(score + ' / 36');
   expect(renderToStaticMarkup(<ResultsList history={history} dailySelection={{ ...selected, puzzleId: 'missing' }} />))
     .toContain('No completed result is saved here for this Daily lineup.');
@@ -122,8 +131,9 @@ it('deep links the exact retained Daily scorecard even when gameplay is reset', 
 it('renders a Custom guest result with its actual maximum and exact lineup link',()=>{
   const puzzleId='custom-lineup-v2-123e4567-e89b-42d3-a456-426614174099';
   const html=renderToStaticMarkup(<ResultCard game={{...game,mode:'Custom',puzzleId,customTitle:'Mets',
-    puzzleNumber:null,maximum:4,score:4,totalAtBats:1}} />);
+    puzzleNumber:null,maximum:4,score:4,totalAtBats:1}} creator="Yoni" />);
   expect(html).toContain('Mets');
+  expect(html).toContain(' · by Yoni');
   expect(html).toContain('4 / 4');
   expect(html).toContain('/custom/'+puzzleId);
   expect(html).not.toContain('Custom #null');

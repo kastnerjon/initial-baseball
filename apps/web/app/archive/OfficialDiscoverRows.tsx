@@ -1,6 +1,8 @@
 'use client';
 
 import React, { useEffect, useState, type JSX } from 'react';
+import { scopedSignedGameStorage } from '../signedGameLocalStorage';
+import { isPrimarySignedCohort } from '../primarySignedCohort';
 import { readBrowserCompletedGameHistory, type BrowserCompletedGameHistory } from '../browserCompletedGameHistory';
 import { DiscoverScoreTable, exactDiscoverGame } from './DiscoverScoreTable';
 import type { DiscoverMetrics } from './discoverTableModel';
@@ -24,11 +26,7 @@ export function officialDiscoverStatus(row: OfficialDiscoverRow, history: Browse
 
 const fullDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
-export function OfficialDiscoverRows({ rows, compact, metrics, dateOrder, dateSortHref, hasMore }: {
-  rows: readonly OfficialDiscoverRow[]; compact: boolean;
-  metrics?: Readonly<Record<string, DiscoverMetrics>> | undefined; dateOrder?: 'newest' | 'oldest' | undefined;
-  dateSortHref?: string | undefined; hasMore?: boolean | undefined;
-}): JSX.Element {
+export function useLocalOfficialHistory(rows: readonly OfficialDiscoverRow[], compact: boolean, guestCutoff: string | null = null) {
   const [local, setLocal] = useState<{ history: BrowserCompletedGameHistory | null; saved: ReadonlySet<string> }>({
     history: null, saved: new Set(),
   });
@@ -37,9 +35,14 @@ export function OfficialDiscoverRows({ rows, compact, metrics, dateOrder, dateSo
     function readLocal() {
       try {
         const storage = globalThis.localStorage;
-        setLocal({ history: readBrowserCompletedGameHistory(storage),
-          saved: readBrowserExactSavedProgress(storage, rows.flatMap(row => row.identity ? [row.identity] : [])) });
-      } catch { setLocal({ history: null, saved: new Set() }); }
+        const identities = rows.flatMap(row => row.identity ? [row.identity] : []);
+        const signed = (id:ExactSavedProgressIdentity) =>
+          isPrimarySignedCohort({ ...id, rulesetVersion:'points-v4' },guestCutoff);
+        const saved = readBrowserExactSavedProgress(storage, identities.filter(id => !signed(id)));
+        const scoped = guestCutoff ? readBrowserExactSavedProgress(scopedSignedGameStorage(storage,'guest'),
+          identities.filter(signed)) : [];
+        setLocal({ history: readBrowserCompletedGameHistory(storage), saved: new Set([...saved, ...scoped]) });
+      } catch { setLocal({ history: { status: 'unavailable' }, saved: new Set() }); }
     }
     readLocal();
     globalThis.addEventListener('pageshow', readLocal);
@@ -48,9 +51,19 @@ export function OfficialDiscoverRows({ rows, compact, metrics, dateOrder, dateSo
       globalThis.removeEventListener('pageshow', readLocal);
       globalThis.removeEventListener('storage', readLocal);
     };
-  }, [compact, rows]);
+  }, [compact, rows, guestCutoff]);
 
-  if (compact) return <DiscoverScoreTable rows={rows} history={local.history} saved={local.saved}
+  return local;
+}
+
+export function OfficialDiscoverRows({ display, rows, compact, metrics, dateOrder, dateSortHref, hasMore }: {
+  display?: Readonly<{ today: string; earliest: string; strip?: boolean; month?: string }> | undefined;
+  rows: readonly OfficialDiscoverRow[]; compact: boolean;
+  metrics?: Readonly<Record<string, DiscoverMetrics>> | undefined; dateOrder?: 'newest' | 'oldest' | undefined;
+  dateSortHref?: string | undefined; hasMore?: boolean | undefined;
+}): JSX.Element {
+  const local = useLocalOfficialHistory(rows, compact);
+  if (compact) return <DiscoverScoreTable display={display} rows={rows} history={local.history} saved={local.saved}
     metrics={metrics} dateOrder={dateOrder} dateSortHref={dateSortHref} hasMore={hasMore} />;
 
   return <ul className="scorebook-list" aria-label="Playable official lineups">

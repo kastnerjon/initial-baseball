@@ -88,7 +88,17 @@ it.each([false, true])('keeps hints and advancement local, restores depth and su
     await click('.give-up-confirmation-yes');
     expect(bodies).toEqual([{progressionToken:'signed-1-1',giveUp:true}]);
     expect(host.textContent).toContain('Resolved Player');
-    expect(host.textContent?.includes('How everyone scored on this at-bat')).toBe(comparisonEnabled);
+    const controls = '.at-bat-detail-controls button';
+    expect(Array.from(host.querySelectorAll(controls), button => button.textContent))
+      .toEqual(comparisonEnabled ? ['Full career stats', 'How others scored'] : ['Full career stats']);
+    expect(host.querySelector(controls)?.getAttribute('aria-expanded')).toBe('false');
+    await click(controls);
+    expect(host.querySelector<HTMLElement>('.player-season-stats')?.hidden).toBe(false);
+    if (comparisonEnabled) {
+      await click(controls + ':last-child');
+      expect(host.querySelector<HTMLElement>('.player-season-stats')?.hidden).toBe(true);
+      expect(host.querySelector<HTMLElement>('.at-bat-distribution-disclosure')?.hidden).toBe(false);
+    }
     await click('.button-next-at-bat');
     expect(host.textContent).toContain('At bat 2 of 3');
     expect(host.textContent).not.toContain('1988');

@@ -24,6 +24,15 @@ describe('Shared player navigation', () => {
     expect(on).toContain('href="/create">Create');
   });
 
+  it('keeps navigation on enabled dated primary games without marking them as today', () => {
+    state.path = '/daily/main/2026-12-27';
+    expect(render()).toBe('');
+    expect(render(false, true, true)).toContain('>Discover</a>');
+    expect(render(true)).not.toContain('aria-current');
+    state.path += '/extra';
+    expect(render(true, true)).toBe('');
+  });
+
   it('does not mislabel a dated edition as necessarily today', () => {
     state.path = '/daily/editions/daily-ed-v1-example';
     expect(render(true, true)).not.toContain('aria-current');
@@ -54,4 +63,16 @@ describe('Shared player navigation', () => {
     expect(markup).not.toContain('href="/create"');
     expect(render(true, true, true, null, true)).toContain('href="/create">Create');
   });
+});
+
+it('keeps IB as the today link with three destinations in the combined library', () => {
+  for (const path of ['/', '/create', '/archive', '/results','/daily/editions/fixture']) {
+    state.path = path;
+    const html = renderToStaticMarkup(<PlayerNavigation compact chooserAvailable archiveAvailable createAvailable featuredAvailable />);
+    expect(html.match(/<a /g)).toHaveLength(4);
+    expect(html).toContain('href="/" aria-label="Initial Baseball, today’s Daily Nine"');
+    for (const label of ['Discover','Create','Account']) expect(html).toContain('>'+label+'</a>');
+    expect(html).not.toContain('dropdown');
+    expect(html).toContain('daily-navigation-help');
+  }
 });

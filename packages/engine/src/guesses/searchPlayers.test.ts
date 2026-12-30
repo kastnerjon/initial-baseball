@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import type { Player } from '@initial-baseball/shared';
 import { normalizeGuess } from './normalizeGuess.js';
-import { searchCanonicalPlayers, searchPlayers } from './searchPlayers.js';
+import { prepareCanonicalPlayerSearch, searchCanonicalPlayers, searchPlayers } from './searchPlayers.js';
 
 it.each(['jd davis', 'J.D. Davis', 'J. D. Davis', 'j d davis', 'Jonathan Gregory Davis'])(
   'finds the compact canonical name from %s without changing its answer ID', query => {
@@ -271,4 +271,119 @@ it('limits and stabilizes results for deterministic ordering', () => {
 
 it.each(['d o', 'D / W', 'c c s', 'l r a'])('rejects initials-only legacy search %s', (query) => {
   expect(searchPlayers(query, players)).toEqual([]);
+});
+
+it('reuses only roster data across guess and lineup lookups', () => {
+  const roster = [
+    { id: 'a', displayName: 'José Smith', aliases: ['Joey'], firstYear: 1980 },
+    { id: 'b', displayName: 'Jose Smith', aliases: [], firstYear: 1990 },
+    { id: 'c', displayName: 'Joey Jones', fullName: 'Joseph James Jones', aliases: [] },
+  ];
+  const search = prepareCanonicalPlayerSearch(roster);
+  for (const preferExactNames of [true, false, true]) {
+    for (const query of ['joey', 'j s', 'jose', 'jose s', 'joseph j', 'zzz', '']) {
+      expect(search(query, { preferExactNames })).toEqual(searchCanonicalPlayers(query, roster, { preferExactNames }));
+    }
+  }
+  expect(search('j s')).toEqual([]);
+  expect(search('jose')[0]?.requiresYearDisambiguation).toBe(true);
+  search('jose')[0]?.acceptedPlayerIds.push('other');
+  expect(search('jose')[0]?.acceptedPlayerIds).toHaveLength(1);
+  expect(prepareCanonicalPlayerSearch(roster.slice(0, 1))('jose')[0]?.requiresYearDisambiguation).toBe(undefined);
+});
+
+it('keeps the ten best unique IDs even when stronger names or aliases arrive last', () => {
+  const roster = Array.from({ length: 30 }, (_, index) => ({
+    id: String(30 - index), displayName: 'José Smith', aliases: ['The King'],
+  }));
+  roster.push({ id: 'late', displayName: 'Alan Jones', aliases: ['Jose'] });
+  const search = prepareCanonicalPlayerSearch(roster);
+  for (const preferExactNames of [false, true]) {
+    for (const query of ['j', 'jose', 'jo sm', 'the ki', 'king', 'j s']) {
+      expect(search(query, { preferExactNames })).toEqual(searchCanonicalPlayers(query, roster, { preferExactNames }));
+    }
+  }
+  expect(search('jose')).toHaveLength(10);
+  expect(search('jose')[0]?.requiresYearDisambiguation).toBe(true);
+  expect(search('jose', { preferExactNames: true })[0]?.playerId).toBe('late');
+});
+
+it('retains eligibility precedence and fills all ten slots when a duplicate ID matches repeatedly', () => {
+  const repeated = Array.from({ length: 12 }, (_, index) => ({
+    id: 'same', displayName: 'Al ' + index, aliases: [], dailyEligibilityTier: 'none', mainDecade: '1990s',
+  }));
+  const roster = [
+    ...repeated,
+    ...Array.from({ length: 9 }, (_, i) => ({ id: String(i), displayName: 'Alan ' + i, aliases: [] })),
+    { id: 'same', displayName: 'Zach Allen', aliases: [], dailyEligibilityTier: 'core', mainDecade: '1990s' },
+  ];
+  const matches = prepareCanonicalPlayerSearch(roster)('al');
+  expect(matches).toEqual(searchCanonicalPlayers('al', roster));
+  expect(matches).toHaveLength(10);
+  expect(matches.find(row => row.playerId === 'same')?.displayName).toBe('Zach Allen');
+});
+
+it('preserves token order, accents, hidden middle names and exact alias priority', () => {
+  const lookup = prepareCanonicalPlayerSearch([
+    { id: 'alex', displayName: 'Alex Smith', aliases: [] },
+    { id: 'john', displayName: 'John Smith', aliases: ['Al', 'The Big Guy'], fullName: 'John Alex Smith' },
+    { id: 'jose', displayName: 'José Pedro Martínez', aliases: [] },
+  ]);
+  expect(lookup('al').map(row => row.playerId)).toEqual(['alex', 'john']);
+  expect(lookup('al', { preferExactNames: true }).map(row => row.playerId)).toEqual(['john', 'alex']);
+  expect(lookup('alex sm').map(row => row.playerId)).toEqual(['alex']);
+  expect(lookup('big g')[0]?.playerId).toBe('john');
+  expect(lookup('Jos.  Mar')[0]?.playerId).toBe('jose');
+  expect(lookup('mar jos')).toEqual([]);
+});
+
+it('still disambiguates the tenth suggestion when its namesake falls outside the limit', () => {
+  const earlier = { id: 'a', displayName: 'Alan Smith', aliases: [], firstYear: 1954 };
+  const later = { id: 'b', displayName: 'Alan Smith', aliases: [], firstYear: 1995 };
+  const stronger = Array.from({ length: 9 }, (_, i) => ({
+    id: 'other-' + i, displayName: 'Alan Baker ' + i, aliases: [],
+  }));
+  for (const roster of [[later, ...stronger, earlier], [earlier, ...stronger, later]]) {
+    const lookup = prepareCanonicalPlayerSearch(roster);
+    for (const preferExactNames of [false, true]) {
+      const matches = lookup('alan', { preferExactNames });
+      expect(matches).toEqual(searchCanonicalPlayers('alan', roster, { preferExactNames }));
+      expect(matches).toHaveLength(10);
+      expect(matches[9]).toMatchObject({
+        playerId: 'a', acceptedPlayerIds: ['a'], requiresYearDisambiguation: true,
+        metadata: { firstYear: 1954 },
+      });
+      expect(lookup('alan smith', { preferExactNames }).map(row => row.playerId)).toEqual(['a', 'b']);
+    }
+  }
+});
+
+it('uses every normalized field and leaves collisions and token order to the matcher', () => {
+  const roster = [
+    { id: 'one', displayName: "José O’Neil", fullName: 'Paul Xavier Jones', aliases: ['The Q. Bee'] },
+    { id: 'two', displayName: 'Tim Zed', aliases: ['99', 'Aaron C'] },
+    { id: 'three', displayName: 'José O’Neil', aliases: ['A-Z'] },
+  ];
+  const lookup = prepareCanonicalPlayerSearch(roster);
+  // 'p' and '0' have identical low five bits. Different fields can also supply
+  // all the letters of a query without any single matching name.
+  for (const query of ['0', 'p', '99', 'Jose One', 'Pau Jo', 'xav', 'q b', 'q be', 'z tim', 'tim c', 'az']) {
+    for (const preferExactNames of [false, true]) {
+      expect(lookup(query, { preferExactNames })).toEqual(searchCanonicalPlayers(query, roster, { preferExactNames }));
+    }
+  }
+  expect(lookup('0')).toEqual([]);
+  expect(lookup('tim c')).toEqual([]);
+  expect(lookup('q be')[0]?.playerId).toBe('one');
+  expect(lookup('Pau Jo')[0]?.playerId).toBe('one');
+});
+
+it('counts distinct identities rather than repeated rows for year disambiguation', () => {
+  const player = { id: 'same', displayName: 'John Smith', aliases: ['Smitty'] };
+  for (const other of [player, { ...player, id: 'another' }]) {
+    const roster = [player, player, other];
+    const lookup = prepareCanonicalPlayerSearch(roster);
+    expect(lookup('smitty')).toEqual(searchCanonicalPlayers('smitty', roster));
+    expect(lookup('smitty')[0]?.requiresYearDisambiguation).toBe(other === player ? undefined : true);
+  }
 });

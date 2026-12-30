@@ -28,17 +28,17 @@ describe('mobile Discover', () => {
   });
   it('uses one field, encoded global navigation and no visible submit button', () => {
     expect(discoverSearchUrl(' Mets (70s)* ', 'oldest')).toBe('/archive?search=Mets+%2870s%29*&sort=oldest');
-    expect(discoverSearchUrl('', 'newest')).toBe('/archive');
+    expect(discoverSearchUrl('', 'newest')).toBe('/archive?tab=official');
     const html = renderToStaticMarkup(<DiscoverSearchControls initialText="" initialOrder="newest" />);
     expect((html.match(/type="search"/g) ?? []).length).toBe(1);
     expect(html).not.toContain('type="date"');
     expect(html).toContain('type="submit" class="sr-only"');
     expect(html).toContain('Search by title or date');
   });
-  it('renders short dates, exact links and compact practice labels', () => {
+  it('renders dated rows, exact links and compact practice labels', () => {
     const html = renderToStaticMarkup(<OfficialDiscoverRows compact rows={[{ ...row, status: 'Practice · no competitive score' }]} />);
-    expect(html).toContain('>12/6</time>'); expect(html).toContain('href="' + row.href + '"');
-    expect(html).toContain('>Practice</a>'); expect(html).toContain('Practice · no competitive score');
+    expect(html).toContain('Dec 6, 2026'); expect(html).toContain('href="' + row.href + '"');
+    expect(html).toContain('class="lineup-action">Practice'); expect(html).toContain('Practice · no competitive score');
     expect(html).toContain('Avg Score'); expect(html).toContain('Percentile');
   });
   it('uses exact local evidence only, with completion preferred over resume', () => {

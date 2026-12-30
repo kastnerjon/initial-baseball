@@ -1,9 +1,26 @@
 import 'server-only';
+import { createHash } from 'node:crypto';
 import { validateCustomLineupPuzzleId } from '@initial-baseball/daily';
 import { parseCustomLineupTitle } from '@initial-baseball/shared';
 import { isCommunityByline, type CommunityListing, type CommunityStatus } from './community';
 import { gameUsernamesEnabled } from './serverGameCreators';
 import { createServerSupabaseClient } from './serverSupabaseClient';
+
+// Best-effort per-instance burst guard before Auth or service RPCs. Durable account limits live in SQL.
+// Only use the platform-supplied address, discard the in-memory buckets each minute.
+const hits = new Map<string, number>();
+let windowId = 0;
+export function communityLimited(request: Request) {
+  const ip = process.env.VERCEL === '1' && request.headers.get('x-vercel-forwarded-for');
+  if (!ip) return false;
+  const minute = Math.floor(Date.now() / 60000);
+  if (minute !== windowId) { hits.clear(); windowId = minute; }
+  const key = createHash('sha256').update(minute + request.method + ip).digest('hex');
+  const n = (hits.get(key) ?? 0) + 1;
+  if (n === 1 && hits.size >= 4096) return true;
+  hits.set(key, n);
+  return n > 60;
+}
 
 export function isCommunityEnabled() {
   return process.env.COMMUNITY_LINEUPS_ENABLED === 'true' && gameUsernamesEnabled()
@@ -60,6 +77,13 @@ async function call(name: string, args: Record<string, unknown>): Promise<unknow
   return data;
 }
 
+export function publicHighlight(row: Record<string,unknown>) {
+  const { puzzleId, title, creator, atBats, publishedAt, creatorKey: key } = row;
+  if (!puzzle(puzzleId) || !validTitle(title) || !isCommunityByline(creator) || !count(atBats)
+      || atBats < 1 || atBats > 10 || !creatorKey(key)) throw new Error('Invalid public listing');
+  return { puzzleId, title, creator, atBats, publishedAt: stamp(publishedAt), creatorKey: key };
+}
+
 function listing(row: unknown): CommunityListing {
   if (record(row)) {
     const { puzzleId, title, creator, atBats, publishedAt, plays, weekPlays, average } = row;
@@ -75,6 +99,73 @@ export async function readCommunity() {
   const result = await call('community_directory_v1', {});
   if (!record(result) || !Array.isArray(result.items) || result.items.length > 50) throw new Error('Invalid snapshot');
   return { asOf: instant(result.asOf), items: result.items.map(listing) };
+}
+
+export function creatorKey(value: unknown): value is string {
+  return typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value);
+}
+
+// PostgreSQL emits UTC with up to six fractional digits. Keep cursor strings lossless.
+function stamp(value: unknown): string {
+  if (typeof value !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,6})?(?:Z|\+00:00)$/.test(value)
+      || instant(value).slice(0,19) !== value.slice(0,19)) throw new Error('Invalid directory time');
+  return value;
+}
+
+function micros(value: string) {
+  return value.slice(0,19) + (value.match(/\.(\d+)/)?.[1] ?? '').padEnd(6,'0');
+}
+
+// Preserve whole-directory filters at the current cap. No cursor comes from the browser.
+export async function creatorDirectory(key: string | null) {
+  if (key !== null && !creatorKey(key)) throw new Error('Invalid creator');
+  const items: (CommunityListing & { creatorKey: string })[] = [];
+  const names = new Map<string,string>();
+  const ids = new Set<string>();
+  let asOf: string | null = null;
+  let afterAt: string | null = null;
+  let afterId: string | null = null;
+  for (let page = 0; page < 3; page++) {
+    const result: unknown = await call('community_browse_v1', {
+      p_creator_key: key, p_as_of: asOf, p_after_at: afterAt, p_after_id: afterId,
+    });
+    if (!record(result) || !Array.isArray(result.items) || result.items.length > 20
+        || items.length + result.items.length > 50) throw new Error('Invalid directory');
+    asOf ??= stamp(result.asOf);
+    if (result.asOf !== asOf) throw new Error('Changed cutoff');
+    for (const row of result.items) {
+      if (!record(row) || !creatorKey(row.creatorKey) || (key && key !== row.creatorKey))
+        throw new Error('Invalid byline');
+      const item = listing(row);
+      const time = stamp(row.publishedAt);
+      const name = names.get(row.creatorKey);
+      if (ids.has(item.puzzleId) || (name && name !== item.creator) || micros(time) > micros(asOf)
+          || (afterAt && (micros(time) > micros(afterAt)
+            || (micros(time) === micros(afterAt) && afterId && item.puzzleId <= afterId))))
+        throw new Error('Inconsistent directory');
+      ids.add(item.puzzleId);
+      names.set(row.creatorKey,item.creator);
+      items.push({ ...item, creatorKey: row.creatorKey });
+      afterAt = time;
+      afterId = item.puzzleId;
+    }
+    const cursor = result.nextCursor;
+    if (cursor === null) return { asOf, items };
+    if (result.items.length !== 20 || !record(cursor) || cursor.asOf !== asOf
+        || cursor.afterAt !== afterAt || cursor.afterId !== afterId) throw new Error('Invalid cursor');
+  }
+  throw new Error('Directory exceeds capacity');
+}
+
+// Only a verified session supplies the account. A null directory key means
+// everyone, so a missing profile must end the lookup before directory access.
+export async function myPublicLineups(accountId: string) {
+  const { data, error } = await createServerSupabaseClient().from('account_profiles')
+    .select('creator_key').eq('account_id', accountId).abortSignal(AbortSignal.timeout(1800)).maybeSingle();
+  if (error) throw new Error('Creator lookup failed');
+  if (data === null) return { asOf: new Date().toISOString(), items: [] };
+  if (!creatorKey(data.creator_key)) throw new Error('Invalid profile');
+  return creatorDirectory(data.creator_key);
 }
 
 export async function manageCommunity(command: Command, accountId: string):

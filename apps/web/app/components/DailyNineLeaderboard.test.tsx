@@ -10,6 +10,9 @@ describe('Daily Nine leaderboard', () => {
     const eligible = renderToStaticMarkup(<DailyNineLeaderboard puzzle={puzzle} completedAtBats={[]} attemptId="first-attempt" />);
     expect(eligible).toContain('Top 10');
     expect(eligible).toContain('Loading leaderboard');
+    expect(eligible).not.toContain('daily-nine-leaderboard-count');
+    expect(eligible).not.toContain('Today');
+    expect(eligible).toContain('Daily #165');
     expect(eligible).not.toContain('Submit score');
     expect(eligible).not.toContain('<form');
     const replay = renderToStaticMarkup(<DailyNineLeaderboard puzzle={puzzle} completedAtBats={[]} attemptId={null} />);
@@ -31,6 +34,8 @@ describe('Daily Nine leaderboard', () => {
     expect(playing).not.toContain('Submit score');
     const completed = renderToStaticMarkup(<DailyNineLeaderboard puzzle={edition} officialEdition />);
     expect(completed).toContain('Loading leaderboard');
+    expect(playing + completed).not.toContain('Daily #');
+    expect(playing + completed).not.toContain('Daily Nine leaderboard');
     expect(completed).not.toContain('Submit score');
   });
   it('keeps a native collapsed active disclosure with a decorative chevron and read-only content', () => {

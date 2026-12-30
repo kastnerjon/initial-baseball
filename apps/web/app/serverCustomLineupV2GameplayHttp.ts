@@ -1,4 +1,5 @@
 import 'server-only';
+import { compatibleCard } from './playerCardTransport';
 import { validateCustomLineupPuzzleId } from '@initial-baseball/daily';
 import { decodeCustomNineTerminalReveal } from './customNineGameplayPayloadCodec';
 import { hasUnexpectedCustomNinePostBody } from './customNineAttemptRequestBody';
@@ -157,7 +158,7 @@ async function dispatchCustomLineupV2Action(
     }, { headers: HEADERS });
     return Response.json({
       kind: 'terminal', result: result.result,
-      reveal: decodeCustomNineTerminalReveal(result.reveal),
+      reveal: compatibleCard(decodeCustomNineTerminalReveal(result.reveal), request),
       progressionToken: result.progressionToken, revision: result.revision,
       completed: result.completed, hintBundle: result.hintBundle,
     }, { headers: HEADERS });

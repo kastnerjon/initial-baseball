@@ -1,3 +1,4 @@
+import { gameUsernamesEnabled, lineupWithUsername } from '../../serverGameCreators';
 import { AccountLineupGate } from '../../components/AccountLineupGate';
 import { lineupOpenNeedsAccountVerification } from '../../serverLineupOpenHint';
 import React, { type JSX } from 'react';
@@ -34,9 +35,10 @@ export default async function CustomLineupPage({
   const { puzzleId } = await params;
   try { validateCustomLineupPuzzleId(puzzleId); }
   catch { notFound(); }
-  const metadata = isCustomLineupCreatorAttributionEnabled()
-    ? await readCustomLineupDisplayMetadata(puzzleId)
-    : {title:await readCustomLineupV2DisplayTitle(puzzleId),creatorAlias:null};
+  const credit = gameUsernamesEnabled()
+    ? await lineupWithUsername(puzzleId)
+    : isCustomLineupCreatorAttributionEnabled() ? await readCustomLineupDisplayMetadata(puzzleId) : null;
+  const metadata = credit ?? {title:await readCustomLineupV2DisplayTitle(puzzleId),creatorAlias:null};
   const game = <CustomLineupGame puzzleId={puzzleId} displayTitle={metadata?.title ?? null} creatorAlias={metadata?.creatorAlias ?? null}
     comparisonEnabled={isCustomLineupV2CompetitiveReadEnabled()} completionDisplayEnabled={isCustomV2CompletionDisplayHttpEnabled()} />;
   return process.env.ACCOUNT_GAME_RESULTS_ENABLED === 'true' ? <AccountLineupGate key={puzzleId} lineupId={puzzleId} restoreCompleted

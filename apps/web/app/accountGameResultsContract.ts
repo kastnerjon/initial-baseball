@@ -20,10 +20,19 @@ export type AccountGameResult = Readonly<{
   lineupLength: number;
   strikeouts: number;
   populationAdmitted: boolean;
+  rank?: { place: number; total: number };
   strikeLimit: 1 | 2 | 3;
   atBats: readonly (DailyCompletedAtBat & { score: number })[];
 }>;
+export type EraStats = { decade: string; ab: number; points: number; guessed: number };
+export const ERA_RANK_MIN_AB = 10;
+export type AccountGameInsights = {
+  avgPercentile: number | null;
+  comparedGames: number;
+  eras: EraStats[];
+};
 export type AccountGameStats = Readonly<{
+  insights?: AccountGameInsights;
   games: number; points: number; maximumPoints: number; atBats: number; strikeouts: number;
 }>;
 export type AccountGameResultsPage = Readonly<{
@@ -86,6 +95,12 @@ export function decodeAccountGameResult(value: unknown): AccountGameResult | nul
   } else if (lineupDate !== null || lineupNumber !== null || !lineupId.startsWith('custom-lineup-v2-')
     || !ATTEMPT.test(lineupId.slice(17))
     || typeof lineupTitle !== 'string' || !parseCustomLineupTitle(lineupTitle).ok) return null;
+  let rank: AccountGameResult['rank'];
+  if (value.rank != null) {
+    if (!populationAdmitted || !resultRecord(value.rank) || !integer(value.rank.total, 2)
+      || !integer(value.rank.place, 1, value.rank.total)) return null;
+    rank = { place: value.rank.place, total: value.rank.total };
+  }
   const facts: (DailyCompletedAtBat & { score: number })[] = [];
   for (const [index, fact] of atBats.entries()) {
     if (!resultRecord(fact) || typeof fact.initials !== 'string' || !fact.initials.trim() || fact.initials.length > 32) return null;
@@ -98,14 +113,49 @@ export function decodeAccountGameResult(value: unknown): AccountGameResult | nul
     || facts.filter(fact => fact.outcome === 'K').length !== strikeouts) return null;
   return { resultKey, lineupId, lineupTitle: lineupTitle as string, lineupNumber: lineupNumber as number | null,
     lineupDate: lineupDate as string | null, rulesetVersion, recordedAt, points, maximumPoints,
-    lineupLength, strikeouts, populationAdmitted, strikeLimit, atBats: facts };
+    lineupLength, strikeouts, populationAdmitted, strikeLimit, atBats: facts, ...(rank ? { rank } : {}) };
+}
+export function decodeEraStats(value: unknown): EraStats | null {
+  if (!resultRecord(value)) return null;
+  const { decade, ab, points, guessed } = value;
+  if (typeof decade !== 'string' || !/^(?:18|19|20)\d0s$/.test(decade)
+    || !integer(ab, 1) || !integer(guessed, 0, ab)
+    || !halfPoints(points, guessed * 4) || points < guessed * 0.5) return null;
+  return { decade, ab, points, guessed };
+}
+function decodeInsights(value: unknown, stats: AccountGameStats): AccountGameInsights | null {
+  if (!resultRecord(value)) return null;
+  const { avgPercentile, comparedGames, eras } = value;
+  if (!integer(comparedGames, 0, stats.games) || !Array.isArray(eras)
+    || (comparedGames === 0 ? avgPercentile !== null
+      : typeof avgPercentile !== 'number' || !Number.isFinite(avgPercentile)
+        || avgPercentile < 0 || avgPercentile > 100)) return null;
+  const rows: EraStats[] = [];
+  let ab = 0, points = 0, guessed = 0;
+  for (const era of eras) {
+    const row = decodeEraStats(era);
+    if (!row || rows.some(other => other.decade === row.decade)) return null;
+    ab += row.ab;
+    points += row.points;
+    guessed += row.guessed;
+    rows.push(row);
+  }
+  // Some historical at-bats may not have an identifiable decade.
+  if (ab > stats.atBats || points > stats.points || guessed > stats.atBats - stats.strikeouts
+    || ab - guessed > stats.strikeouts) return null;
+  rows.sort((a, b) => Number(b.ab >= ERA_RANK_MIN_AB) - Number(a.ab >= ERA_RANK_MIN_AB)
+    || b.points / b.ab - a.points / a.ab || b.ab - a.ab || b.decade.localeCompare(a.decade));
+  return { avgPercentile: avgPercentile as number | null, comparedGames, eras: rows };
 }
 export function decodeAccountGameStats(value: unknown): AccountGameStats | null {
   if (!resultRecord(value)) return null;
   const { games, points, maximumPoints, atBats, strikeouts } = value;
   if (!integer(games, 0) || !integer(atBats, games, games * 10) || maximumPoints !== atBats * 4
     || !halfPoints(points, maximumPoints) || !integer(strikeouts, 0, atBats)) return null;
-  return { games, points, maximumPoints, atBats, strikeouts };
+  const stats = { games, points, maximumPoints, atBats, strikeouts };
+  if (value.insights === undefined) return stats;
+  const insights = decodeInsights(value.insights, stats);
+  return insights ? { ...stats, insights } : null;
 }
 export function decodeAccountGameResultsPage(value: unknown): AccountGameResultsPage | null {
   if (!resultRecord(value) || !Array.isArray(value.results) || value.results.length > ACCOUNT_RESULTS_PAGE_SIZE

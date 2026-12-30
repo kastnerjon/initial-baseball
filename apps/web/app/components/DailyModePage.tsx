@@ -1,3 +1,5 @@
+import { latestDailyReplay } from '../serverDailyGapReplay';
+import { MissingPreparedDaily } from '../missingPreparedDaily';
 import { AccountLineupGate } from './AccountLineupGate';
 import { lineupOpenNeedsAccountVerification } from '../serverLineupOpenHint';
 import { isPrimarySignedCohort } from '../primarySignedCohort';
@@ -45,8 +47,24 @@ export async function DailyModePage({ rulesetVersion, requestedDate }: DailyMode
   if (authoritative || chooser || requestedDate !== undefined) await connection();
   if (requestedDate !== undefined && requestedDate !== getPacificDailyDateString()) await redirectDatedMain(requestedDate);
   const bootstrap = authoritative
-    ? await loadCurrentDailyBootstrap(dailyRuntime, rulesetVersion)
+    ? await loadCurrentDailyBootstrap(dailyRuntime, rulesetVersion).catch((error: unknown) => {
+      if (error instanceof MissingPreparedDaily && rulesetVersion !== CLASSIC_DAILY_RULESET_VERSION) return error;
+      throw error;
+    })
     : await dailyRuntime.getBootstrap(getPacificDailyDateString(), rulesetVersion);
+  if (bootstrap instanceof MissingPreparedDaily) {
+    if (requestedDate !== undefined && requestedDate !== bootstrap.day) await redirectDatedMain(requestedDate);
+    const replay = await latestDailyReplay(bootstrap.day);
+    return <main className="page-shell" data-missing-primary={bootstrap.day}>
+      <section className="daily-card player-library daily-gap">
+        <header className="library-heading"><h1>Daily Nine</h1></header>
+        <p>Today’s lineup isn’t ready yet. Please check back soon.</p>
+        {replay && <p><a href={replay.path}>Play Daily Nine from {replay.date}</a></p>}
+        <p><a href="/">Check again</a></p>
+        {isOfficialDailyArchiveVisible() && <a href="/archive">Browse earlier lineups</a>}
+      </section>
+    </main>;
+  }
   const mode = getModeConfig(bootstrap.rulesetVersion);
   const howTo = getDailyHowToContent(bootstrap.rulesetVersion);
   const { id, puzzleDate } = bootstrap.puzzle;
@@ -59,6 +77,7 @@ export async function DailyModePage({ rulesetVersion, requestedDate }: DailyMode
   const signedCompletion = isPrimarySignedCohort({ puzzleId: bootstrap.puzzle.id,
     puzzleDate: bootstrap.puzzle.puzzleDate, rulesetVersion: bootstrap.rulesetVersion });
   const header = {
+    deferScoresDuringTutorial: mode.path === '/',
     identity: mode.path === '/' ? <OfficialDateHeading puzzleDate={puzzleDate}
       title={MAIN_LINEUP_TITLE} primary />
       : <h1>Classic Inning #{bootstrap.puzzle.puzzleNumber}</h1>,
