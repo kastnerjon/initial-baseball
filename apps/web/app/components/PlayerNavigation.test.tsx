@@ -64,3 +64,15 @@ describe('Shared player navigation', () => {
     expect(render(true, true, true, null, true)).toContain('href="/create">Create');
   });
 });
+
+it('keeps IB as the today link with three destinations in the combined library', () => {
+  for (const path of ['/', '/create', '/archive', '/results','/daily/editions/fixture']) {
+    state.path = path;
+    const html = renderToStaticMarkup(<PlayerNavigation compact chooserAvailable archiveAvailable createAvailable featuredAvailable />);
+    expect(html.match(/<a /g)).toHaveLength(4);
+    expect(html).toContain('href="/" aria-label="Initial Baseball, today’s Daily Nine"');
+    for (const label of ['Discover','Create','Account']) expect(html).toContain('>'+label+'</a>');
+    expect(html).not.toContain('dropdown');
+    expect(html).toContain('daily-navigation-help');
+  }
+});

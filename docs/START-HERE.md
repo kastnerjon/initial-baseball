@@ -1,8 +1,8 @@
 ## Dec 29 ET — #815 L03f · Discover recommendations
 
-[#922 is live](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8195413650) at 4207f38. The owner [approved All, Hot and Recent](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8196648154). This supersedes the earlier Official landing decision. Keep today accessible via IB and the Daily Nine strip.
+[#923 source verified](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8199609986) at 5109c5b. #922 remains the player baseline until [#924](https://github.com/kastnerjon/initial-baseball/pull/924) ships. The [approved All landing](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8196648154) uses Today, Hot or Recent and three navigation links. Only today's completed primary also shows picks, after sharing.
 
-First review the database candidate. The [release sequence](../supabase/README.md#discover-highlights) separates installation, hourly activation and UI exposure. Synthetic SQL rollback passed on isolated QA. Nothing has been installed or scheduled by that check. Verify the latest #815 evidence before any release. Next wire the shared player header, All landing and completed Daily recommendations. Keep gameplay, private history, competition gates and #844 unchanged.
+[Independent review](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8200713313) reproduced retries on scrolling after failure. The revised candidate waits for Try again or a fresh visit and retires picks at Pacific midnight. Check the latest #815 comment for exact review, CI, Preview and hosted evidence. Follow the [release sequence](../supabase/README.md#discover-highlights). [Production migration and scheduler verified](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8201264737). One active job refreshed three public picks at 22:00 UTC. Web exposure requires separate approval. Keep #844 disabled and all competition gates unchanged.
 
 ## Dec 29 ET — #815 · Automatic Results in Discover
 

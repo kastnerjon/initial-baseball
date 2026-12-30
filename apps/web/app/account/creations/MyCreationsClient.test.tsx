@@ -79,3 +79,8 @@ describe('private My Creations guest links and paginated readback', () => {
     expect(renderToStaticMarkup(<MyCreationsClient />)).toContain('My Creations');
   });
 });
+
+it('keeps public games reachable from My Creations only with Community browsing enabled', () => {
+  expect(renderToStaticMarkup(<MyCreationsClient publicBrowse />)).toContain('/archive?tab=mine');
+  expect(renderToStaticMarkup(<MyCreationsClient />)).not.toContain('/archive?tab=mine');
+});

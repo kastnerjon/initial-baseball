@@ -22,11 +22,14 @@
 .discover-sort-note { font-size: 12px; color: var(--ink-soft); margin: 0 0 6px; }
 .discover-reset { display: inline-flex; min-height: 44px; align-items: center; }
 /* Match the My Creations underlined navigation. Keep Official unchanged when disabled. */
+.discover-tabs:not(:has([href$="tab=mine"])) { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 6px; }
+.discover-tabs a { justify-content: center; }
 .discover-tabs { display: flex; flex-wrap: wrap; gap: 0 18px; border-bottom: 1px solid var(--line-soft); margin-bottom: 14px; }
 .discover-tabs a { display: inline-flex; align-items: center; border-bottom: 3px solid transparent; min-height: 44px;
   text-decoration: none; color: var(--ink-soft); font-weight: 700; }
 .discover-tabs a[aria-current] { color: var(--clubhouse-deep); border-bottom-color: currentColor; }
 .discover-tabs + form.discover-controls { grid-template-columns: minmax(0,1fr) auto; }
+.discover-tabs + form:not(:has(.discover-controls-heading)) .discover-search { grid-column: 1 / -1; }
 .discover-tabs + form .discover-controls-heading { grid-column: 2; grid-row: 1; }
 .discover-tabs + form .discover-controls-heading h2 { display: none; }
 .discover-tabs + form .discover-active-date { grid-column: 1 / -1; }
@@ -112,3 +115,18 @@
   outline: 3px solid var(--clubhouse); outline-offset: -4px;
 }
 .daily-selection a:focus-visible { outline-color: white; }
+
+.player-navigation-compact .player-navigation-brand { min-width: 44px; font-size: 26px; }
+.player-navigation-compact a:not(.player-navigation-brand) { font-size: clamp(14px, 3.8vw, 16px); padding-inline: clamp(6px, 3vw, 20px); }
+.player-navigation-compact:has(.player-navigation-help:not(:empty)) a:not(.player-navigation-brand) { padding-inline: 5px; }
+.discover-highlights { margin-top: 16px; text-align: left; color: var(--clubhouse-deep); }
+.discover-highlights .daily-dates-heading { margin: 6px 0 0; }
+.discover-highlights .daily-dates-heading svg { vertical-align: -2px; }
+.discover-highlights > p { margin: 1px 0 12px; color: var(--ink-soft); font-size: .85rem; }
+.discover-highlights .lineup-badge { background: var(--paper-dark, #e8ece1); }
+.daily-strip a[aria-current] span { font-size: 12px; }
+@media (max-width: 350px) {
+  .daily-strip a { flex-basis: max(52px, calc((100% - 24px) / 5)); font-size: 12px; }
+  .daily-dates-foot { font-size: 12px; gap: 4px; }
+  .daily-dates-legend { gap: 5px; }
+}

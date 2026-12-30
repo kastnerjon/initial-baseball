@@ -50,7 +50,7 @@ export function useLocalOfficialHistory(rows: readonly OfficialDiscoverRow[], co
 }
 
 export function OfficialDiscoverRows({ display, rows, compact, metrics, dateOrder, dateSortHref, hasMore }: {
-  display?: Readonly<{ today: string; earliest: string; month?: string }> | undefined;
+  display?: Readonly<{ today: string; earliest: string; strip?: boolean; month?: string }> | undefined;
   rows: readonly OfficialDiscoverRow[]; compact: boolean;
   metrics?: Readonly<Record<string, DiscoverMetrics>> | undefined; dateOrder?: 'newest' | 'oldest' | undefined;
   dateSortHref?: string | undefined; hasMore?: boolean | undefined;

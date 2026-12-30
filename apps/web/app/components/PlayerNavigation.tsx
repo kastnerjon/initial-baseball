@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { useSyncExternalStore, type JSX } from 'react';
 import { FeaturedLineupDropdown } from './FeaturedLineupNavigation';
 
-type Props = { chooserAvailable: boolean; archiveAvailable: boolean; createAvailable: boolean; featuredAvailable?: boolean; accountOrigin?: string | null; customAvailable?: boolean };
+type Props = { compact?: boolean; chooserAvailable: boolean; archiveAvailable: boolean; createAvailable: boolean; featuredAvailable?: boolean; accountOrigin?: string | null; customAvailable?: boolean };
 
 // A document's origin is fixed for its lifetime. Do not read request headers in
 // the root layout (which would turn static Daily pages into dynamic renders).
@@ -15,7 +15,7 @@ function readBrowserOrigin(): string | null { return globalThis.location?.origin
 function noBrowserOrigin(): null { return null; }
 
 /** Shared player routes only; admin and OAuth callback routes stay untouched. */
-export function PlayerNavigation({ chooserAvailable, archiveAvailable, createAvailable, featuredAvailable = false, accountOrigin = null, customAvailable = false }: Props): JSX.Element | null {
+export function PlayerNavigation({ compact = false, chooserAvailable, archiveAvailable, createAvailable, featuredAvailable = false, accountOrigin = null, customAvailable = false }: Props): JSX.Element | null {
   const path = usePathname();
   const origin = useSyncExternalStore(subscribeToOrigin, readBrowserOrigin, noBrowserOrigin);
   const accountAvailable = accountOrigin !== null && origin === accountOrigin;
@@ -28,15 +28,15 @@ export function PlayerNavigation({ chooserAvailable, archiveAvailable, createAva
       || path === '/daily/editions' || path.startsWith('/daily/editions/')
       || (createAvailable && path === '/create')
       || (accountAvailable && account) || (customAvailable && custom))) return null;
-  const featuredOnRoute = featuredAvailable;
+  const featuredOnRoute = !compact && featuredAvailable;
   const today = path === '/' || path === '/classic' || path === '/daily/editions';
   const archive = path === '/archive' || path.startsWith('/archive/');
   const accountHref = accountAvailable ? '/account' : '/results';
   const accountCurrent = path === accountHref ? 'page' : account || path === '/results' ? 'location' : undefined;
   return (
     <nav className="player-navigation" aria-label="Main navigation">
-      <div className={featuredOnRoute ? "player-navigation-inner player-navigation-dropdown" : "player-navigation-inner"}>
-        <a className="player-navigation-brand" href="/" aria-label="Initial Baseball home">IB</a>
+      <div className={compact ? "player-navigation-inner player-navigation-compact" : featuredOnRoute ? "player-navigation-inner player-navigation-dropdown" : "player-navigation-inner"}>
+        <a className="player-navigation-brand" href="/" aria-label={compact ? 'Initial Baseball, today’s Daily Nine' : 'Initial Baseball home'}>IB</a>
         {featuredOnRoute ? <FeaturedLineupDropdown key={path} path={path} /> : null}
         {!archiveAvailable && (!featuredOnRoute || chooserAvailable) && <a href={chooserAvailable ? '/daily/editions' : '/'} aria-current={today ? 'location' : undefined}>Today</a>}
         <a href="/archive" aria-current={archive ? 'location' : undefined}>{archiveAvailable ? 'Discover' : 'Archive'}</a>
@@ -44,7 +44,7 @@ export function PlayerNavigation({ chooserAvailable, archiveAvailable, createAva
         <a href={accountHref} onClick={event => {
           if (accountAvailable && !account && !event.defaultPrevented && event.button === 0
             && !event.metaKey && !event.ctrlKey && !event.altKey && !event.shiftKey) rememberCustomReturn(path);
-        }} aria-current={accountCurrent}>My Account</a>
+        }} aria-current={accountCurrent}>{compact ? 'Account' : 'My Account'}</a>
         <span id="daily-navigation-help" className="player-navigation-help" />
       </div>
     </nav>

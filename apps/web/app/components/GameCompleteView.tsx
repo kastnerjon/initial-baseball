@@ -2,6 +2,7 @@ import type { SignedCompletionDelivery } from '../signedGameCompletionOutbox';
 import type { JSX } from 'react';
 import { isDailyPointsRulesetVersion, type DailyShareResult } from '@initial-baseball/shared';
 import { PitchResultList } from './PitchResultList';
+import { PostgameHighlights } from './PostgameHighlights';
 import { ResultShareSection } from './ResultShareSection';
 import { DailyShareCard } from './DailyShareCard';
 import { DailyNineLeaderboard, type DailyNineLeaderboardProps } from './DailyNineLeaderboard';
@@ -113,6 +114,8 @@ export function GameCompleteView({
       {performanceLayout ? (
         <ResultShareSection shareText={shareCardText} />
       ) : <DailyShareCard shareText={shareCardText} />}
+      {performanceLayout && !practiceOnly && leaderboard && !leaderboard.officialEdition && !leaderboard.viewOnly &&
+        <PostgameHighlights key={leaderboard.puzzle.id} day={leaderboard.puzzle.puzzleDate} />}
     </div>
   );
 }

@@ -83,7 +83,7 @@ export function CreationRow({ accountScope, creation, copyStatus, onCopy, attrib
   </li>;
 }
 
-export default function MyCreationsClient({initialTab='saved',reportsEnabled=true,attributionEnabled=false,cloudDraftsEnabled=false}:{initialTab?:'saved'|'drafts';reportsEnabled?:boolean;attributionEnabled?:boolean;cloudDraftsEnabled?:boolean}={}): JSX.Element {
+export default function MyCreationsClient({publicBrowse=false,initialTab='saved',reportsEnabled=true,attributionEnabled=false,cloudDraftsEnabled=false}:{publicBrowse?:boolean;initialTab?:'saved'|'drafts';reportsEnabled?:boolean;attributionEnabled?:boolean;cloudDraftsEnabled?:boolean}={}): JSX.Element {
   const [creations, setCreations] = useState<readonly Creation[] | null>(null);
   const [oldestFirst,setOldestFirst]=useState(false);
   const [tab, setTab] = useState<'saved' | 'drafts'>(initialTab);
@@ -303,6 +303,7 @@ export default function MyCreationsClient({initialTab='saved',reportsEnabled=tru
         <div className="ib-between"><a href="/account">‹ My Account</a>
           <a className="ib-action" href={cloudDraftsEnabled?"/create?new=1":"/create"}>{cloudDraftsEnabled?"+ New lineup":"Open builder"}</a>
         </div>
+        {publicBrowse && <a className="discover-reset" href="/archive?tab=mine">View my public lineups ›</a>}
       </header>
       <div className="creator-account-tabs" role="group" aria-label="Lineup status">
         <button type="button" aria-pressed={tab === 'saved'} onClick={() => selectTab('saved')}>Saved{!checking&&!error&&creations?' ('+creations.length+(nextCursor?'+':'')+')':''}</button>

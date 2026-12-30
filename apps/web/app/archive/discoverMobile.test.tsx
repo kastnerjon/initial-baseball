@@ -28,7 +28,7 @@ describe('mobile Discover', () => {
   });
   it('uses one field, encoded global navigation and no visible submit button', () => {
     expect(discoverSearchUrl(' Mets (70s)* ', 'oldest')).toBe('/archive?search=Mets+%2870s%29*&sort=oldest');
-    expect(discoverSearchUrl('', 'newest')).toBe('/archive');
+    expect(discoverSearchUrl('', 'newest')).toBe('/archive?tab=official');
     const html = renderToStaticMarkup(<DiscoverSearchControls initialText="" initialOrder="newest" />);
     expect((html.match(/type="search"/g) ?? []).length).toBe(1);
     expect(html).not.toContain('type="date"');

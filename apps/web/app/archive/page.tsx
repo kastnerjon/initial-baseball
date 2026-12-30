@@ -12,6 +12,7 @@ import { isCommunityEnabled } from '../serverCommunity';
 import { creatorAuthEnvironment } from '../serverCreatorAccountAuth';
 import { lineupOpenNeedsAccountVerification } from '../serverLineupOpenHint';
 import { primarySignedCutover } from '../primarySignedCohort';
+import { DiscoverHighlights } from './DiscoverHighlights';
 import { DiscoverResults } from './DiscoverResults';
 import { DiscoverSources } from '../components/presentation/DiscoverSources';
 import { CommunityDiscover } from './CommunityDiscover';
@@ -36,7 +37,9 @@ export default async function ArchivePage({ searchParams }: ArchivePageProps): P
   const query = await searchParams;
   const calendar = query.month !== undefined;
   const enabled = !calendar && isCommunityEnabled();
-  const all = enabled && query.tab === 'all';
+  // Preserve old Official search, calendar and cursor URLs. tab=all is Browse all.
+  const landing = enabled && query.tab === undefined && unfiltered(query);
+  const all = enabled && (landing || query.tab === 'all');
   const mine = enabled && query.tab === 'mine';
   const community = enabled && query.tab === 'community';
   const creator = community && query.creator !== undefined
@@ -45,7 +48,7 @@ export default async function ArchivePage({ searchParams }: ArchivePageProps): P
   const origin = process.env.ACCOUNT_GAME_RESULTS_ENABLED === 'true' ? creatorAuthEnvironment()?.origin : undefined;
   const content = community || mine
     ? <CommunityDiscover key={mine ? 'mine' : creator ?? 'all'} creator={creator} mine={mine} />
-    : await officialLibrary(query, all);
+    : await officialLibrary(query, all, landing);
   return <main className="page-shell">
     <section className="daily-card player-library official-discover">
       <header className="library-heading"><h1>{calendar ? 'Daily Nine Archive' : 'Discover'}</h1></header>
@@ -56,10 +59,14 @@ export default async function ArchivePage({ searchParams }: ArchivePageProps): P
   </main>;
 }
 
-async function officialLibrary(query: Awaited<ArchivePageProps['searchParams']>, all: boolean): Promise<JSX.Element> {
+function unfiltered(query: Awaited<ArchivePageProps['searchParams']>) {
+  return ['sort','q','search','date','afterDate','afterEdition','month'].every(key => query[key] === undefined);
+}
+
+async function officialLibrary(query: Awaited<ArchivePageProps['searchParams']>, all: boolean, landing: boolean): Promise<JSX.Element> {
   const now = new Date();
   const calendar = query.month !== undefined;
-  const recent = !all && ['sort','q','search','date','afterDate','afterEdition','month'].every(key => query[key] === undefined);
+  const recent = landing || (!all && unfiltered(query));
   const earliest = OFFICIAL_DISCOVER_START.slice(0, 7);
   const firstPage = query.afterDate === undefined && query.afterEdition === undefined;
   const today = getPacificDailyDateString(now);
@@ -71,7 +78,7 @@ async function officialLibrary(query: Awaited<ArchivePageProps['searchParams']>,
     const params = calendar ? { month: query.month } : query;
     filter = parseDiscoverFilter(params, today);
     official = await readPrivateOfficialDiscover(params, { now,
-      ...(calendar ? { view: 'calendar' as const } : recent ? { view: 'recent' as const } : {}),
+      ...(landing ? { view: 'strip' as const } : calendar ? { view: 'calendar' as const } : recent ? { view: 'recent' as const } : {}),
     });
   } catch (error) {
     const fault = error instanceof Error ? error as Error & { kind?: unknown } : null;
@@ -86,11 +93,11 @@ async function officialLibrary(query: Awaited<ArchivePageProps['searchParams']>,
   return <>
     {calendar ? <a className="discover-reset" href="/archive">‹ Discover</a> : <DiscoverSearchControls all={all} landing={recent} initialText={filter.title ?? filter.date ?? ''}
       initialOrder={filter.order} initialLiteralTitle={filter.title !== undefined} fixedDate={filter.title && filter.date ? filter.date : undefined} />}
-    {invalid && <p role="status" className="library-note">{calendar ? 'Invalid archive month.' : 'Invalid search.'} <a className="discover-reset" href={all ? '/archive?tab=all' : '/archive'}>Clear filters</a> and try again.</p>}
+    {invalid && <p role="status" className="library-note">{calendar ? 'Invalid archive month.' : 'Invalid search.'} <a className="discover-reset" href={all ? '/archive?tab=all' : '/archive?tab=official'}>Clear filters</a> and try again.</p>}
     {calendar && unavailable ? <p role="status">Archive unavailable. <a href="/archive">Return to Discover</a></p>
       : !invalid && <UnifiedOfficialDailyArchiveSection
       display={calendar && typeof query.month === 'string' ? { today, earliest, month: query.month }
-        : recent && !unavailable ? { today, earliest } : undefined}
+        : recent && !unavailable ? { today, earliest, strip: landing } : undefined}
       page={official ?? { dates: [], nextCursor: null }}
       practiceAvailable={isOfficialDailyEditionPracticeVisible()}
       competitiveAvailable={getOfficialDailyEditionPlayMode}
@@ -99,8 +106,9 @@ async function officialLibrary(query: Awaited<ArchivePageProps['searchParams']>,
       discoverFilter={filter}
       metrics={metrics}
       paginated={!firstPage}
-      mixed={all ? { afterDate: typeof query.afterDate === 'string' ? query.afterDate : null } : undefined}
+      mixed={all && !landing ? { afterDate: typeof query.afterDate === 'string' ? query.afterDate : null } : undefined}
     />}
+    {landing && <DiscoverHighlights />}
     {!calendar && !firstPage && <p><a href={all ? discoverPath(filter, undefined, true) : discoverPath(filter) === '/archive' ? '/archive?sort=newest' : discoverPath(filter)}>Back to first page</a></p>}
   </>;
 }

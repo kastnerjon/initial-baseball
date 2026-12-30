@@ -3,6 +3,8 @@ import {
   creatorAuthClient, creatorAuthConfiguration, creatorAuthResponse, sameOriginPost, verifiedCreatorAccount,
 } from '../../serverCreatorAccountAuth';
 import { communityLimited, creatorDirectory, creatorKey, isCommunityEnabled, manageCommunity, parseCommunityCommand, readCommunity } from '../../serverCommunity';
+import { isOfficialDailyArchiveVisible } from '../../serverOfficialDailyArchiveSection';
+import { readDiscoverHighlights } from '../../serverDiscoverHighlights';
 import { readDailyResultJsonBody } from '../../dailyResultRequestBody';
 
 export const dynamic = 'force-dynamic';
@@ -12,6 +14,11 @@ const failed = (status: number) => reply({ error: 'unavailable' }, status);
 export async function GET(request: NextRequest) {
   if (!isCommunityEnabled() || !creatorAuthConfiguration(request)) return failed(404);
   const params = request.nextUrl.searchParams;
+  if (params.get('view') === 'highlights' && Array.from(params.keys()).length === 1) {
+    if (!isOfficialDailyArchiveVisible()) return failed(404);
+    if (communityLimited(request)) return failed(429);
+    try { return reply(await readDiscoverHighlights()); } catch { return failed(503); }
+  }
   const key = params.get('creator');
   const browse = params.get('view') === 'creators';
   if (request.nextUrl.search && (!browse || (key !== null && !creatorKey(key))

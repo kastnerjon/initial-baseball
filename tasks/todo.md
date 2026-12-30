@@ -3,8 +3,10 @@
 ## Dec 29 ET — #815 L03f · Discover recommendations
 
 - [x] [#922 deployed and verified](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8195413650). Automatic Discover Results for exact eligible account completions.
-- [ ] [Approved navigation and hourly picks](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8196648154). Review the database projection, verify exact CI and Preview, obtain production approval for the migration and hourly job. Verify read cost, refresh and withdrawal. Keep scheduled refresh off until authorized.
-- [ ] Wire All by default, Today, three shared links and public recommendations on Discover and today's Daily results. Preserve direct links and reports. Then address reliable status before pagination, Surprise Me and creator retirement separately. Check #815 before continuing.
+- [x] [#923 source merged and verified](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8199609986). Synthetic ranking, withdrawal and fallback checks passed in isolated rollback.
+- [ ] Verify [#924](https://github.com/kastnerjon/initial-baseball/pull/924) after the scroll retry correction. Check Today, All, source and creator links, reports, mobile, postgame and rollover. Require full integrated CI, independent final review and matching Preview.
+- [x] [Production database verified](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8201264737). RLS, read-only service access, ranking and one successful hourly job.
+- [ ] Check latest #815 for separate web approval. Confirm live navigation and projection. Keep #844 off. Reliable status before pagination, Surprise Me and creator retirement remain separate.
 
 ## Dec 29 ET — #815 Discover saved results
 

@@ -19,7 +19,7 @@ export function UnifiedOfficialDailyArchiveSection({ mixed, display, page, pract
   today = null, current = null, officialUnavailable = false, currentUnavailable = false, discoverFilter, metrics, paginated = false,
 }: {
   mixed?: { afterDate: string | null } | undefined;
-  display?: Readonly<{ today: string; earliest: string; month?: string }> | undefined;
+  display?: Readonly<{ today: string; earliest: string; strip?: boolean; month?: string }> | undefined;
   page: UnifiedArchivePage;
   practiceAvailable: boolean;
   competitiveAvailable: boolean | ((edition: EditionEligibility) => 'ranked' | 'practice' | 'unavailable');
