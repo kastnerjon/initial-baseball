@@ -5,7 +5,12 @@ import { DiscoverSources } from '../components/presentation/DiscoverSources';
 
 export type ProgressFilter = 'active' | 'complete' | '';
 const Status = createContext<{ value: ProgressFilter; change: (value:ProgressFilter) => void } | null>(null);
-export function useCommunityStatus() { return useContext(Status); }
+export function useDiscoverStatus() { return useContext(Status); }
+
+export function useStatusSuffix() {
+  const status = useDiscoverStatus()?.value;
+  return status ? '&status=' + status : '';
+}
 
 // Community keeps search text private in its own history entry. Carry only
 // the public status choice across source links and Back.
@@ -24,7 +29,7 @@ export function DiscoverBrowser({selected, initial, children}: {
     window.addEventListener('popstate',restore);
     return () => window.removeEventListener('popstate',restore);
   }, [local,initial]);
-  function change(next: ProgressFilter) {
+  function changeLocal(next: ProgressFilter) {
     setValue(next);
     try {
       const url = new URL(location.href);
@@ -33,8 +38,8 @@ export function DiscoverBrowser({selected, initial, children}: {
       history.replaceState(history.state, '', url);
     } catch { /* The current list still filters if history is restricted. */ }
   }
-  return <Status.Provider value={local ? {value,change} : null}>
-    <DiscoverSources selected={selected} status={local ? value : initial} />
+  return <Status.Provider value={{ value, change: local ? changeLocal : setValue }}>
+    <DiscoverSources selected={selected} status={value} />
     {children}
   </Status.Provider>;
 }

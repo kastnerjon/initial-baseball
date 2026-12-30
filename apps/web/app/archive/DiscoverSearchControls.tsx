@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState, useTransition, type JSX } from 'react';
-import { DiscoverStatus, type ProgressFilter } from './DiscoverStatus';
+import { DiscoverStatus, useDiscoverStatus, type ProgressFilter } from './DiscoverStatus';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { DiscoverOrder } from '../officialDiscoverQuery';
 
@@ -21,7 +21,10 @@ export function DiscoverSearchControls({ initialText, initialOrder, fixedDate, i
 }): JSX.Element {
   const router = useRouter();
   const routeKey = useSearchParams()?.toString() ?? '';
-  const [choice, setChoice] = useState(status);
+  const selection = useDiscoverStatus();
+  const [standalone, setStandalone] = useState(status);
+  const choice = selection?.value ?? standalone;
+  const setChoice = selection?.change ?? setStandalone;
   const [value, setValue] = useState(initialText);
   const [order, setOrder] = useState(initialOrder);
   const [date, setDate] = useState(fixedDate);
@@ -47,7 +50,7 @@ export function DiscoverSearchControls({ initialText, initialOrder, fixedDate, i
     setOrder(initialOrder);
     setDate(fixedDate);
     setLiteralTitle(initialLiteralTitle);
-  }, [routeKey, initialText, initialOrder, fixedDate, initialLiteralTitle, status]);
+  }, [routeKey, initialText, initialOrder, fixedDate, initialLiteralTitle, status, setChoice]);
 
   useEffect(() => {
     const cancel = () => {

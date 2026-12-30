@@ -325,3 +325,29 @@ it('paginates the filtered list and suppresses ambiguous shortcuts', async()=>{
   expect(host.textContent).not.toContain('More lineups');
   expect(check).toHaveBeenCalledOnce();
 });
+
+it.each(['all','community','mine'] as const)('carries only status and creator from %s to a creator page',async selected=>{
+  history.replaceState({},'', '/archive?tab='+selected+'&status=complete');
+  try {
+    await render(<DiscoverBrowser selected={selected} initial="complete">
+      {selected==='all' ? personal('complete') : <CommunityDiscover controls mine={selected==='mine'} />}
+    </DiscoverBrowser>);
+    expect(host.querySelector('a[href*="creator="]')?.getAttribute('href')).toBe(
+      '/archive?tab=community&creator='+custom.creatorKey+'&status=complete');
+  } finally { history.replaceState(null,'','/'); }
+});
+
+it.each(['community','mine','creator'])('retries %s with its source and status and no private search',async source=>{
+  const creator = source==='creator' ? custom.creatorKey : null;
+  const tab = source==='mine' ? 'mine' : 'community';
+  const target = '/archive?tab='+tab+(creator ? '&creator='+creator : '')+'&status=active';
+  history.replaceState({ibCommunityFilters:{search:'private'}},'',target);
+  try {
+    http.mockImplementation(async (url:string)=>url.includes('results/discover') ? Response.json(snapshot)
+      : new Response('',{status:503}));
+    await render(<DiscoverBrowser selected={creator ? null : tab} initial="active">
+      <CommunityDiscover controls creator={creator} mine={source==='mine'} />
+    </DiscoverBrowser>);
+    expect(host.querySelector('p[role=status] a')?.getAttribute('href')).toBe(target);
+  } finally { history.replaceState(null,'','/'); }
+});

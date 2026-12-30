@@ -4,6 +4,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const mock = vi.hoisted(() => ({ replace: vi.fn(), route: '' }));
 vi.mock('next/navigation', () => ({ useRouter: () => mock, useSearchParams: () => new URLSearchParams(mock.route) }));
+import { DiscoverBrowser } from './DiscoverStatus';
 import { DiscoverSearchControls } from './DiscoverSearchControls';
 
 let root: Root, host: HTMLDivElement;
@@ -132,4 +133,22 @@ it('combines the pending search with status, preserves it on sort and clears it 
   expect(mock.replace).toHaveBeenLastCalledWith('/archive?tab=all&search=Mets&sort=oldest&status=active',{scroll:false});
   choose('');
   expect(mock.replace).toHaveBeenLastCalledWith('/archive?tab=all&search=Mets&sort=oldest',{scroll:false});
+});
+
+it.each(['all','official'] as const)('updates %s source links before the server responds and on Back', selected => {
+  const view = (status: '' | 'complete') => <DiscoverBrowser selected={selected} initial={status}>
+    <DiscoverSearchControls all={selected === 'all'} controls status={status} initialText="" initialOrder="newest" />
+  </DiscoverBrowser>;
+  act(() => root.render(view('')));
+  type('Mets');
+  const choice = host.querySelector<HTMLSelectElement>('.discover-progress select')!;
+  const community = () => host.querySelector('a[href*="tab=community"]')?.getAttribute('href');
+  act(() => { choice.value='active'; choice.dispatchEvent(new Event('change',{bubbles:true})); });
+  expect(community()).toBe('/archive?tab=community&status=active');
+  act(() => { choice.value=''; choice.dispatchEvent(new Event('change',{bubbles:true})); });
+  expect(community()).toBe('/archive?tab=community');
+  mock.route='status=complete';
+  act(() => { window.dispatchEvent(new PopStateEvent('popstate')); root.render(view('complete')); });
+  expect(community()).toBe('/archive?tab=community&status=complete');
+  expect(choice.value).toBe('complete');
 });
