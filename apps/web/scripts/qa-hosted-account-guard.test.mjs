@@ -119,3 +119,105 @@ test('community checks bind the exact deployment and current Pacific date withou
   assert.throws(()=>assertQaDay(request,new Date('2026-12-28T18:00:00Z')));
   assert.throws(()=>parseRequest(command+' custom-lineup-v2-123'));
 });
+
+test('single-build sample modes require the current exact Daily and never gain comparison exceptions',()=>{
+  const now=new Date('2026-12-25T03:00:00Z');
+  for(const mode of ['sample-on','sample-off']){
+    const command=cmd+' '+mode+' daily-2026-12-24-editorial-abcdef01';
+    const r=parseRequest(command);
+    assert.equal(r.mode,mode);
+    assert.doesNotThrow(()=>assertQaDay(r,now));
+    assert.throws(()=>assertQaDay(r,new Date('2026-12-25T08:00:00Z')));
+    assert.throws(()=>parseRequest(command+' custom-lineup-v2-123'));
+    assert.throws(()=>parseRequest(command.replace(mode,'sample')));
+    assert.throws(()=>parseRequest(command.replace('abcdef01','*')));
+    assert.equal(isComparisonFixture({...r,sha:COMPARISON_SHA,deployment:COMPARISON_TARGETS.baseline}),false);
+  }
+});
+
+test('samples require a fresh owner and exact expected sync mode and revision in both games',async()=>{
+  const {verifyDailySample,verifyCustomSample}=await import('./qa-hosted-sync-sample.mjs');
+  const owner='synthetic',daily={accountId:owner,result:null};
+  const custom={challenge_id:'custom-lineup-v2-9b2f1ecb-8df8-48dc-809e-00b8c776f07c',result_account_id:owner,result_account_bound:true,
+    creator_seen:false,status:'active',revision:2,result_account_verified_revision:2};
+  for(const enabled of [true,false]){
+    const fresh={...daily,...enabled&&{primaryContinuityEnabled:true}};
+    const saved={...fresh,...enabled&&{primaryCheckpoint:{kind:'active',revision:8}}};
+    verifyDailySample(fresh,owner,enabled,false);
+    verifyDailySample(saved,owner,enabled,true);
+    assert.throws(()=>verifyDailySample({...saved,accountId:null},null,enabled,true));
+    for(const bad of [{accountId:'foreign'},{result:{}},{primaryCheckpoint:{kind:'expired',revision:8}},
+      {primaryCheckpoint:{kind:'active',revision:7}}]){
+      assert.throws(()=>verifyDailySample({...saved,...bad},owner,enabled,true));
+    }
+    assert.throws(()=>verifyDailySample(saved,owner,!enabled,true));
+    assert.throws(()=>verifyDailySample({...fresh,primaryCheckpoint:{}},owner,enabled,false));
+    const row={...custom,canonical_account_attempt:enabled};
+    verifyCustomSample([row],owner,enabled);
+    assert.throws(()=>verifyCustomSample([{...row,result_account_id:null}],null,enabled));
+    for(const bad of [{challenge_id:'other'},{result_account_id:'foreign'},{result_account_bound:false},
+      {result_account_verified_revision:1},{revision:3},{creator_seen:true},{status:'completed'},
+      {canonical_account_attempt:!enabled}]){
+      assert.throws(()=>verifyCustomSample([{...row,...bad}],owner,enabled));
+    }
+    for(const rows of [[],[row,row],null])assert.throws(()=>verifyCustomSample(rows,owner,enabled));
+  }
+});
+
+test('sync sample separates first actions, preserves raw timings, rejects partial or invalid data',async()=>{
+  const {sampleTimings}=await import('./qa-hosted-sync-sample.mjs');
+  const actual=sampleTimings([[10,40,30],[20,50,90]],3);
+  assert.deepEqual(actual.first,{n:2,p50:10,p95:20,ms:[10,20]});
+  assert.deepEqual(actual.later,{n:4,p50:40,p95:90,ms:[40,30,50,90]});
+  for(const bad of [[[1,2]],[[1,2],[1]],[[1,2],[1,-1]],[[1,2],[1,NaN]]]){
+    assert.throws(()=>sampleTimings(bad,2));
+  }
+});
+
+test('only exactly one confirmed POST per at-bat is accepted and listeners are released on failure',async()=>{
+  const {measure}=await import('./qa-hosted-sync-sample.mjs');
+  const {EventEmitter}=await import('node:events');
+  const path='/api/daily/resolve';
+  for(const scenario of ['pass','duplicate','failure','wrong outcome']){
+    const page=new EventEmitter();
+    const post={url:()=>ORIGIN+path,method:()=>'POST'};
+    const response={url:post.url,request:()=>post,status:()=>scenario==='failure'?503:200,
+      json:async()=>({result:{kind:'strikeout',outcome:scenario==='wrong outcome'?'1B':'K'}})};
+    const button={isVisible:async()=>true,isEnabled:async()=>true,click:async()=>{},waitFor:async()=>{}};
+    page.locator=()=>button;
+    page.getByRole=(_,opts)=>opts.name!=='Yes, give up'?button:{click:async()=>{
+      page.emit('request',{...post,url:()=>ORIGIN+'/other'});
+      page.emit('request',post);
+      if(scenario==='duplicate')page.emit('request',post);
+      page.emit('response',response);
+    }};
+    page.waitForResponse=async predicate=>{assert.ok(predicate(response));return response;};
+    const run=measure(page,path,3,async test=>assert.ok(await test()));
+    if(scenario==='pass')assert.equal((await run).length,2);
+    else await assert.rejects(run);
+    assert.deepEqual(page.eventNames(),[]);
+  }
+});
+
+test('a failed confirmation still handles the later response rejection without recording a timing',async()=>{
+  const {resolved}=await import('./qa-hosted-gameplay.mjs');
+  for(const guess of [false,true]){
+    const samples=[];
+    let closePage;
+    const page={
+      waitForResponse:()=>new Promise((_,reject)=>{closePage=reject;}),
+      getByRole:(_,opts)=>({click:async()=>{
+        if(opts.name==='Give up')return;
+        assert.equal(opts.name,guess?'Submit Guess':'Yes, give up');
+        assert.equal(typeof closePage,'function');
+        throw new Error('confirmation failed');
+      }}),
+    };
+    await assert.rejects(resolved(page,'/api/daily/resolve',samples,guess),/confirmation failed/);
+    // A page close can reject Playwright's pending wait after the caller has
+    // already caught the click failure. node:test fails on an unhandled rejection.
+    closePage(new Error('delayed response failure'));
+    await new Promise(done=>setImmediate(done));
+    assert.deepEqual(samples,[]);
+  }
+});

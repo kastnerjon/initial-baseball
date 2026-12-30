@@ -1,3 +1,11 @@
+## Dec 29 ET — #844 · Signed-in gameplay continuity
+
+[#925 shipped](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8206751337) at 721de61. Discover filters In progress and Completed before pagination. Production still has device-local unfinished games. The [independent review](https://github.com/kastnerjon/initial-baseball/pull/925#pullrequestreview-6553875503), [main CI](https://github.com/kastnerjon/initial-baseball/actions/runs/52658079781) and live guest checks passed.
+
+The [#477 preflight](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-8206100786) supersedes the prior sequence. The protected QA baseline passed [readiness](https://github.com/kastnerjon/initial-baseball/actions/runs/52658328030) through Jan 17. Before transfer, repeat readiness and verify source, binding and isolated settings. After trusted integration use the [current-build sampler](operations/hosted-account-candidate-qa.md#current-build-sync-measurements) to measure both orders and restore QA. The older comparison remains pinned. Local timings do not establish hosted cost.
+
+Include active games in Discover and My Games, verify real handoffs and recovery, and report measured tradeoffs before requesting separate approval for production migration and activation. Neither is authorized. Then fix [mobile navigation](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8205749384) across player pages before Unplayed and Surprise Me.
+
 ## Dec 29 ET — #815 L03g · Discover filters
 
 [#924 released](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8205037520) at 2d0e7f5 after [independent PASS](https://github.com/kastnerjon/initial-baseball/pull/924#pullrequestreview-6553430145). Main CI passed. Production served All, the Daily strip, Hot lineups and fallback behavior. The existing hourly refresh is running. Do not reinstall or schedule it again.
