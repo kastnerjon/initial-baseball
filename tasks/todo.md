@@ -1,9 +1,15 @@
 # Initial Baseball — Current Work
 
+## Dec 29 ET — #844 · Signed-in gameplay continuity first
+
+- [ ] After trusted integration and protected transfer, [measure on and off](../docs/operations/hosted-account-candidate-qa.md#current-build-sync-measurements) on identical current code. Compare first and later Daily and Custom latency, failures and invocation CPU. Resolve measured bottlenecks and repeat. Restore isolated settings.
+- [ ] Verify owner-only active games across devices, Discover and My Games. Cover account changes, first action, concurrent play, interrupted requests and recovery, duplicate scoring, rollover, mobile and the admission pause. Obtain final independent review, isolated hosted acceptance and a release decision. Keep production migration and activation behind explicit approval.
+- [ ] Then align IB, Discover, Create and Account with and without help on every player page. Follow with Unplayed and Surprise Me, creator deletion preserving games and results, unfinished game hide and restore, account and library consistency, then cross-page mobile acceptance. Evaluate sign-in prompts and optional emails with the owner afterward.
+
 ## Dec 29 ET — #815 L03g · Discover filters
 
 - [x] [#924 deployed and verified](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8205037520) including exact-head independent review, main CI, production guest checks and an isolated fallback test.
-- [ ] Verify and release In progress and Completed across Discover sources. Confirm account switching, blocked storage, mixed results beyond page one, mobile and keyboard interaction. Separate release approval required.
+- [x] [#925 released](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8206751337) after independent review, owner approval, main CI and live guest verification. In progress and Completed are available across Discover sources.
 - [ ] Establish positive evidence for [Unplayed and Surprise Me](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8205089103). Exclude uncertain games, creator exclusions and ineligible listings. Verify a second pick and return to the filtered list. Keep #844 off.
 
 ## Dec 29 ET — #815 L03f · Discover recommendations
