@@ -15,6 +15,7 @@ const COLUMNS = [
   'current_progression_token', 'terminal_at_bats', 'status',
   'created_at', 'updated_at', 'completed_at', 'creator_seen',
 ].join(',');
+export const SCOPED_ATTEMPT_COLUMNS = COLUMNS + ',result_account_bound,result_account_id,result_account_verified_revision';
 
 export type CustomLineupV2ReservationKey = Readonly<{ challengeId: string; browserKeyDigest: string }>;
 
@@ -81,8 +82,7 @@ export function createSupabaseCustomLineupV2ReservationRepository(
   }
   const scoped = accountScope !== undefined;
   if (typeof accountScope === 'string' && !isCustomAccountUuid(accountScope)) throw invalid();
-  const columns = scoped
-    ? COLUMNS + ',result_account_bound,result_account_id,result_account_verified_revision' : COLUMNS;
+  const columns = scoped ? SCOPED_ATTEMPT_COLUMNS : COLUMNS;
   function decode(row: unknown, key: CustomLineupV2ReservationKey): CustomNineAttemptState {
     const saved = decodeCustomLineupV2AttemptRow(row, immutableAtBatCount, cap);
     if (saved.challengeId !== key.challengeId || saved.browserKeyDigest !== key.browserKeyDigest

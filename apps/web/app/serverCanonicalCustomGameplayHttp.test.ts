@@ -1,10 +1,10 @@
 import { afterEach,beforeEach,describe,expect,it,vi } from 'vitest';
 vi.mock('server-only',()=>({}));
-const m=vi.hoisted(()=>({auth:vi.fn(),lookup:vi.fn(),selectCookie:vi.fn(),permits:vi.fn(),bootFactory:vi.fn(),boot:vi.fn(),
+const m=vi.hoisted(()=>({auth:vi.fn(),lookup:vi.fn(),resolution:vi.fn(),selectCookie:vi.fn(),permits:vi.fn(),bootFactory:vi.fn(),boot:vi.fn(),
   resolve:vi.fn(),hint:vi.fn(),submit:vi.fn(),read:vi.fn(),readActive:vi.fn()}));
 vi.mock('./serverCanonicalCustomAttempt',async original=>{
  const real=await original<typeof import('./serverCanonicalCustomAttempt')>();
- return {...real,readCanonicalCustomAttempt:m.lookup};
+ return {...real,readCanonicalCustomAttempt:m.lookup,readCanonicalCustomResolution:m.resolution};
 });
 vi.mock('./serverCustomScopedAttempt',async original=>{
  const real=await original<typeof import('./serverCustomScopedAttempt')>();
@@ -40,7 +40,7 @@ beforeEach(()=>{
   'CUSTOM_LINEUP_V2_GAMEPLAY_TRANSPORT_ENABLED'])vi.stubEnv(flag,'true');
  m.auth.mockResolvedValue({owner:false,accountId:account,finish:(r:Response)=>r});
  m.bootFactory.mockReturnValue({bootstrap:m.boot});m.boot.mockResolvedValue(ready);
- m.lookup.mockResolvedValue(canonical);m.selectCookie.mockResolvedValue({kind:'invalid'});
+ m.resolution.mockResolvedValue({access:canonical});m.lookup.mockResolvedValue(canonical);m.selectCookie.mockResolvedValue({kind:'invalid'});
  m.permits.mockResolvedValue(true);
  m.resolve.mockResolvedValue({kind:'incorrect',strikeCount:1,revision:1,progressionToken:'signed-next'});
  m.hint.mockResolvedValue({kind:'revealed',hint:{},revision:1,progressionToken:'signed-hint'});
@@ -65,13 +65,27 @@ describe('verified canonical Custom HTTP',()=>{
   expect(m.hint).toHaveBeenCalledWith(id,canonical,'signed-start');
   expect((await req('submit')).status).toBe(200);expect(m.submit).toHaveBeenCalledWith(id,canonical);
   expect((await req('comparison')).status).toBe(200);expect(m.read).toHaveBeenCalledWith(id,canonical);
-  expect(m.lookup).toHaveBeenCalledTimes(4);expect(m.selectCookie).not.toHaveBeenCalled();
+  expect(m.resolution).toHaveBeenCalledOnce();expect(m.resolution).toHaveBeenCalledWith(account,id,null);
+  expect(m.lookup).toHaveBeenCalledTimes(3);expect(m.selectCookie).not.toHaveBeenCalled();
  });
  it('rejects stale account headers before canonical lookup, and excludes verified creators',async()=>{
   expect((await req('resolve',{progressionToken:'signed-start',giveUp:true},other)).status).toBe(409);
-  expect(m.lookup).not.toHaveBeenCalled();
+  expect(m.lookup).not.toHaveBeenCalled();expect(m.resolution).not.toHaveBeenCalled();
   m.auth.mockResolvedValue({owner:true,accountId:account,finish:(r:Response)=>r});
+  expect((await req('resolve',{progressionToken:'signed-start',giveUp:true})).status).toBe(403);
+  expect(m.resolution).not.toHaveBeenCalled();expect(m.resolve).not.toHaveBeenCalled();
   expect((await req('submit')).status).toBe(403);expect(m.submit).not.toHaveBeenCalled();
+ });
+ it('only uses verified legacy access when the selected account has no canonical row',async()=>{
+  m.resolution.mockResolvedValue(null);
+  m.selectCookie.mockResolvedValue({kind:'ready',cookie:'verified-legacy',finish:(r:Response)=>r});
+  m.permits.mockResolvedValueOnce(false);
+  const input={progressionToken:'signed-start',giveUp:true};
+  expect((await req('resolve',input)).status).toBe(403);
+  expect(m.resolve).not.toHaveBeenCalled();
+  expect((await req('resolve',input)).status).toBe(200);
+  expect(m.permits).toHaveBeenCalledWith(id,'verified-legacy',account,true);
+  expect(m.resolve).toHaveBeenCalledOnce();expect(m.resolve).toHaveBeenCalledWith(id,'verified-legacy',input,false);
  });
  it('preserves ambiguity rather than starting another game; an explicitly verified legacy credential may continue',async()=>{
   m.boot.mockResolvedValueOnce({kind:'ambiguous'});
