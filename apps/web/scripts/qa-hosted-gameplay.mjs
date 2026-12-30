@@ -79,9 +79,11 @@ async function rejectStale(page,path,recoveryPath,expectedErrors){
 }
 export async function resolved(page,path,samples,guess=false){
   if(!guess) await give(page).click();
-  const start=performance.now(),pending=gameResponse(page,path);
-  await (guess?page.getByRole('button',{name:'Submit Guess',exact:true}):page.getByRole('button',{name:'Yes, give up',exact:true})).click();
-  const response=await pending;assert.equal(response.status(),200,'Game action failed');
+  const confirm=async()=>page.getByRole('button',{name:guess?'Submit Guess':'Yes, give up',exact:true}).click();
+  const start=performance.now();
+  // Register the wait first and handle both failures, even on a late page close.
+  const [response]=await Promise.all([gameResponse(page,path),confirm()]);
+  assert.equal(response.status(),200,'Game action failed');
   const result=await response.json();await next(page).waitFor({timeout:25000});
   samples.push(Math.round(performance.now()-start));return result;
 }

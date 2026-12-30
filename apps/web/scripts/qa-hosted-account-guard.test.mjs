@@ -198,3 +198,26 @@ test('only exactly one confirmed POST per at-bat is accepted and listeners are r
     assert.deepEqual(page.eventNames(),[]);
   }
 });
+
+test('a failed confirmation still handles the later response rejection without recording a timing',async()=>{
+  const {resolved}=await import('./qa-hosted-gameplay.mjs');
+  for(const guess of [false,true]){
+    const samples=[];
+    let closePage;
+    const page={
+      waitForResponse:()=>new Promise((_,reject)=>{closePage=reject;}),
+      getByRole:(_,opts)=>({click:async()=>{
+        if(opts.name==='Give up')return;
+        assert.equal(opts.name,guess?'Submit Guess':'Yes, give up');
+        assert.equal(typeof closePage,'function');
+        throw new Error('confirmation failed');
+      }}),
+    };
+    await assert.rejects(resolved(page,'/api/daily/resolve',samples,guess),/confirmation failed/);
+    // A page close can reject Playwright's pending wait after the caller has
+    // already caught the click failure. node:test fails on an unhandled rejection.
+    closePage(new Error('delayed response failure'));
+    await new Promise(done=>setImmediate(done));
+    assert.deepEqual(samples,[]);
+  }
+});
