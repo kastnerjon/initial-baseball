@@ -2,6 +2,7 @@
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { rememberGame } from '../gameLibrary';
 import { getDailyModeStorageKey } from '../dailyModeStorage';
 import { scopedSignedGameStorage } from '../signedGameLocalStorage';
 import { DiscoverBrowser, type ProgressFilter } from './DiscoverStatus';
@@ -40,10 +41,10 @@ afterEach(() => {
   vi.restoreAllMocks(); vi.unstubAllGlobals();
 });
 const ids = () => [...host.querySelectorAll('a.lineup-row,a.lineup-primary')].map(a=>a.getAttribute('href'));
-const render = (rows: ReturnType<typeof daily>[], pick=false, all=false, initial:ProgressFilter='unplayed') =>
+const render = (rows: ReturnType<typeof daily>[], pick=false, all=false, initial:ProgressFilter='unplayed', initiallyGuest=true) =>
   act(async()=>root.render(<DiscoverBrowser selected={all?'all':'official'} initial={initial} pick={pick}>
-    <DiscoverResults initiallyGuest origin={location.origin} cutoff="2026-12-24">
-      <AllLineups progressFilter="unplayed" rows={rows} metrics={undefined} officialOnly={!all}
+    <DiscoverResults initiallyGuest={initiallyGuest} origin={location.origin} cutoff="2026-12-24">
+      <AllLineups progressFilter={pick ? 'unplayed' : initial} rows={rows} metrics={undefined} officialOnly={!all}
         filter={{order:'newest'}} afterDate={null} throughDate={null}/>
     </DiscoverResults>
   </DiscoverBrowser>));
@@ -76,6 +77,44 @@ it('skips unsynced dates, terminal/expired checkpoints, completed games, saved h
   await render([daily(0),one,two,three,four,five,{...daily(6),status:'Scored play'}],true,true);
   expect(ids()).toEqual([five.href]);
   expect(host.textContent).not.toContain('Pick another');
+});
+
+it.each([1,2])('keeps a first hint local until the account confirms play at bat %i',async at=>{
+  const game = daily(1);
+  const id = game.identity.puzzleId;
+  const entry = {id, date:game.date, title:game.title, total:9, at:1, state:'active' as const};
+  const view = async (filter: 'active'|'unplayed', pick=false) => {
+    act(()=>root.render(null));
+    await render([game], pick, false, filter, false);
+  };
+
+  // A first hint creates the local library entry and private save without an account checkpoint.
+  rememberGame(owner,entry);
+  const key = getDailyModeStorageKey(game.date,'points-v4',id);
+  scopedSignedGameStorage(localStorage,scope)!.setItem(key,JSON.stringify({atBatState:{revealCount:1}}));
+  await view('active');
+  expect(ids()).toEqual([game.href]);
+  expect(host.textContent).toContain('Resume');
+  await view('unplayed',true);
+  expect(ids()).toEqual([]);
+
+  // Same account in a second browser with no local state.
+  act(()=>root.render(null));
+  localStorage.clear();
+  await view('active');
+  expect(ids()).toEqual([]);
+  await view('unplayed',true);
+  expect(ids()).toEqual([game.href]);
+  expect(host.textContent).toContain('Other devices see progress after your first guess or Give Up');
+
+  // First strike stays at bat 1. Giving up advances to at bat 2.
+  account.mockImplementation(async()=>Response.json({...signed,active:[{...entry,at}],
+    unplayed:{...signed.unplayed,startedDaily:[id]}}));
+  await view('unplayed',true);
+  expect(ids()).toEqual([]);
+  await view('active');
+  expect(ids()).toEqual([game.href]);
+  expect(host.textContent).toContain('At bat '+at+' of 9');
 });
 
 it('uses only exact guest Daily storage including the old date key, never a Custom cookie or themed guess',async()=>{

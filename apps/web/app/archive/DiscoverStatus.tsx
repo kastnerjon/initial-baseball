@@ -100,7 +100,8 @@ export function UnplayedList<T>({ items, pending, guest, unavailable, errorShown
   if (status?.mine) return <p role="status">Your own lineups are excluded from Unplayed.</p>;
   const note = guest && community
     ? 'Sign in to check Community games.' : guest ? 'Daily Nine only, based on this browser.'
-    : !community ? 'Based on this account. Includes Daily Nine from Jan 1, 2027. Themed games are skipped.'
+    : !community ? 'Based on this account. Daily Nine from Jan 1, 2027. No themed games. '
+      + 'Hints count as progress here. Other devices see progress after your first guess or Give Up.'
     : 'Based on this account. Your own lineups are excluded. Games created in this browser may open in preview.';
   return <>
     <p role="status" className="library-note">
