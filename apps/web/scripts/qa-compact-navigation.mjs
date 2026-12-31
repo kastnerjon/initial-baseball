@@ -64,7 +64,7 @@ export async function checkCompactNavigation({ browser, base, firstPath, build, 
     page.on('pageerror', error => errors.push(error.message));
     const reference = new Map();
     for (const [path, active] of [
-      ['/?help', null], [firstPath + '?help', null], [custom + '?help', null],
+      ['/?help', null], [firstPath + '?help', null], [custom, null], [custom + '?help', null],
       ['/archive', 'Discover'], ['/create', 'Create'], ['/account', 'Account'],
       ['/results', 'Account'], ['/?help&noCreate', null], ['/archive?noCreate', 'Discover'],
     ]) {
@@ -106,6 +106,24 @@ export async function checkCompactNavigation({ browser, base, firstPath, build, 
           assert.ok(button.width >= 44 && button.height >= 44, 'Help target ' + label);
         }
       }
+      if (path === '/create') {
+        // Reproduce a short page growing to a scrollable list and shrinking again.
+        for (const width of [1280, 960, 360]) {
+          const short = await measure(page, width);
+          await page.evaluate(() => { document.body.style.minHeight = '150vh'; });
+          const tall = await measure(page, width);
+          // The Linux CI runner must actually exercise classic scrollbars.
+          // Local systems with overlay scrollbars have no width change to detect.
+          if (process.platform === 'linux') {
+            assert.ok(await page.evaluate(() => document.documentElement.clientWidth < innerWidth),
+              'test needs a classic scrollbar at ' + width);
+          }
+          assert.deepEqual(tall.centers, short.centers, 'scrollbar shifted the header at ' + width);
+          assert.ok(tall.fits);
+          await page.evaluate(() => { document.body.style.minHeight = ''; });
+          assert.deepEqual(await measure(page, width), short, 'header did not return at ' + width);
+        }
+      }
       await page.setViewportSize({ width: 320, height: 844 });
       for (const control of await nav.locator('a, button').all()) {
         await page.keyboard.press('Tab');
@@ -114,7 +132,7 @@ export async function checkCompactNavigation({ browser, base, firstPath, build, 
       }
     }
     assert.deepEqual(errors, []);
-    console.log('PASS compact player navigation across routes, hydration, Help and Create availability.');
+    console.log('PASS compact player navigation across routes, hydration, scrolling, Help and Create availability.');
   } finally {
     await context.close();
   }

@@ -2,7 +2,8 @@
 
 ## Dec 31 ET — #815 L05 · Stable player navigation
 
-- [ ] [Approved shared header](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8261357163). Verify equal link widths and fixed centers before and after Help mounts, focus, active underline, 44px targets and origin fallback. Finish independent review, full CI, Preview, integration and live mobile/desktop checks.
+- [x] [#936 released](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8261986608). Equal link widths, reserved Help space, focus, active underline, 44px targets and origin fallback checked. All seven live routes have the same spacing.
+- [ ] Finish the [desktop scrollbar follow-up](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8261986608). Compare short Create and Account with long player pages at the same window size. Require review, CI, Preview and separate production approval. Verify the integrated tree, main CI, production alias and live layout.
 - [ ] Then Unplayed and Surprise Me, creator deletion preserving games and results, unfinished game hide and restore, account and library consistency, then cross-page mobile acceptance. Evaluate sign-in prompts and optional emails with the owner afterward.
 
 ## Dec 31 ET — #844 · Signed-in gameplay continuity
