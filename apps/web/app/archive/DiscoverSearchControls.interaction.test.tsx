@@ -152,3 +152,24 @@ it.each(['all','official'] as const)('updates %s source links before the server 
   expect(community()).toBe('/archive?tab=community&status=complete');
   expect(choice.value).toBe('complete');
 });
+
+it('draws with a pending search, restores the exact cursor on return and explains incompatible filters',()=>{
+  const controls = (pick=false) => <DiscoverBrowser initial="" selected="all" pick={pick}>
+    <DiscoverSearchControls controls all initialText="" initialOrder="newest"/>
+  </DiscoverBrowser>;
+  act(()=>root.render(controls()));
+  const button = () => host.querySelector<HTMLButtonElement>('.discover-pick')!;
+  type('Mets');
+  act(()=>button().click());
+  act(()=>vi.advanceTimersByTime(350));
+  expect(mock.replace).toHaveBeenCalledOnce();
+  expect(mock.replace).toHaveBeenCalledWith('/archive?tab=all&search=Mets&pick=1',{scroll:false});
+  mock.route='tab=all&afterDate=2026-12-11&afterEdition=3&pick=1';
+  act(()=>root.render(controls(true)));
+  act(()=>button().click());
+  expect(mock.replace).toHaveBeenLastCalledWith('/archive?tab=all&afterDate=2026-12-11&afterEdition=3',{scroll:false});
+  const select=host.querySelector<HTMLSelectElement>('.discover-progress select')!;
+  act(()=>{select.value='complete';select.dispatchEvent(new Event('change',{bubbles:true}));});
+  expect(button().disabled).toBe(true);
+  expect(host.textContent).toContain('Choose All statuses or Unplayed');
+});

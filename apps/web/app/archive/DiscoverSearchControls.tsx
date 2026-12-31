@@ -118,6 +118,21 @@ export function DiscoverSearchControls({ initialText, initialOrder, fixedDate, i
     </div>}
     {controls && <DiscoverStatus value={choice} onChange={next => {
       setChoice(next); navigate(value, order, date, literalTitle, false, next);
+    }} onDraw={() => {
+      if (timer.current !== null) clearTimeout(timer.current);
+      timer.current = null;
+      const params = new URLSearchParams(routeKey);
+      // Include an uncommitted search immediately. Otherwise keep the
+      // original URL (including its cursor) intact for Back to list.
+      if (value !== initialText || order !== initialOrder || date !== fixedDate || choice !== status) {
+        const base = discoverSearchUrl(value, order, date, literalTitle, !landing, all);
+        const destination = base + (choice ? '&status=' + choice : '') + (selection?.drawing ? '' : '&pick=1');
+        startTransition(() => router.replace(destination, { scroll: false }));
+        return;
+      }
+      if (selection?.drawing) params.delete('pick');
+      else params.set('pick','1');
+      startTransition(() => router.replace('/archive' + (params.size ? '?' + params : ''), { scroll: false }));
     }} />}
     <button type="submit" className="sr-only">Search</button>
     <span className="sr-only" role="status">{pending ? 'Updating lineups' : ''}</span>

@@ -1,10 +1,12 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { DiscoverSources } from '../components/presentation/DiscoverSources';
 
-export type ProgressFilter = 'active' | 'complete' | '';
-const Status = createContext<{ value: ProgressFilter; change: (value:ProgressFilter) => void } | null>(null);
+export type ProgressFilter = 'active' | 'complete' | 'unplayed' | '';
+export const parseStatus = (s: unknown): ProgressFilter => s === 'unplayed' || s === 'active' || s === 'complete' ? s : '';
+const Status = createContext<{ drawing: boolean; setDrawing: (show: boolean) => void; mine: boolean;
+  value: ProgressFilter; change: (value:ProgressFilter) => void } | null>(null);
 export function useDiscoverStatus() { return useContext(Status); }
 
 export function useStatusSuffix() {
@@ -14,22 +16,26 @@ export function useStatusSuffix() {
 
 // Community keeps search text private in its own history entry. Carry only
 // the public status choice across source links and Back.
-export function DiscoverBrowser({selected, initial, children}: {
+export function DiscoverBrowser({selected, initial, children, pick = false}: {
+  pick?: boolean;
   selected: React.ComponentProps<typeof DiscoverSources>['selected']; initial:ProgressFilter; children:React.ReactNode;
 }) {
   const [value,setValue] = useState(initial);
+  const [drawing,setDrawing] = useState(false);
   const local = selected === 'community' || selected === 'mine' || selected === null;
   useEffect(() => {
     if (!local) return;
     function restore() {
       const status = new URLSearchParams(location.search).get('status');
-      setValue(status === 'active' || status === 'complete' ? status : '');
+      setDrawing(false);
+      setValue(parseStatus(status));
     }
     restore();
     window.addEventListener('popstate',restore);
     return () => window.removeEventListener('popstate',restore);
   }, [local,initial]);
   function changeLocal(next: ProgressFilter) {
+    setDrawing(false);
     setValue(next);
     try {
       const url = new URL(location.href);
@@ -38,24 +44,75 @@ export function DiscoverBrowser({selected, initial, children}: {
       history.replaceState(history.state, '', url);
     } catch { /* The current list still filters if history is restricted. */ }
   }
-  return <Status.Provider value={{ value, change: local ? changeLocal : setValue }}>
+  return <Status.Provider value={{ value, drawing: local ? drawing : pick, setDrawing, mine: selected === 'mine',
+    change: local ? changeLocal : setValue }}>
     <DiscoverSources selected={selected} status={value} />
     {children}
   </Status.Provider>;
 }
 
-export function DiscoverStatus({ value, onChange }: {
-  value: ProgressFilter;
-  onChange: (value: ProgressFilter) => void;
+export function DiscoverStatus({ value, onChange, onDraw }: {
+  value: ProgressFilter; onChange: (value: ProgressFilter) => void; onDraw?: () => void;
 }) {
-  return <label className="discover-progress">
-    <span className="sr-only">Game status</span>
-    <select value={value} onChange={e => onChange(e.target.value as ProgressFilter)}>
-      <option value="">All statuses</option>
-      <option value="active">In progress</option>
-      <option value="complete">Completed</option>
-    </select>
-  </label>;
+  const status = useDiscoverStatus();
+  const reason = status?.mine ? 'Surprise Me skips your own lineups.'
+    : value === 'active' || value === 'complete' ? 'Choose All statuses or Unplayed to use Surprise Me.' : '';
+  return <div className="discover-progress">
+    <label>
+      <span className="sr-only">Game status</span>
+      <select value={value} onChange={e => onChange(parseStatus(e.target.value))}>
+        <option value="">All statuses</option>
+        <option value="unplayed">Unplayed</option>
+        <option value="active">In progress</option>
+        <option value="complete">Completed</option>
+      </select>
+    </label>
+    <button type="button" className="discover-pick" disabled={!!reason}
+      onClick={onDraw ?? (() => status?.setDrawing(!status.drawing))}>
+      {status?.drawing ? 'Back to list' : 'Surprise Me'}
+    </button>
+    {reason && <span className="library-note">{reason}</span>}
+  </div>;
+}
+
+// Mount only once a complete filtered source is ready. Keep the choice
+// in memory, never a personal ID or title in the URL or browser history.
+function SinglePick<T>({ items, render, id }: { items: T[]; render: (item:T) => ReactNode; id: (item:T) => string }) {
+  const [choice, setChoice] = useState(() => id(items[Math.floor(Math.random() * items.length)]!));
+  const selected = items.find(item => id(item) === choice) ?? items[0]!;
+  const others = items.filter(item => id(item) !== id(selected));
+  return <div aria-live="polite" aria-atomic="true">
+    <p className="library-note">Your pick</p>
+    <ul role="list" className="lineup-list" aria-label="Your pick">{render(selected)}</ul>
+    {others.length > 0 && <button type="button" className="discover-reset"
+      onClick={() => setChoice(id(others[Math.floor(Math.random() * others.length)]!))}>Pick another</button>}
+  </div>;
+}
+
+export function UnplayedList<T>({ items, pending, guest, unavailable, errorShown, community, render, id, label }: {
+  items: T[]; pending:boolean; guest:boolean; unavailable:boolean; errorShown:boolean; community:boolean;
+  render: (item:T) => ReactNode; id:(item:T) => string; label:string;
+}) {
+  const [limit, setLimit] = useState(30);
+  const status = useDiscoverStatus();
+  if (errorShown) return null;
+  if (pending) return <p role="status">Checking unplayed games…</p>;
+  if (status?.mine) return <p role="status">Your own lineups are excluded from Unplayed.</p>;
+  const note = unavailable ? 'Some games couldn’t be checked.' : guest && community
+    ? 'Sign in to check Community games.' : guest ? 'Daily Nine only, based on this browser.'
+    : !community ? 'Includes Daily Nine from Jan 1, 2027. Themed games are skipped.'
+    : 'Excludes your own lineups.';
+  return <>
+    <p role="status" className="library-note">
+      {items.length ? (status?.drawing ? '' : items.length + (items.length === 1 ? ' unplayed game. ' : ' unplayed games. '))
+        : 'No verified unplayed games. '}{note}
+      {unavailable && <> <button type="button" className="discover-reset" onClick={() => window.location.reload()}>Try again</button></>}
+    </p>
+    {items.length > 0 && (status?.drawing ? <SinglePick items={items} render={render} id={id} /> : <>
+      <ul role="list" className="lineup-list" aria-label={label}>{items.slice(0,limit).map(render)}</ul>
+      {items.length > limit && <button type="button" className="discover-reset" onClick={() => setLimit(n => n+30)}>More lineups →</button>}
+    </>)}
+  </>;
 }
 
 export function ProgressNote({ pending, incomplete, count }: { pending:boolean; incomplete:boolean; count:number }) {

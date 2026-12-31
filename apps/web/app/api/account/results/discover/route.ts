@@ -21,6 +21,7 @@ export async function GET(request: NextRequest) {
     const session = await inspectCreatorAccountSession(auth.client);
     if (session.kind === 'guest') return finish(fail('authentication_required', 401));
     if (session.kind !== 'verified') return finish(fail('results_unavailable', 503));
-    return finish(NextResponse.json(await readDiscoverCompletions(session.id)));
+    return finish(NextResponse.json(await readDiscoverCompletions(session.id,
+      request.headers.get('x-ib-discover-unplayed') === '1' ? config.origin : undefined)));
   } catch { return finish(fail('results_unavailable', 503)); }
 }
