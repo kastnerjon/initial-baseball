@@ -97,6 +97,30 @@ test('only the two approved same-tree fixtures can use comparison status history
   assert.equal(isComparisonFixture({...exact,mode:'pause'}),false);
 });
 
+test('retired comparison builds cannot supply a historical status or acknowledge either switch',()=>{
+  const retired='a356d18dcadb99860f45bd1287da154b0abd40d3';
+  const old={baseline:'dpl_67xxu9erLASUD5RwFiwdqhMTSUox',paused:'dpl_FWASnSzXvhnuVMkY25j4pYr8jWuU'};
+  assert.equal(COMPARISON_SHA,'f16ea053aa763e2cd6f4b00c4d7c9a51d8e05f19');
+  assert.deepEqual(Object.keys(COMPARISON_TARGETS).sort(),['baseline','paused']);
+  assert.notEqual(COMPARISON_TARGETS.baseline,COMPARISON_TARGETS.paused);
+  const at='2026-12-31T03:00:00Z';
+  const request={mode:'comparison',sha:COMPARISON_SHA,deployment};
+  for(const phase of ['baseline','paused']){
+    const target=COMPARISON_TARGETS[phase];
+    const ack=(head,id)=>{
+      const body='/qa-account-comparison-alias 456 1 '+head+' '+id+' '+phase;
+      const comment={body,user:{id:39913552},author_association:'OWNER',created_at:at,updated_at:at};
+      return comparisonAcknowledgement(comment,{...request,sha:head},'456','1',Date.parse(at),phase);
+    };
+    assert.deepEqual(ack(COMPARISON_SHA,target),{...request,deployment:target});
+    assert.equal(ack(COMPARISON_SHA,COMPARISON_TARGETS[phase==='baseline'?'paused':'baseline']),null);
+    for(const [head,id] of [[retired,old[phase]],[retired,target],[COMPARISON_SHA,old.baseline],[COMPARISON_SHA,old.paused]]){
+      assert.equal(isComparisonFixture({...request,sha:head,deployment:id}),false);
+      assert.equal(ack(head,id),null);
+    }
+  }
+});
+
 test('comparison alias acknowledgement is bound to owner, run, attempt and pinned phase',()=>{
   const request={mode:'comparison',sha:COMPARISON_SHA,deployment};
   const at='2026-12-25T03:00:00Z';

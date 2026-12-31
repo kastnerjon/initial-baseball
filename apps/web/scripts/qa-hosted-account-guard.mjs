@@ -39,10 +39,10 @@ export function pauseAcknowledgement(comment, request, run, attempt, since) {
 
 // These immutable QA-only builds share the reviewed runtime tree. Historical
 // Vercel status is acceptable only for these two comparison fixtures.
-export const COMPARISON_SHA='a356d18dcadb99860f45bd1287da154b0abd40d3';
+export const COMPARISON_SHA='f16ea053aa763e2cd6f4b00c4d7c9a51d8e05f19';
 export const COMPARISON_TARGETS=Object.freeze({
-  baseline:'dpl_67xxu9erLASUD5RwFiwdqhMTSUox',
-  paused:'dpl_FWASnSzXvhnuVMkY25j4pYr8jWuU',
+  baseline:'dpl_BYK2r37atH8Ms5swjsnnt9JCcouW',
+  paused:'dpl_6Qg1Kx7gDySLGXQuzBsoZmQU9GMf',
 });
 export function isComparisonFixture(request){
   return request.mode==='comparison'&&request.sha===COMPARISON_SHA
