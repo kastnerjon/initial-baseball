@@ -57,10 +57,26 @@ export async function visibleResume(page,expected,total,discover=false){
   if(!discover){
     const section=page.locator(shelf);
     assert.ok(!/saved to account|on this device/i.test(await section.innerText()),'Unexpected storage label');
+    assert.ok(await row.locator('.games-progress').isVisible(),'Hidden progress bar');
     assert.ok(await row.locator('.games-progress > span').count()===total
+      &&await row.locator('.games-progress > span:visible').count()===total
       &&await row.locator('.games-progress > [data-complete=true]').count()===1,'Wrong progress bar');
   }
   return link;
+}
+
+export async function checkCompletedLinks(page,rows,custom,replay,points){
+  for(const href of [custom,replay]){
+    const row=rows.filter({has:page.locator('a[href="'+href+'"]')});
+    const link=row.locator('a');
+    assert.ok(await row.count()===1&&await link.count()===1,'Wrong completed links');
+    await row.locator('details > summary').click({timeout:10000});
+    await link.click({trial:href===custom,timeout:10000});
+  }
+  await page.waitForURL(ORIGIN+replay,{timeout:25000});
+  const score=page.getByRole('region',{name:'Summary',exact:true}).locator('.completed-comparison-score');
+  await score.waitFor({state:'visible',timeout:25000});
+  assert.ok((await score.innerText()).trim()===String(points),'Wrong Daily scorecard');
 }
 
 export const customPath=id=>'/custom/'+id;
@@ -369,11 +385,11 @@ export async function runGameplay({request,context,login,gameEmails,json,navigat
   await completedRows.nth(1).waitFor({state:'visible',timeout:25000});
   assert.ok(await completedRows.count()===2,'Wrong number of completed games');
   const replay='/archive/original/'+request.date+'/'+daily;
-  assert.ok(await completedRows.locator('a[href="'+replay+'"]').count()===1
-    &&await completedRows.locator('a[href="'+path+'"]').count()===1,'Wrong completed links');
   const section=x.locator(shelf);
   assert.ok(await section.isVisible()&&await section.locator('li, [role=status]').count()===0,
     'Incomplete or stale progress after completion');
+  stage('Expand both results and reopen the finished Daily scorecard');
+  await checkCompletedLinks(x,completedRows,path,replay,completed.points);
   console.log('PASS visible My Games and Discover Resume, desktop terminal history');
   console.log('PASS owner-only Daily and Custom progress before navigation, empty openings and completion precedence');
   console.log('PASS Custom same-account resume, correct guess, stale fence, creator and guest isolation, shared completion');

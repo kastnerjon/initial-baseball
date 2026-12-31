@@ -140,18 +140,39 @@ test('visible Resume checks the link, action, at-bat and shelf independently of 
     const testRow=async patch=>{
       const data={...correct,...patch};
       const item=selector=>({
-        locator:item, waitFor:async()=>{},isVisible:async()=>data.visible,
+        locator:item, waitFor:async()=>{},isVisible:async()=>data.visible&&!(selector==='.games-progress'&&data.hiddenBar),
         getAttribute:async name=>name==='href'?data.href:null,
         innerText:async()=>selector==='b'||selector==='.lineup-action'?data.action
           :selector.includes('last-')?data.detail:'Private title Resume At bat 2 of 3 '+(data.label??''),
-        count:async()=>selector.includes('data-complete')?data.done:data.total,
+        count:async()=>selector.includes('data-complete')?data.done:selector.endsWith(':visible')&&data.hiddenSlot?2:data.total,
       });
       return visibleResume({locator:item},'/exact',3,discover);
     };
     await testRow({});
     for(const bad of [{href:'/wrong'}, {action:'Play'}, {visible:false}, {detail:'At bat 2 of 30'},
-      ...(discover?[]:[{total:2},{done:2},{label:'Saved to account'},{label:'On this device'}])]){
+      ...(discover?[]:[{hiddenBar:true},{hiddenSlot:true},{total:2},{done:2},{label:'Saved to account'},{label:'On this device'}])]){
       await assert.rejects(testRow(bad),e=>e.code==='ERR_ASSERTION'&&!e.message.includes('Private title'));
     }
   }
+});
+
+test('desktop expands both results and follows only the exact Daily link to the verified score',async()=>{
+  const {checkCompletedLinks}=await import('./qa-hosted-gameplay.mjs');
+  const run=async({blocked,points='0',count=1}={})=>{
+    const clicks=[];
+    const rows={filter:({has})=>{
+      let open=false;
+      return {count:async()=>count,locator:selector=>selector==='a'?{
+        count:async()=>1,click:async({trial})=>{assert.ok(open,'Hidden link');clicks.push([has,trial]);},
+      }:{click:async()=>{open=has!==blocked;}}};
+    }};
+    const page={locator:s=>s,waitForURL:async url=>assert.equal(url,ORIGIN+'/daily'),
+      getByRole:()=>({locator:()=>({waitFor:async()=>{},innerText:async()=>points})})};
+    await checkCompletedLinks(page,rows,'/custom','/daily',0);
+    assert.deepEqual(clicks,[['a[href="/custom"]',true],['a[href="/daily"]',false]]);
+  };
+  await run();
+  for(const blocked of ['a[href="/custom"]','a[href="/daily"]'])await assert.rejects(run({blocked}),/Hidden link/);
+  await assert.rejects(run({count:2}),/Wrong completed links/);
+  await assert.rejects(run({points:'1'}),/Wrong Daily scorecard/);
 });
