@@ -1,3 +1,9 @@
+## Dec 30 ET — #844 · Resume from Discover and My Games
+
+[Verified baseline and protected #931](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-8234113820). Main a508037 and protected e481653 share tree 8038f55. The private API passed authenticated Chromium, interruptions and Linux WebKit before navigation. Production sync remains off. [Owner direction](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8236060535) supersedes the proposed labels below.
+
+The visible list candidate combines verified and local entries without storage labels. Check [#477](https://github.com/kastnerjon/initial-baseball/issues/477) for the latest review, release and deployment state. Require full CI, independent final review and matching Preview. After integration, extend the trusted browser run to check the fresh phone's My Games entry, click Daily Resume through filtered Discover and Custom Resume through My Games. Verify this on an equivalent protected build after #788 preflight. Retain owner isolation, terminal recovery, older-save transition, physical Safari and performance gates. Production migration and activation need separate approval. Header spacing follows #844.
+
 ## Dec 29 ET — #844 · Finding confirmed progress from a new device
 
 [Main 65a492f verified](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-8210356004). #928 and the protected #929 transfer share tree 6acb97b. Production still has the [#925](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8206751337) player experience with unfinished games on the device. No production migration, activation or competition change approved.

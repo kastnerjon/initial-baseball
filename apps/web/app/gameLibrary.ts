@@ -1,3 +1,4 @@
+import type { DiscoverCompletions } from './discoverCompletions';
 import { getPacificDailyDateString } from './getPacificDailyDateString';
 import { datedMainPath } from './officialMainNavigation';
 import { featuredLineupPath, parseFeaturedLineupReference } from './featuredLineup';
@@ -31,10 +32,11 @@ function valid(x: LibraryGame): boolean {
 export function library(owner: string | null): LibraryGame[] {
   return readLibrarySnapshot(owner).list;
 }
-export function readLibrarySnapshot(owner: string | null): {list:LibraryGame[]; incomplete:boolean} {
+export function readLibrarySnapshot(owner: string | null): {list:LibraryGame[]; incomplete:boolean; absent?:boolean} {
   const unknown = { list: [], incomplete:true };
   try {
     const raw = localStorage.getItem(key(owner));
+    if (raw === null) return { ...unknown, absent:true };
     if (!raw || raw.length > 150000) return unknown;
     const parsed: unknown = JSON.parse(raw);
     if (!Array.isArray(parsed)) return unknown;
@@ -87,4 +89,19 @@ export function placement(owner:string|null,id:string): string | null {
 /** Classic and Daily can share an editorial ID, never a completion. */
 export function libraryCompletion(game:{mode:string; rulesetVersion:string}):boolean {
   return (game.mode==='Daily'||game.mode==='Custom') && game.rulesetVersion==='points-v4';
+}
+
+// Navigation only. Never write account rows into device storage. Keep a local
+// finish reachable until its scorecard arrives, even if the read raced a save.
+export function mergeGameProgress(local: LibraryGame[], verified?: DiscoverCompletions | null): LibraryGame[] {
+  if (!verified || verified.active === undefined) return local;
+  const finished = new Set([...verified.custom, ...verified.daily.map(item => item.puzzleId)]);
+  const games = new Map<string, LibraryGame>();
+  for (const item of local) {
+    if (item.state === 'complete' || !finished.has(item.id)) games.set(item.id, item);
+  }
+  for (const item of verified.active ?? []) {
+    if (!finished.has(item.id) && games.get(item.id)?.state !== 'complete') games.set(item.id, item);
+  }
+  return Array.from(games.values());
 }
