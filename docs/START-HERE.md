@@ -1,3 +1,9 @@
+## Dec 30 ET — #844 · Current legacy saves
+
+[Protected #934](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-8243630104) passed visible Resume and completed history for signed-in Daily and Custom on Chromium, interruption recovery and Linux WebKit. Protected f16ea05 and source a26761f share the same application tree. [Latency, CPU and fixture evidence](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-8244018011). Production still keeps unfinished games on the original device.
+
+Check [#477](https://github.com/kastnerjon/initial-baseball/issues/477) for review and integration state. After full CI, final independent reviews, matching Preview, merge and successful main CI, verify [#788](https://github.com/kastnerjon/initial-baseball/issues/788) and run the [three-pair legacy recovery check](operations/hosted-account-candidate-qa.md#paired-latency-and-a-genuine-legacy-save) from trusted main. Restore unpaused QA even on failure. The simulated Pacific midnight check passed. Keep the sync implementation with the measured Daily server cost. Physical iPhone Safari remains untested. Get explicit approval separately for production migration and activation. Navigation spacing follows #844.
+
 ## Dec 30 ET — #844 · Hosted Resume controls
 
 [#932 integrated](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-8242047008) at 7e0c13e. The public address served that exact build. In a fresh guest browser, My Games had one In Progress heading and Official Discover showed the In progress filter with no matching games. Sync remains off in production. No production migration or activation authorized.
