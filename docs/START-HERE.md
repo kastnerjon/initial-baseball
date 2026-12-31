@@ -1,3 +1,9 @@
+## Dec 30 ET — #844 · Hosted Resume controls
+
+[#932 integrated](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-8242047008) at 7e0c13e. The public address served that exact build. In a fresh guest browser, My Games had one In Progress heading and Official Discover showed the In progress filter with no matching games. Sync remains off in production. No production migration or activation authorized.
+
+The trusted gameplay tests now require the actual controls on a fresh mobile browser and the final desktop history. See [operator steps](operations/hosted-account-candidate-qa.md#account-gameplay-and-admission-pause) and [#477](https://github.com/kastnerjon/initial-baseball/issues/477) for current evidence. Require final independent review, full CI and Preview, then successful trusted main CI, #788 readiness and an equivalent protected transfer. Run all three journeys before accepting the visible controls. Current legacy handoff, physical Safari, performance and release decisions remain separate.
+
 ## Dec 30 ET — #844 · Resume from Discover and My Games
 
 [Verified baseline and protected #931](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-8234113820). Main a508037 and protected e481653 share tree 8038f55. The private API passed authenticated Chromium, interruptions and Linux WebKit before navigation. Production sync remains off. [Owner direction](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8236060535) supersedes the proposed labels below.
