@@ -1,10 +1,15 @@
 # Initial Baseball — Current Work
 
+## Dec 31 ET — #815 L03g · Unplayed and Surprise Me
+
+- [x] [Define what can be verified](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8263432405) for the approved filter and picker. Use the same matching games before paging. Skip ambiguous sources.
+- [ ] Check the exact candidate, private reads, incomplete data, source and search preservation, another pick, return, keyboard and phone widths. Confirm both reviews, full CI and matching Preview. Obtain separate release approval and verify main, production and live behavior before expanding.
+
 ## Dec 31 ET — #815 L05 · Stable player navigation
 
 - [x] [#936 released](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8261986608). Equal link widths, reserved Help space, focus, active underline, 44px targets and origin fallback checked. All seven live routes have the same spacing.
-- [ ] Finish the [desktop scrollbar follow-up](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8261986608). Compare short Create and Account with long player pages at the same window size. Require review, CI, Preview and separate production approval. Verify the integrated tree, main CI, production alias and live layout.
-- [ ] Then Unplayed and Surprise Me, creator deletion preserving games and results, unfinished game hide and restore, account and library consistency, then cross-page mobile acceptance. Evaluate sign-in prompts and optional emails with the owner afterward.
+- [x] [#937 released](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8263412806) on 377d6cd. Classic scrollbars verified in CI, seven public routes measured with overlay scrollbars. Main CI 53023862973 passed.
+- [ ] After Unplayed and Surprise Me, continue with creator deletion preserving games and results, unfinished game hide and restore, account and library consistency, then cross-page mobile acceptance. Evaluate sign-in prompts and optional emails with the owner afterward.
 
 ## Dec 31 ET — #844 · Signed-in gameplay continuity
 
@@ -21,7 +26,7 @@
 
 - [x] [#924 deployed and verified](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8205037520) including exact-head independent review, main CI, production guest checks and an isolated fallback test.
 - [x] [#925 released](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8206751337) after independent review, owner approval, main CI and live guest verification. In progress and Completed are available across Discover sources.
-- [ ] Establish positive evidence for [Unplayed and Surprise Me](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8205089103). Exclude uncertain games, creator exclusions and ineligible listings. Verify a second pick and return to the filtered list. Keep #844 off.
+- [x] [Unplayed eligibility rules](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8263432405) follow the #844 release. See the current L03g work above for acceptance.
 
 ## Dec 29 ET — #815 L03f · Discover recommendations
 

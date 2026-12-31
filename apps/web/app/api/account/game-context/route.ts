@@ -1,4 +1,4 @@
-import { createHmac } from 'node:crypto';
+import { accountSaveScope } from '../../../serverAccountSaveScope';
 import { NextRequest, NextResponse } from 'next/server';
 import { creatorAuthClient, creatorAuthConfiguration, creatorAuthResponse, inspectCreatorAccountSession } from '../../../serverCreatorAccountAuth';
 import { createServerSupabaseClient } from '../../../serverSupabaseClient';
@@ -56,8 +56,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
     const custom = result === null && lineupId.startsWith('custom-lineup-v2-') && canonicalCustomAttemptsEnabled()
       ? await readCanonicalCustomAttempt(observed.id,lineupId,null,db) : null;
     const customCheckpoint = custom === null ? null : {attemptId:custom.attemptId,revision:custom.revision};
-    const saveScope = createHmac('sha256', getDailyProgressionSecret())
-      .update(JSON.stringify(['initial-baseball:account-local-save:v1', config.origin, observed.id])).digest('hex');
+    const saveScope = accountSaveScope(config.origin, observed.id);
     return finish(respond({ accountId: observed.id, saveScope, result, ...(completedDetails === undefined ? {} : { completedDetails }), ...(primaryContinuityEnabled ? {primaryContinuityEnabled:true} : {}), ...(primaryCheckpoint === null ? {} : { primaryCheckpoint }), ...(customCheckpoint === null ? {} : {customCheckpoint}) }));
   } catch { return finish(respond({ error: 'results_unavailable' }, 503)); }
 }

@@ -2,6 +2,7 @@ import 'server-only';
 import { ACCOUNT_ID } from './accountGameResultsContract';
 import { DISCOVER_RESULT_LIMIT, validCompletions, type DiscoverCompletions } from './discoverCompletions';
 import { primarySignedCutover } from './primarySignedCohort';
+import { readUnplayedEvidence } from './serverDiscoverUnplayed';
 import { readAccountProgress } from './serverAccountProgress';
 import { createServerSupabaseClient } from './serverSupabaseClient';
 
@@ -9,12 +10,12 @@ function unavailable(): never { throw new Error('Account results unavailable.');
 
 // Match read_account_game_results_v1 ownership including private finishes.
 // Never download scorecards or run lifetime stats just to choose a link.
-export async function readDiscoverCompletions(accountId: string): Promise<DiscoverCompletions> {
+export async function readDiscoverCompletions(accountId: string, unplayedOrigin?: string): Promise<DiscoverCompletions> {
   if (!ACCOUNT_ID.test(accountId)) return unavailable();
   const db = createServerSupabaseClient();
   const cutoff = primarySignedCutover();
   const signal = AbortSignal.timeout(3500);
-  const [daily, custom, active] = await Promise.all([
+  const [daily, custom, active, unplayed] = await Promise.all([
     cutoff !== null && db.from('primary_daily_signed_completions')
       .select('puzzle_id,puzzle_date,number:result_row->puzzle_number', { count: 'exact' })
       .eq('account_id', accountId).eq('account_bound', true).eq('ruleset_version', 'points-v4')
@@ -26,13 +27,14 @@ export async function readDiscoverCompletions(accountId: string): Promise<Discov
       .eq('result.issued.schema_version', 2).eq('result.issued.ruleset_version', 'points-v4')
       .limit(DISCOVER_RESULT_LIMIT).abortSignal(signal),
     readAccountProgress(db, accountId, cutoff, signal),
+    unplayedOrigin ? readUnplayedEvidence(db, accountId, unplayedOrigin, cutoff, signal) : undefined,
   ]);
   // Fail closed even if the provider has a smaller range cap than requested.
   for (const response of [daily, custom]) {
     if (response && (response.error || !Array.isArray(response.data) || response.count !== response.data.length)) return unavailable();
   }
   const result = {
-    accountId,
+    accountId, ...(unplayed ? { unplayed } : {}),
     daily: daily ? daily.data!.map(row => ({
       puzzleId: row.puzzle_id, puzzleDate: row.puzzle_date, puzzleNumber: row.number,
     })) : [],

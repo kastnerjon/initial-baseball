@@ -7,6 +7,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { checkDiscoverPicks } from './qa-discover-picks.mjs';
 import { checkCompactNavigation } from './qa-compact-navigation.mjs';
 
 const modulePath = process.env.IB_FEATURED_QA_PLAYWRIGHT_MODULE;
@@ -79,6 +80,7 @@ try {
   browser = await chromium.launch({ headless: true, ignoreDefaultArgs: ['--hide-scrollbars'],
     ...(executablePath ? { executablePath } : {}) });
   await checkCompactNavigation({ browser, base, firstPath, build, buildOptions, web });
+  await checkDiscoverPicks({ browser, base, build, buildOptions, web });
   for (const width of [320,390,430,641,768,850,851,960,1280,1440]) {
     const context = await browser.newContext({ viewport: {width,height:844}, serviceWorkers:'block' });
     context.setDefaultTimeout(10000);

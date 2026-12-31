@@ -14,7 +14,7 @@ import { lineupOpenNeedsAccountVerification } from '../serverLineupOpenHint';
 import { primarySignedCutover } from '../primarySignedCohort';
 import { DiscoverHighlights } from './DiscoverHighlights';
 import { DiscoverResults } from './DiscoverResults';
-import { DiscoverBrowser } from './DiscoverStatus';
+import { DiscoverBrowser, type ProgressFilter } from './DiscoverStatus';
 import { CommunityDiscover } from './CommunityDiscover';
 import { ArchiveLocalResults } from './ArchiveLocalResults';
 import { DiscoverSearchControls } from './DiscoverSearchControls';
@@ -46,17 +46,18 @@ export default async function ArchivePage({ searchParams }: ArchivePageProps): P
     ? typeof query.creator === 'string' && query.creator.length === 36 ? query.creator : 'invalid'
     : null;
   const origin = process.env.ACCOUNT_GAME_RESULTS_ENABLED === 'true' ? creatorAuthEnvironment()?.origin : undefined;
-  const status = enabled && origin && (query.status === 'active' || query.status === 'complete') ? query.status : '';
+  const status = enabled && origin && (query.status === 'active' || query.status === 'complete' || query.status === 'unplayed') ? query.status : '';
   const controls = enabled && !!origin;
+  const pick = controls && !community && !mine && query.pick === '1' && (!status || status === 'unplayed');
   const content = community || mine
     ? <CommunityDiscover key={mine ? 'mine' : creator ?? 'all'} creator={creator} mine={mine} controls={controls} />
-    : await officialLibrary(query, all, landing && !status, controls, status);
+    : await officialLibrary(query, all, landing && !status && !pick, controls, status, pick);
   const library = origin ? <DiscoverResults origin={origin} cutoff={discoverCutover()}
     initiallyGuest={!(await lineupOpenNeedsAccountVerification())}>{content}</DiscoverResults> : content;
   return <main className="page-shell">
     <section className="daily-card player-library official-discover">
       <header className="library-heading"><h1>{calendar ? 'Daily Nine Archive' : 'Discover'}</h1></header>
-      {enabled ? <DiscoverBrowser initial={status}
+      {enabled ? <DiscoverBrowser initial={status} pick={pick}
         selected={all ? 'all' : mine ? 'mine' : !community ? 'official' : creator ? null : 'community'}>
         {library}
       </DiscoverBrowser> : library}
@@ -69,7 +70,8 @@ function unfiltered(query: Awaited<ArchivePageProps['searchParams']>) {
 }
 
 async function officialLibrary(query: Awaited<ArchivePageProps['searchParams']>, all: boolean, landing: boolean,
-  controls:boolean, status: '' | 'active' | 'complete'): Promise<JSX.Element> {
+  controls:boolean, selected: ProgressFilter, pick:boolean): Promise<JSX.Element> {
+  const status = pick ? 'unplayed' : selected;
   const now = new Date();
   const calendar = query.month !== undefined;
   const recent = !status && (landing || (!all && unfiltered(query)));
@@ -102,7 +104,7 @@ async function officialLibrary(query: Awaited<ArchivePageProps['searchParams']>,
     nextCursor:null,
   });
   return <>
-    {calendar ? <a className="discover-reset" href="/archive">‹ Discover</a> : <DiscoverSearchControls controls={controls} status={status} all={all} landing={recent} initialText={filter.title ?? filter.date ?? ''}
+    {calendar ? <a className="discover-reset" href="/archive">‹ Discover</a> : <DiscoverSearchControls controls={controls} status={selected} all={all} landing={recent} initialText={filter.title ?? filter.date ?? ''}
       initialOrder={filter.order} initialLiteralTitle={filter.title !== undefined} fixedDate={filter.title && filter.date ? filter.date : undefined} />}
     {invalid && <p role="status" className="library-note">{calendar ? 'Invalid archive month.' : 'Invalid search.'} <a className="discover-reset" href={all ? '/archive?tab=all' : '/archive?tab=official'}>Clear filters</a> and try again.</p>}
     {status && unavailable ? <p role="status">Lineups unavailable. <a href="/archive">Return to Discover</a></p> : calendar && unavailable ? <p role="status">Archive unavailable. <a href="/archive">Return to Discover</a></p>

@@ -1,8 +1,14 @@
+## Dec 31 ET — Discover · Unplayed and Surprise Me
+
+[The header is live](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8263412806) on 377d6cd. Both #936 and #937 passed full main CI. Short and scrolling pages now reserve the same scrollbar space from 360px wide. Overlay scrollbars keep the full available width. The #844 release supersedes older instructions to keep sync off.
+
+[Current work and release evidence](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8263432405) in #815. Verify Unplayed and Surprise Me on the same filtered collection before paging. A missing Resume button cannot establish a fresh game. See the [coverage rules](product/daily-inning-blueprint.md#december-31--unplayed-and-surprise-me). Require both final reviews, full CI, matching Preview and separate release approval before merging to main. Check the deployed tree, main CI, personal status and layout on desktop and mobile before creator deletion or hide and restore.
+
 ## Dec 31 ET — Shared player navigation after the #844 release
 
 [Daily Nine and Custom sync are live](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-8260652281) on d5a51e8. The [legacy rehearsal](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-8244412274), [physical iPhone Safari round trip](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-8258649632), [migration](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-8259451333) and separately approved activation supersede the holds below. Confirmed progress follows the signed-in player. Hints stay local. Keep both readers enabled and use the tested admission pause if mitigation is needed. Early production checks had no signed-in gameplay sample.
 
-[#936 shipped](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8261986608) on 01c3f21. The three links have equal widths across the seven player routes with or without Help. Live verification found a 7.5px shift of the whole header when a desktop scrollbar disappears. The follow-up checks both short and tall pages with native scrollbars. See [#815](https://github.com/kastnerjon/initial-baseball/issues/815) for [main CI](https://github.com/kastnerjon/initial-baseball/actions/runs/53014190642), review, Preview, release approval and live measurements. Finish this before Unplayed and Surprise Me.
+[#936 shipped](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8261986608) on 01c3f21. The three links have equal widths across the seven player routes with or without Help. Live verification found a 7.5px shift of the whole header when a desktop scrollbar disappears. The follow-up checks both short and tall pages with native scrollbars. See [#815](https://github.com/kastnerjon/initial-baseball/issues/815) for [main CI](https://github.com/kastnerjon/initial-baseball/actions/runs/53014190642), review, Preview, release approval and live measurements. [Follow-up complete in #937](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8263412806).
 
 ## Dec 30 ET — #844 · Current legacy saves
 
