@@ -4,6 +4,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import type { BrowserCompletedGameHistory } from '../browserCompletedGameHistory';
 import { validCompletions, type DiscoverCompletions } from '../discoverCompletions';
 import { isPrimarySignedCohort } from '../primarySignedCohort';
+import { mergeGameProgress } from '../gameLibrary';
 import { useLibrarySnapshot } from '../useGameLibrary';
 import type { ExactSavedProgressIdentity } from './browserArchiveSavedProgress';
 
@@ -93,6 +94,10 @@ export function DiscoverResults({ children, origin, cutoff, initiallyGuest }: {
       <a href={origin + '/archive'} rel="noreferrer">open Discover on the main site</a>.</p>}
     {state === 'unavailable' && <p role="status" className="library-note">Couldn’t check your saved results.{' '}
       <button type="button" className="discover-reset" onClick={() => cutoff === false ? window.location.reload() : setAttempt(n => n + 1)}>Try again</button></p>}
+    {typeof state === 'object' && state.active === null && <p role="status" className="library-note">
+      Some games in progress may be missing.{' '}
+      <button type="button" className="discover-reset" onClick={() => setAttempt(n => n + 1)}>Try again</button>
+    </p>}
     {children}
   </Results.Provider>;
 }
@@ -112,10 +117,11 @@ export function useDiscoverGames(owner?: string) {
     return !!id && !allowLocal(id) && !!results?.daily.some(game => game.puzzleId === id.puzzleId
       && game.puzzleDate === id.puzzleDate && game.puzzleNumber === id.puzzleNumber);
   }
-  const games = snapshot?.list ?? [];
+  const games = snapshot && !mismatch ? mergeGameProgress(snapshot.list, results) : [];
   const progress = {
     pending: state === 'checking' || (known && !mismatch && !snapshot),
-    incomplete: !known || mismatch || !snapshot || snapshot.incomplete,
+    incomplete: !known || mismatch || !snapshot || results?.active === null
+      || (snapshot.incomplete && !(snapshot.absent && Array.isArray(results?.active))),
     known: known && !mismatch,
     guest, cutoff,
   };

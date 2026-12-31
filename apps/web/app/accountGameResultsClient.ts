@@ -1,4 +1,5 @@
 'use client';
+import { validCompletions, type DiscoverCompletions } from './discoverCompletions';
 import { ACCOUNT_ID, decodeAccountGameResultsPage, isValidAccountResultsCursor,
   resultRecord, type AccountGameResultsPage } from './accountGameResultsContract';
 
@@ -14,8 +15,9 @@ export async function readHistoryAccount(signal: AbortSignal, request: typeof fe
   if (typeof payload.accountId !== 'string' || !ACCOUNT_ID.test(payload.accountId)) throw new AccountHistoryError('unavailable');
   return payload.accountId;
 }
+export type HistoryPage = AccountGameResultsPage & { progress?: DiscoverCompletions | null };
 export async function readAccountHistoryPage(accountId: string, cursor: string | null,
-  signal: AbortSignal, request: typeof fetch = fetch): Promise<AccountGameResultsPage> {
+  signal: AbortSignal, request: typeof fetch = fetch): Promise<HistoryPage> {
   if (!ACCOUNT_ID.test(accountId) || (cursor !== null && !isValidAccountResultsCursor(cursor))) {
     throw new AccountHistoryError('unavailable');
   }
@@ -24,7 +26,12 @@ export async function readAccountHistoryPage(accountId: string, cursor: string |
   });
   if (response.status === 401 || response.status === 409) throw new AccountHistoryError('account_changed');
   if (!response.ok) throw new AccountHistoryError('unavailable');
-  const page = decodeAccountGameResultsPage(await response.json());
+  const payload: unknown = await response.json();
+  const page = decodeAccountGameResultsPage(payload);
   if (!page) throw new AccountHistoryError('unavailable');
-  return page;
+  if (cursor !== null || !resultRecord(payload) || payload.progress === undefined) return page;
+  const progress = payload.progress;
+  if (!validCompletions(progress)) return { ...page, progress: null };
+  if (progress.accountId !== accountId) throw new AccountHistoryError('account_changed');
+  return { ...page, progress };
 }

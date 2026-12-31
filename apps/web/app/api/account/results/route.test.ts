@@ -12,6 +12,8 @@ vi.mock('../../../serverAccountGameResults', async importOriginal => {
   const actual = await importOriginal<typeof import('../../../serverAccountGameResults')>();
   return { ...actual, listVerifiedAccountGameResults: vi.fn() };
 });
+vi.mock('../../../serverDiscoverCompletions', () => ({ readDiscoverCompletions: vi.fn() }));
+import { readDiscoverCompletions } from '../../../serverDiscoverCompletions';
 import { GET } from './route';
 import { inspectCreatorAccountSession } from '../../../serverCreatorAccountAuth';
 import { createServerSupabaseClient } from '../../../serverSupabaseClient';
@@ -62,4 +64,25 @@ it('reads only the freshly verified owner and returns no-store responses', async
   expect(listVerifiedAccountGameResults).toHaveBeenCalledWith(expect.anything(), owner, null);
   vi.mocked(listVerifiedAccountGameResults).mockRejectedValueOnce(new Error('PRIVATE SQL'));
   expect(await (await GET(request())).json()).toEqual({ error: 'results_unavailable' });
+});
+
+it('includes progress only on the verified first page and preserves history when the projection fails',async()=>{
+  vi.stubEnv('PRIMARY_DAILY_SIGNED_FROM','2026-12-23');
+  vi.stubEnv('PRIMARY_DAILY_ACCOUNT_CHECKPOINTS_ENABLED','true');
+  const foreign=request();
+  foreign.headers.set('sec-fetch-site','cross-site');
+  expect((await GET(foreign)).status).toBe(403);
+  expect((await GET(request('',other))).status).toBe(409);
+  const cursor='2026-12-24T12:00:00Z|custom_v2|'+other;
+  expect((await GET(request('?cursor='+encodeURIComponent(cursor)))).status).toBe(200);
+  expect(readDiscoverCompletions).not.toHaveBeenCalled();
+  const progress={accountId:owner,daily:[],custom:[],active:[]};
+  vi.mocked(readDiscoverCompletions).mockResolvedValueOnce(progress).mockRejectedValueOnce(new Error('private'));
+  const response=await GET(request());
+  expect(response.headers.get('cache-control')).toBe('private, no-store');
+  expect((await response.json()).progress).toEqual(progress);
+  expect(readDiscoverCompletions).toHaveBeenCalledWith(owner);
+  const degraded=await GET(request());
+  expect(degraded.status).toBe(200);
+  expect(await degraded.json()).toMatchObject({progress:null,results:[],stats:{games:0}});
 });

@@ -351,3 +351,58 @@ it.each(['community','mine','creator'])('retries %s with its source and status a
     expect(host.querySelector('p[role=status] a')?.getAttribute('href')).toBe(target);
   } finally { history.replaceState(null,'','/'); }
 });
+
+const remoteDaily={id:identity.puzzleId,date,title:'Private daily',at:3,total:9,state:'active'};
+const remoteCustom={id:custom.puzzleId,date:null,title:'Private title',at:2,total:9,state:'active'};
+const remote={accountId:owner,daily:[],custom:[],active:[remoteCustom,remoteDaily]};
+
+it('finds confirmed games before paging with empty storage and never inserts link-only games or private titles',async()=>{
+  check.mockResolvedValueOnce(Response.json({...remote,active:[...remote.active,
+    {...remoteCustom,id:'custom-lineup-v2-'+owner,title:'Hidden'},
+    {...remoteDaily,id:'daily-'+date+'-editorial-ff112233',at:7}]}));
+  await render(personal('active'));
+  expect(host.querySelectorAll('.lineup-row')).toHaveLength(2);
+  expect(host.textContent?.match(/Resume/g)).toHaveLength(2);
+  expect(host.textContent).toContain('At bat 3 of 9');
+  expect(host.textContent).toContain('At bat 2 of 9');
+  expect(host.textContent).not.toMatch(/Private|Hidden|At bat 7/);
+  expect(localStorage.getItem('ib:my-games:v1:account:'+owner)).toBeNull();
+  await render(personal('active',true));
+  expect(host.querySelectorAll('.lineup-row')).toHaveLength(1);
+  expect(link().getAttribute('href')).toBe(row.href);
+  await render(official);
+  expect(link().textContent).toContain('Resume');
+  expect(check).toHaveBeenCalledOnce();
+  await event('blur');
+  expect(host.textContent).not.toContain('Resume');
+  check.mockResolvedValueOnce(Response.json({...remote,accountId:other,active:[]}));
+  await event('focus');
+  expect(host.textContent).not.toContain('Resume');
+});
+
+it('keeps results on partial progress failure, retries once and reconciles device, account and finished rows',async()=>{
+  localStorage.setItem('ib:my-games:v1:account:'+owner,JSON.stringify([
+    {...remoteDaily,at:1},{...remoteCustom,state:'complete'}]));
+  check.mockResolvedValueOnce(Response.json({...snapshot,active:null})).mockResolvedValueOnce(Response.json(remote));
+  await render(mixed());
+  expect(host.textContent?.match(/Results/g)).toHaveLength(2);
+  await act(async()=>host.querySelector<HTMLButtonElement>('button.discover-reset')!.click());
+  expect(check).toHaveBeenCalledTimes(2);
+  expect(host.textContent).not.toContain('Try again');
+  expect(host.textContent).toContain('At bat 3 of 9');
+  expect(host.textContent?.match(/Resume/g)).toHaveLength(1);
+  expect(host.textContent).toContain('Results');
+});
+
+it('matches active public Custom in Community and creator filters',async()=>{
+  history.replaceState({},'', '/archive?tab=community&status=active');
+  try {
+    check.mockResolvedValueOnce(Response.json(remote));
+    await render(<DiscoverBrowser initial="active" selected="community"><CommunityDiscover controls /></DiscoverBrowser>);
+    expect(host.querySelector('.lineup-primary')?.getAttribute('href')).toBe('/custom/'+custom.puzzleId);
+    expect(host.textContent).toContain('Resume');
+    await render(<DiscoverBrowser initial="active" selected={null}><CommunityDiscover controls creator={other} /></DiscoverBrowser>);
+    expect(host.textContent).toContain('Resume');
+    expect(host.textContent).not.toContain('Private title');
+  } finally { history.replaceState({},'', '/'); }
+});
