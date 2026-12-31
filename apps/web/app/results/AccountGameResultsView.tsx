@@ -59,7 +59,8 @@ export function AccountGameResultsView({ datedMain = false, accountOrigin, signe
   </>;
   return <AccountGameViews key={state.accountId} stats={state.page.stats}>
     {visible => <>
-      <MyGames datedMain={datedMain} replay={originalPrimaryReplayEnabled} owner={state.accountId} completed={state.page.results.map(result=>result.lineupId)}/>
+      <MyGames datedMain={datedMain} replay={originalPrimaryReplayEnabled} owner={state.accountId} progress={state.page.progress} retry={refresh}
+        completed={state.page.results.map(result=>result.lineupId)}/>
       <AccountResultsList visible={visible} owner={state.accountId} page={state.page} pagination={{loadingOlder, olderError, loadOlder}} originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />
       {state.page.nextCursor !== null && <p className="my-results-pagination">
         <button type="button" className="button-secondary" disabled={loadingOlder} onClick={() => { void loadOlder(); }}>

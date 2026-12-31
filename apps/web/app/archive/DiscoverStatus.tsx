@@ -61,6 +61,6 @@ export function DiscoverStatus({ value, onChange }: {
 export function ProgressNote({ pending, incomplete, count }: { pending:boolean; incomplete:boolean; count:number }) {
   return <p role="status" className="library-note">{pending ? 'Checking saved games…'
     : incomplete ? (count ? 'Showing saved matches only. ' : 'No saved matches found. ') + 'Some progress may be missing.'
-    : count === 0 ? 'No matching games found. Unfinished games stay on the device you played on.'
+    : count === 0 ? 'No matching games found.'
     : count + (count === 1 ? ' matching game' : ' matching games')}</p>;
 }

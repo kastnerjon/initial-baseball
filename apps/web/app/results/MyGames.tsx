@@ -1,8 +1,9 @@
 'use client';
+import type { DiscoverCompletions } from '../discoverCompletions';
 import { useGameCreators } from './useGameCreators';
 import React, { useEffect, useState } from 'react';
 import { getPacificDailyDateString } from '../getPacificDailyDateString';
-import { action, gamePath, libraryCompletion, placement } from '../gameLibrary';
+import { mergeGameProgress, action, gamePath, libraryCompletion, placement } from '../gameLibrary';
 import { useGameLibrary } from '../useGameLibrary';
 import { readBrowserCompletedGameHistory } from '../browserCompletedGameHistory';
 
@@ -11,8 +12,12 @@ export function LastPlace({owner,id}:{owner:string|null;id:string}) {
   useEffect(()=>{setValue(placement(owner,id));},[owner,id]);
   return value ? <small className="games-place">{value}</small> : null;
 }
-export function MyGames({owner,completed=[],replay=false,datedMain=false}:{datedMain?:boolean;replay?:boolean;owner:string|null;completed?:readonly string[]}) {
-  const games=useGameLibrary(true,owner);
+export function MyGames({owner,completed=[],replay=false,datedMain=false,progress,retry}:{
+  progress?:DiscoverCompletions|null|undefined; retry?:()=>void; datedMain?:boolean;replay?:boolean;owner:string|null;completed?:readonly string[]}) {
+  const local=useGameLibrary(true,owner);
+  const verified=progress?.accountId === owner ? progress : undefined;
+  const games=mergeGameProgress(local,verified);
+  const failed=progress !== undefined && !verified?.active;
   const [device,setDevice]=useState<string[]>([]);
   useEffect(()=>{
     if(owner!==null)return;
@@ -61,8 +66,11 @@ export function MyGames({owner,completed=[],replay=false,datedMain=false}:{dated
   }
   return <div className="games-shelf">
     <section>
-      <div className="games-heading"><h2>In Progress</h2><span>On this device</span></div>
-      {rows(active,'Make a guess or use a hint to save your spot.')}
+      <h2>In Progress</h2>
+      {failed && <p role="status" className="library-note">Some games may be missing.{' '}
+        <button type="button" className="button-secondary" onClick={retry}>Try again</button>
+      </p>}
+      {(!failed || active.length > 0) && rows(active,'Make a guess or use a hint to save your spot.')}
     </section>
     {localFinish.length>0 && <section><h2>Finished on this device</h2>
       <p className="library-note">Open a scorecard to check its save status.</p>
