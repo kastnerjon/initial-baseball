@@ -184,6 +184,7 @@ Read across to find the files that render each component directly. Follow each c
 | `FeaturedLineupDropdown` | `components/PlayerNavigation.tsx` |
 | `DiscoverStatus` | `archive/CommunityDiscover.tsx`, `archive/DiscoverSearchControls.tsx` |
 | `ProgressNote` | `archive/AllLineups.tsx`, `archive/CommunityDiscover.tsx` |
+| `UnplayedList` | `archive/AllLineups.tsx`, `archive/CommunityDiscover.tsx` |
 | `CommunityLineupRow` | `archive/AllLineups.tsx`, `archive/CommunityDiscover.tsx` |
 | `DiscoverHighlights` | `archive/page.tsx`, `components/PostgameHighlights.tsx` |
 | `LineupReport` | `archive/CommunityDiscover.tsx`, `archive/DiscoverHighlights.tsx` |
@@ -205,7 +206,7 @@ Definitions live in `styles.css`. The list tracks direct CSS references. Follow 
 | `--ib-table-head` | `account/creator-account.css`, `daily-responsive.css`, `results/results.css` |
 | `--ib-row-tint` | `account/creator-account.css`, `daily-responsive.css`, `daily-score-distributions.css`, `results/results.css` |
 | `--ib-band-padding` | `daily-refined-gameplay.css`, `player-surfaces.css` |
-| `--surface-sage` | `account/creator-account.css`, `admin/custom-nine/custom-nine-creator.css`, `daily-refined-gameplay.css`, `player-surfaces.css`, `results/my-games.css`, `results/results.css` |
+| `--surface-sage` | `account/creator-account.css`, `admin/custom-nine/custom-nine-creator.css`, `archive/discover.css`, `daily-refined-gameplay.css`, `player-surfaces.css`, `results/my-games.css`, `results/results.css` |
 
 - **Widths and type.** The 960px page shell and navigation frame a 760px refined game, 480px account content and 640px creations area. Keep widths appropriate to the task. Compare title and section weights, baseline alignment, wrapping, gutters and padding. Inspect the last global sheet `player-surfaces.css` plus route CSS. Test Help, menu icons and disclosure position at 320px.
 - **Tables and tiles.** Check native tables below the same visual family as list grids. Archive fallbacks use `.scorebook-list` in daily-responsive. My Games has its own list in my-games and detailed tables in results. A table header change need not change a ranked list, tile, game chart or editable roster. Inspect header color, outline contrast, radii, expanded and striped rows, tabular numbers, arrow location, chart labels and tap target. Compare overrides in daily-score-distributions and daily-refined-gameplay. Use a common variable for identical intent and keep row expansion and data with the existing owners.

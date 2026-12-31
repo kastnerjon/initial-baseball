@@ -159,10 +159,22 @@ it('keeps Community filters and byline on a pick and returns without putting a t
   const press = () => act(async()=>{ host.querySelector<HTMLButtonElement>('.discover-pick')!.click(); });
   await press();
   expect(host.textContent).toContain('Your pick');
+  expect(host.textContent).toContain('Based on this account');
+  expect(host.textContent).toContain('may open in preview');
   expect(ids()).toContain('/custom/'+custom);
   expect(host.querySelector('a[href*="creator="]')?.getAttribute('href')).toContain('&status=unplayed');
   await press();
   expect(host.textContent).not.toContain('Your pick');
   expect(location.search).toBe('?tab=community&status=unplayed');
   expect(http).toHaveBeenCalledTimes(2);
+});
+
+it('keeps a verified Daily pick and discloses a failed public directory in All',async()=>{
+  http.mockImplementation(async(url:string, init:RequestInit) => url === '/api/account/results/discover'
+    ? account(init) : new Response(null,{status:503}));
+  await render([daily(1)],true,true);
+  expect(ids()).toEqual([daily(1).href]);
+  expect(host.textContent).toContain('Some games couldn’t be checked');
+  expect(host.textContent).toContain('Based on this account');
+  expect(host.textContent).toContain('Try again');
 });

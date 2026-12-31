@@ -6,7 +6,7 @@
 
 - Guests can check original Daily Nine on this browser only. Require readable history and empty exact saves including the matching legacy fallback. Guest Community attempts and themed games cannot be verified from Discover.
 - Signed-in Daily Nine requires a fully covered date from Jan 1, 2027 Pacific, after #844 went live. Exclude every recorded checkpoint, even an expired or terminal one. Check the same private browser partition as gameplay.
-- Signed-in Community requires a current public lineup with a known different creator and no account attempt, including ambiguous and older attempts. Keep the existing challenge cookie scope.
+- Signed-in Community requires a current public lineup with a known different creator and no account attempt, including ambiguous and older attempts. [Verified account history](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8263917418) determines Unplayed. On a shared browser, games created there under a different account can still open in creator preview. Preserve the challenge cookie scope and this protection.
 - Exclude completions and local progress in all cases. Skip unverifiable candidates on missing, corrupt or truncated evidence. Clear private choices while checking an account change. Use the private, same-origin Discover read only on demand for extra evidence. Gameplay still decides access and progression.
 
 ## December 29 — Discover sources

@@ -173,3 +173,31 @@ it('draws with a pending search, restores the exact cursor on return and explain
   expect(button().disabled).toBe(true);
   expect(host.textContent).toContain('Choose All statuses or Unplayed');
 });
+
+it('interprets a retyped date as a date on a pick even when the old literal title was identical',()=>{
+  mock.route='q=12%2F6';
+  act(()=>root.render(<DiscoverSearchControls controls initialText="12/6" initialLiteralTitle initialOrder="newest"/>));
+  type(''); type('12/6');
+  act(()=>host.querySelector<HTMLButtonElement>('.discover-pick')!.click());
+  act(()=>vi.advanceTimersByTime(350));
+  expect(mock.replace).toHaveBeenCalledOnce();
+  expect(mock.replace).toHaveBeenLastCalledWith('/archive?search=12%2F6&pick=1',{scroll:false});
+});
+
+it.each(['pick','draft pick','return'])('keeps newer edits when a delayed %s arrives',operation=>{
+  const back = operation==='return';
+  const view = (pick:boolean, text:string) => <DiscoverBrowser initial="" selected="all" pick={pick}>
+    <DiscoverSearchControls controls all initialText={text} initialOrder="newest"/>
+  </DiscoverBrowser>;
+  mock.route='tab=all'+(back?'&pick=1':'');
+  act(()=>root.render(view(back,'')));
+  const old = operation==='draft pick' ? 'Met' : '';
+  if (old) type(old);
+  act(()=>host.querySelector<HTMLButtonElement>('.discover-pick')!.click());
+  type('Mets');
+  mock.route='tab=all'+(old?'&search=Met':'')+(back?'':'&pick=1');
+  act(()=>root.render(view(!back,old)));
+  expect(host.querySelector<HTMLInputElement>('input[type="search"]')!.value).toBe('Mets');
+  act(()=>vi.advanceTimersByTime(350));
+  expect(mock.replace).toHaveBeenLastCalledWith('/archive?tab=all&search=Mets',{scroll:false});
+});

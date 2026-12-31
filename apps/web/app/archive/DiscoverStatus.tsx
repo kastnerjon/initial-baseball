@@ -98,15 +98,15 @@ export function UnplayedList<T>({ items, pending, guest, unavailable, errorShown
   if (errorShown) return null;
   if (pending) return <p role="status">Checking unplayed games…</p>;
   if (status?.mine) return <p role="status">Your own lineups are excluded from Unplayed.</p>;
-  const note = unavailable ? 'Some games couldn’t be checked.' : guest && community
+  const note = guest && community
     ? 'Sign in to check Community games.' : guest ? 'Daily Nine only, based on this browser.'
-    : !community ? 'Includes Daily Nine from Jan 1, 2027. Themed games are skipped.'
-    : 'Excludes your own lineups.';
+    : !community ? 'Based on this account. Includes Daily Nine from Jan 1, 2027. Themed games are skipped.'
+    : 'Based on this account. Your own lineups are excluded. Games created in this browser may open in preview.';
   return <>
     <p role="status" className="library-note">
       {items.length ? (status?.drawing ? '' : items.length + (items.length === 1 ? ' unplayed game. ' : ' unplayed games. '))
-        : 'No verified unplayed games. '}{note}
-      {unavailable && <> <button type="button" className="discover-reset" onClick={() => window.location.reload()}>Try again</button></>}
+        : 'No verified unplayed games. '}{(!unavailable || items.length > 0) && note}
+      {unavailable && <> Some games couldn’t be checked. <button type="button" className="discover-reset" onClick={() => window.location.reload()}>Try again</button></>}
     </p>
     {items.length > 0 && (status?.drawing ? <SinglePick items={items} render={render} id={id} /> : <>
       <ul role="list" className="lineup-list" aria-label={label}>{items.slice(0,limit).map(render)}</ul>

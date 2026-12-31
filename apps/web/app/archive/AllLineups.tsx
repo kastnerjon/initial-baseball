@@ -68,7 +68,7 @@ export function AllLineups({ metrics, progressFilter = '', officialOnly = false,
   }
   const items = mergeLineups(page, publicRows).filter(item => {
     if (!progressFilter) return true;
-    if (pending || !progress.known || (!officialOnly && !available)) return false;
+    if (pending || !progress.known || (!fresh && !officialOnly && !available)) return false;
     if (fresh) {
       if ('community' in item) return !!item.community.creatorKey && unplayed.custom(item.community.puzzleId);
       const id = item.official.identity;
@@ -99,11 +99,11 @@ export function AllLineups({ metrics, progressFilter = '', officialOnly = false,
       detail={!complete && hint?.state === 'active' ? 'At bat ' + hint.at + ' of ' + hint.total : ''} /></li>;
   }
   const label = officialOnly ? 'Official lineups' : 'All lineups';
-  if (fresh && typeof data !== 'string') return <UnplayedList label={label} items={items} render={render}
+  if (fresh) return <UnplayedList label={label} items={items} render={render}
     id={item => 'community' in item ? item.community.puzzleId : item.official.href}
     pending={pending} guest={progress.guest} errorShown={unplayed.errorShown} community={false} unavailable={unplayed.dailyMissing || local.failed
       || local.history?.status !== 'ready' || local.history.unreadableRecords > 0
-      || (!officialOnly && unplayed.customMissing) || page.rows.some(row => !row.identity)} />;
+      || (!officialOnly && (!available || unplayed.customMissing)) || page.rows.some(row => !row.identity)} />;
   return <>
     {progressFilter && typeof data !== 'string' && <ProgressNote pending={pending} incomplete={incomplete} count={items.length} />}
     {!officialOnly && data === null && <p role="status">Loading Community lineups…</p>}

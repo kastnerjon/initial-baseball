@@ -62,21 +62,25 @@ export function DiscoverSearchControls({ initialText, initialOrder, fixedDate, i
     return () => { window.removeEventListener('popstate', cancel); cancel(); };
   }, []);
 
+  // Picking or returning can race an edit just like sorting or searching.
+  // An acknowledgement must not reset the draft or cancel a newer debounce.
+  function replaceOwned(url: string) {
+    const key = url.split('?')[1] ?? '';
+    ownNavigations.current.set(key, ++revision.current);
+    if (ownNavigations.current.size > 16) {
+      const oldest = ownNavigations.current.keys().next().value;
+      if (oldest !== undefined) ownNavigations.current.delete(oldest);
+    }
+    startTransition(() => router.replace(url, { scroll: false }));
+  }
+
   function navigate(text: string, nextOrder: DiscoverOrder, nextDate: string | undefined, asTitle: boolean, debounce = false, filter = choice) {
     if (timer.current !== null) clearTimeout(timer.current);
     timer.current = null;
-    const currentRevision = ++revision.current;
     const commit = () => {
       timer.current = null;
       const base = discoverSearchUrl(text, nextOrder, nextDate, asTitle, !landing, all);
-      const url = filter ? base + '&status=' + filter : base;
-      const key = url.split('?')[1] ?? '';
-      ownNavigations.current.set(key, currentRevision);
-      if (ownNavigations.current.size > 16) {
-        const oldest = ownNavigations.current.keys().next().value;
-        if (oldest !== undefined) ownNavigations.current.delete(oldest);
-      }
-      startTransition(() => router.replace(url, { scroll: false }));
+      replaceOwned(filter ? base + '&status=' + filter : base);
     };
     if (debounce) timer.current = setTimeout(commit, 300);
     else commit();
@@ -124,15 +128,16 @@ export function DiscoverSearchControls({ initialText, initialOrder, fixedDate, i
       const params = new URLSearchParams(routeKey);
       // Include an uncommitted search immediately. Otherwise keep the
       // original URL (including its cursor) intact for Back to list.
-      if (value !== initialText || order !== initialOrder || date !== fixedDate || choice !== status) {
+      if (value !== initialText || order !== initialOrder || date !== fixedDate || choice !== status
+        || literalTitle !== initialLiteralTitle) {
         const base = discoverSearchUrl(value, order, date, literalTitle, !landing, all);
         const destination = base + (choice ? '&status=' + choice : '') + (selection?.drawing ? '' : '&pick=1');
-        startTransition(() => router.replace(destination, { scroll: false }));
+        replaceOwned(destination);
         return;
       }
       if (selection?.drawing) params.delete('pick');
       else params.set('pick','1');
-      startTransition(() => router.replace('/archive' + (params.size ? '?' + params : ''), { scroll: false }));
+      replaceOwned('/archive' + (params.size ? '?' + params : ''));
     }} />}
     <button type="submit" className="sr-only">Search</button>
     <span className="sr-only" role="status">{pending ? 'Updating lineups' : ''}</span>
