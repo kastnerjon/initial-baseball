@@ -1,3 +1,9 @@
+## Dec 31 ET — Shared player navigation after the #844 release
+
+[Daily Nine and Custom sync are live](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-8260652281) on d5a51e8. The [legacy rehearsal](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-8244412274), [physical iPhone Safari round trip](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-8258649632), [migration](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-8259451333) and separately approved activation supersede the holds below. Confirmed progress follows the signed-in player. Hints stay local. Keep both readers enabled and use the tested admission pause if mitigation is needed. Early production checks had no signed-in gameplay sample.
+
+[Approved #815 L05](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8261357163) keeps the compact header aligned with and without Help. The browser check uses the shared component, server snapshot, hydration and gameplay portal. Check [#815](https://github.com/kastnerjon/initial-baseball/issues/815) for final review, CI, Preview and live verification. Finish this before Unplayed and Surprise Me.
+
 ## Dec 30 ET — #844 · Current legacy saves
 
 [Protected #934](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-8243630104) passed visible Resume and completed history for signed-in Daily and Custom on Chromium, interruption recovery and Linux WebKit. Protected f16ea05 and source a26761f share the same application tree. [Latency, CPU and fixture evidence](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-8244018011). Production still keeps unfinished games on the original device.

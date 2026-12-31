@@ -7,6 +7,7 @@ import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { checkCompactNavigation } from './qa-compact-navigation.mjs';
 
 const modulePath = process.env.IB_FEATURED_QA_PLAYWRIGHT_MODULE;
 assert.ok(modulePath && isAbsolute(modulePath) && modulePath.endsWith('/playwright/index.mjs'));
@@ -48,10 +49,11 @@ try {
     'const date=' + JSON.stringify(date) + ';',
     'createRoot(document.getElementById("root")!).render(<FeaturedLineupIdentityProvider><PlayerNavigation chooserAvailable={true} archiveAvailable={true} createAvailable={true} featuredAvailable={true}/>{path==="/" ? <FeaturedLineupIdentity kind="today" puzzleId="fixture-current" puzzleDate={date} path="/"/> : path==="/daily/editions/"+id && new URLSearchParams(location.search).get("date")===date ? <FeaturedLineupIdentity kind="named" puzzleId={id} puzzleDate={date} path={path}/> : null}<main className="page-shell"><section className="daily-card"><div><DailyGameplayHeader identity={<OfficialDateHeading primary={path==="/"} title={path==="/"? "Daily Nine (All Eras)" : "A long synthetic lineup title (2010s/2020s)"} puzzleDate={path==="/"? "2026-12-18":date}/>} hideHelp howTo={<button className="daily-how-to-trigger">How to play</button>}/><DailyNineYourNine rows={[]} answers={{}} points={{}} comparisons={{}} totalPoints={0} totalAtBats={9} currentAtBatNumber={1} currentAtBatInitials="AB" strikeCount={0}/>{(path==="/"||path.startsWith("/daily/editions/"))&&<DailyBannerHelp><button className="daily-how-to-trigger" aria-label="How to play">How to play</button></DailyBannerHelp>}</div></section>{path==="/archive"&&<section className="daily-card player-library official-discover"><DiscoverScoreTable history={null} saved={new Set()} rows={[{title:"Daily Nine (All Eras)",href:"/fixture",date:"2026-12-16",status:"Play / resume"},{title:"AnExtremelyLongUnbrokenSyntheticTitleForAMobileGameWithNoSpaces",href:"/long-game",date:"2026-12-15",status:"Scored play"}]}/><DailyDates days={days} today={date} earliest="2026-12"/><DailyDates month="2026-12" days={days} today={date} earliest="2026-12"/><AccountGameViews stats={stats}>{()=><span>Saved list fixture</span>}</AccountGameViews></section>}<button onClick={e=>e.currentTarget.textContent="Playable"}>Play fixture</button></main></FeaturedLineupIdentityProvider>);',
   ].join('\n'));
-  const bundle = await build({ entryPoints: [entry], bundle: true, write: false, platform: 'browser',
+  const buildOptions = { bundle: true, write: false, platform: 'browser',
     format: 'iife', jsx: 'automatic', nodePaths: [join(web, 'node_modules')],
-    define: { 'process.env.NODE_ENV': '"production"' }, alias: { 'next/navigation': shim } });
-  const css = (await Promise.all(["styles.css","daily-shell.css","daily-game.css","daily-at-bat-progress.css","daily-results.css","daily-score-distributions.css","daily-leaderboard.css","daily-scoreboard.css","daily-your-nine.css","daily-responsive.css","daily-refined-gameplay.css","archive/discover.css","results/results.css","player-surfaces.css"]
+    define: { 'process.env.NODE_ENV': '"production"' }, alias: { 'next/navigation': shim } };
+  const bundle = await build({ ...buildOptions, entryPoints: [entry] });
+  const css = (await Promise.all(["styles.css","daily-shell.css","daily-game.css","daily-at-bat-progress.css","daily-results.css","daily-score-distributions.css","daily-leaderboard.css","daily-scoreboard.css","daily-your-nine.css","daily-responsive.css","daily-refined-gameplay.css","archive/discover.css","account/creator-account.css","results/results.css","player-surfaces.css"]
     .map(name => readFile(join(web, 'app', name), 'utf8')))).join('\n');
   const html = '<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>'
     + css + '</style><div id="root"></div><script src="/fixture.js"></script>';
@@ -74,6 +76,7 @@ try {
   const executablePath = process.env.IB_FEATURED_QA_CHROMIUM_EXECUTABLE;
   assert.ok(!executablePath || isAbsolute(executablePath));
   browser = await chromium.launch({headless:true, ...(executablePath ? { executablePath } : {})});
+  await checkCompactNavigation({ browser, base, firstPath, build, buildOptions, web });
   for (const width of [320,390,430,641,768,850,851,960,1280,1440]) {
     const context = await browser.newContext({ viewport: {width,height:844}, serviceWorkers:'block' });
     context.setDefaultTimeout(10000);

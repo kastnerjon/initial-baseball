@@ -116,9 +116,6 @@
 }
 .daily-selection a:focus-visible { outline-color: white; }
 
-.player-navigation-compact .player-navigation-brand { min-width: 44px; font-size: 26px; }
-.player-navigation-compact a:not(.player-navigation-brand) { font-size: clamp(14px, 3.8vw, 16px); padding-inline: clamp(6px, 3vw, 20px); }
-.player-navigation-compact:has(.player-navigation-help:not(:empty)) a:not(.player-navigation-brand) { padding-inline: 5px; }
 .discover-highlights { margin-top: 16px; text-align: left; color: var(--clubhouse-deep); }
 .discover-highlights .daily-dates-heading { margin: 6px 0 0; }
 .discover-highlights .daily-dates-heading svg { vertical-align: -2px; }

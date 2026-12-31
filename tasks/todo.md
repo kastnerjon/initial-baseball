@@ -1,6 +1,11 @@
 # Initial Baseball — Current Work
 
-## Dec 30 ET — #844 · Signed-in gameplay continuity first
+## Dec 31 ET — #815 L05 · Stable player navigation
+
+- [ ] [Approved shared header](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8261357163). Verify equal link widths and fixed centers before and after Help mounts, focus, active underline, 44px targets and origin fallback. Finish independent review, full CI, Preview, integration and live mobile/desktop checks.
+- [ ] Then Unplayed and Surprise Me, creator deletion preserving games and results, unfinished game hide and restore, account and library consistency, then cross-page mobile acceptance. Evaluate sign-in prompts and optional emails with the owner afterward.
+
+## Dec 31 ET — #844 · Signed-in gameplay continuity
 
 - [x] [#926 and #927](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-8208179276) integrated. [Measure both orders](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-8208485683) on the same protected tree, match invocation counts and restore both isolated settings.
 - [x] [#929 and #928](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-8210356004) verified with sync still off in production. [Latency and CPU](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-8210116777) and [authenticated handoff and recovery](https://github.com/kastnerjon/initial-baseball/pull/928#issuecomment-8210235088) verified on protected QA.
@@ -9,8 +14,7 @@
 - [x] [#932](https://github.com/kastnerjon/initial-baseball/pull/932) integrated the unified list. Verified live guest headings with production sync off.
 - [x] [#934 visible Resume](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-8243630104) passed in protected Chromium, interrupted requests and Linux WebKit. Confirmed owner isolation, stale actions, completion precedence and scorecard navigation.
 - [x] [Compare both orders](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-8244018011) on protected f16ea05 and verify the restored QA deployment. Keep the guarded writes. Simulated Pacific rollover passed.
-- [ ] After independent review, full CI, matching Preview, integration and main CI, run the [legacy comparison](../docs/operations/hosted-account-candidate-qa.md#paired-latency-and-a-genuine-legacy-save). Verify both games for all three accounts and restore QA. Check physical iPhone Safari, then request separate approvals for production migration and activation.
-- [ ] Then align IB, Discover, Create and Account with and without help on every player page. Follow with Unplayed and Surprise Me, creator deletion preserving games and results, unfinished game hide and restore, account and library consistency, then cross-page mobile acceptance. Evaluate sign-in prompts and optional emails with the owner afterward.
+- [x] [Legacy recovery and QA restoration](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-8244412274) passed for all three pairs. [Physical iPhone Safari](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-8258649632) passed both directions. [Production activated](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-8260652281) after separate approvals. Observe natural usage without adding test scores.
 
 ## Dec 29 ET — #815 L03g · Discover filters
 
