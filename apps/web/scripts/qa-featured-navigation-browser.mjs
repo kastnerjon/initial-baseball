@@ -75,7 +75,9 @@ try {
   base = 'http://127.0.0.1:' + server.address().port;
   const executablePath = process.env.IB_FEATURED_QA_CHROMIUM_EXECUTABLE;
   assert.ok(!executablePath || isAbsolute(executablePath));
-  browser = await chromium.launch({headless:true, ...(executablePath ? { executablePath } : {})});
+  // Use real scrollbars so a short fixture cannot mask desktop layout shifts.
+  browser = await chromium.launch({ headless: true, ignoreDefaultArgs: ['--hide-scrollbars'],
+    ...(executablePath ? { executablePath } : {}) });
   await checkCompactNavigation({ browser, base, firstPath, build, buildOptions, web });
   for (const width of [320,390,430,641,768,850,851,960,1280,1440]) {
     const context = await browser.newContext({ viewport: {width,height:844}, serviceWorkers:'block' });
@@ -94,6 +96,8 @@ try {
       mode = 'delayed'; reads = 0; pending = [];
       await page.goto(base);
       await trigger.waitFor();
+      assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).scrollbarGutter), 'auto',
+        'legacy dropdown keeps the native page width');
       await page.locator('.player-navigation-help .daily-how-to-trigger').waitFor();
       const standardHeader = await page.evaluate(() => {
         const h=document.querySelector('.compact-puzzle-identity h1').getBoundingClientRect();
@@ -266,6 +270,8 @@ try {
       const before = reads;
       await page.goto(base+'/admin/daily');
       await page.getByRole('button',{name:'Play fixture'}).waitFor();
+      assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).scrollbarGutter), 'auto',
+        'admin does not reserve player navigation space');
       assert.equal(await strip.count(),0);
       await page.goto(base+'/create');
       await link('Create').waitFor();
