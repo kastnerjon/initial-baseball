@@ -42,6 +42,27 @@ export function verifyProgressList(value,owner,expected=null){
   assert.ok(row.id===expected.id&&row.state==='active'&&row.date===expected.date&&row.at===expected.at
     &&row.total===expected.total&&typeof row.title==='string'&&row.title.length>0,'Wrong saved game');
 }
+// One synthetic start. Check the controls separately from the title, which
+// can contain arbitrary text. Never include private text or URLs in errors.
+const shelf='.games-shelf > section:first-child';
+export async function visibleResume(page,expected,total,discover=false){
+  const row=page.locator(discover?'a.lineup-row':shelf+' li');
+  await row.waitFor({state:'visible',timeout:25000});
+  const link=discover?row:row.locator('a');
+  const action=row.locator(discover?'.lineup-action':'b');
+  const detail=row.locator(discover?'.lineup-copy > span:last-child':'.games-info small:last-of-type');
+  assert.ok(await link.getAttribute('href')===expected,'Wrong resume destination');
+  assert.ok(await action.isVisible()&&/^Resume\s*›?$/.test((await action.innerText()).trim()),'Missing Resume action');
+  assert.ok(await detail.isVisible()&&(await detail.innerText()).trim()==='At bat 2 of '+total,'Wrong at-bat display');
+  if(!discover){
+    const section=page.locator(shelf);
+    assert.ok(!/saved to account|on this device/i.test(await section.innerText()),'Unexpected storage label');
+    assert.ok(await row.locator('.games-progress > span').count()===total
+      &&await row.locator('.games-progress > [data-complete=true]').count()===1,'Wrong progress bar');
+  }
+  return link;
+}
+
 export const customPath=id=>'/custom/'+id;
 export const attempt=(id,action)=>'/api/custom-lineup/challenges/'+id+'/attempt/'+action;
 export const gameResponse=(page,path)=>page.waitForResponse(r=>new URL(r.url()).origin===ORIGIN
@@ -207,9 +228,16 @@ export async function runGameplay({request,context,login,gameEmails,json,navigat
   await progress(b,owner,{id:daily,date:request.date,at:2,total:9});
   await progress(foreign,other);
 
-  stage('Daily fresh mobile browser and stale action');
-  const q=await b.newPage();const resume=gameResponse(q,RESUME);
-  await navigate(q,'/');const second=await (await resume).json();
+  const q=await b.newPage();
+  const dated='/daily/main/'+request.date;
+  stage('Daily visible in fresh mobile My Games');
+  await navigate(q,'/results');
+  await visibleResume(q,dated,9);
+  stage('Daily filtered Discover Resume opens the exact checkpoint');
+  await navigate(q,'/archive?tab=official&status=active');
+  const link=await visibleResume(q,dated,9,true);
+  const [resumedDaily]=await Promise.all([gameResponse(q,RESUME),link.click({timeout:15000})]);
+  const second=await resumedDaily.json();
   assert.equal(second.kind,'active');sameAttempt(first,second,1);
   assert.equal(second.completedAtBats.length,1);assert.equal(second.completedAtBats[0].outcome,'K');
   await active(q,2,9,wait);
@@ -219,6 +247,7 @@ export async function runGameplay({request,context,login,gameEmails,json,navigat
   // reject B's stale action without allowing a second resolution.
   assert.equal(terminalResult(await resolved(p,RESOLVE,samples.daily)).outcome,'K');
   await next(p).click();await active(p,3,9,wait);
+  stage('Daily stale mobile action and recovery');
   const latest=await rejectStale(q,RESOLVE,RESUME,['game_conflict']);
   sameAttempt(first,latest,2);assert.equal(latest.completedAtBats.length,2);
   await active(q,3,9,wait);assert.equal(await next(q).isVisible(),false);
@@ -285,8 +314,12 @@ export async function runGameplay({request,context,login,gameEmails,json,navigat
   await progress(b,owner,{id,date:null,at:2,total:3});
   await progress(foreign,other);
   await progress(creator,issuer);
-  const y=await b.newPage(),openedCustom=gameResponse(y,boot);
-  await navigate(y,path);const resumed=await (await openedCustom).json();
+  stage('Mobile My Games shows only the unfinished Custom and resumes it');
+  const y=await b.newPage();
+  await navigate(y,'/results');
+  const customLink=await visibleResume(y,path,3);
+  const [openedCustom]=await Promise.all([gameResponse(y,boot),customLink.click({timeout:15000})]);
+  const resumed=await openedCustom.json();
   assert.equal(resumed.attemptMode,'reserved');assert.equal(resumed.attemptProgress.completedAtBats.length,1);
   assert.equal(resumed.attemptProgress.completedAtBats[0].resolution,'correct');
   sameAttempt(customFirst,snapshot(await read(b,owner,id),owner,'customCheckpoint'),customFirst.revision);
@@ -330,6 +363,18 @@ export async function runGameplay({request,context,login,gameEmails,json,navigat
   assert.equal(ledger.data[0].creator_seen,false);assert.equal(ledger.data[0].canonical_account_attempt,true);
   stage('Verified completions leave no active entries');
   await progress(a,owner);
+  stage('Desktop My Games shows both completions without a stale Resume');
+  await navigate(x,'/results');
+  const completedRows=x.locator('ul.games-completed[aria-label="Your account results"] > li');
+  await completedRows.nth(1).waitFor({state:'visible',timeout:25000});
+  assert.ok(await completedRows.count()===2,'Wrong number of completed games');
+  const replay='/archive/original/'+request.date+'/'+daily;
+  assert.ok(await completedRows.locator('a[href="'+replay+'"]').count()===1
+    &&await completedRows.locator('a[href="'+path+'"]').count()===1,'Wrong completed links');
+  const section=x.locator(shelf);
+  assert.ok(await section.isVisible()&&await section.locator('li, [role=status]').count()===0,
+    'Incomplete or stale progress after completion');
+  console.log('PASS visible My Games and Discover Resume, desktop terminal history');
   console.log('PASS owner-only Daily and Custom progress before navigation, empty openings and completion precedence');
   console.log('PASS Custom same-account resume, correct guess, stale fence, creator and guest isolation, shared completion');
   if(!resilience)for(const [mode,values] of Object.entries(samples)){

@@ -132,3 +132,26 @@ test('completion polling uses each device’s first successful read without a du
   await assert.rejects(waitForCompletedContext(wait,async()=>({result:null})),/did not settle/);
   await assert.rejects(waitForCompletedContext(wait,async()=>{throw Error('account changed');}),/account changed/);
 });
+
+test('visible Resume checks the link, action, at-bat and shelf independently of a private title',async()=>{
+  const {visibleResume}=await import('./qa-hosted-gameplay.mjs');
+  const correct={href:'/exact',action:'Resume ›',detail:'At bat 2 of 3',total:3,done:1,visible:true};
+  for(const discover of [true,false]){
+    const testRow=async patch=>{
+      const data={...correct,...patch};
+      const item=selector=>({
+        locator:item, waitFor:async()=>{},isVisible:async()=>data.visible,
+        getAttribute:async name=>name==='href'?data.href:null,
+        innerText:async()=>selector==='b'||selector==='.lineup-action'?data.action
+          :selector.includes('last-')?data.detail:'Private title Resume At bat 2 of 3 '+(data.label??''),
+        count:async()=>selector.includes('data-complete')?data.done:data.total,
+      });
+      return visibleResume({locator:item},'/exact',3,discover);
+    };
+    await testRow({});
+    for(const bad of [{href:'/wrong'}, {action:'Play'}, {visible:false}, {detail:'At bat 2 of 30'},
+      ...(discover?[]:[{total:2},{done:2},{label:'Saved to account'},{label:'On this device'}])]){
+      await assert.rejects(testRow(bad),e=>e.code==='ERR_ASSERTION'&&!e.message.includes('Private title'));
+    }
+  }
+});
