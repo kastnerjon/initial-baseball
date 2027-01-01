@@ -1,12 +1,20 @@
 # Initial Baseball — Current Work
 
+## January 4 · [Option B](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8287947748)
+
+- [x] Verify fourteen scheduled games and [park creator deletion after hosted acceptance](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8287637667). No production installation, reader or writer.
+- [ ] Verify Today, exact Results, progress and midnight across independent final reviews, full CI, matching Preview and isolated QA. Keep the primary and named credentials separate.
+- [ ] Apply approved title rules, edition shares, personal pages and removal of the public Create introduction. Keep existing features.
+- [ ] Verify four Discover tabs, status, date counts, stable ranking and filters. Independently review the new ranking read and hourly aggregate, retain the old shortlist contract and check CPU and latency.
+- [ ] Compare actual captures and device acceptance with the handoff. Rehearse Pacific rollover and rollback. Request applicable production approvals separately before any release. Resume discretionary work only afterward.
+
 ## #815 · Creator deletion
 
 - [x] [#938 shipped](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8267048054) on f4781a6. Discover offers Unplayed and Surprise Me on the same filtered collection. Full main CI and production verified.
 - [x] [Define retirement and preservation](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8272281006). Keep issued records, draft receipts, existing games, scorecards, statistics and moderation history. Close new starts and prevent republication.
 - [x] [#939 database source merged and deployed](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8285537771). Both final reviews, PR CI, matching Preview, isolated rollback and 17 transaction races passed. The owner approved the private Manage design and closed link screen for implementation and testing. No production installation or activation.
 - [x] [#940 merged, full main CI and production deployment verified](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8286612189). The old link, preview and private read paths are in place. Installed #939 in isolated QA only. Database regressions passed and test data rolled back.
-- [ ] Review the private Manage action and bounded hosted test on the final commit, confirm CI and Preview, obtain source release approval and verify main. Confirm #788 before protected transfer. Verify deletion, Unlist, failed and repeated requests, account switching, guest and account continuity, scorecards and mobile behavior. Require separate approvals for production installation and activation. Keep admission and read protections after the first retirement.
+- [x] #941 merged and #942 protected hosted retirement passed. Preserve the admission guards and reader after the first retirement. Production rollout remains on hold.
 
 ## Dec 31 ET — #815 L05 · Stable player navigation
 

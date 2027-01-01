@@ -1,5 +1,11 @@
 # Daily Inning end-to-end blueprint
 
+## January 1 · [Today and official scorecards](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8287947748)
+
+In the combined catalog with the current chooser and authoritative primary available, IB opens today’s primary or its exact verified result. Today opens the Pacific day’s admitted official games in order. The badge counts unfinished games including progress, never Community. Hide zero and unknown counts. A browser-only named game has no account sync guarantee. Treat Play as a destination only. Preserve the separate verified Unplayed criteria below.
+
+Offer More of today’s lineups below the complete share section when a different official game remains unfinished on the same day. Reuse the menu and leave the open game intact. At rollover retire the old prompt, never change the scorecard’s identity. Keep recommendations inside Discover. Primary display labels from Jan 4 use All Eras. No change to receipts, competition or publishing.
+
 ## December 31 — Unplayed and Surprise Me
 
 [Discover eligibility](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8263432405) uses the same source, search and filters for the full matching list and a single random pick. Apply it before pagination. A second pick skips the last one if alternatives exist. Return to the filtered list without saving the choice or starting a game. Exclude My creations. Explain incompatible statuses.

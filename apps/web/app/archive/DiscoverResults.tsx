@@ -13,10 +13,40 @@ type State = 'checking' | 'guest' | 'unavailable' | 'wrong-site' | DiscoverCompl
 type Cutover = string | null | false; // Disabled (null) and invalid (false) must never share the guest fallback.
 const Results = createContext<{ state: State; cutoff: Cutover } | null>(null);
 
+// A single React flush can mount both Today and Discover. Batch only that
+// turn's reads, with independent cancellation and no retained session cache.
+type Subscriber = { verify: boolean; signal: AbortSignal; update: (state: State) => void };
+let batch: Subscriber[] = [];
+async function readBatch() {
+  const readers = batch.filter(item => !item.signal.aborted);
+  batch = [];
+  if (!readers.length) return;
+  const controller = new AbortController();
+  function abort() {
+    if (readers.every(item => item.signal.aborted)) controller.abort();
+  }
+  readers.forEach(item => item.signal.addEventListener('abort', abort));
+  let state: State = 'unavailable';
+  try {
+    const response = await fetch('/api/account/results/discover', {
+      ...(readers.some(item => item.verify) ? { headers: { 'x-ib-discover-unplayed': '1' } } : {}),
+      cache: 'no-store', credentials: 'same-origin', redirect: 'error', signal: controller.signal,
+    });
+    const value: unknown = await response.json();
+    if (response.status === 401 && value && typeof value === 'object'
+        && 'error' in value && value.error === 'authentication_required') state = 'guest';
+    else if (response.ok && validCompletions(value)) state = value;
+  } catch { /* Treat failed verification as unavailable, never guest. */ }
+  for (const item of readers) {
+    item.signal.removeEventListener('abort', abort);
+    if (!item.signal.aborted) item.update(state);
+  }
+}
+
 // Mounted above the list so changing search text or reordering rows does not
 // reverify a session. The server hint skips only the first cookieless visit.
-export function DiscoverResults({ children, origin, cutoff, initiallyGuest }: {
-  children: ReactNode; origin: string; cutoff: Cutover; initiallyGuest: boolean;
+export function DiscoverResults({ children, origin, cutoff, initiallyGuest, navigation = false, refreshKey }: {
+  children: ReactNode; origin: string; cutoff: Cutover; initiallyGuest: boolean; navigation?: boolean; refreshKey?: string;
 }) {
   const blurred = useRef(false);
   const checked = useRef(false);
@@ -50,25 +80,12 @@ export function DiscoverResults({ children, origin, cutoff, initiallyGuest }: {
       const signal = controller.signal;
       update('checking');
       timer = setTimeout(() => { clear(); update('unavailable'); }, 6000);
-      queueMicrotask(async () => {
-        if (signal.aborted) return;
-        try {
-          const response = await fetch('/api/account/results/discover', {
-            ...(verify ? { headers: { 'x-ib-discover-unplayed': '1' } } : {}),
-            cache: 'no-store', credentials: 'same-origin', redirect: 'error', signal,
-          });
-          if (signal.aborted) return;
-          const value: unknown = await response.json();
-          if (signal.aborted) return;
-          if (response.status === 401 && value && typeof value === 'object'
-            && 'error' in value && value.error === 'authentication_required') { update('guest'); return; }
-          if (!response.ok || !validCompletions(value)) throw new Error();
-          update(value);
-        } catch { if (!signal.aborted) update('unavailable'); }
-        finally {
-          if (pending === controller) { clearTimeout(timer); pending = null; }
-        }
-      });
+      if (!batch.length) queueMicrotask(readBatch);
+      batch.push({ verify, signal, update: state => {
+        clearTimeout(timer);
+        pending = null;
+        update(state);
+      } });
     }
     // A visible background window can reconnect while another account signs in.
     // Never let a check started there satisfy the next foreground verification.
@@ -93,8 +110,9 @@ export function DiscoverResults({ children, origin, cutoff, initiallyGuest }: {
       window.removeEventListener('online', refresh);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, [origin, initiallyGuest, cutoff, attempt, verify]);
+  }, [origin, initiallyGuest, cutoff, attempt, verify, refreshKey]);
 
+  if (navigation) return <Results.Provider value={{ state, cutoff }}>{children}</Results.Provider>;
   return <Results.Provider value={{ state, cutoff }}>
     {state === 'wrong-site' && <p role="status" className="library-note">To check saved results,{' '}
       <a href={origin + '/archive'} rel="noreferrer">open Discover on the main site</a>.</p>}
@@ -128,6 +146,8 @@ export function useDiscoverGames(owner?: string) {
     pending: state === 'checking' || (known && !mismatch && !snapshot),
     incomplete: !known || mismatch || !snapshot || results?.active === null
       || (snapshot.incomplete && !(snapshot.absent && Array.isArray(results?.active))),
+    readable: known && !mismatch && !!snapshot && (!snapshot.incomplete || !!snapshot.absent)
+      && (guest || Array.isArray(results?.active)),
     known: known && !mismatch,
     guest, cutoff,
   };
@@ -158,5 +178,5 @@ export function useDiscoverGames(owner?: string) {
     errorShown: state === 'wrong-site' || state === 'unavailable' || results?.active === null,
     dailyMissing: !scope || (!guest && !evidence?.startedDaily),
     customMissing: !scope || (!guest && !evidence?.availableCustom) };
-  return { unplayed, games, progress, customStatus, allowLocal, completed, custom: mismatch ? undefined : results?.custom, mismatch };
+  return { remoteActive: results?.active, accountId: results?.accountId ?? null, unplayed, games, progress, customStatus, allowLocal, completed, custom: mismatch ? undefined : results?.custom, mismatch };
 }

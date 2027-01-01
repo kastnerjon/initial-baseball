@@ -101,6 +101,12 @@ function preparedPuzzle(date: string, state: Awaited<ReturnType<typeof readCoher
   return restorePreparedPrimary(state.record, state.raw?.prepared_snapshot, state.observed);
 }
 
+function missingPrepared(date: string, state: Awaited<ReturnType<typeof readCoherent>>, today: () => string) {
+  return state.preparedFrom !== null && date >= state.preparedFrom && date === state.observedDate
+    && date === today() && state.receipt === null && !state.marked
+    && (state.raw === null || (state.record?.status === 'draft' && state.raw.prepared_snapshot === null));
+}
+
 /** One server-only release path for rollover and first-play recovery. No historical synthesis. */
 export async function ensureReleasedOriginalPrimary(client: Client, date: string, requiredFrom: string,
   today: () => string = getPacificDailyDateString,
@@ -147,11 +153,7 @@ export function createAuthoritativeOriginalPrimarySource(
     try {
       const state = await readCoherent(client, date, today);
       requireReadablePolicy(state, requiredFrom, preparedFrom, today());
-      if (state.preparedFrom !== null && date >= state.preparedFrom && date === state.observedDate
-          && date === today() && state.receipt === null && !state.marked
-          && (state.raw === null || (state.record?.status === 'draft' && state.raw.prepared_snapshot === null))) {
-        throw new MissingPreparedDaily(date);
-      }
+      if (missingPrepared(date, state, today)) throw new MissingPreparedDaily(date);
       const prepared = preparedPuzzle(date, state);
       if (prepared) return prepared;
       if (state.marked) return restoreMarked(date, state);
@@ -203,7 +205,9 @@ export async function readCurrentFrozenPrimaryIdentity(
   if (date !== today() || signal?.aborted) return null;
   const state = await readCoherent(client, date, today, signal);
   requireReadablePolicy(state, requiredFrom, preparedFrom, today());
-  if (date !== today() || state.observedDate !== date || signal?.aborted) return null;
+  if (date !== today() || signal?.aborted) return null;
+  if (state.observedDate !== date) throw unavailable();
+  if (missingPrepared(date, state, today)) return null;
   const prepared = preparedPuzzle(date, state);
   const puzzle = prepared ?? (state.marked && state.record?.status !== 'archived' ? restoreMarked(date, state) : null);
   return puzzle ? { puzzleId: puzzle.id, puzzleDate: puzzle.puzzleDate, puzzleNumber: puzzle.puzzleNumber } : null;

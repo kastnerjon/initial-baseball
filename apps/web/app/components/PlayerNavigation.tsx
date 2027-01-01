@@ -3,6 +3,7 @@
 import { isCustomReturnPath, rememberCustomReturn } from '../customAccountReturn';
 import { usePathname } from 'next/navigation';
 import { useSyncExternalStore, type JSX } from 'react';
+import { TodayLinks } from './TodayLineups';
 import { FeaturedLineupDropdown } from './FeaturedLineupNavigation';
 
 type Props = { compact?: boolean; chooserAvailable: boolean; archiveAvailable: boolean; createAvailable: boolean; featuredAvailable?: boolean; accountOrigin?: string | null; customAvailable?: boolean };
@@ -31,15 +32,17 @@ export function PlayerNavigation({ compact = false, chooserAvailable, archiveAva
   const featuredOnRoute = !compact && featuredAvailable;
   const today = path === '/' || path === '/classic' || path === '/daily/editions';
   const archive = path === '/archive' || path.startsWith('/archive/');
+  const official = today || path.startsWith('/daily/') || path.startsWith('/archive/original/');
   const accountHref = accountAvailable ? '/account' : '/results';
   const accountCurrent = path === accountHref ? 'page' : account || path === '/results' ? 'location' : undefined;
   return (
     <nav className="player-navigation" aria-label="Main navigation">
       <div className={compact ? "player-navigation-inner player-navigation-compact" : featuredOnRoute ? "player-navigation-inner player-navigation-dropdown" : "player-navigation-inner"}>
-        <a className="player-navigation-brand" href="/" aria-label={compact ? 'Initial Baseball, today’s Daily Nine' : 'Initial Baseball home'}>IB</a>
+        {compact ? <TodayLinks key={path} active={official} />
+          : <a className="player-navigation-brand" href="/" aria-label="Initial Baseball home">IB</a>}
         {featuredOnRoute ? <FeaturedLineupDropdown key={path} path={path} /> : null}
-        {!archiveAvailable && (!featuredOnRoute || chooserAvailable) && <a href={chooserAvailable ? '/daily/editions' : '/'} aria-current={today ? 'location' : undefined}>Today</a>}
-        <a href="/archive" aria-current={archive ? 'location' : undefined}>{archiveAvailable ? 'Discover' : 'Archive'}</a>
+        {!compact && !archiveAvailable && (!featuredOnRoute || chooserAvailable) && <a href={chooserAvailable ? '/daily/editions' : '/'} aria-current={today ? 'location' : undefined}>Today</a>}
+        <a href="/archive" aria-current={(compact ? (custom || archive) && !official : archive) ? 'location' : undefined}>{archiveAvailable ? 'Discover' : 'Archive'}</a>
         {createAvailable ? <a href="/create" aria-current={path === '/create' ? 'page' : undefined}>Create</a> : null}
         <a href={accountHref} onClick={event => {
           if (accountAvailable && !account && !event.defaultPrevented && event.button === 0

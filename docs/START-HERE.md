@@ -1,3 +1,9 @@
+## January 1 ET · Official lineups for January 4
+
+[Option B and launch check](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8287947748) supersede the two-game handoff. One active stream. [#941 and #942 passed protected acceptance](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8287637667). Main 322d4d6 serves the public alias with deletion off. Protected 97051b7 has the same tree and isolated retirement only. Keep production installation, reader and writer separate. No approval to activate them. #788 was ready through Jan 17. Recheck before transfer.
+
+All fourteen official records reconciled privately for Jan 4–10. Do not reschedule. Preserve existing issuance-bound ranked admission, device-scoped named history, account primary and Custom sync. Today and the scorecard action are the first candidate. Check [#815](https://github.com/kastnerjon/initial-baseball/issues/815) for exact review, CI, Preview and protected verification before integration. Continue with the title and sharing rules, four Discover sources and independently reviewed primary-inclusive ranking contract. The current top three cannot supply the complete feed. Obtain a decision before staging a shorter feed. Verify January 3 rollover rehearsal, real devices and rollback. Production-affecting integration, database, activation and new competition decisions remain separate.
+
 ## #815 · Creator deletion · private Manage
 
 [#940 release and isolated database verification](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8286612189). Main b6d4e66 and the live alias serve the reviewed link handling. Full main CI passed. Only isolated QA has the [retirement migration](spec/data-model.md#creator-deletion). Players cannot yet delete lineups in production. Unplayed, Surprise Me and account game sync remain live.
