@@ -135,10 +135,11 @@ test('comparison alias acknowledgement is bound to owner, run, attempt and pinne
   }
 });
 
-test('community checks bind the exact deployment and current Pacific date without accepting a puzzle selector',()=>{
-  const command=cmd+' community daily-2026-12-27-editorial-12345678';
+for (const mode of ['community','retirement']) test(mode+' checks bind the exact deployment and current Pacific date without accepting a puzzle selector',()=>{
+  const command=cmd+' '+mode+' daily-2026-12-27-editorial-12345678';
   const request=parseRequest(command);
-  assert.equal(request.mode,'community');
+  assert.equal(request.mode,mode);
+  assert.equal(isComparisonFixture({...request,sha:COMPARISON_SHA,deployment:COMPARISON_TARGETS.baseline}),false);
   assert.doesNotThrow(()=>assertQaDay(request,new Date('2026-12-27T18:00:00Z')));
   assert.throws(()=>assertQaDay(request,new Date('2026-12-28T18:00:00Z')));
   assert.throws(()=>parseRequest(command+' custom-lineup-v2-123'));

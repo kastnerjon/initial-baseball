@@ -1,9 +1,10 @@
 'use client';
 import {ScoreBreakdownRow} from './ScoreBreakdownRow';
-import React, {useEffect,useState} from 'react';
+import React, {useEffect,useRef,useState} from 'react';
 import type {projectCreatorReport} from '../serverCreatorReport';
 import {CreatorAttributionEditor} from '../account/creations/CreatorAttributionEditor';
 import {creationShareUrl} from '../customLineupShareUrl';
+import {DeleteCreatorLineup} from './DeleteCreatorLineup';
 import {CommunityVisibility} from './CommunityVisibility';
 
 type Report=ReturnType<typeof projectCreatorReport>;
@@ -43,7 +44,21 @@ export function CreatorReportBody({report}:{report:Report}){
 export function CreatorReport({puzzleId,attributionEnabled=false,communityEnabled=false}:{
   puzzleId:string;attributionEnabled?:boolean;communityEnabled?:boolean;
 }){
-  const [report,setReport]=useState<Report|null>(null);
+  const [report,setReport]=useState<(Report & {management:string|undefined})|null>(null);
+  const [shareable,setShareable]=useState(false);
+  const [reload,setReload]=useState(0);
+  const retired=useRef(false);
+  const back=useRef<HTMLAnchorElement>(null);
+  function finishDeletion(deleted:boolean) {
+    retired.current=deleted;
+    setShareable(false);
+    setReport(null);
+    setSharing(false);
+    setCopied('');
+    setStatus(deleted?'Lineup deleted. Existing games and results are preserved.':
+      'Lineup unavailable. Check My Creations or sign in as the creator.');
+    back.current?.focus();
+  }
   const [status,setStatus]=useState('Loading lineup…');
   const [sharing,setSharing]=useState(false);
   const [copied,setCopied]=useState('');
@@ -52,25 +67,37 @@ export function CreatorReport({puzzleId,attributionEnabled=false,communityEnable
     let timer:number|undefined;
     let suspended=false;
     function hide(){
+      if(retired.current)return;
       suspended=true;
       controller?.abort();window.clearTimeout(timer);
-      setReport(null);setSharing(false);setCopied('');setStatus('Loading lineup…');
+      setReport(null);setShareable(false);setSharing(false);setCopied('');setStatus('Loading lineup…');
     }
     async function refresh(){
+      if(retired.current)return;
       hide();
       if(document.hidden)return;
       suspended=false;
       controller=new AbortController();
       const request=controller;
-      timer=window.setTimeout(()=>{request.abort();setStatus('Request timed out. Reload to retry.');},12000);
+      timer=window.setTimeout(()=>{request.abort();setShareable(true);setStatus('Request timed out. Reload to retry.');},12000);
       try{
         const response=await fetch('/api/account/creator-report',{credentials:'same-origin',cache:'no-store',
           signal:request.signal,headers:{'x-creator-context':'page','x-creator-lineup':puzzleId}});
+        if([401,403,404,409].includes(response.status)){
+          if(!request.signal.aborted)setStatus('Lineup unavailable. Check My Creations or sign in as the creator.');
+          return;
+        }
         if(!response.ok)throw new Error();
         const data:Report=await response.json();
-        if(!request.signal.aborted)setReport(data);
+        if(!request.signal.aborted){
+          const context=response.headers.get('x-creator-management');
+          const management=context && /^[0-9a-f]{64}$/.test(context)?context:undefined;
+          setShareable(true);
+          setReport({...data,management});
+        }
       }catch{
-        if(!request.signal.aborted)setStatus('Lineup unavailable. Check that you’re signed in as the creator.');
+        // The public link still works during a temporary statistics outage.
+        if(!request.signal.aborted){setShareable(true);setStatus('Lineup unavailable. Reload to retry.');}
       }finally{if(controller===request)window.clearTimeout(timer);}
     }
     function resume(){if(suspended&&!document.hidden)void refresh();}
@@ -88,7 +115,7 @@ export function CreatorReport({puzzleId,attributionEnabled=false,communityEnable
       document.removeEventListener('visibilitychange',visibility);
       window.removeEventListener('pagehide',hide);
       window.removeEventListener('pageshow',restore);};
-  },[puzzleId]);
+  },[puzzleId,reload]);
   async function copy(){
     try{
       const url=creationShareUrl(puzzleId,location.origin);
@@ -98,17 +125,20 @@ export function CreatorReport({puzzleId,attributionEnabled=false,communityEnable
   }
   return <main className="creator-account-page creator-account-creations-page">
     <div className="creator-account-content ib-book">
-      <a href="/account/creations">‹ My Creations</a>
+      <a ref={back} href="/account/creations">‹ My Creations</a>
       <div className="ib-between"><h1>{report?.title??'Custom lineup'}</h1>
-          <button type="button" className="ib-action" aria-expanded={sharing} onClick={()=>setSharing(!sharing)}>Share</button></div>
+          {shareable&&<button type="button" className="ib-action" aria-expanded={sharing} onClick={()=>setSharing(!sharing)}>Share</button>}</div>
         {report&&<small>{new Date(report.issuedAt).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})} · Created by {report.username??'you'}</small>}
-        {sharing&&<div><div className="ib-between">
+        {shareable&&sharing&&<div><div className="ib-between">
           <a href={'/custom/'+puzzleId}>Open friend link</a>
           <button type="button" onClick={()=>void copy()}>Copy friend link</button>
         </div><span role="status">{copied}</span>
           {attributionEnabled&&<CreatorAttributionEditor puzzleId={puzzleId}/>}</div>}
         {!report?<p role="status">{status}</p>:<>
-        {communityEnabled&&<CommunityVisibility key={puzzleId} puzzleId={puzzleId}/>}
+        {(communityEnabled||report.management)&&<CommunityVisibility key={puzzleId} puzzleId={puzzleId}
+          listingEnabled={communityEnabled} management={report.management?
+            <DeleteCreatorLineup puzzleId={puzzleId} title={report.title} context={report.management}
+              onRecheck={()=>setReload(value=>value+1)} onFinish={finishDeletion}/>:undefined}/>}
         <CreatorReportBody report={report}/>
       </>}
     </div>
