@@ -288,7 +288,7 @@ The public Daily surface uses a **compact baseball scorebook**: warm off-white p
 
 Presentation rules:
 
-- compact centered title and full date for active points-v4; help remains accessible below the game. Preserve legacy mastheads and completed scorecard edition numbers; no full-width instruction row, double borders, ruled textures, gradients or nested decorative cards;
+- on compact player pages align the lineup name left on paper and the full publication date or public byline right. Wrap long titles first. Keep the practice warning on its own line and Help available. Preserve legacy mastheads and completed scorecard edition numbers; no full-width instruction row, double borders, ruled textures, gradients or nested decorative cards;
 - a fluid content rail aligns the game and scorecard; active points-v4 uses a maximum 760px rail, other existing surfaces retain the 960px maximum;
 - the non-sticky active points-v4 status row shows points earned, strikes and hints revealed; accumulated points omit the overall denominator. Historical points and Classic retain their existing ruleset-specific scorebugs and semantics;
 - terminal status renders existing pending-advance totals immediately, without recomputing rules in React;
@@ -362,7 +362,7 @@ Aggregate results use a compact idempotent completed-game write plus the approve
 
 The scorecard uses canonical display names already delivered at terminal resolution, including correct guesses, third strikes, and Give Up. It shows only faced/resolved players. Browser-local names survive refresh, including the pending Next At Bat screen, and reset with that local session. Older saves without retained names show “Answer unavailable”; no missing-answer fetch is introduced.
 
-The separate share card and copied text remain spoiler-free: initials, outcomes, score, puzzle metadata, and URL only. Copy provides success feedback or a manual-selection fallback when clipboard permission is unavailable. Daily Nine shares point to `/`; Classic shares point to `/classic`, and the share formatter labels the ruleset’s game.
+The separate share card and copied text remain spoiler-free: initials, outcomes, score, puzzle metadata, and URL only. Copy provides success feedback or a manual-selection fallback when clipboard permission is unavailable. Use the admitted official title and Pacific publication day through completion, reload and Copy. Starting January 4, 2027 the primary displays as All Eras. Keep earlier Daily Nine names and numbers and every published named title. Copy the exact original replay URL when sealed and enabled, the exact edition URL including its date for named games, and the existing primary fallback otherwise. Mark practice explicitly. Classic retains `/classic` and the legacy game label. Never grant eligibility from a displayed title.
 
 Permanent archived Dailies remain shareable and identify the stable Daily number/game without exposing answers.
 

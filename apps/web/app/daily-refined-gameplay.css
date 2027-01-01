@@ -8,7 +8,7 @@
   padding: 0;
 }
 .daily-gameplay-header-refined .daily-gameplay-progress:empty { display: none; }
-/* The official title alone forms a full-bleed sage band against navigation.
+/* Legacy navigation retains the sage band. Compact pages override it in player-surfaces.
    Keep the gameplay field cream; no rounded tile or viewport-width overflow. */
 .page-shell:has(> .daily-card .daily-gameplay-header-refined .compact-puzzle-identity):not(:has(.daily-mode-nav)) {
   padding-top: 0; border-top-width: 0;

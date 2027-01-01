@@ -5,14 +5,28 @@ import assert from 'node:assert/strict';
 const fixture = `
   import { createRoot } from 'react-dom/client';
   import { PlayerNavigation } from './app/components/PlayerNavigation';
+  import { TodayProvider } from './app/components/TodayLineups';
+  import { DailyGameplayHeader } from './app/components/DailyGameplayHeader';
+  import { OfficialDateHeading } from './app/components/OfficialDateHeading';
   import AccountClient from './app/account/AccountClient';
   import MyCreationsClient from './app/account/creations/MyCreationsClient';
   const path = location.pathname;
+  const game = new URLSearchParams(location.search).get('game');
   const discover = path === '/archive';
   const calendar = discover && new URLSearchParams(location.search).has('month');
   createRoot(document.getElementById('root')).render(<>
-    <PlayerNavigation compact archiveAvailable createAvailable accountOrigin={location.origin} />
-    {path === '/account' ? <AccountClient/> : path === '/account/creations' ? <MyCreationsClient/> :
+    <TodayProvider origin={null} cutoff={null}>
+      <PlayerNavigation compact archiveAvailable createAvailable accountOrigin={location.origin} />
+    </TodayProvider>
+    {game ? <main className="page-shell"><section className="daily-card">
+      <DailyGameplayHeader hideHelp howTo={<></>} identity={
+        game === 'custom' || game === 'private' ? <div className="compact-puzzle-identity">
+          <h1>{'A'.repeat(54)}</h1>
+          {game === 'custom' && <p className="compact-puzzle-meta">Created by {'B'.repeat(24)}</p>}
+        </div> : <OfficialDateHeading puzzleDate="2027-01-04" title={'W'.repeat(58)}
+          primary={game === 'primary'} practice={game === 'practice'} />
+      }/>
+    </section></main> : path === '/account' ? <AccountClient/> : path === '/account/creations' ? <MyCreationsClient/> :
       <main className="page-shell"><section className={'daily-card player-library' + (discover ? ' official-discover' : '')}>
         <header className={'library-heading' + (calendar ? '' : discover ? ' player-section-label' : ' player-collection-heading')}>
           <h1>{calendar ? 'Daily Nine Archive' : discover ? 'Discover' : 'My Games'}</h1>
@@ -91,6 +105,38 @@ export async function checkCompactHeadings({ browser, base, build, buildOptions,
       return padding;
     });
     assert.equal(reportPadding, '16px');
+    for (const game of ['primary', 'practice', 'custom', 'private']) {
+      await page.goto(base + '/?game=' + game);
+      const title = page.getByRole('heading', { level: 1 });
+      await title.waitFor();
+      if (game === 'primary') assert.equal(await title.innerText(), 'All Eras');
+      if (game === 'practice') assert.equal(await page.locator('time').innerText(), 'Jan 4, 2027');
+      assert.equal(await page.locator('.compact-puzzle-practice').count(), Number(game === 'practice'));
+      for (const width of [320, 375, 390, 430, 1280]) {
+        await page.setViewportSize({ width, height: 844 });
+        const row = await title.evaluate(h => {
+          const box = h.getBoundingClientRect();
+          const header = h.closest('header');
+          const style = getComputedStyle(header);
+          const meta = header.querySelector('.compact-puzzle-meta');
+          const right = meta?.getBoundingClientRect();
+          const nav = document.querySelector('.player-navigation').getBoundingClientRect();
+          return {
+            clear: style.clipPath === 'none' && style.boxShadow === 'none'
+              && style.backgroundColor === 'rgba(0, 0, 0, 0)',
+            fits: document.documentElement.scrollWidth <= innerWidth && h.scrollWidth <= h.clientWidth + 1
+              && (!meta || (meta.scrollWidth <= meta.clientWidth + 1 && right.left > box.right
+                && right.right <= innerWidth && right.top < box.top + 24)),
+            inset: Math.round(box.top - nav.bottom), left: box.left, font: getComputedStyle(h).fontSize,
+            meta: meta ? getComputedStyle(meta).fontSize : null,
+          };
+        });
+        const label = game + ' at ' + width + ' ' + JSON.stringify(row);
+        assert.ok(row.clear && row.fits && row.inset === 11, label);
+        assert.equal(row.meta, game === 'private' ? null : '13px', label);
+        if (width === 390) assert.ok(row.left === 14 && row.font === '21px', label);
+      }
+    }
     assert.deepEqual(errors, []);
   } finally { await context.close(); }
 }

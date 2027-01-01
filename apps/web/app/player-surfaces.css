@@ -75,6 +75,36 @@ body:has(.player-navigation-compact) .official-discover:has(> .player-section-la
 body:has(.player-navigation-compact) .creator-account-page > .player-section-label + .creator-account-content,
 body:has(.player-navigation-compact) .creator-account-creations-page > .creator-account-masthead + .creator-account-content { padding-top: 12px; }
 
+/* One identity row for official games, original replays and public Custom bylines.
+   The legacy chooser retains the centered band. */
+body:has(.player-navigation-compact) .daily-gameplay-header-refined:has(.compact-puzzle-identity) {
+  padding: 11px 0 0;
+  border-bottom: 0;
+  background: transparent;
+  box-shadow: none;
+  clip-path: none;
+}
+body:has(.player-navigation-compact) .daily-gameplay-header-refined .compact-puzzle-identity {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) fit-content(45%);
+  align-items: baseline;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+body:has(.player-navigation-compact) .compact-puzzle-identity h1 {
+  min-width: 0;
+  margin: 0;
+  font: 700 clamp(21px, 4.8vw, 26px)/1.2 var(--display-font);
+}
+body:has(.player-navigation-compact) .compact-puzzle-identity .compact-puzzle-meta {
+  color: var(--ink-soft);
+  font: 400 13px/1.3 var(--body-font, system-ui);
+  text-align: right;
+  letter-spacing: normal;
+}
+body:has(.player-navigation-compact) .compact-puzzle-meta > span[aria-hidden="true"] { display: none; }
+body:has(.player-navigation-compact) .compact-puzzle-practice { grid-column: 1 / -1; }
+
 /* Keep collection names aligned with the first row, within its existing width. */
 body:has(.player-navigation-compact) .creator-account-creations-page .creator-account-masthead {
   margin-inline: auto;
