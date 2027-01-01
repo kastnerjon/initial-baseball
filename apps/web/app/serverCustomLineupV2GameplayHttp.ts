@@ -1,4 +1,5 @@
 import 'server-only';
+import { checkCreatorPreview, RetiredCustomLineup } from './serverCustomLineupRetirement';
 import { compatibleCard } from './playerCardTransport';
 import { validateCustomLineupPuzzleId } from '@initial-baseball/daily';
 import { decodeCustomNineTerminalReveal } from './customNineGameplayPayloadCodec';
@@ -86,9 +87,11 @@ async function dispatchCustomLineupV2Action(
         case 'invalid_credential': return serviceError(result.kind);
         case 'ambiguous': return response('account_attempt_conflict',409);
         case 'paused': return response('account_admissions_paused',503);
-        case 'preview': return Response.json({
-          ...result.bootstrap, attemptMode: 'creator_preview',
-        }, { headers: HEADERS });
+        case 'preview':
+          await checkCreatorPreview(puzzleId);
+          return Response.json({
+            ...result.bootstrap, attemptMode: 'creator_preview',
+          }, { headers: HEADERS });
         case 'ready': {
           const r = Response.json({
             ...result.bootstrap, attemptMode: 'reserved',
@@ -221,6 +224,9 @@ export async function handleCustomLineupV2GameplayPost(
     }
     return finish(await dispatchCustomLineupV2Action(request, puzzleId, cookie, action, access.owner, scope));
   } catch (error) {
+    if (action === 'bootstrap' && error instanceof RetiredCustomLineup) {
+      return finish(response('lineup_retired', 410));
+    }
     if (error instanceof CustomNineHintRequestError) {
       return finish(response('invalid_request', 400));
     }

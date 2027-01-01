@@ -1,4 +1,5 @@
 import 'server-only';
+import { RetiredCustomLineup } from './serverCustomLineupRetirement';
 import { randomBytes } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { validateCustomLineupPuzzleId } from '@initial-baseball/daily';
@@ -84,6 +85,7 @@ export async function selectCanonicalCustomAttempt(accountId:string,challengeId:
   const {data,error}=await db.rpc('select_custom_lineup_account_attempt',{
     p_account_id:accountId,p_challenge_id:challengeId,p_initial_token:initialToken,p_new_digest:randomBytes(32).toString('hex'),
   });
+  if (error?.code === 'PT410') throw new RetiredCustomLineup();
   if (error || !record(data)) throw unavailable();
   if (data.status==='ambiguous'||data.status==='conflict'||data.status==='not_found'||data.status==='creator') return {kind:data.status};
   if (data.status!=='ready') throw unavailable();

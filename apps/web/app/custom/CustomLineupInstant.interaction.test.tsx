@@ -110,3 +110,41 @@ it.each([false, true])('keeps hints and advancement local, restores depth and su
       : ['bootstrap', 'bootstrap', 'resolve']);
   } finally {act(()=>root.unmount()); host.remove();}
 });
+
+it.each([
+  [410,'lineup_retired',true,window.location.origin],
+  [410,'lineup_retired',true,null],
+  [410,'lineup_retired',true,'https://other.example.test'],
+  [410,'other',false,null],[503,'lineup_retired',false,null],[404,'not_found',false,null],
+] as const)(
+  'offers only available recovery paths (%s, %s, closed %s, origin %s)', async (status,error,closed,accountOrigin) => {
+    vi.stubGlobal('React',React);
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT',true);
+    vi.stubGlobal('navigator',{locks:{request:(_key:string,_opts:unknown,fn:()=>unknown)=>fn()}});
+    const fetcher=vi.fn(async()=>Response.json({error},{status}));
+    vi.stubGlobal('fetch',fetcher);
+    const host=document.createElement('div');
+    const root=createRoot(host);
+    try {
+      await act(async()=>{root.render(<CustomLineupGame puzzleId={id} displayTitle="Old title" accountOrigin={accountOrigin}/>);});
+      expect(host.textContent?.includes('Try again')).toBe(!closed);
+      expect(host.textContent?.includes('no longer available to new players')).toBe(closed);
+      if (closed) {
+        expect(host.textContent).not.toContain('Old title');
+        expect(host.querySelector('button')).toBeNull();
+        expect(host.querySelector('a[href="/archive"]')?.textContent).toBe('Explore other lineups');
+        if (accountOrigin !== window.location.origin) {
+          expect(host.querySelector('a[href="/account"]')).toBeNull();
+          expect(host.textContent).not.toMatch(/sign in/i);
+          expect(host.textContent).toContain('Return to the browser');
+          return;
+        }
+        const signIn=host.querySelector<HTMLAnchorElement>('a[href="/account"]')!;
+        expect(signIn.textContent).toBe('Sign in');
+        signIn.addEventListener('click',e=>e.preventDefault());
+        signIn.click();
+        expect(JSON.parse(sessionStorage.getItem('ib:custom-return:v1')!).path).toBe('/custom/'+id);
+        expect(fetcher).toHaveBeenCalledOnce();
+      }
+    } finally { await act(async()=>root.unmount()); sessionStorage.clear(); }
+  });

@@ -1,4 +1,5 @@
 import 'server-only';
+import { RetiredCustomLineup } from './serverCustomLineupRetirement';
 import { randomUUID } from 'node:crypto';
 import { validateCustomLineupPuzzleId } from '@initial-baseball/daily';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -247,6 +248,7 @@ export function createSupabaseCustomLineupV2ReservationRepository(
         terminal_at_bats: [], status: 'active', completed_at: null,
       }).select(columns).single());
       if (result.error !== null) {
+        if (result.error.code === 'PT410') throw new RetiredCustomLineup();
         if (result.error.code !== '23505') throw failure();
         const winner = await getByKey(key);
         if (winner === null) throw failure();

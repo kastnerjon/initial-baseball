@@ -1,5 +1,11 @@
 # Daily web API specification
 
+## Custom lineup retirement
+
+Custom v2 attempt bootstrap returns private, non-cacheable HTTP 410 with `{"error":"lineup_retired"}` when the first browser reservation or canonical account selection encounters the [retirement rejection](data-model.md#creator-deletion) (`PT410`). Never attach an attempt cookie or gameplay payload. Keep the existing origin, expected account and credential checks. Missing credentials do not confer access. Preserve verified restores, account results, ambiguous selection, admission pause and transient failures. A client requires both the status and label on bootstrap before showing the closed link screen.
+
+After database installation, enable `CUSTOM_LINEUP_RETIREMENT_READ_ENABLED` with the exact value `true` before allowing retirement writes. Creator previews skip reservation, so check the marker by puzzle ID before returning a preview. Suppress retired previews with the same 410. A marker lookup error fails closed with a retryable 503. My Creations uses `custom_lineup_creations_v1` with the same verified owner, search and cursor constraints. Never retry a failed view against the unfiltered table. With the reader off, there is no new database dependency. After any retirement, keep the reader and database protections in place even if writes are paused.
+
 ## Discover recommendations · #815 L03f
 
 `GET /api/community?view=highlights` takes no other selectors. Require both catalogs, the configured creator origin and existing rate guard. Make one bounded service read of `discover_highlights_v1` with the admitted official date range and competition selection. Revalidate exact ranked themed identities and current public listing metadata, then return only `{kind,items}`. A hot result has two or three rows with positive eligible play counts. A recent result has zero to three rows with null counts. Each includes the exact public puzzle ID and title plus the official date and number or public creator, key, publication date and lineup length. No personal state, private identifiers, future lineups, hints or answer data. The endpoint uses no-store responses including generic errors. Do not let a failure block today, search, results or sharing.
