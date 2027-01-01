@@ -10,7 +10,7 @@
 - Retain issued challenges, draft issuance receipts, prior attempts, links, results and scoring evidence. Zero completed games cannot establish that the lineup has no dependents. Existing account selection and presentation of an existing browser credential keep their normal authorization rules. A lost guest credential confers no recovery rights. Completion, scorecards, statistics and eligibility use their existing authorities.
 - Read My Creations through the service-only security-invoker view `custom_lineup_creations_v1`. The caller still supplies the verified account filter, search and keyset order. Retired IDs are excluded before paging. The private report uses the same membership rule. Never filter a player's history through this view.
 
-This database candidate exposes no player-facing write route. Verify in isolation before installation. Obtain explicit authorization for production installation and activation. If a rollout must stop, suspend new retirement requests and preserve all committed markers and admission checks. Repair forward without reopening links or deleting history.
+The [private creator route](api.md#private-saved-lineup-management) uses these limited service grants. Test the combined flow on isolated hosting. Obtain explicit authorization for production installation and activation. If a rollout must stop, suspend new retirement requests and preserve all committed markers and admission checks. Repair forward without reopening links or deleting history.
 
 ## Discover highlights
 

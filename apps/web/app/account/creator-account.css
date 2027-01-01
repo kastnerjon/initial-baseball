@@ -130,3 +130,21 @@
   .ib-line { font-size:14px; }
 }
 .ib-between select { min-height:44px; border:0; color:inherit; background:transparent; font:500 14px var(--body-font); }
+
+.ib-book .creator-public-controls {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 6px 0 12px; border-bottom: 1px solid var(--line-soft);
+}
+.creator-public-controls small { display: block; margin-top: 3px; }
+.ib-book button.creator-delete { border-color: var(--score-red-dark); color: var(--score-red-dark); background: transparent; }
+.creator-delete-dialog {
+  width: min(24rem, calc(100% - 32px)); max-height: calc(100dvh - 32px);
+  padding: 20px; border: 0; border-radius: 12px; background: var(--paper-light);
+  color: var(--clubhouse-deep); font: 16px/1.45 var(--body-font); overflow-wrap: anywhere;
+}
+.creator-delete-dialog::backdrop { background: rgb(12 36 26 / 82%); }
+.ib-book .creator-delete-dialog h2 { font: 700 20px/1.25 var(--body-font); margin: 0 0 12px; }
+.creator-delete-dialog p { color: var(--ink-soft); margin: 8px 0 18px; }
+.creator-delete-dialog > div { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.ib-book .creator-delete-dialog button.creator-delete { background: var(--score-red-dark); color: var(--paper-light); }
+.creator-delete-dialog button:disabled { opacity: .7; cursor: wait; }
