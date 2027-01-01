@@ -210,17 +210,14 @@ async function run() {
           hints.boundingBox(), nameField.boundingBox(), save.boundingBox(),
         ]);
         assert.ok(count && playerSearch && hintGrid && name && saveButton);
-        const masthead = await page.locator('.custom-lineup-masthead').evaluate(el => {
-          const style = getComputedStyle(el);
-          const heading = el.querySelector('h1');
-          return { text: heading.textContent, align: style.textAlign, background: style.backgroundColor,
-            sage: getComputedStyle(document.documentElement).getPropertyValue('--surface-sage').trim(),
-            shadow: style.boxShadow, radius: style.borderRadius };
-        });
-        assert.equal(masthead.text, 'Create a Lineup');
-        assert.equal(masthead.align, 'center');
-        assert.equal(masthead.radius, '0px');
-        assert.notEqual(masthead.shadow, 'none');
+        const heading = page.getByRole('heading', { level: 1, name: 'Create a Lineup', exact: true });
+        assert.equal(await heading.evaluate(h => getComputedStyle(h).clipPath), 'inset(50%)');
+        assert.equal(await page.getByRole('heading', { level: 1 }).count(), 1);
+        assert.equal(await page.locator('.custom-lineup-public-creator > header').count(), 0);
+        assert.equal(await page.getByText('Build a 3–9 player lineup to share with friends.').count(), 0);
+        const gap = await page.locator('.custom-lineup-public-creator').evaluate(builder =>
+          builder.querySelector('section').getBoundingClientRect().top - builder.getBoundingClientRect().top);
+        assert.ok(Math.abs(gap - 12) <= 1, 'First controls should follow the bar by 12px, got ' + gap);
         assert.equal(await page.locator('.custom-lineup-step-heading > span').count(), 0);
         assert.ok(count.y < playerSearch.y && playerSearch.y < hintGrid.y);
         const [picker, nameGroup, action] = await Promise.all([

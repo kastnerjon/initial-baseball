@@ -56,7 +56,7 @@ export default async function ArchivePage({ searchParams }: ArchivePageProps): P
     initiallyGuest={!(await lineupOpenNeedsAccountVerification())}>{content}</DiscoverResults> : content;
   return <main className="page-shell">
     <section className="daily-card player-library official-discover">
-      <header className="library-heading"><h1>{calendar ? 'Daily Nine Archive' : 'Discover'}</h1></header>
+      <header className={calendar ? 'library-heading' : 'library-heading player-section-label'}><h1>{calendar ? 'Daily Nine Archive' : 'Discover'}</h1></header>
       {enabled ? <DiscoverBrowser initial={status} pick={pick}
         selected={all ? 'all' : mine ? 'mine' : !community ? 'official' : creator ? null : 'community'}>
         {library}

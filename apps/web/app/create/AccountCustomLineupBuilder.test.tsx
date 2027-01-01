@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import React, { act } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { createRoot } from 'react-dom/client';
 import { expect, it, vi } from 'vitest';
 import AccountCustomLineupBuilder from './AccountCustomLineupBuilder';
@@ -20,6 +21,40 @@ vi.mock('../admin/custom-nine/CustomNineCreatorView', () => ({
       title:'More edits',slots:[null,null,null],strikeLimit:3,
     })}>Keep editing</button></div>,
 }));
+
+function expectCreateHeading(host: HTMLElement) {
+  const headings = host.querySelectorAll('h1');
+  expect(headings).toHaveLength(1);
+  expect(headings[0]!.classList.contains('sr-only')).toBe(true);
+  expect(headings[0]!.textContent).toBe('Create a Lineup');
+  expect(headings[0]!.closest('[hidden],[inert],[aria-hidden="true"]')).toBeNull();
+}
+
+it('keeps a single screen-reader heading while checking the draft session', () => {
+  const host = document.createElement('div');
+  host.innerHTML = renderToStaticMarkup(<AccountCustomLineupBuilder gameplayAvailable variableStrikesAvailable={false}/>);
+  expect(host.querySelector('[role="status"]')?.textContent).toBe('Checking draft…');
+  expectCreateHeading(host);
+});
+
+it('keeps the same accessible heading when a draft link is blocked', async () => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);
+  const original = location.href;
+  const host = document.createElement('div');
+  const root = createRoot(host);
+  try {
+    history.replaceState(null, '', '/create?draft=invalid');
+    await act(async () => {
+      root.render(<AccountCustomLineupBuilder gameplayAvailable variableStrikesAvailable={false}/>);
+    });
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe('This draft link is invalid.');
+    expectCreateHeading(host);
+  } finally {
+    await act(async () => { root.unmount(); });
+    history.replaceState(null, '', original);
+    vi.unstubAllGlobals();
+  }
+});
 
 it.each(['limit','conflict'] as const)('keeps edits usable while resolving %s in another tab',async kind=>{
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true);

@@ -306,24 +306,19 @@ export function CustomNineCreatorView({ mode = 'v1', gameplayAvailable = false, 
 
   return (
     <main className={isPublic ? "custom-nine-creator custom-lineup-public-creator" : "custom-nine-creator"}>
-      <header>
-        {!isPublic ? (
+      {isPublic ? <h1 className="sr-only">Create a Lineup</h1> : (
+        <header>
           <p className="eyebrow">Authorized operations · {isV2 ? 'Custom Lineup v2' : 'Staged Custom Nine'}</p>
-        ) : null}
-        {isPublic ? <div className="custom-lineup-masthead"><h1>Create a Lineup</h1></div>
-          : <h1>{isV2 ? 'Create a Custom Lineup' : 'Create a Custom Nine'}</h1>}
-        <p>{isPublic
-          ? 'Build a 3–9 player lineup to share with friends.'
-          : isV2
-          ? 'Choose 1–10 different canonical players in batting order. Players and clues are frozen when issued.'
-          : 'Select exactly nine different canonical players in batting order. Players and their clues are frozen when you issue the challenge.'}</p>
-        {!isPublic ? <>
+          <h1>{isV2 ? 'Create a Custom Lineup' : 'Create a Custom Nine'}</h1>
+          <p>{isV2
+            ? 'Choose 1–10 different canonical players in batting order. Players and clues are frozen when issued.'
+            : 'Select exactly nine different canonical players in batting order. Players and their clues are frozen when you issue the challenge.'}</p>
           <p><a href="/admin/daily">Back to Daily administration</a></p>
           <p><a href={isV2 ? '/admin/custom-nine' : '/admin/custom-lineup'}>
             {isV2 ? 'Legacy Custom Nine creator' : 'Custom Lineup 1–10 creator'}
           </a></p>
-        </> : null}
-      </header>
+        </header>
+      )}
       {cloudDraft && createdId===null && cloudDraft.notice}
       {durableGuestDraft && draftHydrated && guestIdentity.current &&
         <OtherBrowserDrafts currentId={guestIdentity.current.id} />}

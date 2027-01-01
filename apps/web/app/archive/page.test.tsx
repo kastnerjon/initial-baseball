@@ -55,6 +55,7 @@ describe('Discover official library', () => {
   it('opens Community only when enabled and skips all official reads on that tab', async () => {
     mocked.community.mockReturnValue(true);
     const html = await render({ tab: 'community' });
+    expect(html).toContain('<header class="library-heading player-section-label"><h1>Discover</h1></header>');
     expect(html).toContain('href="/archive?tab=community" aria-current="page"');
     expect(html).not.toContain('Search by title or date');
     expect(mocked.archive).not.toHaveBeenCalled();
@@ -110,7 +111,7 @@ describe('Discover official library', () => {
   it('supports empty calendars and skips Community and search', async () => {
     mocked.archive.mockResolvedValue({dates:[],nextCursor:null});
     const html = await render({month:'2026-12'});
-    expect(html).toContain('Daily Nine Archive');
+    expect(html).toContain('<header class="library-heading"><h1>Daily Nine Archive</h1></header>');
     expect(html).toContain('December 2026');
     expect(html).toContain('No games available');
     expect(html).not.toContain('Search by title');
@@ -121,7 +122,7 @@ describe('Discover official library', () => {
   });
   it('lists today and past exact playable official lineups with global filter controls', async () => {
     const html = await render({sort:'newest'});
-    expect(html).toContain('<h1>Discover</h1>');
+    expect(html).toContain('<header class="library-heading player-section-label"><h1>Discover</h1></header>');
     expect(html).toContain('Daily Nine (All Eras)');
     expect(html).toContain('Retro');
     expect(html.indexOf('Daily Nine (All Eras)')).toBeLessThan(html.indexOf('Retro'));

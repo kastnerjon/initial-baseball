@@ -30,7 +30,7 @@
   .player-navigation .player-navigation-dropdown > .featured-lineup-dropdown > summary { padding-inline: 0; }
 }
 
-/* One full-width title band. Keep instructions outside the band. */
+/* Base styles also serve the older navigation and archive beta. */
 .page-shell:has(> .player-library) {
   padding-top: 0;
   border-top: 0;
@@ -59,6 +59,46 @@
   color: var(--clubhouse-deep);
 }
 .player-library .library-heading > p:not(.eyebrow) { margin: 12px 0; text-align: center; }
+/* The compact bar already names the section. Keep its h1 in the accessibility tree. */
+body:has(.player-navigation-compact) .player-section-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  margin: 0;
+  padding: 0;
+}
+body:has(.player-navigation-compact) .official-discover:has(> .player-section-label),
+.creator-account-page > h1.sr-only + .creator-account-content,
+body:has(.player-navigation-compact) .creator-account-page > .player-section-label + .creator-account-content,
+body:has(.player-navigation-compact) .creator-account-creations-page > .creator-account-masthead + .creator-account-content { padding-top: 12px; }
+
+/* Keep collection names aligned with the first row, within its existing width. */
+body:has(.player-navigation-compact) .creator-account-creations-page .creator-account-masthead {
+  margin-inline: auto;
+  width: min(100%, 640px);
+  padding: 11px var(--ib-gutter) 0;
+  background: transparent;
+  text-align: left;
+}
+body:has(.player-navigation-compact) .player-library .player-collection-heading,
+body:has(.player-navigation-compact) .official-discover .library-heading:not(.player-section-label) {
+  margin-bottom: 12px;
+  padding-top: 11px;
+}
+body:has(.player-navigation-compact) :is(.player-collection-heading, .official-discover .library-heading, .creator-account-creations-page .creator-account-masthead) h1 {
+  font: 700 clamp(21px, 4.8vw, 26px)/1.2 var(--display-font);
+  padding: 0;
+  margin: 0;
+  background: transparent;
+  box-shadow: none;
+  clip-path: none;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
 .player-library .discover-controls-heading h2,
 .custom-lineup-public-creator .custom-lineup-step-heading,
 .creator-account-page .creator-account-content h2,
@@ -76,7 +116,6 @@
 }
 
 .custom-nine-creator.custom-lineup-public-creator { gap: 12px; }
-.custom-nine-creator.custom-lineup-public-creator header p { margin-top: 12px; font-size: 14px; }
 .custom-lineup-public-creator .custom-lineup-draft-status {
   margin: 0 auto;
   padding: 0;
