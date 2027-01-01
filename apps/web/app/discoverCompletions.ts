@@ -4,7 +4,26 @@ import type { LibraryGame } from './gameLibrary';
 
 export const DISCOVER_RESULT_LIMIT = 500;
 export type AccountProgress = LibraryGame & { state: 'active' };
+// First complete Pacific day after account checkpoints went live (#844).
+// Earlier signed starts can be confined to another device.
+export const FIRST_SYNCED_DAILY = '2027-01-01';
+export type UnplayedEvidence = {
+  saveScope: string;
+  startedDaily: string[] | null;
+  availableCustom: string[] | null;
+};
+
+function validEvidence(value: unknown) {
+  const ids = (list: unknown, prefix: string, limit: number) => list === null ||
+    (Array.isArray(list) && list.length <= limit && new Set(list).size === list.length
+      && list.every(id => isAccountResultLineupId(id) && id.startsWith(prefix)));
+  return resultRecord(value) && typeof value.saveScope === 'string' && /^[a-f0-9]{64}$/.test(value.saveScope)
+    && ids(value.startedDaily, 'daily-', DISCOVER_RESULT_LIMIT)
+    && ids(value.availableCustom, 'custom-lineup-v2-', 50);
+}
+
 export type DiscoverCompletions = {
+  unplayed?: UnplayedEvidence;
   accountId: string;
   daily: DailyResultSelection[];
   custom: string[];
@@ -38,5 +57,5 @@ export function validCompletions(value: unknown): value is DiscoverCompletions {
       && typeof game.puzzleNumber === 'number' && Number.isSafeInteger(game.puzzleNumber) && game.puzzleNumber > 0)
     && Array.isArray(value.custom) && value.custom.length <= DISCOVER_RESULT_LIMIT
     && value.custom.every(id => isAccountResultLineupId(id) && id.startsWith('custom-lineup-v2-'))
-    && validProgress(value.active);
+    && validProgress(value.active) && (value.unplayed === undefined || validEvidence(value.unplayed));
 }

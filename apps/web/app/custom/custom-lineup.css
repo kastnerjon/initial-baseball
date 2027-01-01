@@ -164,3 +164,19 @@
   .custom-lineup-actions .custom-lineup-quiet,
   .custom-lineup-actions .give-up-confirmation { grid-column: 1 / -1; }
 }
+
+.custom-retired {
+  width: min(100%, 26rem); margin: clamp(2rem, 10vh, 6rem) auto;
+  display: grid; gap: 1rem; padding: 0 1rem; text-align: center;
+  color: var(--clubhouse-deep); font-family: var(--body-font);
+}
+.custom-retired h1 { margin: 0; font: 700 1.75rem var(--display-font); }
+.custom-retired p { margin: 0; line-height: 1.5; }
+.custom-retired a {
+  display: grid; place-items: center; min-height: 44px;
+  font-weight: 650; text-decoration: none; color: inherit;
+}
+.custom-retired a:first-of-type {
+  margin-top: .5rem; border-radius: 7px; color: var(--paper-light); background: var(--clubhouse-deep);
+}
+.custom-retired a:hover { text-decoration: underline; }

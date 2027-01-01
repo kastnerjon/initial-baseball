@@ -4,7 +4,7 @@ import React, { useEffect, useRef, useState, type JSX } from 'react';
 import { LineupRow } from '../components/presentation/LineupRow';
 import { lineupInitials, playCount } from '../lineupIdentity';
 import type { LibraryGame } from '../gameLibrary';
-import { DiscoverStatus, ProgressNote, useDiscoverStatus, useStatusSuffix } from './DiscoverStatus';
+import { DiscoverStatus, UnplayedList, ProgressNote, useDiscoverStatus, useStatusSuffix } from './DiscoverStatus';
 import { useLocalOfficialHistory } from './OfficialDiscoverRows';
 import { useDiscoverGames } from './DiscoverResults';
 import type { CommunityListing } from '../community';
@@ -208,6 +208,7 @@ function CommunityCollection({ data, creator, owner, query, controls }: {
   });
   const { order, length, search } = filters;
   function update(change: Partial<Filters>) {
+    selection?.setDrawing(false);
     const next = { ...filters, ...change };
     setFilters(next);
     // A private search may survive BFCache, never an account switch or a new document.
@@ -216,15 +217,20 @@ function CommunityCollection({ data, creator, owner, query, controls }: {
       window.history.replaceState({ ...window.history.state, ibCommunityFilters: owner ? { ...next, search: '' } : next }, '');
     } catch { /* Local filtering still works without history. */ }
   }
-  const { games, custom, mismatch, progress, customStatus } = useDiscoverGames(owner);
+  const { games, custom, mismatch, progress, customStatus, unplayed } = useDiscoverGames(owner);
   const input = useRef<HTMLInputElement>(null);
   const selection = useDiscoverStatus();
   const status = controls ? selection?.value ?? '' : '';
-  const local = useLocalOfficialHistory(noOfficialRows, !!status && progress.guest);
-  const pending = progress.pending || (progress.guest && !local.history);
+  const fresh = status === 'unplayed' || (controls && selection?.drawing);
+  const local = useLocalOfficialHistory(noOfficialRows, !!status && !fresh && progress.guest);
+  const pending = progress.pending || (!fresh && progress.guest && !local.history);
   if (mismatch) return <p role="status">Your account changed. <a href="/archive?tab=mine">Refresh My creations</a></p>;
-  const rows = communityRows(data, search, order, length).filter(row => !status ||
-    (!pending && customStatus(row.puzzleId, local.history) === status));
+  const rows = communityRows(data, search, order, length).filter(row => fresh
+    ? !owner && !pending && !!row.creatorKey && unplayed.custom(row.puzzleId)
+    : !status || (!pending && customStatus(row.puzzleId, local.history) === status));
+  const render = (item: PublicListing) => <CommunityLineupRow key={item.puzzleId} item={item} order={order} creator={creator}
+    completed={status === 'complete' || custom?.includes(item.puzzleId)}
+    hint={games.find(game => game.date === null && game.id === item.puzzleId)} />;
   return <>
     {owner && <p className="library-note">Only your public lineups appear here. <a href="/account/creations">Manage all creations</a></p>}
     {creator && <h2 className="creator-collection-heading">Lineups by <bdi>{data.items[0]?.creator}</bdi></h2>}
@@ -252,6 +258,9 @@ function CommunityCollection({ data, creator, owner, query, controls }: {
       </div>
       {controls && selection && <DiscoverStatus value={status} onChange={selection.change} />}
     </div>
+    {fresh ? <UnplayedList items={rows} pending={pending} guest={progress.guest} community
+      errorShown={unplayed.errorShown} unavailable={unplayed.customMissing}
+      label="Community lineups" id={item => item.puzzleId} render={render} /> : <>
     {status ? <ProgressNote pending={pending} incomplete={progress.incomplete ||
       (progress.guest && (local.history?.status !== 'ready' || local.history.unreadableRecords > 0))} count={rows.length} /> :
     <p className="discover-sort-note" role="status">{!rows.length ? 'No lineups match these filters.' :
@@ -260,9 +269,9 @@ function CommunityCollection({ data, creator, owner, query, controls }: {
       order === 'New Today' ? 'First published today (UTC).' : order === 'Difficulty' ? 'Hardest first, based on points per at-bat.' :
       'Plays count eligible finishes.'}</p>}
     {rows.length > 0 && <ul role="list" className="lineup-list" aria-label="Community lineups">
-      {rows.map(item => <CommunityLineupRow key={item.puzzleId} item={item} order={order} creator={creator} completed={status === 'complete' || custom?.includes(item.puzzleId)}
-        hint={games.find(game => game.date === null && game.id === item.puzzleId)} />)}
+      {rows.map(render)}
     </ul>}
+    </>}
   </>;
 }
 

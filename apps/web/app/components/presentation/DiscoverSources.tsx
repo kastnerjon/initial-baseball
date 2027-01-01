@@ -2,7 +2,7 @@
 import type { JSX } from 'react';
 /** @jsxRuntime automatic */
 
-type Props = Readonly<{ status?: 'active' | 'complete' | ''; selected: 'all' | 'official' | 'community' | 'mine' | null }>;
+type Props = Readonly<{ status?: 'active' | 'complete' | 'unplayed' | ''; selected: 'all' | 'official' | 'community' | 'mine' | null }>;
 
 export function DiscoverSources({ selected, status }: Props): JSX.Element {
   return (

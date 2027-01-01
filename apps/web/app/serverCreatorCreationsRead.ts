@@ -1,4 +1,5 @@
 import 'server-only';
+import { retirementReadsEnabled } from './serverCustomLineupRetirement';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { parseCustomLineupTitle } from '@initial-baseball/shared';
 
@@ -66,7 +67,8 @@ export async function listVerifiedCreatorCreations(
   }
   let result;
   try {
-    let query = client.from(TABLE).select(PROJECTION)
+    const source = retirementReadsEnabled() ? 'custom_lineup_creations_v1' : TABLE;
+    let query = client.from(source).select(PROJECTION)
       .eq('creator_account_id', verifiedAccountId).eq('schema_version', 2);
     if (search !== null) query = query.ilike('display_title', '%' + search.replace(/[\\%_]/g, match => '\\' + match) + '%');
     if (cursor !== null) {

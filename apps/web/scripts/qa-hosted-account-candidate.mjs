@@ -1,6 +1,7 @@
 // Trusted-main runner. Never execute candidate checkout or pass the QA admin key to a browser.
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { runRetirement } from './qa-hosted-retirement.mjs';
 import { runSyncSample } from './qa-hosted-sync-sample.mjs';
 import { runReadiness, runGameplay } from './qa-hosted-gameplay.mjs';
 import { awaitPausedDeployment, runAdmissionPause } from './qa-hosted-admission-pause.mjs';
@@ -12,7 +13,7 @@ import { REPO, BRANCH, ORIGIN, QA_DB, AUDIENCE, parseRequest, sameOrigin, assert
 const request=parseRequest(process.env.QA_REQUEST);
 if(request.mode==='comparison')assert.ok(request.sha===COMPARISON_SHA&&!isComparisonFixture(request),'Comparison starts on the current candidate');
 let bindingTarget=request;
-const gameplayModes=['gameplay','gameplay-webkit','gameplay-resilience','pause','comparison'];
+const gameplayModes=['retirement','gameplay','gameplay-webkit','gameplay-resilience','pause','comparison'];
 const sampling=request.mode==='sample-on'||request.mode==='sample-off';
 const ownerEmail='qa-robot-owner-initial-baseball@example.com';
 const otherEmail='qa-robot-other-initial-baseball@example.com';
@@ -169,7 +170,7 @@ try{
     const page=await c.newPage();
     stage='community immediate publication';
     await navigate(page,'/account/creations/'+puzzleId);
-    await page.getByRole('button',{name:/Community listing/}).click({timeout:15000});
+    await page.getByRole('button',{name:/^(Community listing|Manage) /}).click({timeout:15000});
     try {
       await page.getByRole('button',{name:'Publish now'}).click({timeout:15000});
       await page.getByRole('button',{name:'Unlist'}).waitFor({timeout:15000});
@@ -200,6 +201,8 @@ try{
       if(current.state==='public' && current.revision===initial.revision+1)
         await json(c,path,id,200,{method:'POST',data:{action:'unlist',puzzleId,revision:current.revision}});
     }
+  } else if(request.mode==='retirement') {
+    await runRetirement({request,context,login,gameEmails,json,navigate,headers,binding,wait,open,admin,setStage:value=>{stage=value;}});
   } else if(sampling) {
     await runSyncSample({request,context,login,sampleEmails,json,navigate,binding,wait,admin,setStage:value=>{stage=value;}});
   } else if(request.mode==='comparison') {

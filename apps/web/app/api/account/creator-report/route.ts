@@ -1,7 +1,11 @@
 import {createHash} from 'node:crypto';
 import {NextRequest,NextResponse} from 'next/server';
-import {creatorAuthClient,creatorAuthConfiguration,creatorAuthResponse,verifiedCreatorAccount} from '../../../serverCreatorAccountAuth';
+import {creatorAuthClient,creatorAuthConfiguration,creatorAuthResponse,inspectCreatorAccountSession,
+  sameOriginPost} from '../../../serverCreatorAccountAuth';
 import {createServerSupabaseClient} from '../../../serverSupabaseClient';
+import {isCustomLineupV2CompetitiveReadEnabled} from '../../../serverCustomLineupV2CompetitiveRead';
+import {creatorDeletionEnabled,managementContext,retireCreatorLineup} from '../../../serverCreatorLineupManagement';
+import {hasUnexpectedCustomNinePostBody} from '../../../customNineAttemptRequestBody';
 import {projectCreatorReport} from '../../../serverCreatorReport';
 
 export const dynamic='force-dynamic';
@@ -13,12 +17,12 @@ export async function GET(request:NextRequest){
   const puzzle=request.headers.get('x-creator-lineup');
   const expected=request.headers.get('x-creator-context');
   if(!config||request.nextUrl.search||!puzzle||!id.test(puzzle)||!expected||
-    process.env.CUSTOM_LINEUP_V2_COMPARISON_READ_ENABLED!=='true'||
-    process.env.CUSTOM_LINEUP_V2_GAMEPLAY_TRANSPORT_ENABLED!=='true')return fail(404);
+    !isCustomLineupV2CompetitiveReadEnabled())return fail(404);
   const auth=creatorAuthClient(request,config);
   try{
-    const account=await verifiedCreatorAccount(auth.client);
-    if(!account)return auth.finish(fail(401));
+    const account=await inspectCreatorAccountSession(auth.client);
+    if(account.kind==='unavailable')return auth.finish(fail(503));
+    if(account.kind!=='verified')return auth.finish(fail(401));
     const scope=createHash('sha256').update('initial-baseball:my-creations:v1:'+account.id).digest('hex');
     // Without the results gate the game has no client account context.
     // A session-only read still requires verified ownership of this exact lineup.
@@ -30,6 +34,34 @@ export async function GET(request:NextRequest){
     });
     if(error)return auth.finish(fail(503));
     if(!data)return auth.finish(fail(404));
-    return auth.finish(creatorAuthResponse(NextResponse.json(projectCreatorReport(data))));
+    const response=creatorAuthResponse(NextResponse.json(projectCreatorReport(data)));
+    if(expected==='page' && creatorDeletionEnabled()){
+      response.headers.set('x-creator-management',managementContext(account.id,puzzle));
+    }
+    return auth.finish(response);
   }catch{return auth.finish(fail(503));}
+}
+
+export async function POST(request:NextRequest){
+  if(!creatorDeletionEnabled())return fail(404);
+  const config=creatorAuthConfiguration(request);
+  const puzzle=request.headers.get('x-creator-lineup');
+  if(!config || !puzzle || !id.test(puzzle))return fail(404);
+  const site=request.headers.get('sec-fetch-site');
+  if(!sameOriginPost(request) || (site!==null && site!=='same-origin'))return fail(403);
+  const expected=request.headers.get('x-creator-management');
+  if(request.headers.get('x-creator-action')!=='delete' || !expected || !/^[a-f0-9]{64}$/.test(expected))return fail(400);
+  try {
+    if(await hasUnexpectedCustomNinePostBody(request))return fail(400);
+  } catch {return fail(400);}
+  const auth=creatorAuthClient(request,config);
+  try {
+    const account=await inspectCreatorAccountSession(auth.client);
+    if(account.kind==='unavailable')return auth.finish(fail(503));
+    if(account.kind!=='verified')return auth.finish(fail(401));
+    if(expected!==managementContext(account.id,puzzle))return auth.finish(fail(409));
+    const result=await retireCreatorLineup(account.id,puzzle);
+    if(result==='missing')return auth.finish(fail(404));
+    return auth.finish(creatorAuthResponse(NextResponse.json({deleted:true})));
+  } catch {return auth.finish(fail(503));}
 }

@@ -1,0 +1,139 @@
+import assert from 'node:assert/strict';
+
+// Render the real server snapshot first, then let the account origin and
+// gameplay Help portal resolve. Use the same isolated server, CSS and route
+// shim as the legacy dropdown tests.
+const fixture = `
+  import { renderToString } from 'react-dom/server.browser';
+  import { hydrateRoot } from 'react-dom/client';
+  import { PlayerNavigation } from './app/components/PlayerNavigation';
+  import { DailyBannerHelp } from './app/components/DailyBannerHelp';
+
+  const params = new URLSearchParams(location.search);
+  const app = <>
+    <PlayerNavigation compact chooserAvailable archiveAvailable customAvailable
+      createAvailable={!params.has('noCreate')} accountOrigin={location.origin} />
+    {params.has('help') && <DailyBannerHelp>
+      <button className="daily-how-to-trigger">How to play</button>
+    </DailyBannerHelp>}
+  </>;
+  const root = document.getElementById('root');
+  root.innerHTML = renderToString(app);
+  window.hydrateNav = () => { hydrateRoot(root, app); };
+`;
+
+const widths = [320, 360, 390, 430, 1280];
+
+async function measure(page, width) {
+  await page.setViewportSize({ width, height: 844 });
+  return page.locator('.player-navigation-compact').evaluate(nav => {
+    const links = [...nav.querySelectorAll('a')];
+    const help = nav.querySelector('.player-navigation-help');
+    const boxes = [...links, help].map(el => el.getBoundingClientRect());
+    const current = nav.querySelector('a[aria-current]');
+    return {
+      centers: boxes.map(r => r.left + r.width / 2),
+      widths: boxes.map(r => r.width),
+      fits: document.documentElement.scrollWidth <= innerWidth &&
+        boxes.every((r, i) => r.width >= 44 && r.left >= 0 && r.right <= innerWidth &&
+          (i === 0 || r.left >= boxes[i - 1].right)) &&
+        links.every(a => a.offsetHeight === 44 && a.scrollWidth <= a.clientWidth),
+      underline: current && getComputedStyle(current).borderBottomColor ===
+        getComputedStyle(current).color && parseFloat(getComputedStyle(current).borderBottomWidth) > 0
+        ? current.textContent : null,
+    };
+  });
+}
+
+export async function checkCompactNavigation({ browser, base, firstPath, build, buildOptions, web }) {
+  const bundle = await build({ ...buildOptions, stdin: { contents: fixture, loader: 'jsx', resolveDir: web } });
+  const custom = '/custom/custom-lineup-v2-907f33db-c38f-43c3-8e6b-a3aaf19bbd08';
+  const context = await browser.newContext({ serviceWorkers: 'block' });
+  context.setDefaultTimeout(5000);
+  try {
+    await context.route('**/*', route => {
+      const url = new URL(route.request().url());
+      if (url.origin !== base) return route.abort();
+      if (url.pathname === '/fixture.js') {
+        return route.fulfill({ contentType: 'application/javascript', body: bundle.outputFiles[0].text });
+      }
+      return route.continue();
+    });
+    const page = await context.newPage();
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    const reference = new Map();
+    for (const [path, active] of [
+      ['/?help', null], [firstPath + '?help', null], [custom, null], [custom + '?help', null],
+      ['/archive', 'Discover'], ['/create', 'Create'], ['/account', 'Account'],
+      ['/results', 'Account'], ['/?help&noCreate', null], ['/archive?noCreate', 'Discover'],
+    ]) {
+      await page.goto(base + path);
+      const withHelp = path.includes('?help');
+      const withoutCreate = path.includes('noCreate');
+      const nav = page.locator('.player-navigation-compact');
+      const before = new Map();
+      // The account page itself is withheld until the origin is known.
+      if (path === '/account') assert.equal(await nav.count(), 0);
+      else {
+        assert.equal(await nav.locator('a[href="/results"]').count(), 1);
+        for (const width of widths) before.set(width, await measure(page, width));
+      }
+      await page.evaluate(() => window.hydrateNav());
+      await nav.locator('a[href="/account"]').waitFor();
+      if (withHelp) await nav.getByRole('button', { name: 'How to play' }).waitFor();
+      assert.equal(await nav.locator('button').count(), Number(withHelp));
+      assert.deepEqual(await nav.locator('a').allTextContents(), withoutCreate
+        ? ['IB', 'Discover', 'Account'] : ['IB', 'Discover', 'Create', 'Account']);
+      for (const width of widths) {
+        const label = path + ' at ' + width;
+        const row = await measure(page, width);
+        if (before.has(width)) {
+          assert.deepEqual(row.centers, before.get(width).centers, 'hydration shifted ' + label);
+          assert.ok(before.get(width).fits, 'server layout ' + label);
+        }
+        const key = width + '/' + row.centers.length;
+        if (!reference.has(key)) reference.set(key, row.centers);
+        assert.deepEqual(row.centers, reference.get(key), 'route shifted ' + label);
+        assert.ok(row.fits, 'targets and overflow ' + label);
+        assert.equal(row.underline, active, 'active underline ' + label);
+        assert.equal(row.widths[0], 44);
+        assert.equal(row.widths.at(-1), 44);
+        const middle = row.widths.slice(1, -1);
+        assert.ok(Math.max(...middle) - Math.min(...middle) < 1, 'unequal links ' + label);
+        if (withHelp) {
+          const button = await nav.locator('button').boundingBox();
+          assert.ok(button.width >= 44 && button.height >= 44, 'Help target ' + label);
+        }
+      }
+      if (path === '/create') {
+        // Reproduce a short page growing to a scrollable list and shrinking again.
+        for (const width of [1280, 960, 360]) {
+          const short = await measure(page, width);
+          await page.evaluate(() => { document.body.style.minHeight = '150vh'; });
+          const tall = await measure(page, width);
+          // The Linux CI runner must actually exercise classic scrollbars.
+          // Local systems with overlay scrollbars have no width change to detect.
+          if (process.platform === 'linux') {
+            assert.ok(await page.evaluate(() => document.documentElement.clientWidth < innerWidth),
+              'test needs a classic scrollbar at ' + width);
+          }
+          assert.deepEqual(tall.centers, short.centers, 'scrollbar shifted the header at ' + width);
+          assert.ok(tall.fits);
+          await page.evaluate(() => { document.body.style.minHeight = ''; });
+          assert.deepEqual(await measure(page, width), short, 'header did not return at ' + width);
+        }
+      }
+      await page.setViewportSize({ width: 320, height: 844 });
+      for (const control of await nav.locator('a, button').all()) {
+        await page.keyboard.press('Tab');
+        assert.ok(await control.evaluate(el => el.matches(':focus-visible') &&
+          getComputedStyle(el).outlineStyle !== 'none'), 'keyboard focus ' + path);
+      }
+    }
+    assert.deepEqual(errors, []);
+    console.log('PASS compact player navigation across routes, hydration, scrolling, Help and Create availability.');
+  } finally {
+    await context.close();
+  }
+}
