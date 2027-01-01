@@ -1,7 +1,9 @@
 import {createHash} from 'node:crypto';
 import {NextRequest,NextResponse} from 'next/server';
-import {creatorAuthClient,creatorAuthConfiguration,creatorAuthResponse,verifiedCreatorAccount} from '../../../serverCreatorAccountAuth';
+import {creatorAuthClient,creatorAuthConfiguration,creatorAuthResponse,sameOriginPost,verifiedCreatorAccount} from '../../../serverCreatorAccountAuth';
 import {createServerSupabaseClient} from '../../../serverSupabaseClient';
+import {creatorDeletionEnabled,managementContext,retireCreatorLineup} from '../../../serverCreatorLineupManagement';
+import {hasUnexpectedCustomNinePostBody} from '../../../customNineAttemptRequestBody';
 import {projectCreatorReport} from '../../../serverCreatorReport';
 
 export const dynamic='force-dynamic';
@@ -30,6 +32,33 @@ export async function GET(request:NextRequest){
     });
     if(error)return auth.finish(fail(503));
     if(!data)return auth.finish(fail(404));
-    return auth.finish(creatorAuthResponse(NextResponse.json(projectCreatorReport(data))));
+    const response=creatorAuthResponse(NextResponse.json(projectCreatorReport(data)));
+    if(expected==='page' && creatorDeletionEnabled()){
+      response.headers.set('x-creator-management',managementContext(account.id,puzzle));
+    }
+    return auth.finish(response);
   }catch{return auth.finish(fail(503));}
+}
+
+export async function POST(request:NextRequest){
+  if(!creatorDeletionEnabled())return fail(404);
+  const config=creatorAuthConfiguration(request);
+  const puzzle=request.headers.get('x-creator-lineup');
+  if(!config || !puzzle || !id.test(puzzle))return fail(404);
+  const site=request.headers.get('sec-fetch-site');
+  if(!sameOriginPost(request) || (site!==null && site!=='same-origin'))return fail(403);
+  const expected=request.headers.get('x-creator-management');
+  if(request.headers.get('x-creator-action')!=='delete' || !expected || !/^[a-f0-9]{64}$/.test(expected))return fail(400);
+  try {
+    if(await hasUnexpectedCustomNinePostBody(request))return fail(400);
+  } catch {return fail(400);}
+  const auth=creatorAuthClient(request,config);
+  try {
+    const account=await verifiedCreatorAccount(auth.client);
+    if(!account)return auth.finish(fail(401));
+    if(expected!==managementContext(account.id,puzzle))return auth.finish(fail(409));
+    const result=await retireCreatorLineup(account.id,puzzle);
+    if(result==='missing')return auth.finish(fail(404));
+    return auth.finish(creatorAuthResponse(NextResponse.json({deleted:true})));
+  } catch {return auth.finish(fail(503));}
 }

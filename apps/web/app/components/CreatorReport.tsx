@@ -4,6 +4,7 @@ import React, {useEffect,useState} from 'react';
 import type {projectCreatorReport} from '../serverCreatorReport';
 import {CreatorAttributionEditor} from '../account/creations/CreatorAttributionEditor';
 import {creationShareUrl} from '../customLineupShareUrl';
+import {DeleteCreatorLineup} from './DeleteCreatorLineup';
 import {CommunityVisibility} from './CommunityVisibility';
 
 type Report=ReturnType<typeof projectCreatorReport>;
@@ -43,7 +44,16 @@ export function CreatorReportBody({report}:{report:Report}){
 export function CreatorReport({puzzleId,attributionEnabled=false,communityEnabled=false}:{
   puzzleId:string;attributionEnabled?:boolean;communityEnabled?:boolean;
 }){
-  const [report,setReport]=useState<Report|null>(null);
+  const [report,setReport]=useState<(Report & {management:string|undefined})|null>(null);
+  const [closed,setClosed]=useState(false);
+  function finishDeletion(deleted:boolean) {
+    setClosed(true);
+    setReport(null);
+    setSharing(false);
+    setCopied('');
+    setStatus(deleted?'Lineup deleted. Existing games and results are preserved.':
+      'Lineup unavailable. Check My Creations or sign in as the creator.');
+  }
   const [status,setStatus]=useState('Loading lineup…');
   const [sharing,setSharing]=useState(false);
   const [copied,setCopied]=useState('');
@@ -66,9 +76,17 @@ export function CreatorReport({puzzleId,attributionEnabled=false,communityEnable
       try{
         const response=await fetch('/api/account/creator-report',{credentials:'same-origin',cache:'no-store',
           signal:request.signal,headers:{'x-creator-context':'page','x-creator-lineup':puzzleId}});
-        if(!response.ok)throw new Error();
+        if(!response.ok){
+          if(!request.signal.aborted && [401,403,404,409].includes(response.status))setClosed(true);
+          throw new Error();
+        }
         const data:Report=await response.json();
-        if(!request.signal.aborted)setReport(data);
+        if(!request.signal.aborted){
+          const context=response.headers.get('x-creator-management');
+          const management=context && /^[0-9a-f]{64}$/.test(context)?context:undefined;
+          setClosed(false);
+          setReport({...data,management});
+        }
       }catch{
         if(!request.signal.aborted)setStatus('Lineup unavailable. Check that you’re signed in as the creator.');
       }finally{if(controller===request)window.clearTimeout(timer);}
@@ -100,15 +118,18 @@ export function CreatorReport({puzzleId,attributionEnabled=false,communityEnable
     <div className="creator-account-content ib-book">
       <a href="/account/creations">‹ My Creations</a>
       <div className="ib-between"><h1>{report?.title??'Custom lineup'}</h1>
-          <button type="button" className="ib-action" aria-expanded={sharing} onClick={()=>setSharing(!sharing)}>Share</button></div>
+          {!closed&&<button type="button" className="ib-action" aria-expanded={sharing} onClick={()=>setSharing(!sharing)}>Share</button>}</div>
         {report&&<small>{new Date(report.issuedAt).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})} · Created by {report.username??'you'}</small>}
-        {sharing&&<div><div className="ib-between">
+        {!closed&&sharing&&<div><div className="ib-between">
           <a href={'/custom/'+puzzleId}>Open friend link</a>
           <button type="button" onClick={()=>void copy()}>Copy friend link</button>
         </div><span role="status">{copied}</span>
           {attributionEnabled&&<CreatorAttributionEditor puzzleId={puzzleId}/>}</div>}
         {!report?<p role="status">{status}</p>:<>
-        {communityEnabled&&<CommunityVisibility key={puzzleId} puzzleId={puzzleId}/>}
+        {(communityEnabled||report.management)&&<CommunityVisibility key={puzzleId} puzzleId={puzzleId}
+          listingEnabled={communityEnabled} management={report.management?
+            <DeleteCreatorLineup puzzleId={puzzleId} title={report.title} context={report.management}
+              onFinish={finishDeletion}/>:undefined}/>}
         <CreatorReportBody report={report}/>
       </>}
     </div>
