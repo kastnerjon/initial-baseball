@@ -81,10 +81,71 @@ async function guest(p,dg){
   return id;
 }
 const bind=(c,id)=>one(c,"update public.custom_nine_attempt_states set revision=1,current_progression_token='bound-next',result_account_bound=true,result_account_id=$1,result_account_verified_revision=1 where attempt_id=$2 returning attempt_id v",[owner,id]);
+// Extend the disposable workflow's existing schema inside the same guarded
+// runner. No application client, network database, credentials or extra package.
+async function installRetirementFixtures() {
+  const {readFileSync}=require('node:fs');
+  const sql=file=>readFileSync(require('node:path').join(__dirname,'../supabase',file),'utf8');
+  for(const file of [
+    '20261224001211_account_owned_custom_drafts.sql',
+    '20261227020000_custom_creator_report.sql',
+    '20261227030000_creator_scorecards.sql',
+    '20261227040000_creator_lineup_averages.sql',
+    '20261227060000_creator_at_bat_histograms.sql',
+    '20261227220000_community_publication.sql',
+    '20261227220100_community_directory.sql',
+    '20261227223000_community_draft_save.sql',
+    '20261227230000_community_immediate.sql',
+    '20261228150000_community_browse.sql',
+    '20270101034004_custom_lineup_retirement.sql',
+  ]) await observer.query(sql('migrations/'+file));
+  await observer.query(sql('tests/custom_lineup_retirement.sql'));
+  console.log('PASS isolated Custom retirement SQL and permissions');
+}
+async function retirementRaces() {
+  await observer.query("insert into public.account_profiles(account_id,display_alias) values($1,'Fixture Creator')",[creator]);
+  await a.query('set role service_role');
+  await b.query('set role service_role');
+  const fresh=async()=>{const id=cid();await fixture(id);return id};
+  const retire=(c,p)=>one(c,`insert into public.custom_lineup_retirements(puzzle_id,owner_id)
+    values($1,$2) on conflict(puzzle_id) do nothing returning puzzle_id v`,[p,creator]);
+  const publish=(c,p)=>one(c,`select public.community_owner_v2($1,$2,'submit',0,'Fixture Custom','Fixture Creator')->>'state' v`,[p,creator]);
+  const created=p=>r=>{if(r.error)throw r.error;assert.equal(r.value,p)};
+  const exact=p=>v=>assert.equal(v,p);
+  for(const kind of ['account','guest']){
+    const start=(c,p)=>kind==='account'
+      ? select(c,p,digest('a')).then(row=>row.attempt_id)
+      : one(c,`insert into public.custom_nine_attempt_states(challenge_id,browser_key_digest,
+          attempt_id,revision,current_progression_token,terminal_at_bats,status)
+          values($1,$2,gen_random_uuid(),0,'guest','[]','active') returning attempt_id v`,[p,digest('b')]);
+    const first=await fresh(),last=await fresh();
+    let existing;
+    await race(kind+' first start before retirement',c=>start(c,first),c=>retire(c,first),
+      v=>{assert.ok(v);existing=v},created(first));
+    assert.equal(await one(observer,'select attempt_id v from public.custom_nine_attempt_states where challenge_id=$1',[first]),existing);
+    if(kind==='account')assert.equal((await select(observer,first,digest('f'))).attempt_id,existing);
+    await race('retirement before '+kind+' first start',c=>retire(c,last),c=>start(c,last),exact(last),rejection('PT410'));
+    assert.equal(await one(observer,'select count(*)::int v from public.custom_nine_attempt_states where challenge_id=$1',[last]),0);
+  }
+  const twice=await fresh(),visible=await fresh(),gone=await fresh();
+  await race('concurrent retirement retry',c=>retire(c,twice),c=>retire(c,twice),exact(twice),created(undefined));
+  await race('publish before retirement',c=>publish(c,visible),c=>retire(c,visible),exact('public'),created(visible));
+  await race('retirement before first publication',c=>retire(c,gone),c=>publish(c,gone),exact(gone),rejection('PT410'));
+  assert.equal(await one(observer,'select count(*)::int v from public.community_current where puzzle_id in ($1,$2)',[visible,gone]),0);
+  // A fixed snapshot cannot use the post-lock read to establish absence.
+  const stale=await fresh();
+  await a.query('begin isolation level repeatable read');
+  try {
+    await a.query('select 1');
+    await retire(b,stale);
+    await assert.rejects(select(a,stale,digest('f')),{code:'40001'});
+  } finally { await a.query('rollback'); }
+}
 (async()=>{
   observer=await connect('ib_active_observer');a=await connect('ib_active_race_a');b=await connect('ib_active_race_b');
   assert.equal(await one(observer,"select current_setting('server_version_num')::integer/10000 v"),17);
   assert.equal(await one(observer,"select count(*)::int v from auth.users"),0,'Must be a fresh disposable database');
+  await installRetirementFixtures();
   ({d,ts}= (await observer.query("select (clock_timestamp() at time zone 'America/Los_Angeles')::date::text d, clock_timestamp() ts")).rows[0]);
   await observer.query('insert into auth.users(id) values($1),($2)',[owner,creator]);
   await observer.query('update public.primary_daily_signed_policy set cutover_date=$1 where singleton',[d]);
@@ -111,5 +172,6 @@ const bind=(c,id)=>one(c,"update public.custom_nine_attempt_states set revision=
   await race('Custom legacy bind before canonical selection',c=>bind(c,g3),c=>select(c,custom3,digest('a')),x=>assert.equal(x,g3),r=>{success('ready')(r);assert.equal(r.value.attempt_id,g3)});
   const custom4=cid();await fixture(custom4);const selected4=await select(observer,custom4,digest('a'));
   await race('Custom verified CAS competing writes',c=>one(c,"update public.custom_nine_attempt_states set revision=1,current_progression_token='winner',result_account_verified_revision=1 where attempt_id=$1 and revision=0 returning revision v",[selected4.attempt_id]),c=>one(c,"update public.custom_nine_attempt_states set revision=1,current_progression_token='loser',result_account_verified_revision=1 where attempt_id=$1 and revision=0 returning revision v",[selected4.attempt_id]),x=>assert.equal(String(x),'1'),r=>{if(r.error)throw r.error;assert.equal(r.value,undefined)});
-  console.log('PASS 10 independent transaction races, verified actual lock waits, no duplicate canonical result');
+  await retirementRaces();
+  console.log('PASS 17 independent transaction races, verified actual lock waits, no duplicate canonical result');
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{await Promise.all(clients.map(c=>c.end().catch(()=>{})))});

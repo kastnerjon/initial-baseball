@@ -1,15 +1,17 @@
 # Initial Baseball — Current Work
 
-## Dec 31 ET — #815 L03g · Unplayed and Surprise Me
+## #815 · Creator deletion
 
-- [x] [Define what can be verified](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8263432405) for the approved filter and picker. Use the same matching games before paging. Skip ambiguous sources.
-- [ ] Check the exact candidate, private reads, incomplete data, source and search preservation, another pick, return, keyboard and phone widths. Confirm both reviews, full CI and matching Preview. Obtain separate release approval and verify main, production and live behavior before expanding.
+- [x] [#938 shipped](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8267048054) on f4781a6. Discover offers Unplayed and Surprise Me on the same filtered collection. Full main CI and production verified.
+- [x] [Define retirement and preservation](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8272281006). Keep issued records, draft receipts, existing games, scorecards, statistics and moderation history. Close new starts and prevent republication.
+- [ ] Verify the database candidate with isolated rollback, permission tests, real transaction races, both final reviews, full CI and matching Preview. Source integration does not install the migration.
+- [ ] Confirm the layout with the owner. Integrate the private creator action, My Creations paging, old links, recoverable errors and existing player continuity. Verify on isolated hosted QA including mobile. Obtain explicit production approvals and verify the live release.
 
 ## Dec 31 ET — #815 L05 · Stable player navigation
 
 - [x] [#936 released](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8261986608). Equal link widths, reserved Help space, focus, active underline, 44px targets and origin fallback checked. All seven live routes have the same spacing.
 - [x] [#937 released](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8263412806) on 377d6cd. Classic scrollbars verified in CI, seven public routes measured with overlay scrollbars. Main CI 53023862973 passed.
-- [ ] After Unplayed and Surprise Me, continue with creator deletion preserving games and results, unfinished game hide and restore, account and library consistency, then cross-page mobile acceptance. Evaluate sign-in prompts and optional emails with the owner afterward.
+- [ ] After creator deletion, continue with unfinished game hide and restore, account and library consistency, then cross-page mobile acceptance. Evaluate sign-in prompts and optional emails with the owner afterward.
 
 ## Dec 31 ET — #844 · Signed-in gameplay continuity
 

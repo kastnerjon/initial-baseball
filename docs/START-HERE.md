@@ -1,8 +1,10 @@
-## Dec 31 ET — Discover · Unplayed and Surprise Me
+## #815 · Creator deletion · database candidate
 
-[The header is live](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8263412806) on 377d6cd. Both #936 and #937 passed full main CI. Short and scrolling pages now reserve the same scrollbar space from 360px wide. Overlay scrollbars keep the full available width. The #844 release supersedes older instructions to keep sync off.
+[Unplayed and Surprise Me are live](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8267048054) on f4781a6. [Main CI](https://github.com/kastnerjon/initial-baseball/actions/runs/53048187393) and the matching production deployment passed. [#937](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8263412806) stabilized header spacing across short and scrolling pages. Signed-in sync remains enabled.
 
-[Current work and release evidence](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8263432405) in #815. Verify Unplayed and Surprise Me on the same filtered collection before paging. A missing Resume button cannot establish a fresh game. See the [coverage rules](product/daily-inning-blueprint.md#december-31--unplayed-and-surprise-me). Require both final reviews, full CI, matching Preview and separate release approval before merging to main. Check the deployed tree, main CI, personal status and layout on desktop and mobile before creator deletion or hide and restore.
+[Current scope and evidence](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8272281006). Existing games and results must survive creator deletion. The [retirement contract](spec/data-model.md#creator-deletion) closes new reservations and publication together. This slice has no player control, migration installation or production activation. Verify both final reviews, full CI including the PostgreSQL races, isolated rollback and matching Preview. Follow #815 for release decisions.
+
+The web step needs owner design approval. Wire the private report to verified account management, filter My Creations before paging and distinguish an unavailable lineup from a recoverable game. Preserve Unlist and existing player access. Exercise direct links, stale listings, both reservation paths, history and mobile on isolated hosting before requesting production approval. Finish this release before hide and restore.
 
 ## Dec 31 ET — Shared player navigation after the #844 release
 
