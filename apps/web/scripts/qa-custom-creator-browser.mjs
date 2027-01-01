@@ -212,6 +212,7 @@ async function run() {
         assert.ok(count && playerSearch && hintGrid && name && saveButton);
         const heading = page.getByRole('heading', { level: 1, name: 'Create a Lineup', exact: true });
         assert.equal(await heading.evaluate(h => getComputedStyle(h).clipPath), 'inset(50%)');
+        assert.equal(await page.getByRole('heading', { level: 1 }).count(), 1);
         assert.equal(await page.locator('.custom-lineup-public-creator > header').count(), 0);
         assert.equal(await page.getByText('Build a 3–9 player lineup to share with friends.').count(), 0);
         const gap = await page.locator('.custom-lineup-public-creator').evaluate(builder =>

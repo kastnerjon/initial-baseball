@@ -1,5 +1,11 @@
 # Daily web API specification
 
+## Current official lineup list
+
+`GET /api/daily/today` accepts no query parameters. The combined catalog, official chooser and authoritative original reader must all be enabled. Return only the current Pacific `date` and `rows` with `puzzleId`, `puzzleDate`, `puzzleNumber`, `kind` (primary, ranked or practice), `title` and `difficulty`. The prepared primary leads when present. Other rows follow admitted publication order. The approved public label does not change the immutable identity. No account data, clues, credentials, private dates or starts. Difficulty is optional aggregate evidence with Unrated fallback.
+
+Never cache the response. Invalid query returns 400, closed gates 404 and unverifiable reads 503. Only a verified gap can omit a prepared primary. Do not truncate a day silently. Beyond five 30-edition catalog pages or on a midnight race return unavailable. Personal status uses existing account and browser reads separately. Account progress remains scoped to the verified owner and named history remains on the device.
+
 ## Custom lineup retirement
 
 Custom v2 attempt bootstrap returns private, non-cacheable HTTP 410 with `{"error":"lineup_retired"}` when the first browser reservation or canonical account selection encounters the [retirement rejection](data-model.md#creator-deletion) (`PT410`). Never attach an attempt cookie or gameplay payload. Keep the existing origin, expected account and credential checks. Missing credentials do not confer access. Preserve verified restores, account results, ambiguous selection, admission pause and transient failures. A client requires both the status and label on bootstrap before showing the closed link screen.

@@ -9,7 +9,7 @@ const fixture = `
   import MyCreationsClient from './app/account/creations/MyCreationsClient';
   const path = location.pathname;
   const discover = path === '/archive';
-  const calendar = discover && location.search !== '';
+  const calendar = discover && new URLSearchParams(location.search).has('month');
   createRoot(document.getElementById('root')).render(<>
     <PlayerNavigation compact archiveAvailable createAvailable accountOrigin={location.origin} />
     {path === '/account' ? <AccountClient/> : path === '/account/creations' ? <MyCreationsClient/> :
@@ -44,6 +44,7 @@ export async function checkCompactHeadings({ browser, base, build, buildOptions,
     page.on('pageerror', error => errors.push(error.message));
     for (const [path, name, hidden] of [
       ['/archive', 'Discover', true], ['/account', 'My Account', true],
+      ['/archive?tab=community', 'Discover', true],
       ['/archive?month=2026-12', 'Daily Nine Archive', false],
       ['/results', 'My Games', false], ['/account/creations', 'My Creations', false],
     ]) {
@@ -51,6 +52,7 @@ export async function checkCompactHeadings({ browser, base, build, buildOptions,
       await page.locator('.player-navigation-compact a[href="/account"]').waitFor();
       const heading = page.getByRole('heading', { level: 1, name, exact: true });
       await heading.waitFor({ state: 'attached' });
+      assert.equal(await page.getByRole('heading', { level: 1 }).count(), 1, path);
       for (const width of [320, 375, 390, 430, 1280]) {
         await page.setViewportSize({ width, height: 844 });
         const result = await heading.evaluate(h => {
@@ -73,6 +75,22 @@ export async function checkCompactHeadings({ browser, base, build, buildOptions,
         if (width === 390) assert.ok(result.left === 14 && result.size === '21px', label);
       }
     }
+    // Both the library and private report use the same width class. Only the
+    // library has a separate masthead and should get the smaller gap below it.
+    const content = page.locator('.creator-account-creations-page > .creator-account-content');
+    assert.equal(await content.evaluate(el => getComputedStyle(el).paddingTop), '12px');
+    const reportPadding = await content.evaluate(el => {
+      const report = document.createElement('main');
+      report.className = 'creator-account-page creator-account-creations-page';
+      const body = document.createElement('div');
+      body.className = 'creator-account-content ib-book';
+      report.append(body);
+      el.parentElement.after(report);
+      const padding = getComputedStyle(body).paddingTop;
+      report.remove();
+      return padding;
+    });
+    assert.equal(reportPadding, '16px');
     assert.deepEqual(errors, []);
   } finally { await context.close(); }
 }

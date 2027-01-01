@@ -55,6 +55,7 @@ describe('Discover official library', () => {
   it('opens Community only when enabled and skips all official reads on that tab', async () => {
     mocked.community.mockReturnValue(true);
     const html = await render({ tab: 'community' });
+    expect(html).toContain('<header class="library-heading player-section-label"><h1>Discover</h1></header>');
     expect(html).toContain('href="/archive?tab=community" aria-current="page"');
     expect(html).not.toContain('Search by title or date');
     expect(mocked.archive).not.toHaveBeenCalled();

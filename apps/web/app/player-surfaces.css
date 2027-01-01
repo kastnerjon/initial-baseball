@@ -12,11 +12,12 @@
   flex: 0 0 44px;
 }
 .player-navigation-compact .player-navigation-brand { flex: 0 0 44px; margin-right: 0; }
-.player-navigation-compact > a:not(.player-navigation-brand) {
+.player-navigation-compact > a:not(.player-navigation-brand),
+.player-navigation-compact > .today-trigger {
   flex: 1 1 0;
   min-width: 0;
   padding-inline: 3px;
-  font-size: clamp(14px, 3.8vw, 16px);
+  font-size: clamp(11px, 3.45vw, 16px);
 }
 .player-navigation .player-navigation-dropdown > :is(a:not(.player-navigation-brand),.featured-lineup-dropdown) {
   padding-inline: 3px;
@@ -72,7 +73,7 @@ body:has(.player-navigation-compact) .player-section-label {
 body:has(.player-navigation-compact) .official-discover:has(> .player-section-label),
 .creator-account-page > h1.sr-only + .creator-account-content,
 body:has(.player-navigation-compact) .creator-account-page > .player-section-label + .creator-account-content,
-body:has(.player-navigation-compact) .creator-account-creations-page .creator-account-content { padding-top: 12px; }
+body:has(.player-navigation-compact) .creator-account-creations-page > .creator-account-masthead + .creator-account-content { padding-top: 12px; }
 
 /* Keep collection names aligned with the first row, within its existing width. */
 body:has(.player-navigation-compact) .creator-account-creations-page .creator-account-masthead {
@@ -267,3 +268,54 @@ a.lineup-row:hover strong, .lineup-primary:hover strong { text-decoration: under
   .lineup-copy { grid-column: 2 / -1; }
   .lineup-badge { grid-row: span 2; }
 }
+
+/* Today is shared by the compact bar and the official scorecard. */
+.player-navigation-compact { gap: 0; }
+.today-trigger {
+  display: flex; gap: 3px; align-items: center; justify-content: center;
+  height: 44px; background: transparent; border: 0; border-bottom: 3px solid transparent;
+  font: inherit; font-weight: 600; color: inherit; cursor: pointer;
+}
+.today-trigger:is([aria-current],[aria-expanded="true"]) { border-color: var(--score-gold); color: var(--score-gold); }
+.today-trigger:focus-visible { outline: 2px solid var(--paper-light); outline-offset: -3px; }
+.today-trigger span {
+  display: grid; place-items: center; min-width: 15px; height: 15px;
+  border-radius: 12px; color: var(--clubhouse-deep); font-size: 11px; background: var(--score-gold);
+}
+.today-trigger::after {
+  content: ''; width: 5px; height: 5px; border: solid currentColor;
+  border-width: 0 1px 1px 0; transform: translateY(-1px) rotate(45deg);
+}
+.today-trigger[aria-expanded="true"]::after { transform: rotate(225deg); }
+@media (max-width: 374px) {
+  .player-navigation-compact { padding-inline: 0; }
+  .player-navigation-compact > :is(.today-trigger,a:not(.player-navigation-brand)) { padding-inline: 0; }
+  .today-trigger { gap: 1px; }
+  .today-trigger span { font-size: 10px; min-width: 13px; }
+  .today-trigger:has(span)::after { display: none; }
+}
+.today-footer { padding-top: 12px; }
+.today-footer:empty { display: none; }
+.today-more {
+  width: 100%; display: flex; justify-content: space-between; align-items: center;
+  padding: 8px 14px; min-height: 48px; border: 0; border-radius: 10px;
+  font-weight: 700; background: var(--clubhouse-deep); color: var(--paper-light); cursor: pointer;
+}
+.today-backdrop {
+  position: fixed; inset: 0; z-index: 100; padding: 10px 14px;
+  background: rgb(18 42 34 / 24%); overscroll-behavior: contain; overflow-y: auto;
+}
+.today-panel {
+  width: min(100%, 480px); margin: 0 auto; padding: 4px 16px 10px; color: var(--clubhouse-deep);
+  background: var(--paper-light); border-radius: 14px; box-shadow: 0 8px 30px #12352933;
+  overflow-wrap: anywhere;
+}
+.today-panel:focus { outline: none; }
+.today-panel header, .today-panel a { display: flex; align-items: center; gap: 8px; }
+.today-panel header strong { flex: 1; font: 700 20px/1.2 var(--display-font); }
+.today-panel button { min-height: 44px; min-width: 44px; border: 0; background: none; color: inherit; cursor: pointer; }
+.today-panel header button { margin-right: -12px; font-size: 22px; }
+.today-panel a { justify-content: space-between; color: inherit; text-decoration: none; min-height: 58px; font-weight: 700; }
+.today-panel a + a { border-top: 1px solid #153b2d29; }
+.today-panel b { white-space: nowrap; font-size: 14px; }
+.today-panel small, .today-panel time { display: block; font-weight: 400; font-size: 13px; color: var(--ink-soft); }

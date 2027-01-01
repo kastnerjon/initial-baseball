@@ -1,6 +1,6 @@
 import './games-search.css';
 import './my-games.css';
-import type { JSX } from 'react';
+import React, { type JSX } from 'react';
 import type { Metadata } from 'next';
 import { AccountGameResultsView } from './AccountGameResultsView';
 import { primarySignedCutover } from '../primarySignedCohort';
