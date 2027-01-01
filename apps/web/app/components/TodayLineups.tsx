@@ -136,15 +136,16 @@ function Menu({ data, active, retry }: { data: Catalog | 'error' | null; active:
   const panel = useRef<HTMLDivElement>(null);
   const navigation = useRef<HTMLButtonElement>(null);
   const { games, progress, completed, allowLocal, accountId, remoteActive, localGames } = useDiscoverGames();
+  const list = data && data !== 'error' ? data : null;
   // Named games have edition-scoped browser credentials even for a signed-in player.
-  const device = useLibrarySnapshot(progress.known && !progress.guest, null);
+  const needsDevice = progress.known && !progress.guest && !!list?.rows.some(row => row.kind !== 'primary');
+  const device = useLibrarySnapshot(needsDevice, null);
   const [revision, setRevision] = useState(0);
   useEffect(() => {
     const refresh = () => setRevision(n => n + 1);
     window.addEventListener(SIGNED_GAME_HISTORY_CHANGED, refresh);
     return () => window.removeEventListener(SIGNED_GAME_HISTORY_CHANGED, refresh);
   }, []);
-  const list = data && data !== 'error' ? data : null;
   const identities = React.useMemo(() => list?.rows.filter(allowLocal).map(row => ({
     ...row, date: row.puzzleDate, identity: row, status: 'Play / resume',
   })) ?? [], [list, footer, revision, allowLocal]);
@@ -199,9 +200,7 @@ function Menu({ data, active, retry }: { data: Catalog | 'error' | null; active:
     };
   }, [trigger]);
 
-  const pending = progress.pending || (progress.known && !history) || (!progress.guest && progress.known && !device);
-  const readable = progress.readable && !pending && history?.status === 'ready' && !history.unreadableRecords
-    && (!device?.incomplete || device.absent);
+  const pending = progress.pending || (progress.known && !history) || (needsDevice && !device);
   const ownerMatches = footer?.owner === undefined || (progress.known && footer.owner === accountId);
   const rows = list?.rows.map(row => {
     const primary = row.kind === 'primary';
@@ -212,8 +211,12 @@ function Menu({ data, active, retry }: { data: Catalog | 'error' | null; active:
     const hint = progress.known && (primary || progress.guest ? games : device?.list)?.find(g =>
       g.id === row.puzzleId && g.date === row.puzzleDate && g.total === 9);
     const recorded = !!local || (progress.known && completed(row));
-    const finished = (footer?.puzzleId === row.puzzleId && footer.day === row.puzzleDate && ownerMatches)
-      || recorded || (!!hint && hint.state === 'complete' && !remote);
+    const scorecard = recorded || (footer?.puzzleId === row.puzzleId && footer.day === row.puzzleDate && ownerMatches);
+    const finished = scorecard || (!!hint && hint.state === 'complete' && !remote);
+    // A full shortcut list can omit a pending finish. Require it only for
+    // rows without an exact scorecard or verified active checkpoint.
+    const shortcutsReadable = primary || progress.guest ? progress.readable : !device?.incomplete || device.absent;
+    const resolved = scorecard || !!remote || shortcutsReadable;
     const activeGame = hint && hint.state === 'active' || (progress.known && allowLocal(row) && saved.has(row.puzzleId))
       || !!remote;
     const action = finished ? 'Results' : activeGame ? 'Resume' : 'Play';
@@ -224,8 +227,10 @@ function Menu({ data, active, retry }: { data: Catalog | 'error' | null; active:
       && at > position(baseline.games) && at > remote.at ? { at } : remote || hint;
     const detail = local ? local.score + '/' + local.maximum + ' pts'
       : !finished && progressHint ? 'At bat ' + progressHint.at + ' of 9' : !primary ? 'This device' : '';
-    return { ...row, href: recorded ? dailyResultPath(row) : row.href, action, detail, finished };
+    return { ...row, href: recorded ? dailyResultPath(row) : row.href, action, detail, finished, resolved };
   }) ?? [];
+  const readable = progress.known && (progress.guest || Array.isArray(remoteActive)) && !pending
+    && history?.status === 'ready' && !history.unreadableRecords && rows.every(row => row.resolved);
   const remaining = rows.filter(row => !row.finished);
   const more = ownerMatches && footer && list?.date === footer.day && rows.some(row => row.puzzleId === footer.puzzleId)
     && remaining.some(row => row.puzzleId !== footer.puzzleId);

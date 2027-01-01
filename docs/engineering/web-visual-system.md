@@ -68,6 +68,8 @@ flowchart TD
 
 ## Change impact
 
+**[Today count](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8289972935) · Component-wide.** Check each released row against its own progress source. A full list of shortcuts cannot hide an exact finish or verified active checkpoint. Keep the count and results button hidden for unknown progress. Check the guest shortcut list for a signed-in player only when a named game needs device history. Preserve the stricter Discover Unplayed checks.
+
 **[Today fallback](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8288722259) · Component-wide.** If the scorecard button disappears while the dialog is open, dismissal restores focus to Today in the navigation without scrolling. Without the menu, Discover retains the active marker on original replays. Unavailable difficulty alone leaves admitted titles visible as Unrated.
 
 **[Today progress](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8288414103) · Component-wide.** Both triggers share the same current official identities. Keep older and Community records out of the badge check. Use the account checkpoint ahead of older shortcuts, then reflect later at-bats within that verified session even while titles are loading. Reset on a new owner read. A restored tab rechecks its owner once across midnight. Today and Discover share a check on each native reconnect, with independent cancellation. Preserve the separate full history for Discover and My Games. When a [retry or rollover](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8289426677) removes the focused item, keep focus inside the open dialog. On dismissal, return to the opener or the navigation Today button without scrolling.

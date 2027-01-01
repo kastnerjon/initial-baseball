@@ -221,6 +221,52 @@ it('rechecks the catalog and owner once on a persisted restore across Pacific mi
 
 const facts = Array.from({ length: 9 }, (_, i) => ({ pitchNumber: i + 1, initials: 'P' + (i + 1),
   outcome: 'HR', hintsRevealed: 0, wrongGuesses: 0, resolution: 'correct' } as const));
+
+const activePrimary = { id: main.puzzleId, title: 'All Eras', date, total: 9, state: 'active', at: 2 };
+it.each([249, 250])('keeps confirmed results and active status with %i unrelated shortcuts', async count => {
+  const custom = Array.from({ length: count }, (_, i) => ({
+    id: 'custom-lineup-v2-123e4567-e89b-42d3-a456-' + String(i).padStart(12, '0'),
+    title: 'Other', state: 'opened', at: 1, date: null, total: 9,
+  }));
+  for (const key of ['guest', 'account:' + accountId]) localStorage.setItem('ib:my-games:v1:' + key, JSON.stringify(custom));
+  account.mockResolvedValueOnce(Response.json({ accountId, daily: [], custom: [], active: [activePrimary] }));
+  rememberCompletedEdition(localStorage, 'Modern', { puzzle: { id: named.puzzleId, puzzleDate: date, puzzleNumber: 253 },
+    rulesetVersion: 'points-v4', completedAtBats: facts });
+  await act(async () => root.render(<TodayProvider origin={location.origin} cutoff={date}>
+    <TodayLinks active /><MoreToday puzzleId={named.puzzleId} day={date} />
+  </TodayProvider>));
+  expect(badge()).toBe('1');
+  await click('.today-more');
+  expect(document.querySelector('.today-panel a')?.textContent).toContain('At bat 2');
+  expect(document.querySelector('.today-panel a:last-child')?.getAttribute('href')).toBe(
+    '/results?dailyPuzzleId=' + named.puzzleId + '&date=' + date + '&puzzleNumber=253');
+  expect(document.body.textContent).not.toContain('Couldn’t verify');
+  await render(); // The stored result must stand on its own after the footer unmounts.
+  expect(badge()).toBe('1');
+});
+
+it('does not require guest shortcuts to verify a signed primary alone', async () => {
+  localStorage.setItem('ib:my-games:v1:guest', '{');
+  feed.mockResolvedValueOnce(Response.json({ date, rows: [primary] }));
+  account.mockResolvedValueOnce(Response.json({ accountId, daily: [], custom: [], active: [activePrimary] }));
+  await render();
+  expect(badge()).toBe('1');
+});
+
+it.each(['device', 'guest', 'account', 'unavailable'])('keeps uncertainty for missing evidence (%s)', async source => {
+  if (source === 'guest') account.mockResolvedValueOnce(Response.json({ error: 'authentication_required' }, { status: 401 }));
+  if (source === 'unavailable') {
+    account.mockResolvedValueOnce(Response.json({ accountId, daily: [main], custom: [], active: null }));
+  } else if (source === 'account') {
+    localStorage.setItem('ib:my-games:v1:account:' + accountId, '{');
+  } else localStorage.setItem('ib:my-games:v1:guest', '{');
+  await render(source !== 'account' && source !== 'guest');
+  await click('.today-trigger');
+  expect(badge()).toBeUndefined();
+  expect(document.querySelector('.today-more')).toBeNull();
+  expect(document.body.textContent).toContain('Couldn’t verify');
+});
+
 it('opens exact device history for a named finish across an account change', async () => {
   rememberCompletedEdition(localStorage, 'Modern', { puzzle: { id: named.puzzleId, puzzleDate: date, puzzleNumber: 253 },
     rulesetVersion: 'points-v4', completedAtBats: facts });
