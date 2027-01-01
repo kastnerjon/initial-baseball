@@ -1,5 +1,11 @@
 # Initial Baseball — Current Work
 
+## #815 · Option B player pages
+
+- [x] Verify [Today and results on 94502bd](https://github.com/kastnerjon/initial-baseball/pull/943#issuecomment-8290258419). Preserve all fourteen scheduled records and the inactive deletion switches.
+- [ ] Integrate #943 first with release approval. Recheck the [public Create and compact heading change](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8290221083) against exact main and capture the integrated pages after review.
+- [ ] Finish game titles and shares, named Resume and results across entry points, owner-scoped personal searches and reports, four Discover views and the full hourly ranked source. Verify the isolated named fixtures against existing approvals, both play orders, recovery, physical devices and rollback before January 4.
+
 ## #815 · Creator deletion
 
 - [x] [#938 shipped](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8267048054) on f4781a6. Discover offers Unplayed and Surprise Me on the same filtered collection. Full main CI and production verified.

@@ -282,12 +282,12 @@ export default function AccountCustomLineupBuilder(props:Props):JSX.Element{
       window.removeEventListener('pagehide',hide);window.removeEventListener('pageshow',restored);};
   },[retry]);
   return <>
-    {checking&&<main className="creator-account-page"><header className="creator-account-masthead"><h1>Create a Lineup</h1></header>
+    {checking&&<main className="creator-account-page"><h1 className="sr-only">Create a Lineup</h1>
       <div className="creator-account-content">{unavailable?<><p role="alert">Could not verify your draft. Retry before continuing.</p><button className="creator-account-secondary" type="button" onClick={()=>setRetry(n=>n+1)}>Try again</button> <a href={draftsUrl}>Drafts and recovery</a> <a href="/create?new=1">Start another draft</a></>:<p role="status">Checking draft…</p>}</div></main>}
     {state&&<div hidden={checking} inert={checking}>
       {state.kind==='guest'?<CustomNineCreatorView mode="v2" audience="public" durableGuestDraft gameplayAvailable={props.gameplayAvailable} variableStrikesAvailable={props.variableStrikesAvailable}/>
         :state.kind==='account'?<SyncedBuilder key={state.accountId+':'+state.id+':'+state.editorId} state={state} visible={!checking} {...props}/>
-        :<main className="creator-account-page"><header className="creator-account-masthead"><h1>Create a Lineup</h1></header><div className="creator-account-content">
+        :<main className="creator-account-page"><h1 className="sr-only">Create a Lineup</h1><div className="creator-account-content">
           {state.kind==='issued'?<><p>This draft has already been issued.</p><a className="creator-account-primary" href={'/custom/'+state.puzzleId}>Open lineup</a>
             {props.communityEnabled&&!checking&&<CommunityVisibility key={state.puzzleId} puzzleId={state.puzzleId}/>}</>:<p role="alert">{state.message}</p>}
           <a href="/account">My Account</a><a href="/account/creations">My Creations</a>

@@ -102,7 +102,7 @@ export default function AccountClient({ status, emailOtpEnabled = false, oauthPr
     return()=>c.abort();
   },[cloudDraftsEnabled,checking,verifiedId]);
   return <main className="creator-account-page">
-    <header className="creator-account-masthead"><h1>My Account</h1></header>
+    <header className="creator-account-masthead player-section-label"><h1>My Account</h1></header>
     <div className="creator-account-content">
       {emailOtpEnabled && status === 'sent' && <p>If the address is eligible, a sign-in code has been sent. Enter it below.</p>}
       {status === 'invalid' && <p>That sign-in attempt could not be verified. Please try again.</p>}

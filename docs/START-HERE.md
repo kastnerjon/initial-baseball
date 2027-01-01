@@ -1,3 +1,9 @@
+## January 1 ET · Option B player pages
+
+[Today and the results action passed final review](https://github.com/kastnerjon/initial-baseball/pull/943#issuecomment-8290258419) on 94502bd. Integrate #943 first with explicit release approval. Recheck base, independent reviews, full CI and matching Preview on each candidate. [Compact page headings and Create](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8290221083) keep a single collection heading and bring the first public builder controls up to the navigation. They do not change account or draft behavior. Check [#815](https://github.com/kastnerjon/initial-baseball/issues/815) for current integration and acceptance before continuing.
+
+Protect the fourteen Jan 4–10 production records. [Creator deletion is parked after isolated QA](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8287637667). Continue Option B with exact game titles and shares, named device progress in personal and discovery lists, owner-safe private tools, the four tabs and a separately verified primary-inclusive hourly feed. Reconcile the pending isolated named reviews before any new command. Require candidate-specific protected QA, physical devices, Pacific rollover and rollback. No production installation or activation.
+
 ## #815 · Creator deletion · private Manage
 
 [#940 release and isolated database verification](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8286612189). Main b6d4e66 and the live alias serve the reviewed link handling. Full main CI passed. Only isolated QA has the [retirement migration](spec/data-model.md#creator-deletion). Players cannot yet delete lineups in production. Unplayed, Surprise Me and account game sync remain live.

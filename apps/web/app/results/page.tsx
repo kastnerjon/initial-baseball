@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 export default function MyResultsPage(): JSX.Element {
   const accountOrigin = process.env.ACCOUNT_GAME_RESULTS_ENABLED === 'true' ? creatorAuthEnvironment()?.origin ?? null : null;
   return <main className="page-shell"><section className="daily-card player-library">
-    <header className="library-heading"><h1>My Games</h1></header>
+    <header className="library-heading player-collection-heading"><h1>My Games</h1></header>
     <AccountGameResultsView datedMain={isOfficialDailyEditionChooserVisible() || isOfficialDailyArchiveVisible()} accountOrigin={accountOrigin} signedCutover={accountOrigin === null ? null : primarySignedCutover()} originalPrimaryReplayEnabled={isOriginalPrimaryArchiveReplayVisible()} />
   </section></main>;
 }
