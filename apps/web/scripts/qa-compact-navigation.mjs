@@ -12,9 +12,11 @@ const fixture = `
   import { PlayerNavigation } from './app/components/PlayerNavigation';
   import { DailyBannerHelp } from './app/components/DailyBannerHelp';
   import { MoreToday, TodayProvider } from './app/components/TodayLineups';
+  import { DiscoverResults } from './app/archive/DiscoverResults';
 
   const params = new URLSearchParams(location.search);
-  const app = <TodayProvider origin={null} cutoff={null}>
+  const checking = params.has('account');
+  const app = <TodayProvider origin={checking ? location.origin : null} cutoff={null}>
     <PlayerNavigation compact chooserAvailable archiveAvailable customAvailable
       createAvailable={!params.has('noCreate')} accountOrigin={location.origin} />
     {params.has('help') && <DailyBannerHelp>
@@ -22,6 +24,7 @@ const fixture = `
     </DailyBannerHelp>}
     <input aria-label="Guess" />
     <MoreToday puzzleId="${primary}" day="${date}" />
+    {checking && <DiscoverResults origin={location.origin} initiallyGuest={false} cutoff={null}>List</DiscoverResults>}
   </TodayProvider>;
   const root = document.getElementById('root');
   root.innerHTML = renderToString(app);
@@ -183,6 +186,61 @@ export async function checkCompactNavigation({ browser, base, firstPath, build, 
         assert.equal(await input.inputValue(), 'unfinished');
       }
     }
+    // Native events can run a microtask between listeners. A scripted
+    // dispatchEvent alone does not cover reconnect in a real browser.
+    await page.addInitScript(() => {
+      const request = window.fetch;
+      window.accountReads = 0;
+      window.fetch = (path, options) => {
+        if (path !== '/api/account/results/discover') return request(path, options);
+        window.accountReads++;
+        return Promise.resolve(Response.json({ error: 'authentication_required' }, { status: 401 }));
+      };
+    });
+    await page.goto(base + '/archive?account');
+    await page.evaluate(() => window.hydrateNav());
+    const more = page.locator('.today-more');
+    await more.waitFor();
+    assert.equal(await page.evaluate(() => window.accountReads), 1);
+    await context.setOffline(true);
+    await page.waitForFunction(() => !navigator.onLine);
+    await context.setOffline(false);
+    await page.waitForFunction(() => window.accountReads >= 2);
+    await more.waitFor();
+    assert.equal(await page.evaluate(() => window.accountReads), 2, 'one shared account read per reconnect');
+
+    // Hold the replacement across midnight, then remove the focused Retry.
+    const replacement = Promise.withResolvers();
+    const retry = Promise.withResolvers();
+    const responses = [replacement.promise, retry.promise];
+    await page.route('**/api/daily/today', async route => {
+      const response = responses.shift();
+      if (!response) { unexpected.push('extra catalog read'); return route.abort(); }
+      return route.fulfill(await response);
+    });
+    await more.click();
+    const panel = page.getByRole('dialog');
+    await panel.getByRole('link').last().focus();
+    await page.clock.setFixedTime(new Date('2027-01-05T08:00:00Z'));
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await panel.getByText(/Checking today/).waitFor();
+    const inside = () => panel.evaluate(el => el.contains(document.activeElement));
+    assert.ok(await inside(), 'focus lost on rollover');
+    await page.keyboard.press('Shift+Tab');
+    await page.keyboard.press('Tab');
+    assert.ok(await inside(), 'focus escaped loading dialog');
+    replacement.resolve({ status: 503, json: {} });
+    await panel.getByRole('button', { name: 'Try again' }).focus();
+    await page.keyboard.press('Enter');
+    await panel.getByText(/Checking today/).waitFor();
+    assert.ok(await inside(), 'focus lost on retry');
+    retry.resolve({ json: { date: '2027-01-05', rows: [] } });
+    await panel.getByText(/No lineups/).waitFor();
+    await page.keyboard.press('Tab');
+    assert.ok(await inside());
+    await page.keyboard.press('Escape');
+    await panel.waitFor({ state: 'hidden' });
+    assert.ok(await page.locator('.today-trigger').evaluate(el => el === document.activeElement));
     assert.deepEqual(unexpected, [], 'opening Today must not start a game');
     assert.deepEqual(errors, []);
     console.log('PASS compact player navigation across routes, hydration, scrolling, Help and Create availability.');

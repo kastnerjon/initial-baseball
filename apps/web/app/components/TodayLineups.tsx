@@ -1,6 +1,6 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { DiscoverResults, useDiscoverGames } from '../archive/DiscoverResults';
 import { useLocalOfficialHistory } from '../archive/OfficialDiscoverRows';
@@ -152,27 +152,32 @@ function Menu({ data, active, retry }: { data: Catalog | 'error' | null; active:
     progress.guest && progress.cutoff ? progress.cutoff : null);
   // A pre-existing shortcut never supersedes an account checkpoint. Track only
   // advances observed after that read, scoped to this exact verified snapshot.
-  const main = list?.rows.find(row => row.kind === 'primary');
-  const checkpoint = remoteActive?.find(g => g.id === main?.puzzleId && g.date === main.puzzleDate);
-  const at = localGames?.find(g => g.id === checkpoint?.id && g.date === checkpoint.date
-    && g.state === 'active' && g.total === 9)?.at ?? 0;
-  const [baseline, setBaseline] = useState<{ checkpoint: NonNullable<typeof checkpoint>; at: number } | null>(null);
+  // Capture this even if the public catalog is still pending. An account
+  // recheck supplies a fresh array and invalidates all earlier hints.
+  const [baseline, setBaseline] = useState<{ checkpoints: NonNullable<typeof remoteActive>;
+    games: NonNullable<typeof localGames> } | null>(null);
   useEffect(() => {
-    if (!checkpoint || !localGames) { setBaseline(null); return; }
-    setBaseline(old => old?.checkpoint === checkpoint ? old : { checkpoint, at });
-  }, [checkpoint, localGames, at]);
+    if (!remoteActive?.length || !localGames) { setBaseline(null); return; }
+    setBaseline(old => old?.checkpoints === remoteActive ? old : { checkpoints: remoteActive, games: localGames });
+  }, [remoteActive, localGames]);
+  useLayoutEffect(() => {
+    // A retry or rollover can remove the focused control while still open.
+    const root = panel.current;
+    if (trigger && root && !root.contains(document.activeElement)) root.focus({ preventScroll: true });
+  });
   useEffect(() => {
     if (!trigger) return;
     const root = panel.current!;
     const previous = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    root.focus({ preventScroll: true });
     function keyboard(e: KeyboardEvent) {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setTrigger(null); }
       if (e.key !== 'Tab') return;
       const items = root.querySelectorAll<HTMLElement>('a,button');
       const first = items[0], last = items[items.length - 1];
-      if (e.shiftKey && (document.activeElement === first || document.activeElement === root)) {
+      if (!root.contains(document.activeElement)) {
+        e.preventDefault(); (e.shiftKey ? last : first)?.focus();
+      } else if (e.shiftKey && (document.activeElement === first || document.activeElement === root)) {
         e.preventDefault(); last?.focus();
       } else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first?.focus(); }
     }
@@ -212,8 +217,11 @@ function Menu({ data, active, retry }: { data: Catalog | 'error' | null; active:
     const activeGame = hint && hint.state === 'active' || (progress.known && allowLocal(row) && saved.has(row.puzzleId))
       || !!remote;
     const action = finished ? 'Results' : activeGame ? 'Resume' : 'Play';
-    const progressHint = remote && baseline?.checkpoint === remote && at > baseline.at && at > remote.at
-      ? { at } : remote || hint;
+    const position = (entries: typeof localGames) => entries?.find(g => g.id === row.puzzleId &&
+      g.date === row.puzzleDate && g.state === 'active' && g.total === 9)?.at ?? 0;
+    const at = remote ? position(localGames) : 0;
+    const progressHint = remote && baseline && baseline.checkpoints === remoteActive
+      && at > position(baseline.games) && at > remote.at ? { at } : remote || hint;
     const detail = local ? local.score + '/' + local.maximum + ' pts'
       : !finished && progressHint ? 'At bat ' + progressHint.at + ' of 9' : !primary ? 'This device' : '';
     return { ...row, href: recorded ? dailyResultPath(row) : row.href, action, detail, finished };

@@ -43,6 +43,29 @@ async function readBatch() {
   }
 }
 
+// Browsers can drain microtasks between native listeners. Notify both surfaces
+// from one listener so the same event enters one batch, with no cached reply.
+type SessionListener = (event: Event) => void;
+const sessions = new Set<SessionListener>();
+function notifySessions(event: Event) {
+  sessions.forEach(listener => listener(event));
+}
+const events = ['blur', 'pagehide', 'pageshow', 'focus', 'online'] as const;
+function observeSession(listener: SessionListener) {
+  if (!sessions.size) {
+    for (const name of events) window.addEventListener(name, notifySessions);
+    document.addEventListener('visibilitychange', notifySessions);
+  }
+  sessions.add(listener);
+  return () => {
+    sessions.delete(listener);
+    if (!sessions.size) {
+      for (const name of events) window.removeEventListener(name, notifySessions);
+      document.removeEventListener('visibilitychange', notifySessions);
+    }
+  };
+}
+
 // Mounted above the list so changing search text or reordering rows does not
 // reverify a session. The server hint skips only the first cookieless visit.
 export function DiscoverResults({ children, origin, cutoff, initiallyGuest, navigation = false, refreshKey }: {
@@ -89,26 +112,28 @@ export function DiscoverResults({ children, origin, cutoff, initiallyGuest, navi
     }
     // A visible background window can reconnect while another account signs in.
     // Never let a check started there satisfy the next foreground verification.
-    function blur() { blurred.current = true; clear(); }
-    // The page can also mount already unfocused, without ever receiving blur.
-    function focus() { blurred.current = false; clear(); refresh(); }
-    function restored(event: PageTransitionEvent) { if (event.persisted) { blurred.current = false; refresh(); } }
+    const stop = observeSession(event => {
+      if (event.type === 'blur' || event.type === 'pagehide') {
+        blurred.current = true;
+        clear();
+        return;
+      }
+      if (event.type === 'pageshow') {
+        if (!(event as PageTransitionEvent).persisted) return;
+        blurred.current = false;
+      }
+      if (event.type === 'focus') {
+        // A page can also mount unfocused, without ever receiving blur.
+        blurred.current = false;
+        clear();
+      }
+      refresh();
+    });
     if (!verify && !checked.current && initiallyGuest && !blurred.current && !attempt && document.visibilityState !== 'hidden') update('guest');
     else refresh();
-    window.addEventListener('blur', blur);
-    window.addEventListener('pagehide', blur);
-    window.addEventListener('pageshow', restored);
-    window.addEventListener('focus', focus);
-    window.addEventListener('online', refresh);
-    document.addEventListener('visibilitychange', refresh);
     return () => {
+      stop();
       clear();
-      window.removeEventListener('blur', blur);
-      window.removeEventListener('pagehide', blur);
-      window.removeEventListener('pageshow', restored);
-      window.removeEventListener('focus', focus);
-      window.removeEventListener('online', refresh);
-      document.removeEventListener('visibilitychange', refresh);
     };
   }, [origin, initiallyGuest, cutoff, attempt, verify, refreshKey]);
 

@@ -93,6 +93,33 @@ it('shares one simultaneous account check with Discover and prefers the verified
   expect(document.body.textContent).not.toContain('Resume');
 });
 
+it('keeps a shared check for the remaining subscriber and ignores a late reply after losing focus', async () => {
+  const pending: { signal: AbortSignal; finish: (r: Response) => void }[] = [];
+  vi.stubGlobal('fetch', (path: string, options: RequestInit) => path === '/api/daily/today' ? feed()
+    : new Promise<Response>(finish => pending.push({ signal: options.signal!, finish })));
+  const mount = (list: boolean) => act(async () => root.render(<TodayProvider origin={location.origin} cutoff={date}>
+    <TodayLinks active={false} />
+    {list && <DiscoverResults origin={location.origin} initiallyGuest={false} cutoff={date}>List</DiscoverResults>}
+  </TodayProvider>));
+  await mount(true);
+  await mount(false);
+  expect(pending).toHaveLength(1);
+  expect(pending[0]!.signal.aborted).toBe(false);
+  const previous = { accountId, daily: [main], custom: [], active: [] };
+  await act(async () => { pending[0]!.finish(Response.json(previous)); });
+  expect(badge()).toBe('1');
+  await event('online');
+  await event('blur');
+  expect(pending[1]!.signal.aborted).toBe(true);
+  await event('focus');
+  await act(async () => {
+    pending[2]!.finish(Response.json({ ...previous, accountId: accountId.slice(0, -1) + '8', daily: [] }));
+  });
+  await act(async () => { pending[1]!.finish(Response.json(previous)); });
+  expect(badge()).toBe('2');
+  expect(document.querySelector('.player-navigation-brand')?.getAttribute('href')).toBe('/daily/main/' + date);
+});
+
 it('keeps a fresh checkpoint over a stale shortcut, then reflects advances during play', async () => {
   const row = { id: main.puzzleId, title: 'All Eras', date, total: 9, state: 'active' as const, at: 2 };
   rememberGame(accountId, { ...row, at: 3 });
@@ -109,6 +136,51 @@ it('keeps a fresh checkpoint over a stale shortcut, then reflects advances durin
   account.mockResolvedValueOnce(Response.json({ accountId: accountId.slice(0, -1) + '8', daily: [], custom: [], active: [row] }));
   await event('focus');
   expect(detail()).toContain('At bat 2');
+});
+
+it('tracks advances after verification while Today is still loading, then resets on a fresh check', async () => {
+  let release!: (response: Response) => void;
+  feed.mockReturnValueOnce(new Promise<Response>(resolve => { release = resolve; }));
+  const row = { id: main.puzzleId, title: 'All Eras', date, total: 9, state: 'active' as const, at: 2 };
+  const snapshot = { accountId, daily: [], custom: [], active: [row] };
+  rememberGame(accountId, { ...row, at: 3 });
+  account.mockResolvedValueOnce(Response.json(snapshot));
+  await render();
+  expect(badge()).toBeUndefined();
+  await act(async () => { rememberGame(accountId, { ...row, at: 5 }); });
+  await act(async () => { release(Response.json({ date, rows: [primary, named] })); });
+  await click('.today-trigger');
+  const detail = () => document.querySelector('.today-panel a')?.textContent;
+  expect(detail()).toContain('At bat 5');
+  expect(badge()).toBe('2');
+  expect(account).toHaveBeenCalledTimes(1);
+  account.mockResolvedValueOnce(Response.json(snapshot));
+  await event('blur');
+  await event('focus');
+  expect(detail()).toContain('At bat 2');
+});
+
+it('keeps focus inside Today as a focused row and the retry control disappear', async () => {
+  vi.setSystemTime(new Date('2027-01-05T07:59:59Z'));
+  await render(true);
+  await click('.today-more');
+  const panel = document.querySelector<HTMLElement>('.today-panel')!;
+  panel.querySelector<HTMLAnchorElement>('a:last-child')!.focus();
+  let release!: (response: Response) => void;
+  feed.mockReturnValueOnce(new Promise<Response>(resolve => { release = resolve; }));
+  await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+  expect(panel.textContent).toContain('Checking');
+  expect(panel.contains(document.activeElement)).toBe(true);
+  await act(async () => { release(Response.json({}, { status: 503 })); });
+  panel.querySelector<HTMLButtonElement>('p button')!.focus();
+  feed.mockReturnValueOnce(new Promise<Response>(resolve => { release = resolve; }));
+  await click('.today-panel p button');
+  expect(panel.contains(document.activeElement)).toBe(true);
+  await act(async () => { release(Response.json({ date: '2027-01-05', rows: [] })); });
+  expect(panel.textContent).toContain('No lineups');
+  expect(panel.contains(document.activeElement)).toBe(true);
+  await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
+  expect(document.activeElement === document.querySelector('.today-trigger')).toBe(true);
 });
 
 it('isolates unrelated device damage and fails closed for unreadable current official history', async () => {

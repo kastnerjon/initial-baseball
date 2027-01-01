@@ -3,6 +3,8 @@
 ## January 4 · [Option B](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8287947748)
 
 - [x] Verify fourteen scheduled games and [park creator deletion after hosted acceptance](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8287637667). No production installation, reader or writer.
+- [x] Reproduce [the remaining #943 issues](https://github.com/kastnerjon/initial-baseball/pull/943#pullrequestreview-6585669807) and cover delayed progress, native reconnect and focus during replacement.
+- [ ] Verify protected named fixture availability and both official play orders. The [Jan 1 probe](https://github.com/kastnerjon/initial-baseball/actions/runs/53189802314) and 17 prepared days cover the previous protected primary build only.
 - [ ] Recheck [#943 corrections](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8288414103), [fallback behavior](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8288722259), exact Results, owner changes, device history and midnight across independent final reviews, full CI, matching Preview and isolated QA. Keep the primary and named credentials separate.
 - [ ] Apply approved title rules, edition shares, personal pages and removal of the public Create introduction. Keep existing features.
 - [ ] Verify four Discover tabs, status, date counts, stable ranking and filters. Independently review the new ranking read and hourly aggregate, retain the old shortlist contract and check CPU and latency.
