@@ -41,9 +41,9 @@ type Terminal = Extract<CustomLineupV2BrowserResolution, { kind: 'terminal' }>;
  * durable first attempt; local state is display-only and never authoritative.
  */
 export function CustomLineupGame({
-  puzzleId, displayTitle = null, creatorAlias = null, completionDisplayEnabled = false, comparisonEnabled = false,
+  puzzleId, accountOrigin = null, displayTitle = null, creatorAlias = null, completionDisplayEnabled = false, comparisonEnabled = false,
 }: {
-  puzzleId: string; displayTitle?: string | null; creatorAlias?: string | null; completionDisplayEnabled?: boolean; comparisonEnabled?: boolean;
+  puzzleId: string; accountOrigin?: string | null; displayTitle?: string | null; creatorAlias?: string | null; completionDisplayEnabled?: boolean; comparisonEnabled?: boolean;
 }): JSX.Element {
   const context = useAccountLineupContext();
   if (context?.result) {
@@ -64,12 +64,12 @@ export function CustomLineupGame({
     </div></main>;
   }
   // A different puzzle is a different browser request/state lifetime.
-  return <CustomLineupGameSession key={puzzleId} puzzleId={puzzleId}
+  return <CustomLineupGameSession key={puzzleId} puzzleId={puzzleId} accountOrigin={accountOrigin}
     displayTitle={displayTitle} creatorAlias={creatorAlias} completionDisplayEnabled={completionDisplayEnabled} comparisonEnabled={comparisonEnabled} />;
 }
 
-function CustomLineupGameSession({ puzzleId, displayTitle, creatorAlias, completionDisplayEnabled, comparisonEnabled }: {
-  puzzleId: string; displayTitle: string | null; creatorAlias: string | null; completionDisplayEnabled: boolean; comparisonEnabled: boolean;
+function CustomLineupGameSession({ puzzleId, accountOrigin, displayTitle, creatorAlias, completionDisplayEnabled, comparisonEnabled }: {
+  puzzleId: string; accountOrigin: string | null; displayTitle: string | null; creatorAlias: string | null; completionDisplayEnabled: boolean; comparisonEnabled: boolean;
 }): JSX.Element {
   const context = useAccountLineupContext();
   const expectedAccount = context?.accountId;
@@ -240,17 +240,22 @@ function CustomLineupGameSession({ puzzleId, displayTitle, creatorAlias, complet
     terminalPeer || { status: peers.status === 'unavailable' ? 'unavailable' : 'loading' },
     compareDuringPlay ? terminalPoints : null,
   );
-  if (retired) return <main className="page-shell">
-    <section className="custom-retired" role="status">
-      <h1>Lineup unavailable</h1>
-      <p>This lineup is no longer available to new players.</p>
-      <p>Already started? Sign in to the account you used or return to the same browser.</p>
-      <a href="/account" onClick={() => rememberCustomReturn('/custom/' + puzzleId)}>
-        {expectedAccount ? 'My Account' : 'Sign in'}
-      </a>
-      <a href="/archive">Explore other lineups</a>
-    </section>
-  </main>;
+  if (retired) {
+    // Only reached after a browser bootstrap. Match the navigation's exact origin.
+    const accountAvailable = !!accountOrigin && accountOrigin === window.location.origin;
+    return <main className="page-shell">
+      <section className="custom-retired" role="status">
+        <h1>Lineup unavailable</h1>
+        <p>This lineup is no longer available to new players.</p>
+        <p>{accountAvailable ? 'Already started? Sign in to the account you used or return to the same browser.'
+          : 'Already started? Return to the browser you used to play.'}</p>
+        {accountAvailable && <a href="/account" onClick={() => rememberCustomReturn('/custom/' + puzzleId)}>
+          {expectedAccount ? 'My Account' : 'Sign in'}
+        </a>}
+        <a href="/archive">Explore other lineups</a>
+      </section>
+    </main>;
+  }
   return (
     <main className="page-shell">
       <div className="daily-card">
