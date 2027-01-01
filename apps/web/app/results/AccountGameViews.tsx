@@ -1,23 +1,29 @@
 'use client';
 
 import React, { useState, type JSX, type ReactNode } from 'react';
+import { useGameDisclosure, type GameView } from './gameViewMemory';
 import { ERA_RANK_MIN_AB, type AccountGameStats } from '../accountGameResultsContract';
 import { formatDailyNinePercentileOrdinal } from '../formatDailyNinePercentileOrdinal';
 
 /** Keep search and expanded results mounted. A new verified account remounts both views. */
-export function AccountGameViews({ stats, children }: { stats: AccountGameStats; children: (visible: boolean) => ReactNode }): JSX.Element {
-  const [showStats, setShowStats] = useState(false);
+export function AccountGameViews({ stats, view, children }: { view?: GameView; stats: AccountGameStats; children: (visible: boolean) => ReactNode }): JSX.Element {
+  const [showStats, setShowStats] = useState(view?.stats ?? false);
+  function select(stats: boolean) {
+    if (view) view.stats = stats;
+    setShowStats(stats);
+  }
   return <>
     <div role="group" aria-label="My Games views" className="library-views">
-      <button type="button" aria-pressed={!showStats} onClick={() => setShowStats(false)}>Games</button>
-      <button type="button" aria-pressed={showStats} onClick={() => setShowStats(true)}>My Stats</button>
+      <button type="button" aria-pressed={!showStats} onClick={() => select(false)}>Games</button>
+      <button type="button" aria-pressed={showStats} onClick={() => select(true)}>My Stats</button>
     </div>
     <div hidden={showStats}>{children(!showStats)}</div>
-    {showStats && <AccountStats stats={stats} />}
+    {showStats && <AccountStats stats={stats} view={view} />}
   </>;
 }
 
-export function AccountStats({ stats }: { stats: AccountGameStats }): JSX.Element {
+export function AccountStats({ stats, view }: { stats: AccountGameStats; view?: GameView | undefined }): JSX.Element {
+  const disclosure = useGameDisclosure(view, 'stats');
   const average = stats.atBats > 0 ? (stats.points * 9 / stats.atBats).toFixed(1) : '—';
   const { insights } = stats;
   const percentile = insights?.avgPercentile == null ? '—'
@@ -56,7 +62,7 @@ export function AccountStats({ stats }: { stats: AccountGameStats }): JSX.Elemen
       </table>
       {covered < stats.atBats && <p className="my-results-legend">Decade available for {covered} of {stats.atBats} at-bats.</p>}
     </>}
-    <details className="stats-explainer">
+    <details ref={disclosure} className="stats-explainer">
       <summary>How stats work</summary>
       <p>Average score is points per 9 at-bats across all saved account games. We divide your total points by your
         total at-bats and multiply by 9. Each at-bat counts equally, even in a shorter lineup.</p>

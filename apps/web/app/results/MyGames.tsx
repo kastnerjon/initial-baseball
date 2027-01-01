@@ -2,6 +2,8 @@
 import type { DiscoverCompletions } from '../discoverCompletions';
 import { useGameCreators } from './useGameCreators';
 import React, { useEffect, useState } from 'react';
+import { isSecondaryOfficialDailyEditionId as named } from '../dailyGameplayPersistenceAuthority';
+import { primaryLineupTitle } from '../officialLineupDisplay';
 import { getPacificDailyDateString } from '../getPacificDailyDateString';
 import { mergeGameProgress, action, gamePath, libraryCompletion, placement } from '../gameLibrary';
 import { useGameLibrary } from '../useGameLibrary';
@@ -16,7 +18,13 @@ export function MyGames({owner,completed=[],replay=false,datedMain=false,progres
   progress?:DiscoverCompletions|null|undefined; retry?:()=>void; datedMain?:boolean;replay?:boolean;owner:string|null;completed?:readonly string[]}) {
   const local=useGameLibrary(true,owner);
   const verified=progress?.accountId === owner ? progress : undefined;
-  const games=mergeGameProgress(local,verified);
+  // Named editions use the browser attempt even when signed in. Never import
+  // a guest primary or Custom shortcut into a verified owner's collection.
+  const browser = useGameLibrary(owner !== null, null);
+  const hints = owner === null ? local : [
+    ...browser.filter(game => named(game.id)), ...local.filter(game => !named(game.id)),
+  ];
+  const games=mergeGameProgress(hints,verified);
   const failed=progress !== undefined && !verified?.active;
   const [device,setDevice]=useState<string[]>([]);
   useEffect(()=>{
@@ -32,10 +40,12 @@ export function MyGames({owner,completed=[],replay=false,datedMain=false,progres
     return ()=>window.removeEventListener('storage',sync);
   },[owner]);
   const today=getPacificDailyDateString();
+  const day = new Intl.DateTimeFormat('en-US', {month:'short',day:'numeric',timeZone:'UTC'});
   const done=new Set(owner===null?device:completed);
-  const active=games.filter(game=>gamePath(game,replay,today,datedMain) && game.state==='active'&&!done.has(game.id));
-  const localFinish=games.filter(game=>game.state==='complete' && !done.has(game.id)
+  const eligible=games.filter(game=>(!game.date || game.date <= today) && !done.has(game.id)
     && gamePath(game,replay,today,datedMain));
+  const active=eligible.filter(game=>game.state==='active');
+  const localFinish=eligible.filter(game=>game.state==='complete');
   const {names:creators}=useGameCreators([...active,...localFinish].filter(game=>game.date===null).map(game=>game.id));
   function rows(list:typeof games,empty:string) {
     return list.length ? <ul className="games-list">{list.map(game=>{
@@ -44,16 +54,16 @@ export function MyGames({owner,completed=[],replay=false,datedMain=false,progres
       const label=action(game);
       const content=<>
         <span className="games-info">
-          <strong>{game.title}</strong>
+          <strong>{game.date && !named(game.id) ? primaryLineupTitle(game.date,game.title) : game.title}</strong>
           {game.date === null && creators[game.id] && <small>by {creators[game.id]}</small>}
           {label==='Resume' && <>
-            <small>At bat {game.at} of {game.total}</small>
+            <small>{game.date && <time dateTime={game.date}>{day.format(new Date(game.date))} · </time>}At bat {game.at} of {game.total}</small>
             <span className="games-progress" aria-hidden="true">
               {Array.from({length:game.total},(_,slot)=>
                 <span key={slot} data-complete={slot < game.at - 1}/>)}
             </span>
           </>}
-          {label==='View Results' && <LastPlace owner={owner} id={game.id}/>}
+          {label==='View Results' && <LastPlace owner={named(game.id) ? null : owner} id={game.id}/>}
         </span>
         <b>{label} <span aria-hidden="true">›</span></b>
       </>;

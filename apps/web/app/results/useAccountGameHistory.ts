@@ -2,10 +2,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { type HistoryPage, AccountHistoryError, readAccountHistoryPage, readHistoryAccount } from '../accountGameResultsClient';
 import { decodeAccountLineupContext, type AccountGameResult } from '../accountGameResultsContract';
+import { newGameView } from './gameViewMemory';
 import type { DailyResultSelection } from '../dailyResultNavigation';
 
-type Ready = { kind: 'ready'; accountId: string; page: HistoryPage };
-export type AccountHistoryState = Ready | { kind: 'selected'; result: AccountGameResult | null } | { kind: 'checking' | 'guest' | 'unavailable' | 'account_changed' };
+type GameView = ReturnType<typeof newGameView>;
+type Ready = { kind: 'ready'; accountId: string; page: HistoryPage; view: GameView };
+export type AccountHistoryState = Ready | { kind: 'selected'; result: AccountGameResult | null } | { kind: 'guest'; view: GameView } | { kind: 'checking' | 'unavailable' | 'account_changed' };
 
 /** Private rows only live in memory; never reuse a different account's
  * cursor/results, and clear them before visibility/session re-verification. */
@@ -13,6 +15,7 @@ export function useAccountGameHistory(enabled: boolean, selection: DailyResultSe
   const [state, setState] = useState<AccountHistoryState>({ kind: 'checking' });
   const [loadingOlder, setLoadingOlder] = useState(false);
   const [olderError, setOlderError] = useState(false);
+  const memory = useRef<{ owner: string | null; view: GameView } | null>(null);
   const active = useRef<AbortController | null>(null);
 
   function cancel() {
@@ -30,7 +33,11 @@ export function useAccountGameHistory(enabled: boolean, selection: DailyResultSe
     try {
       const accountId = await readHistoryAccount(controller.signal);
       if (controller.signal.aborted) return;
-      if (accountId === null) { setState({ kind: 'guest' }); return; }
+      if (memory.current?.owner !== accountId || selection) {
+        memory.current = { owner: accountId, view: newGameView() };
+      }
+      const { view } = memory.current;
+      if (accountId === null) { setState({ kind: 'guest', view }); return; }
       if (selection !== null) {
         const response = await fetch('/api/account/game-context?lineupId=' + encodeURIComponent(selection.puzzleId),
           { cache: 'no-store', credentials: 'same-origin', signal: controller.signal });
@@ -48,14 +55,16 @@ export function useAccountGameHistory(enabled: boolean, selection: DailyResultSe
         return;
       }
       const page = await readAccountHistoryPage(accountId, null, controller.signal);
-      if (!controller.signal.aborted) setState({ kind: 'ready', accountId, page });
+      if (!controller.signal.aborted) setState({ kind: 'ready', accountId, page, view });
     } catch (error) {
-      if (!controller.signal.aborted) setState({ kind: error instanceof AccountHistoryError ? error.kind : 'unavailable' });
+      if (controller.signal.aborted) return;
+      if (error instanceof AccountHistoryError && error.kind === 'account_changed') memory.current = null;
+      setState({ kind: error instanceof AccountHistoryError ? error.kind : 'unavailable' });
     }
   }
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled) { memory.current = null; return; }
     function hide() {
       cancel();
       setState({ kind: 'checking' });
@@ -94,7 +103,7 @@ export function useAccountGameHistory(enabled: boolean, selection: DailyResultSe
       if (controller.signal.aborted) return;
       const seen = new Set(current.page.results.map(item => item.resultKey));
       if (next.nextCursor !== null && next.nextCursor === current.page.nextCursor) throw new Error('Invalid cursor');
-      setState({ kind: 'ready', accountId: current.accountId, page: {
+      setState({ kind: 'ready', accountId: current.accountId, view: current.view, page: {
         ...current.page,
         results: [...current.page.results, ...next.results.filter(item => !seen.has(item.resultKey))],
         nextCursor: next.nextCursor,
@@ -105,6 +114,7 @@ export function useAccountGameHistory(enabled: boolean, selection: DailyResultSe
     } catch (error) {
       if (!controller.signal.aborted) {
         if (error instanceof AccountHistoryError && error.kind === 'account_changed') {
+          memory.current = null;
           setState({ kind: 'account_changed' });
         } else setOlderError(true);
       }
