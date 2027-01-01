@@ -263,7 +263,9 @@ try {
       assert.equal(await strip.locator('[aria-current]').count(),0);
       assert.equal(await link('Discover').getAttribute('aria-current'),'location');
       mode='empty';
-      const emptyRead = page.waitForResponse(r=>new URL(r.url()).pathname==='/api/featured-lineups');
+      // A late retry from the failed Archive fixture can arrive during navigation.
+      const emptyRead = page.waitForResponse(r=>new URL(r.url()).pathname==='/api/featured-lineups'
+        && r.request().headers().referer === base + '/results');
       await page.goto(base+'/results');
       await trigger.focus();
       assert.equal((await emptyRead).status(),200);
