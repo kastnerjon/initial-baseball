@@ -46,6 +46,7 @@ async function difficulty(db: Client, rows: Row[], signal: AbortSignal) {
   for (let i = 0; i < eligible.length && !limit.aborted; i += 31) {
     const batch = eligible.slice(i, i + 31);
     const sources = await readDiscoverCompletedSources(db, batch, limit);
+    if (limit.aborted) return;
     batch.forEach((row, index) => {
       const { puzzleId, puzzleDate, puzzleNumber } = row;
       const result = deriveDailyNineCompletedComparison(
@@ -79,9 +80,11 @@ export async function GET(request: Request): Promise<Response> {
       const cutoff = requiredPreparedPrimaryStart();
       if (!cutoff || date < cutoff) return fail(503);
     }
-    if (new Set(rows.map(row => row.puzzleId)).size !== rows.length) return fail(503);
+    if (signal.aborted || new Set(rows.map(row => row.puzzleId)).size !== rows.length) return fail(503);
+    // The remaining deadline bounds the optional ratings, not the availability
+    // of an already verified catalog. Cancellation and a new day still win.
     await difficulty(db, rows, signal).catch(() => { /* Optional aggregate only. */ });
-    if (signal.aborted || date !== getPacificDailyDateString()) return fail(503);
+    if (request.signal.aborted || date !== getPacificDailyDateString()) return fail(503);
     return Response.json({ date, rows }, { headers });
   } catch { return fail(503); }
 }

@@ -76,3 +76,10 @@ it('keeps IB as the today link with three destinations in the combined library',
     expect(html).toContain('daily-navigation-help');
   }
 });
+
+it('keeps Discover selected on an original replay when compact Today is unavailable', () => {
+  state.path = '/archive/original/2027-01-04/daily-2027-01-04-editorial-12345678';
+  const html = renderToStaticMarkup(<PlayerNavigation compact chooserAvailable={false} archiveAvailable createAvailable />);
+  expect(html).not.toContain('today-trigger');
+  expect(html).toContain('href="/archive" aria-current="location">Discover');
+});

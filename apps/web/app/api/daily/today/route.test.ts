@@ -101,3 +101,29 @@ it('fails closed on unverifiable primary, cross-date data and requests crossing 
   vi.setSystemTime(new Date('2027-01-05T08:00:00Z'));
   expect((await pending).status).toBe(503);
 });
+
+it('keeps verified rows if the shared deadline expires during optional difficulty only', async () => {
+  const deadline = new AbortController();
+  const timer = vi.spyOn(AbortSignal, 'timeout').mockReturnValueOnce(deadline.signal);
+  const read = vi.spyOn(primary, 'readCurrentFrozenPrimaryIdentity').mockResolvedValue(main);
+  try {
+    db.rpc.mockReturnValueOnce({ abortSignal: async (signal: AbortSignal) => {
+      deadline.abort();
+      signal.throwIfAborted();
+    } });
+    const response = await request();
+    expect(deadline.signal.aborted).toBe(true);
+    expect(response.status).toBe(200);
+    expect((await response.json()).rows).toEqual([{ ...main, title: 'All Eras', kind: 'primary', difficulty: 'Unrated' }]);
+
+    const cancel = new AbortController();
+    db.rpc.mockReturnValueOnce({ abortSignal: async () => { cancel.abort(); throw Error(); } });
+    expect((await GET(new Request('https://test.example/api/daily/today', { signal: cancel.signal }))).status).toBe(503);
+
+    timer.mockReturnValueOnce(deadline.signal);
+    expect((await request()).status).toBe(503);
+  } finally {
+    timer.mockRestore();
+    read.mockRestore();
+  }
+});

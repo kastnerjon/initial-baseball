@@ -66,12 +66,14 @@ it('retires the action at Pacific midnight without accepting yesterday’s respo
   vi.setSystemTime(new Date('2027-01-05T07:59:59Z'));
   await render(true);
   expect(document.querySelector('.today-more')).toBeTruthy();
+  await click('.today-more');
   await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
   expect(document.querySelector('.today-more')).toBeNull();
-  await click('.today-trigger');
   expect(document.body.textContent).toContain('Couldn’t load');
   expect(document.body.textContent).not.toContain('Modern');
   expect(feed).toHaveBeenCalledTimes(2);
+  await act(async () => { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' })); });
+  expect(document.activeElement === document.querySelector('.today-trigger')).toBe(true);
 });
 
 it('shares one simultaneous account check with Discover and prefers the verified scorecard over stale hints', async () => {

@@ -110,6 +110,10 @@ function useCatalog(attempt: number) {
   return { data: result, rollover };
 }
 
+export function useTodayAvailable() {
+  return useContext(Today) !== null;
+}
+
 export function TodayLinks({ active }: { active: boolean }) {
   const config = useContext(Today);
   return config ? <Available active={active} config={config} />
@@ -130,6 +134,7 @@ function Menu({ data, active, retry }: { data: Catalog | 'error' | null; active:
   const footer = useContext(Today)?.footer;
   const [trigger, setTrigger] = useState<HTMLButtonElement | null>(null);
   const panel = useRef<HTMLDivElement>(null);
+  const navigation = useRef<HTMLButtonElement>(null);
   const { games, progress, completed, allowLocal, accountId, remoteActive, localGames } = useDiscoverGames();
   // Named games have edition-scoped browser credentials even for a signed-in player.
   const device = useLibrarySnapshot(progress.known && !progress.guest, null);
@@ -184,7 +189,8 @@ function Menu({ data, active, retry }: { data: Catalog | 'error' | null; active:
       document.removeEventListener('click', outside, true);
       document.removeEventListener('keydown', keyboard, true);
       document.body.style.overflow = previous;
-      trigger.focus({ preventScroll: true });
+      // The scorecard opener can disappear while the dialog is open.
+      (trigger.isConnected ? trigger : navigation.current)?.focus({ preventScroll: true });
     };
   }, [trigger]);
 
@@ -219,7 +225,7 @@ function Menu({ data, active, retry }: { data: Catalog | 'error' | null; active:
   const show = (e: React.MouseEvent<HTMLButtonElement>) => setTrigger(trigger ? null : e.currentTarget);
   return <>
     <a className="player-navigation-brand" href={primary?.href ?? '/'} aria-label="Initial Baseball, today’s Daily Nine">IB</a>
-    <button className="today-trigger" type="button" aria-haspopup="dialog" aria-expanded={!!trigger}
+    <button ref={navigation} className="today-trigger" type="button" aria-haspopup="dialog" aria-expanded={!!trigger}
       aria-current={active ? 'location' : undefined} onClick={show}>Today
       {readable && remaining.length > 0 && <span aria-label={remaining.length + ' unfinished'}>{remaining.length}</span>}
     </button>

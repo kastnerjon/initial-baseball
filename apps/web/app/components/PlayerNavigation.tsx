@@ -3,7 +3,7 @@
 import { isCustomReturnPath, rememberCustomReturn } from '../customAccountReturn';
 import { usePathname } from 'next/navigation';
 import { useSyncExternalStore, type JSX } from 'react';
-import { TodayLinks } from './TodayLineups';
+import { TodayLinks, useTodayAvailable } from './TodayLineups';
 import { FeaturedLineupDropdown } from './FeaturedLineupNavigation';
 
 type Props = { compact?: boolean; chooserAvailable: boolean; archiveAvailable: boolean; createAvailable: boolean; featuredAvailable?: boolean; accountOrigin?: string | null; customAvailable?: boolean };
@@ -18,6 +18,7 @@ function noBrowserOrigin(): null { return null; }
 /** Shared player routes only; admin and OAuth callback routes stay untouched. */
 export function PlayerNavigation({ compact = false, chooserAvailable, archiveAvailable, createAvailable, featuredAvailable = false, accountOrigin = null, customAvailable = false }: Props): JSX.Element | null {
   const path = usePathname();
+  const todayAvailable = useTodayAvailable();
   const origin = useSyncExternalStore(subscribeToOrigin, readBrowserOrigin, noBrowserOrigin);
   const accountAvailable = accountOrigin !== null && origin === accountOrigin;
   const account = path === '/account' || path === '/account/creations'
@@ -32,7 +33,7 @@ export function PlayerNavigation({ compact = false, chooserAvailable, archiveAva
   const featuredOnRoute = !compact && featuredAvailable;
   const today = path === '/' || path === '/classic' || path === '/daily/editions';
   const archive = path === '/archive' || path.startsWith('/archive/');
-  const official = today || path.startsWith('/daily/') || path.startsWith('/archive/original/');
+  const official = todayAvailable && (today || path.startsWith('/daily/') || path.startsWith('/archive/original/'));
   const accountHref = accountAvailable ? '/account' : '/results';
   const accountCurrent = path === accountHref ? 'page' : account || path === '/results' ? 'location' : undefined;
   return (

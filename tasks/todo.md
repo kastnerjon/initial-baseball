@@ -3,7 +3,7 @@
 ## January 4 · [Option B](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8287947748)
 
 - [x] Verify fourteen scheduled games and [park creator deletion after hosted acceptance](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8287637667). No production installation, reader or writer.
-- [ ] Recheck [#943 corrections](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8288414103), exact Results, owner changes, device history and midnight across independent final reviews, full CI, matching Preview and isolated QA. Keep the primary and named credentials separate.
+- [ ] Recheck [#943 corrections](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8288414103), [fallback behavior](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8288722259), exact Results, owner changes, device history and midnight across independent final reviews, full CI, matching Preview and isolated QA. Keep the primary and named credentials separate.
 - [ ] Apply approved title rules, edition shares, personal pages and removal of the public Create introduction. Keep existing features.
 - [ ] Verify four Discover tabs, status, date counts, stable ranking and filters. Independently review the new ranking read and hourly aggregate, retain the old shortlist contract and check CPU and latency.
 - [ ] Compare actual captures and device acceptance with the handoff. Rehearse Pacific rollover and rollback. Request applicable production approvals separately before any release. Resume discretionary work only afterward.
