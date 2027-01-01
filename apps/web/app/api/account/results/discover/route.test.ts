@@ -274,3 +274,53 @@ it('rejects invalid navigation metadata and extra fields on the client',()=>{
   }
   for(const input of [undefined,null,[],[savedCustom]])expect(valid(input)).toBe(true);
 });
+
+it('verifies a bounded public noncreator set and excludes all account attempts only on demand', async () => {
+  enableProgress();
+  for (const flag of ['COMMUNITY_LINEUPS_ENABLED','CUSTOM_LINEUP_PUBLIC_CREATION_ENABLED','ACCOUNT_PROFILE_ENABLED'])
+    vi.stubEnv(flag,'true');
+  const started = 'daily-2027-01-01-editorial-deadbeef';
+  const tried = 'custom-lineup-v2-' + other;
+  const own = 'custom-lineup-v2-' + id;
+  let partial = '';
+  const queries = new Map<string,Record<string,string>>();
+  read.mockImplementation(async (input: string) => {
+    const u = new URL(input);
+    const table = u.pathname.split('/').at(-1)!;
+    const q = Object.fromEntries(u.searchParams);
+    if (!q.select?.startsWith('id:')) return reply([]);
+    queries.set(table,q);
+    const ids: Record<string,string[]> = {
+      primary_daily_account_checkpoints:[started],
+      community_current:[custom,own,tried],
+      custom_nine_issued_challenges:[custom,tried],
+      custom_nine_attempt_states:[tried],
+    };
+    const list = ids[table]!.map(value => ({id:value}));
+    return reply(list, list.length + Number(table === partial));
+  });
+  expect((await (await get()).json()).unplayed).toBeUndefined();
+  expect(queries.size).toBe(0);
+  const request = () => get({'x-ib-discover-unplayed':'1','x-expected-account-id':other});
+  const response = await request();
+  const body = await response.json();
+  expect(response.headers.get('cache-control')).toBe('private, no-store');
+  expect(body.unplayed).toEqual({startedDaily:[started],availableCustom:[custom],saveScope:expect.stringMatching(/^[a-f0-9]{64}$/)});
+  expect(body.accountId).toBe(id);
+  expect(queries.get('primary_daily_account_checkpoints')).toMatchObject({account_id:'eq.'+id,puzzle_date:'gte.2027-01-01'});
+  expect(queries.get('community_current')).toMatchObject({state:'eq.public',limit:'50'});
+  expect(queries.get('custom_nine_issued_challenges')).toMatchObject({creator_account_id:'neq.'+id,
+    schema_version:'eq.2',ruleset_version:'eq.points-v4'});
+  const attempts = queries.get('custom_nine_attempt_states')!;
+  expect(attempts).toMatchObject({result_account_id:'eq.'+id,select:'id:challenge_id'});
+  expect(attempts.challenge_id).toContain(tried);
+  expect(attempts.status).toBeUndefined();
+  expect(attempts.canonical_account_attempt).toBeUndefined();
+  for (const table of queries.keys()) {
+    partial = table;
+    const evidence = (await (await request()).json()).unplayed;
+    expect(table.startsWith('primary') ? evidence.startedDaily : evidence.availableCustom).toBeNull();
+  }
+  vi.stubEnv('ACCOUNT_ACTIVE_GAME_ADMISSIONS_PAUSED','true');
+  expect((await (await request()).json()).unplayed).toMatchObject({startedDaily:null,availableCustom:null});
+});

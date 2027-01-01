@@ -245,6 +245,13 @@ it('uses the whole matching catalog for personal filters even on a prior page, b
       {now:expect.any(Date),view:'status'});
     expect(html).toContain('Game status');
     expect(html).not.toContain('Lineup recommendations');
+    for (const query of [{pick:'1'}, {status:'unplayed'}]) {
+      const personal = await render({...query,tab:'all',afterDate:'2026-12-06',afterEdition:'2'});
+      expect(mocked.archive).toHaveBeenLastCalledWith(expect.objectContaining({afterDate:undefined,afterEdition:undefined}),
+        {now:expect.any(Date),view:'status'});
+      expect(personal).toContain(query.pick ? 'Back to list' : 'Surprise Me');
+      expect(personal).not.toContain('Lineup recommendations');
+    }
     expect(await render({month:'2026-12',status:'active'})).not.toContain('Game status');
     mocked.community.mockReturnValue(false);
     expect(await render({tab:'all',status:'active'})).not.toContain('Game status');

@@ -12,7 +12,9 @@ const messages = {
 };
 
 /** Mounted only for a saved puzzle. Opening checks the latest state, never publishes. */
-export function CommunityVisibility({ puzzleId, onManage }: { puzzleId: string; onManage?: () => void }) {
+export function CommunityVisibility({ puzzleId, onManage, management, listingEnabled=true }: {
+  puzzleId: string; onManage?: () => void; management?: React.ReactNode; listingEnabled?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [listing, setListing] = useState<CommunityStatus | null>(null);
   const [error, setError] = useState('');
@@ -63,15 +65,17 @@ export function CommunityVisibility({ puzzleId, onManage }: { puzzleId: string; 
   const canPublish = listing?.state === 'pending' || listing?.state === 'unlisted' || listing?.state === 'changed';
   return <div className="creator-account-actions" style={{ overflowWrap: 'anywhere' }}>
     <button type="button" className="creator-account-secondary" aria-expanded={open} disabled={busy}
-      onClick={() => { if (!open) { onManage?.(); void request('status'); } setOpen(!open); }}>
-      Community listing {open ? '−' : '+'}
+      onClick={() => { if (!open) { onManage?.(); if (listingEnabled) void request('status'); } setOpen(!open); }}>
+      {management ? 'Manage' : 'Community listing'} {open ? '−' : '+'}
     </button>
     {open && <>
       {busy && <span role="status">Checking listing…</span>}
       {error && <><span role="alert">{error}</span>
         <button type="button" className="creator-account-secondary" onClick={() => void request('status')}>Check status</button></>}
-      {listing && <>
-        <span role="status">{messages[listing.state]}</span>
+      {listing && <div className={management && listing.state==='public'?'creator-public-controls':'creator-account-actions'}>
+        <span role="status">{management && listing.state==='public'
+          ? <><strong>Public in Discover</strong><small>Unlisting keeps the friend link active.</small></>
+          : messages[listing.state]}</span>
         {canPublish && (listing.creator ? <>
           <span><strong>{listing.title}</strong> by {listing.creator}</span>
           <small>Publishing immediately lists this lineup in Discover under this name. Your name links to all your public lineups, even after a name change.</small>
@@ -81,7 +85,8 @@ export function CommunityVisibility({ puzzleId, onManage }: { puzzleId: string; 
           <button className="creator-account-secondary" type="button" onClick={() => void request('unlist')}>
             {listing.state === 'pending' ? 'Withdraw submission' : 'Unlist'}
           </button>}
-      </>}
+      </div>}
+      {!busy && management}
     </>}
   </div>;
 }

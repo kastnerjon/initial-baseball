@@ -320,7 +320,7 @@
 .player-navigation-help .daily-how-to-trigger:focus-visible {
   outline: 2px solid var(--paper-light); outline-offset: -3px;
 }
-.player-navigation-inner:has(.player-navigation-help:not(:empty)) > a:not(.player-navigation-brand),
+.player-navigation-inner:not(.player-navigation-compact):has(.player-navigation-help:not(:empty)) > a:not(.player-navigation-brand),
 .player-navigation-inner:has(.player-navigation-help:not(:empty)) > .featured-lineup-dropdown {
   flex: 1 1 auto; min-width: 0; text-align: center; white-space: normal; padding-inline: 3px;
 }

@@ -109,3 +109,20 @@ it('searches only the verified owner’s title column, escaping wildcards and bo
     await expect(listVerifiedCreatorCreations(db.client, UUID, null, search)).rejects.toBeInstanceOf(CreatorCreationsReadError);
   }
 });
+
+it('filters retired creations before owner search and paging, with no fallback on view failure', async () => {
+  vi.stubEnv('CUSTOM_LINEUP_RETIREMENT_READ_ENABLED','true');
+  try {
+    const db = mockDb([row()]);
+    const cursor = ISSUED+'|'+PUZZLE;
+    await listVerifiedCreatorCreations(db.client, UUID, cursor, 'Mets');
+    expect(db.from).toHaveBeenCalledWith('custom_lineup_creations_v1');
+    expect(db.eq).toHaveBeenCalledWith('creator_account_id', UUID);
+    expect(db.ilike).toHaveBeenCalledWith('display_title','%Mets%');
+    expect(db.or).toHaveBeenCalledOnce();
+    expect(db.limit).toHaveBeenCalledWith(MAX_CREATIONS_PAGE+1);
+    const failed = mockDb(null, {code:'42501'});
+    await expect(listVerifiedCreatorCreations(failed.client,UUID)).rejects.toThrow(CreatorCreationsReadError);
+    expect(failed.from.mock.calls).toEqual([['custom_lineup_creations_v1']]);
+  } finally { vi.unstubAllEnvs(); }
+});

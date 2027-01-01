@@ -1,20 +1,35 @@
 # Initial Baseball — Current Work
 
-## Dec 29 ET — #844 · Signed-in gameplay continuity first
+## #815 · Creator deletion
+
+- [x] [#938 shipped](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8267048054) on f4781a6. Discover offers Unplayed and Surprise Me on the same filtered collection. Full main CI and production verified.
+- [x] [Define retirement and preservation](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8272281006). Keep issued records, draft receipts, existing games, scorecards, statistics and moderation history. Close new starts and prevent republication.
+- [x] [#939 database source merged and deployed](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8285537771). Both final reviews, PR CI, matching Preview, isolated rollback and 17 transaction races passed. The owner approved the private Manage design and closed link screen for implementation and testing. No production installation or activation.
+- [x] [#940 merged, full main CI and production deployment verified](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8286612189). The old link, preview and private read paths are in place. Installed #939 in isolated QA only. Database regressions passed and test data rolled back.
+- [ ] Review the private Manage action and bounded hosted test on the final commit, confirm CI and Preview, obtain source release approval and verify main. Confirm #788 before protected transfer. Verify deletion, Unlist, failed and repeated requests, account switching, guest and account continuity, scorecards and mobile behavior. Require separate approvals for production installation and activation. Keep admission and read protections after the first retirement.
+
+## Dec 31 ET — #815 L05 · Stable player navigation
+
+- [x] [#936 released](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8261986608). Equal link widths, reserved Help space, focus, active underline, 44px targets and origin fallback checked. All seven live routes have the same spacing.
+- [x] [#937 released](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8263412806) on 377d6cd. Classic scrollbars verified in CI, seven public routes measured with overlay scrollbars. Main CI 53023862973 passed.
+- [ ] After creator deletion, continue with unfinished game hide and restore, account and library consistency, then cross-page mobile acceptance. Evaluate sign-in prompts and optional emails with the owner afterward.
+
+## Dec 31 ET — #844 · Signed-in gameplay continuity
 
 - [x] [#926 and #927](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-8208179276) integrated. [Measure both orders](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-8208485683) on the same protected tree, match invocation counts and restore both isolated settings.
 - [x] [#929 and #928](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-8210356004) verified with sync still off in production. [Latency and CPU](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-8210116777) and [authenticated handoff and recovery](https://github.com/kastnerjon/initial-baseball/pull/928#issuecomment-8210235088) verified on protected QA.
 - [x] [Admission pause and restoration](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-8210551239) passed on 9fb4d52. New signed-in games paused, existing games finished on another device and guests kept playing. Original isolated settings and authenticated replay verified.
 - [x] Verify the [shared private active read](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-8210244849) with full CI, final reviews, Preview and trusted isolated acceptance. [#931 accepted](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-8234113820). [Owner chose no labels](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8236060535). An opening or local-only hint never establishes a remote save.
 - [x] [#932](https://github.com/kastnerjon/initial-baseball/pull/932) integrated the unified list. Verified live guest headings with production sync off.
-- [ ] Verify visible Resume through filtered Discover and My Games on equivalent protected QA. Verify owner-only active games across devices, Discover and My Games. Cover account changes, first action, concurrent play, interrupted requests and recovery, duplicate scoring, rollover, mobile and the admission pause. Obtain final independent review, isolated hosted acceptance and a release decision. Keep production migration and activation behind explicit approval.
-- [ ] Then align IB, Discover, Create and Account with and without help on every player page. Follow with Unplayed and Surprise Me, creator deletion preserving games and results, unfinished game hide and restore, account and library consistency, then cross-page mobile acceptance. Evaluate sign-in prompts and optional emails with the owner afterward.
+- [x] [#934 visible Resume](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-8243630104) passed in protected Chromium, interrupted requests and Linux WebKit. Confirmed owner isolation, stale actions, completion precedence and scorecard navigation.
+- [x] [Compare both orders](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-8244018011) on protected f16ea05 and verify the restored QA deployment. Keep the guarded writes. Simulated Pacific rollover passed.
+- [x] [Legacy recovery and QA restoration](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-8244412274) passed for all three pairs. [Physical iPhone Safari](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-8258649632) passed both directions. [Production activated](https://github.com/kastnerjon/initial-baseball/issues/477#issuecomment-8260652281) after separate approvals. Observe natural usage without adding test scores.
 
 ## Dec 29 ET — #815 L03g · Discover filters
 
 - [x] [#924 deployed and verified](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8205037520) including exact-head independent review, main CI, production guest checks and an isolated fallback test.
 - [x] [#925 released](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8206751337) after independent review, owner approval, main CI and live guest verification. In progress and Completed are available across Discover sources.
-- [ ] Establish positive evidence for [Unplayed and Surprise Me](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8205089103). Exclude uncertain games, creator exclusions and ineligible listings. Verify a second pick and return to the filtered list. Keep #844 off.
+- [x] [Unplayed eligibility rules](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8263432405) follow the #844 release. See the current L03g work above for acceptance.
 
 ## Dec 29 ET — #815 L03f · Discover recommendations
 

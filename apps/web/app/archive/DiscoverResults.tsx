@@ -2,7 +2,8 @@
 
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { BrowserCompletedGameHistory } from '../browserCompletedGameHistory';
-import { validCompletions, type DiscoverCompletions } from '../discoverCompletions';
+import { useDiscoverStatus } from './DiscoverStatus';
+import { FIRST_SYNCED_DAILY, validCompletions, type DiscoverCompletions } from '../discoverCompletions';
 import { isPrimarySignedCohort } from '../primarySignedCohort';
 import { mergeGameProgress } from '../gameLibrary';
 import { useLibrarySnapshot } from '../useGameLibrary';
@@ -18,19 +19,22 @@ export function DiscoverResults({ children, origin, cutoff, initiallyGuest }: {
   children: ReactNode; origin: string; cutoff: Cutover; initiallyGuest: boolean;
 }) {
   const blurred = useRef(false);
+  const checked = useRef(false);
   const [attempt, setAttempt] = useState(0);
-  const [read, setRead] = useState<{ guestHint: boolean; state: State } | null>(null);
-  const state = cutoff === false ? 'unavailable' : read?.guestHint === initiallyGuest ? read.state : 'checking';
+  const selection = useDiscoverStatus();
+  const verify = !!selection && !selection.mine && (selection.drawing || selection.value === 'unplayed');
+  const [read, setRead] = useState<{ verify: boolean; guestHint: boolean; state: State } | null>(null);
+  const state = cutoff === false ? 'unavailable' : read?.guestHint === initiallyGuest && read.verify === verify ? read.state : 'checking';
   useEffect(() => {
     if (cutoff === false) return;
     if (window.location.origin !== origin) {
       // An alias cannot use account Auth. Preserve cookieless device history.
-      setRead({ guestHint: initiallyGuest, state: initiallyGuest ? 'guest' : 'wrong-site' });
+      setRead({ verify, guestHint: initiallyGuest, state: initiallyGuest && !verify ? 'guest' : 'wrong-site' });
       return;
     }
     let pending: AbortController | null = null;
     let timer: ReturnType<typeof setTimeout>;
-    const update = (state: State) => setRead({ guestHint: initiallyGuest, state });
+    const update = (state: State) => setRead({ verify, guestHint: initiallyGuest, state });
     function clear() {
       clearTimeout(timer);
       pending?.abort();
@@ -42,6 +46,7 @@ export function DiscoverResults({ children, origin, cutoff, initiallyGuest }: {
       if (pending) return;
       const controller = new AbortController();
       pending = controller;
+      checked.current = true;
       const signal = controller.signal;
       update('checking');
       timer = setTimeout(() => { clear(); update('unavailable'); }, 6000);
@@ -49,6 +54,7 @@ export function DiscoverResults({ children, origin, cutoff, initiallyGuest }: {
         if (signal.aborted) return;
         try {
           const response = await fetch('/api/account/results/discover', {
+            ...(verify ? { headers: { 'x-ib-discover-unplayed': '1' } } : {}),
             cache: 'no-store', credentials: 'same-origin', redirect: 'error', signal,
           });
           if (signal.aborted) return;
@@ -70,7 +76,7 @@ export function DiscoverResults({ children, origin, cutoff, initiallyGuest }: {
     // The page can also mount already unfocused, without ever receiving blur.
     function focus() { blurred.current = false; clear(); refresh(); }
     function restored(event: PageTransitionEvent) { if (event.persisted) { blurred.current = false; refresh(); } }
-    if (initiallyGuest && !blurred.current && !attempt && document.visibilityState !== 'hidden') update('guest');
+    if (!verify && !checked.current && initiallyGuest && !blurred.current && !attempt && document.visibilityState !== 'hidden') update('guest');
     else refresh();
     window.addEventListener('blur', blur);
     window.addEventListener('pagehide', blur);
@@ -87,7 +93,7 @@ export function DiscoverResults({ children, origin, cutoff, initiallyGuest }: {
       window.removeEventListener('online', refresh);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, [origin, initiallyGuest, cutoff, attempt]);
+  }, [origin, initiallyGuest, cutoff, attempt, verify]);
 
   return <Results.Provider value={{ state, cutoff }}>
     {state === 'wrong-site' && <p role="status" className="library-note">To check saved results,{' '}
@@ -133,5 +139,24 @@ export function useDiscoverGames(owner?: string) {
     if (recorded || results?.custom.includes(id) || hint?.state === 'complete') return 'complete';
     return hint?.state === 'active' ? 'active' : null;
   }
-  return { games, progress, customStatus, allowLocal, completed, custom: mismatch ? undefined : results?.custom, mismatch };
+  // Absence of shortcuts alone is never sufficient. Missing is different
+  // from corrupt, ambiguous or capped when the exact stores can be read.
+  const readable = known && !mismatch && snapshot && (!snapshot.incomplete || snapshot.absent);
+  const evidence = results && Array.isArray(results.active) ? results.unplayed : undefined;
+  const scope = readable ? guest ? 'guest' : evidence?.saveScope : undefined;
+  function unplayedDaily(id: ExactSavedProgressIdentity) {
+    if (!scope || games.some(g => g.id === id.puzzleId)) return false;
+    if (guest) return true; // Caller also requires exact, empty device state.
+    return id.puzzleDate >= FIRST_SYNCED_DAILY && !allowLocal(id) && !!evidence?.startedDaily
+      && !evidence.startedDaily.includes(id.puzzleId) && !results?.daily.some(item => item.puzzleId === id.puzzleId);
+  }
+  function unplayedCustom(id: string) {
+    return !!scope && !!evidence?.availableCustom?.includes(id) && !customStatus(id)
+      && !games.some(g => g.id === id);
+  }
+  const unplayed = { scope, daily: unplayedDaily, custom: unplayedCustom,
+    errorShown: state === 'wrong-site' || state === 'unavailable' || results?.active === null,
+    dailyMissing: !scope || (!guest && !evidence?.startedDaily),
+    customMissing: !scope || (!guest && !evidence?.availableCustom) };
+  return { unplayed, games, progress, customStatus, allowLocal, completed, custom: mismatch ? undefined : results?.custom, mismatch };
 }

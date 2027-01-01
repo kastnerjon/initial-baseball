@@ -30,7 +30,7 @@ export type CustomLineupV2BrowserResolution =
     reveal: CanonicalRevealViewModel; hintBundle: DailyHintBundle | null }>;
 
 export type CustomLineupV2TransportErrorKind =
-  | 'not_found' | 'invalid_credential' | 'invalid_request' | 'conflict'
+  | 'lineup_retired' | 'not_found' | 'invalid_credential' | 'invalid_request' | 'conflict'
   | 'completed' | 'unavailable' | 'invalid_response' | 'unsupported_browser' | 'account_attempt_conflict' | 'account_admissions_paused';
 export class CustomLineupV2TransportError extends Error {
   constructor(readonly kind: CustomLineupV2TransportErrorKind) {
@@ -84,6 +84,7 @@ export function createCustomLineupV2BrowserTransport(
     catch { invalid(signal?.aborted || !reply.ok ? 'unavailable' : 'invalid_response'); }
     if (!reply.ok) {
       const label = record(data) ? data.error : null;
+      if (action === 'bootstrap' && reply.status === 410 && label === 'lineup_retired') invalid('lineup_retired');
       invalid(reply.status === 503 && label === 'account_admissions_paused' ? 'account_admissions_paused'
         : reply.status === 404 ? 'not_found'
         : reply.status === 403 ? 'invalid_credential'

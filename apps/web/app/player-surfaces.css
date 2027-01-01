@@ -1,9 +1,22 @@
 /* Shared player routes. Leave editor, auth callbacks and gameplay inputs alone. */
 
+/* Keep short and scrolling pages aligned. Leave room for the 320px page
+   minimum on narrow windows. Overlay scrollbars use no gutter. */
+@media (min-width: 360px) {
+  :root:has(.player-navigation-compact) { scrollbar-gutter: stable; }
+}
+
 /* Preserve the help slot across routes, including before help mounts. */
-.player-navigation .player-navigation-dropdown .player-navigation-help {
+.player-navigation :is(.player-navigation-compact, .player-navigation-dropdown) .player-navigation-help {
   display: block;
   flex: 0 0 44px;
+}
+.player-navigation-compact .player-navigation-brand { flex: 0 0 44px; margin-right: 0; }
+.player-navigation-compact > a:not(.player-navigation-brand) {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-inline: 3px;
+  font-size: clamp(14px, 3.8vw, 16px);
 }
 .player-navigation .player-navigation-dropdown > :is(a:not(.player-navigation-brand),.featured-lineup-dropdown) {
   padding-inline: 3px;

@@ -2,6 +2,8 @@
 
 import React, { useEffect, useState, type JSX } from 'react';
 import { scopedSignedGameStorage } from '../signedGameLocalStorage';
+import { getDailyModeStorage } from '../dailyModeStorage';
+import { isOriginalPrimaryPuzzleId } from '../originalPrimaryReplayIdentity';
 import { isPrimarySignedCohort } from '../primarySignedCohort';
 import { readBrowserCompletedGameHistory, type BrowserCompletedGameHistory } from '../browserCompletedGameHistory';
 import { DiscoverScoreTable, exactDiscoverGame } from './DiscoverScoreTable';
@@ -26,10 +28,12 @@ export function officialDiscoverStatus(row: OfficialDiscoverRow, history: Browse
 
 const fullDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
-export function useLocalOfficialHistory(rows: readonly OfficialDiscoverRow[], compact: boolean, guestCutoff: string | null = null) {
-  const [local, setLocal] = useState<{ history: BrowserCompletedGameHistory | null; saved: ReadonlySet<string> }>({
-    history: null, saved: new Set(),
-  });
+export function useLocalOfficialHistory(rows: readonly OfficialDiscoverRow[], compact: boolean, guestCutoff: string | null = null,
+  scope?: string, cutoff?: string | null | false) {
+  const [local, setLocal] = useState<{
+    history: BrowserCompletedGameHistory; saved: ReadonlySet<string>; empty: ReadonlySet<string>;
+    rows: readonly OfficialDiscoverRow[]; scope: string | undefined; failed: boolean;
+  } | null>(null);
   useEffect(() => {
     if (!compact) return;
     function readLocal() {
@@ -41,19 +45,40 @@ export function useLocalOfficialHistory(rows: readonly OfficialDiscoverRow[], co
         const saved = readBrowserExactSavedProgress(storage, identities.filter(id => !signed(id)));
         const scoped = guestCutoff ? readBrowserExactSavedProgress(scopedSignedGameStorage(storage,'guest'),
           identities.filter(signed)) : [];
-        setLocal({ history: readBrowserCompletedGameHistory(storage), saved: new Set([...saved, ...scoped]) });
-      } catch { setLocal({ history: { status: 'unavailable' }, saved: new Set() }); }
+        const history = readBrowserCompletedGameHistory(storage);
+        const empty = new Set<string>();
+        let failed = false;
+        if (scope && cutoff !== false && history.status === 'ready' && !history.unreadableRecords) {
+          const finished = new Set(scope === 'guest'
+            ? history.games.filter(g => g.mode === 'Daily').map(g => g.puzzleId) : []);
+          const partition = scopedSignedGameStorage(storage, scope);
+          for (const id of identities) {
+            if (!isOriginalPrimaryPuzzleId(id.puzzleDate,id.puzzleId) || finished.has(id.puzzleId)) continue;
+            const personal = isPrimarySignedCohort({ ...id, rulesetVersion: 'points-v4' }, cutoff ?? null);
+            // Match playback's exact key AND legacy date fallback. Any
+            // stored value, even corrupt or pending, rules the game out.
+            const store = getDailyModeStorage('points-v4', personal ? partition : storage, id.puzzleId);
+            try {
+              if (store?.getItem('initial-baseball:daily:' + id.puzzleDate) === null) empty.add(id.puzzleId);
+            } catch { failed = true; }
+          }
+        }
+        setLocal({ rows, scope, history, empty, failed, saved: new Set([...saved, ...scoped]) });
+      } catch { setLocal({ rows, scope, history: { status: 'unavailable' }, failed: true, empty: new Set(), saved: new Set() }); }
     }
     readLocal();
     globalThis.addEventListener('pageshow', readLocal);
+    if (scope) globalThis.addEventListener('focus', readLocal);
     globalThis.addEventListener('storage', readLocal);
     return () => {
       globalThis.removeEventListener('pageshow', readLocal);
+      globalThis.removeEventListener('focus', readLocal);
       globalThis.removeEventListener('storage', readLocal);
     };
-  }, [compact, rows, guestCutoff]);
+  }, [compact, rows, guestCutoff, scope, cutoff]);
 
-  return local;
+  return local && local.scope === scope && local.rows === rows ? local
+    : { history: null, saved:new Set<string>(), empty:new Set<string>(), failed:false };
 }
 
 export function OfficialDiscoverRows({ display, rows, compact, metrics, dateOrder, dateSortHref, hasMore }: {
