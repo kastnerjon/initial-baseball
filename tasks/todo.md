@@ -4,8 +4,9 @@
 
 - [x] [#938 shipped](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8267048054) on f4781a6. Discover offers Unplayed and Surprise Me on the same filtered collection. Full main CI and production verified.
 - [x] [Define retirement and preservation](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8272281006). Keep issued records, draft receipts, existing games, scorecards, statistics and moderation history. Close new starts and prevent republication.
-- [ ] Verify the database candidate with isolated rollback, permission tests, real transaction races, both final reviews, full CI and matching Preview. Source integration does not install the migration.
-- [ ] Confirm the layout with the owner. Integrate the private creator action, My Creations paging, old links, recoverable errors and existing player continuity. Verify on isolated hosted QA including mobile. Obtain explicit production approvals and verify the live release.
+- [x] [#939 database source merged and deployed](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8285537771). Both final reviews, PR CI, matching Preview, isolated rollback and 17 transaction races passed. The owner approved the private Manage design and closed link screen for implementation and testing. No production installation or activation.
+- [ ] Complete review and integration of the two reservation paths, creator preview check, My Creations read and closed link UI. Recheck full main CI and release gates in #815.
+- [ ] Add the verified creator action with confirmation and safe retry. Preserve Unlist. Verify the whole flow in isolated hosting including stale tabs, account switch, mobile, guest and account recovery, game history and scorecards. Require explicit approvals before production installation and activation.
 
 ## Dec 31 ET — #815 L05 · Stable player navigation
 
