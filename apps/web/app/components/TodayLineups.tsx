@@ -56,6 +56,7 @@ function catalog(day: string, value: { date: string; rows: Row[] }): Catalog {
 
 function useCatalog(attempt: number) {
   const [result, setResult] = useState<Catalog | 'error' | null>(null);
+  const [rollover, setRollover] = useState(0);
   useEffect(() => {
     let current = '';
     let timer: ReturnType<typeof setTimeout>;
@@ -68,10 +69,13 @@ function useCatalog(attempt: number) {
       current = '';
       setResult(null);
     }
-    function check() {
+    function check(event?: Event) {
       if (document.visibilityState === 'hidden') { clear(); return; }
       const day = getPacificDailyDateString();
       if (day === current) return;
+      // DiscoverResults already revalidates on focus, visibility and persisted
+      // pageshow. Only an in-place clock transition needs another account read.
+      if (current && !event) setRollover(n => n + 1);
       clear();
       current = day;
       const seven = Date.parse(day + 'T07:00:00Z') + 86400000;
@@ -103,7 +107,7 @@ function useCatalog(attempt: number) {
       document.removeEventListener('visibilitychange', check);
     };
   }, [attempt]);
-  return result;
+  return { data: result, rollover };
 }
 
 export function TodayLinks({ active }: { active: boolean }) {
@@ -113,10 +117,9 @@ export function TodayLinks({ active }: { active: boolean }) {
 }
 function Available({ active, config }: { active: boolean; config: Options }) {
   const [attempt, setAttempt] = useState(0);
-  const data = useCatalog(attempt);
-  const day = getPacificDailyDateString();
+  const { data, rollover } = useCatalog(attempt);
   return <DiscoverResults navigation origin={config?.origin ?? ''} initiallyGuest={!config?.origin}
-    cutoff={config?.cutoff ?? null} refreshKey={attempt + day}>
+    cutoff={config?.cutoff ?? null} refreshKey={attempt + ':' + rollover}>
     <Menu active={active} data={data} retry={() => setAttempt(n => n + 1)} />
   </DiscoverResults>;
 }
@@ -127,7 +130,7 @@ function Menu({ data, active, retry }: { data: Catalog | 'error' | null; active:
   const footer = useContext(Today)?.footer;
   const [trigger, setTrigger] = useState<HTMLButtonElement | null>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const { games, progress, completed, allowLocal, accountId, remoteActive } = useDiscoverGames();
+  const { games, progress, completed, allowLocal, accountId, remoteActive, localGames } = useDiscoverGames();
   // Named games have edition-scoped browser credentials even for a signed-in player.
   const device = useLibrarySnapshot(progress.known && !progress.guest, null);
   const [revision, setRevision] = useState(0);
@@ -137,11 +140,22 @@ function Menu({ data, active, retry }: { data: Catalog | 'error' | null; active:
     return () => window.removeEventListener(SIGNED_GAME_HISTORY_CHANGED, refresh);
   }, []);
   const list = data && data !== 'error' ? data : null;
-  const identities = React.useMemo(() => list?.rows.map(row => ({
+  const identities = React.useMemo(() => list?.rows.filter(allowLocal).map(row => ({
     ...row, date: row.puzzleDate, identity: row, status: 'Play / resume',
-  })) ?? [], [list, footer, revision]);
-  const { history, saved } = useLocalOfficialHistory(identities, !!list && progress.known,
+  })) ?? [], [list, footer, revision, allowLocal]);
+  const { history, saved } = useLocalOfficialHistory(identities, !!list && progress.known && 'today',
     progress.guest && progress.cutoff ? progress.cutoff : null);
+  // A pre-existing shortcut never supersedes an account checkpoint. Track only
+  // advances observed after that read, scoped to this exact verified snapshot.
+  const main = list?.rows.find(row => row.kind === 'primary');
+  const checkpoint = remoteActive?.find(g => g.id === main?.puzzleId && g.date === main.puzzleDate);
+  const at = localGames?.find(g => g.id === checkpoint?.id && g.date === checkpoint.date
+    && g.state === 'active' && g.total === 9)?.at ?? 0;
+  const [baseline, setBaseline] = useState<{ checkpoint: NonNullable<typeof checkpoint>; at: number } | null>(null);
+  useEffect(() => {
+    if (!checkpoint || !localGames) { setBaseline(null); return; }
+    setBaseline(old => old?.checkpoint === checkpoint ? old : { checkpoint, at });
+  }, [checkpoint, localGames, at]);
   useEffect(() => {
     if (!trigger) return;
     const root = panel.current!;
@@ -192,7 +206,8 @@ function Menu({ data, active, retry }: { data: Catalog | 'error' | null; active:
     const activeGame = hint && hint.state === 'active' || (progress.known && allowLocal(row) && saved.has(row.puzzleId))
       || !!remote;
     const action = finished ? 'Results' : activeGame ? 'Resume' : 'Play';
-    const progressHint = remote || hint;
+    const progressHint = remote && baseline?.checkpoint === remote && at > baseline.at && at > remote.at
+      ? { at } : remote || hint;
     const detail = local ? local.score + '/' + local.maximum + ' pts'
       : !finished && progressHint ? 'At bat ' + progressHint.at + ' of 9' : !primary ? 'This device' : '';
     return { ...row, href: recorded ? dailyResultPath(row) : row.href, action, detail, finished };

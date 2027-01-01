@@ -3,6 +3,9 @@ import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { DiscoverResults } from '../archive/DiscoverResults';
+import { rememberCompletedEdition } from '../browserCompletedGameHistory';
+import { rememberGame } from '../gameLibrary';
+import { deliverSignedGameCompletion } from '../signedGameCompletionOutbox';
 import { MoreToday, TodayLinks, TodayProvider } from './TodayLineups';
 
 const date = '2027-01-04', accountId = '123e4567-e89b-42d3-a456-426614174099';
@@ -86,4 +89,91 @@ it('shares one simultaneous account check with Discover and prefers the verified
   expect(document.querySelector('.player-navigation-brand')?.getAttribute('href')).toBe(result);
   expect(document.querySelector('.today-panel a')?.getAttribute('href')).toBe(result);
   expect(document.body.textContent).not.toContain('Resume');
+});
+
+it('keeps a fresh checkpoint over a stale shortcut, then reflects advances during play', async () => {
+  const row = { id: main.puzzleId, title: 'All Eras', date, total: 9, state: 'active' as const, at: 2 };
+  rememberGame(accountId, { ...row, at: 3 });
+  account.mockResolvedValueOnce(Response.json({ accountId, daily: [], custom: [], active: [row] }));
+  await render();
+  await click('.today-trigger');
+  const detail = () => document.querySelector('.today-panel a')?.textContent;
+  expect(detail()).toContain('At bat 2');
+  await act(async () => { rememberGame(accountId, { ...row, at: 4 }); });
+  expect(detail()).toContain('At bat 4');
+  expect(badge()).toBe('2');
+  expect(account).toHaveBeenCalledTimes(1);
+  await event('blur');
+  account.mockResolvedValueOnce(Response.json({ accountId: accountId.slice(0, -1) + '8', daily: [], custom: [], active: [row] }));
+  await event('focus');
+  expect(detail()).toContain('At bat 2');
+});
+
+it('isolates unrelated device damage and fails closed for unreadable current official history', async () => {
+  const key = 'initial-baseball:custom-guest-history:v1:custom-lineup-v2-' + accountId;
+  localStorage.setItem(key, '{');
+  const read = vi.spyOn(Storage.prototype, 'getItem');
+  try {
+    await render(true);
+    expect(read).not.toHaveBeenCalledWith(key);
+    expect(badge()).toBe('1');
+    expect(document.querySelector('.today-more')).toBeTruthy();
+    localStorage.setItem('initial-baseball:official-history:v1:' + named.puzzleId + ':' + date, '{');
+    await event('storage');
+    expect(badge()).toBeUndefined();
+    expect(document.querySelector('.today-more')).toBeNull();
+    await click('.today-trigger');
+    expect(document.body.textContent).toContain('Couldn’t verify progress');
+  } finally { read.mockRestore(); }
+});
+
+it('rechecks the catalog and owner once on a persisted restore across Pacific midnight', async () => {
+  await render(true);
+  await event('pagehide');
+  vi.setSystemTime(new Date('2027-01-05T08:10:00Z'));
+  const tomorrow = '2027-01-05';
+  feed.mockResolvedValueOnce(Response.json({ date: tomorrow, rows: [
+    { ...named, puzzleId: 'daily-ed-v1-' + accountId.slice(0, -1) + '8',
+      puzzleDate: tomorrow, puzzleNumber: 254, title: 'New title' },
+  ] }));
+  await act(async () => { window.dispatchEvent(new PageTransitionEvent('pageshow', { persisted: true })); });
+  await click('.today-trigger');
+  expect(document.body.textContent).toContain('New title');
+  expect(document.querySelector('.today-more')).toBeNull();
+  expect(badge()).toBe('1');
+  expect(feed).toHaveBeenCalledTimes(2);
+  expect(account).toHaveBeenCalledTimes(2);
+});
+
+const facts = Array.from({ length: 9 }, (_, i) => ({ pitchNumber: i + 1, initials: 'P' + (i + 1),
+  outcome: 'HR', hintsRevealed: 0, wrongGuesses: 0, resolution: 'correct' } as const));
+it('opens exact device history for a named finish across an account change', async () => {
+  rememberCompletedEdition(localStorage, 'Modern', { puzzle: { id: named.puzzleId, puzzleDate: date, puzzleNumber: 253 },
+    rulesetVersion: 'points-v4', completedAtBats: facts });
+  await render(true);
+  expect(badge()).toBeUndefined();
+  await event('blur');
+  account.mockResolvedValueOnce(Response.json({ accountId: accountId.slice(0, -1) + '8', daily: [], custom: [], active: [] }));
+  await event('focus');
+  await click('.today-trigger');
+  expect(badge()).toBe('1');
+  const result = document.querySelector('.today-panel a:last-child');
+  expect(result?.getAttribute('href')).toBe('/results?dailyPuzzleId=' + named.puzzleId + '&date=' + date + '&puzzleNumber=253');
+  expect(result?.textContent).toContain('36/36 pts');
+  expect(document.querySelector('.today-more')).toBeNull();
+});
+
+it('retains the signed guest scorecard on device without carrying it into an account', async () => {
+  const token = 'primary-daily-signed-attempt-v1.' + Buffer.from(JSON.stringify({ ...main, version: 1,
+    attemptId: accountId, rulesetVersion: 'points-v4', owner: { kind: 'guest' }, atBats: facts })).toString('base64url') + '.signature';
+  await deliverSignedGameCompletion(token, localStorage, async () => { throw Error('offline'); }, main);
+  account.mockResolvedValueOnce(Response.json({ error: 'authentication_required' }, { status: 401 }));
+  await render();
+  await click('.today-trigger');
+  expect(badge()).toBe('1');
+  expect(document.querySelector('.today-panel a')?.textContent).toContain('36/36 pts');
+  await event('blur');
+  await event('focus');
+  expect(badge()).toBe('2');
+  expect(document.body.textContent).not.toContain('36/36 pts');
 });

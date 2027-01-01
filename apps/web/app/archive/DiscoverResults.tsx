@@ -178,5 +178,7 @@ export function useDiscoverGames(owner?: string) {
     errorShown: state === 'wrong-site' || state === 'unavailable' || results?.active === null,
     dailyMissing: !scope || (!guest && !evidence?.startedDaily),
     customMissing: !scope || (!guest && !evidence?.availableCustom) };
-  return { remoteActive: results?.active, accountId: results?.accountId ?? null, unplayed, games, progress, customStatus, allowLocal, completed, custom: mismatch ? undefined : results?.custom, mismatch };
+  return { remoteActive: mismatch ? undefined : results?.active, localGames: mismatch ? undefined : snapshot?.list,
+    accountId: results?.accountId ?? null, unplayed, games, progress, customStatus, allowLocal, completed,
+    custom: mismatch ? undefined : results?.custom, mismatch };
 }
