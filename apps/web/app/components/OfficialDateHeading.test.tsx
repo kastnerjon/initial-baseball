@@ -14,6 +14,15 @@ describe('official lineup heading', () => {
     expect(html).toContain('<time dateTime="'+date+'">'+label+'</time>');
     expect(html).not.toMatch(/<details|<summary|<a\b|<button\b|Practice/);
   });
+  it('resolves only the primary at the Pacific publication boundary', () => {
+    const render = (date: string, primary: boolean) => renderToStaticMarkup(
+      <OfficialDateHeading puzzleDate={date} title="Modern" primary={primary} />,
+    );
+    expect(render('2027-01-03', true)).toContain('<h1>Daily Nine</h1>');
+    expect(render('2027-01-04', true)).toContain('<h1>All Eras</h1>');
+    expect(render('2027-01-04', false)).toContain('<h1>Modern</h1>');
+    expect(render('2027-01-04', false)).toContain('<time dateTime="2027-01-04">Jan 4, 2027</time>');
+  });
   it('does not shorten a named lineup even when its title matches the canonical primary title', () => {
     const html = renderToStaticMarkup(<OfficialDateHeading puzzleDate="2026-12-17" title="Daily Nine (All Eras)" />);
     expect(html).toContain('<h1>Daily Nine (All Eras)</h1>');
