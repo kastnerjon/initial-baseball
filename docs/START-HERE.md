@@ -1,3 +1,9 @@
+## January 1 ET · Official recovery on return
+
+[Integrated #951](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8298591468) passed [main CI](https://github.com/kastnerjon/initial-baseball/actions/runs/53246452822) and production checks on ac7393f. The [#952 transfer review](https://github.com/kastnerjon/initial-baseball/pull/952#issuecomment-8298859275) found that a dropped refresh could leave the previous day's games in Official. Keep protected QA at 7a8cc3f until the correction passes independent review, full CI and Preview and is verified on main. Transfer the exact new tree through the same PR. Repeat #788 and isolated checks. See [the release tracker](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8298859083).
+
+Verify one automatic retry while the server date is stale, bounded foreground and reconnect retries, cancellation on hide, unmount and server catch-up, and the same selected date. Keep the four-tab Discover switch separate from deployment. Production schedule, game identity and competition are unchanged.
+
 ## January 1 ET · Option B return and midnight acceptance
 
 [January 4 release evidence](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8298112251) covers main d04b4e1, protected 7a8cc3f and their common tree. All seven All Eras games are prepared and the seven Modern editions are issued. Keep the same records. The one-time January 4 public observer is scheduled for 02:56 Eastern. Read its actual findings after the boundary. Production serves the classic three-tab landing until a separate activation decision. Never infer activation from main.
