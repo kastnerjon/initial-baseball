@@ -76,12 +76,18 @@ export async function checkMyGamesReturn({ browser, base, build, buildOptions, w
     await modern.waitFor();
     assert.equal(await page.locator('.games-completed-row').count(),2);
     assert.equal(await page.getByText('All Eras',{exact:true}).count(),1);
+    const sort = page.getByRole('combobox',{name:'Sort games'});
+    await sort.selectOption('percentile');
+    await page.getByText(/Games saved only on this device follow/).waitFor();
     for (const width of [320,375,390,430,1280]) {
       await page.setViewportSize({width,height:844});
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
         [...document.querySelectorAll('.games-shelf a,.games-completed-row,.games-search select,.games-search input')]
           .every(el => el.getBoundingClientRect().height >= 44 && el.getBoundingClientRect().right <= innerWidth)), 'My Games at '+width);
     }
+    await page.getByRole('combobox',{name:'Filter games'}).selectOption('themed');
+    assert.equal(await sort.inputValue(),'newest');
+    await page.getByRole('combobox',{name:'Filter games'}).selectOption('all');
     await page.setViewportSize({width:390,height:844});
     await page.locator('.today-trigger').tap();
     const menu = page.getByRole('dialog');

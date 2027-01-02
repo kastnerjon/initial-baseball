@@ -385,3 +385,34 @@ it('restores a later mixed page and its open card with the fresh cursor of the s
     expect(fetchMock).toHaveBeenCalledTimes(8);
   } finally { localStorage.clear(); }
 });
+
+it('scopes percentile sorting to account games and preserves visible device comparisons', async () => {
+  const {newGameView} = await import('./gameViewMemory');
+  const view = newGameView();
+  const edition = {key:'local',puzzleId:'daily-ed-v1-'+other,puzzleDate:'2027-01-04',puzzleNumber:252,
+    mode:'Daily' as const,editionTitle:'Modern',rulesetVersion:'points-v4',submissionStatus:'submitted' as const,
+    score:36,maximum:36,totalAtBats:9,atBats:[]};
+  const {puzzleId,puzzleDate,puzzleNumber,rulesetVersion} = edition;
+  fetchMock.mockImplementation(async()=>Response.json({schemaVersion:1,kind:'completed',comparison:{
+    puzzleId,puzzleDate,puzzleNumber,rulesetVersion,completedGameCount:1,averageTotalPoints:20,
+    scoreHistogram:Array.from({length:73},(_,i)=>Number(i===40)),
+  },freshness:{sourceReadAt:'2027-01-04T10:30:00Z',cacheStatus:'live'}}));
+  const account = {...page,results:[{...result,rank:{place:2,total:2}}]};
+  await act(async()=>root.render(<AccountResultsList page={account} named={[edition]} view={view}/>));
+  const [filter,sort]=host.querySelectorAll('select');
+  async function select(field:HTMLSelectElement,value:string) {
+    await act(async()=>{field.value=value;field.dispatchEvent(new Event('change',{bubbles:true}));});
+  }
+  await select(sort!,'percentile');
+  const rows=host.querySelectorAll('.games-completed-row');
+  expect(rows[0]?.textContent).toContain('0th Percentile');
+  expect(rows[1]?.textContent).toContain('100th percentile');
+  expect(sort!.selectedOptions[0]?.textContent).toBe('Account percentile');
+  expect(host.textContent).toContain('Games saved only on this device follow in date order.');
+  await select(filter!,'themed');
+  expect(sort!.querySelector('[value="percentile"]')).toBeNull();
+  expect(sort!.value).toBe('newest');
+  expect(view.sort).toBe('newest');
+  expect(host.querySelectorAll('.games-completed-row')).toHaveLength(1);
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});

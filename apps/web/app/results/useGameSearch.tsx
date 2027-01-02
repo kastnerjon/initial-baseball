@@ -34,18 +34,26 @@ export function searchGames(items:GameSearchItem[],query:string,type:string,sort
   }).sort((a,b)=>{
     const recent=Date.parse(b.recordedAt??b.date)-Date.parse(a.recordedAt??a.date);
     if(sort==='score')return b.score-a.score || recent;
-    if(sort==='percentile')return (b.percentile??-1)-(a.percentile??-1) || recent;
+    if(sort==='percentile'){
+      // Only account comparisons are available for the entire collection.
+      // Keep unranked account results ahead of the separate device group.
+      return (b.percentile??-1)-(a.percentile??-1) || Number(a.type==='themed')-Number(b.type==='themed') || recent;
+    }
     return sort==='oldest' ? -recent : recent;
   }).map(item=>item.key);
 }
 
 export function useGameSearch(items:GameSearchItem[],pending=false,allowPercentile=true,partial=false,view?:GameView) {
   const input = React.useRef<HTMLInputElement>(null);
-  const [{query,type,sort}, setFilters] = useState(() => ({
+  const [{query,type,sort:requestedSort}, setFilters] = useState(() => ({
     query: view?.query ?? '', type: view?.type ?? 'all', sort: view?.sort ?? 'newest',
   }));
+  const canRank=allowPercentile && type!=='themed' && items.some(item=>item.type!=='themed');
+  const mixed=type==='all' && items.some(item=>item.type==='themed');
+  const sort=requestedSort==='percentile' && !canRank ? 'newest' : requestedSort;
   function change(filters: Partial<{query:string; type:string; sort:string}>) {
     const next = {query, type, sort, ...filters};
+    if (next.type==='themed' && next.sort==='percentile') next.sort='newest';
     if (view) Object.assign(view, next, {page: 0});
     setFilters(next);
   }
@@ -68,8 +76,11 @@ export function useGameSearch(items:GameSearchItem[],pending=false,allowPercenti
     <select aria-label="Sort games" value={sort} onChange={event=>change({sort:event.target.value})}>
       <option value="newest">Newest first</option><option value="oldest">Oldest first</option>
       <option value="score">Highest score</option>
-      {allowPercentile && <option value="percentile">Highest percentile</option>}
+      {canRank && <option value="percentile">{mixed?'Account percentile':'Highest percentile'}</option>}
     </select>
+    {mixed && sort==='percentile' && <div className="games-search-feedback" role="status">
+      Account games are ranked by percentile. Games saved only on this device follow in date order.
+    </div>}
     {(active || query.length > 0) && <div className="games-search-feedback"><span role="status">{partial?'Partial results · retry below':pending?'Searching…':keys.length?keys.length+' matching '+(keys.length===1?'game':'games'): 'No matching games'}</span>
       {query && <button type="button" onClick={()=>clearQuery()}>Clear search</button>}
       {(type!=='all' || sort!=='newest') && <button type="button"
