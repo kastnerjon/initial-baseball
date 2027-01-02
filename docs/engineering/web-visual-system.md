@@ -22,6 +22,8 @@ Explain current friction, the recommendation and any standard it revises. Name a
 
 **[My Games on return](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8293728904) · Component-wide.** Account and device results share title, number search, filters and native disclosure behavior. My Games uses the existing browser-only named attempt even with a verified account. Show its date, filter out a stale Resume after a decoded finish and exclude device games from My Stats. In a mixed list, [Account percentile](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8294883809) orders account games first. Device games follow by date. Show their comparisons only on the visible page and omit percentile sorting in the Themed filter. Preserve separate guest primary and Custom recovery, exact-result links, replay eligibility and older account reads. The current document remembers filters, open cards and the selected view during re-verification. Test background, persisted return, delayed reads, account changes and blocked storage. See `results/gameViewMemory.ts` and `scripts/qa-my-games-return.mjs` under `apps/web` (results code under `app`). **Local Create exception.** Keep public terminal recovery messages and their links visible through page return. Hide active editors until the account check succeeds. Admin and issued game permissions are unchanged.
 
+**[My Creations and reports](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8295119867) · Component-wide.** From Account or Create → Drafts, keep the tabs and search together above the private rows. Preserve each search for the same verified owner. Put public browsing, a new lineup and Account after the list. Only the owner report pairs Share with the title and puts listing controls after scores and the lineup disclosure. The separate builder, player scorecards, My Games, public Discover and older direct-copy flow retain their own actions. Test blocked reads, account changes, link-only visibility, unfetched statistics, keyboard return and long titles at phone widths.
+
 ## Journeys
 
 ```mermaid
@@ -119,15 +121,15 @@ flowchart TD
 
 The Official landing page previews recent Daily dates and up to four recent eligible themed games. See all and search open full Official results with the existing keyset cursor. Preserve the full list when clearing filters. Keep Community separate until the unified directory is ready. Reuse sage, gold, coral and neutral from lineup badges for Daily dates. The outline means today, underline means selected, and progress and completion have text alternatives. Disabled dates have no difficulty fill. Preserve exact score and privacy checks across these routes.
 
-Use rows for game browsing and keep native comparison tables for data. The Discover decision in #815 L01 supersedes the browsing table hold only. Review My Games and My Creations as separate consumers until migrated.
+Use rows for game browsing and keep native comparison tables for data. The Discover decision in #815 L01 supersedes the browsing table hold only. My Games and My Creations use separate account and device controls.
 
 For a **table style** change, review every player row below and the lists that follow. For a **row action** change, follow the [shared controls](#shared-controls) instead. The middle column names the file containing each native table, once per definition. The same component can render in multiple modes.
 
 | Surface and selector | Owner | Interaction and comparison |
 | --- | --- | --- |
 | Live and final box score · `.your-nine-stat-sheet` | `components/CompletedBoxScore.tsx` | Full-width Player / PTS / AVG / PCT. Tap a resolved row or use its player button. Practice shows only Player and PTS. Compare Daily, themed, original, Custom and restored games. |
-| Creator lineup · `.ib-table` | `components/CreatorReport.tsx` | AB / Player / Avg score. Same expandable row, different cells. Each average includes zero scores, out of four, from eligible finishes. Owner sees names. No personal marker. |
-| Creator leaderboard · `.ib-table` | `components/CreatorReport.tsx` | Static rank / player / points. Top three, then up to ten via separate button. Check ties, missing name, no eligible finishes and creator exclusion. |
+| Creator lineup · `.ib-table` | `components/CreatorReport.tsx` | Expand Lineup for AB / Player / Avg score. Same expandable row, different cells. Each average includes zero scores, out of four, from eligible finishes. Owner sees names. No personal marker. |
+| Creator leaderboard · `.ib-table` | `components/CreatorReport.tsx` | Top scores precedes Lineup. Static rank / player / points. Top three, then up to ten via separate button. Check ties, missing name, no eligible finishes and creator exclusion. |
 | Account game · `.my-result-table` | `results/AccountGameResultsView.tsx` | Static AB / initials / outcome / points inside an expandable summary. Check direct and list entry. Only the full scorecard has interactive at-bat rows. |
 | Browser game · `.my-result-table` | `results/ResultsView.tsx` | Check the equivalent local summary, older run scoring, confirmation status and precise replay links. |
 | Era stats · `.account-era-table` | `results/AccountGameViews.tsx`, `results/results.css` | Signed My Stats. Career points per nine at-bats across all account games. Keep guessed counts and decade coverage. Bars share the 0–4 points per at-bat scale and have adjacent numbers. Leave rank unavailable below the sample threshold. Check no sample, ties, missing comparison and How stats work. |
@@ -147,7 +149,7 @@ For a **table style** change, review every player row below and the lists that f
 
 | Related rows without a native table | Styling | Interaction to preserve |
 | --- | --- | --- |
-| Saved creations | `account/creator-account.css` | `.ib-head` and `.ib-line` resemble the report. Navigate to the report or use separate share actions. Drafts support recovery and discard. |
+| Saved creations | `account/creator-account.css` | `MyCreationsClient` uses `.ib-line` to open the owner report or resume an exact draft. Discard stays a separate confirmation. Keep direct copy when reports are unavailable by configuration. |
 | In progress, completed and local finishes | `results/my-games.css`, `results/results.css`, `results/games-search.css` | Resume navigates. A completed summary expands in place. Compare the signed-in and device lists, search state, arrow position and small-screen name wrapping. |
 | Official and Custom leaderboards | `daily-leaderboard.css`, `custom/custom-lineup.css` | Ranked lists, separate from the creator table. Check rank, points, display name actions and a collapsed heading. |
 | Roster picker and hint rows | `admin/custom-nine/custom-nine-creator.css` | Editable slots. Compare public Create with the legacy editor when changing this stylesheet. |
@@ -219,7 +221,7 @@ Definitions live in `styles.css`. The list tracks direct CSS references. Follow 
 | --- | --- |
 | `--ib-gutter` | `player-surfaces.css` |
 | `--ib-title` | `archive/discover.css`, `daily-refined-gameplay.css`, `player-surfaces.css` |
-| `--ib-section` | `player-surfaces.css` |
+| `--ib-section` | `account/creator-account.css`, `player-surfaces.css` |
 | `--ib-control-radius` | `account/creator-account.css`, `archive/discover.css`, `player-surfaces.css`, `results/games-search.css`, `results/my-games.css` |
 | `--ib-table-head` | `account/creator-account.css`, `daily-responsive.css`, `results/results.css` |
 | `--ib-row-tint` | `account/creator-account.css`, `daily-responsive.css`, `daily-score-distributions.css`, `results/results.css` |
