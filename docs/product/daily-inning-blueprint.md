@@ -18,7 +18,7 @@ In a verified owner report, Share uses only the playable friend link. Keep top s
 
 ### [Discover · January 4](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8296621994)
 
-The active Discover layout opens Hot on a fresh visit. Show eligible finishes across frozen primary, ranked named and public Community games over the last 24 hours. Reuse one hourly snapshot. Show Recent instead of positions and counts when fewer than two eligible entries remain or the snapshot is stale. Keep an empty search distinct from an unavailable list. The ranking switch requires separate production approval.
+The active Discover layout opens Hot on a fresh visit. Show eligible finishes across frozen primary, ranked named and public Community games over the last 24 hours. Reuse one hourly snapshot. Label Hot counts “in 24h”. Show Recent without positions or 24-hour counts when fewer than two eligible entries remain or the snapshot is stale. Show lifetime completed plays inline when verified on Recent, Official, Community and All. Keep zero distinct from missing totals. Keep an empty search distinct from an unavailable list. The ranking switch requires separate production approval.
 
 Official owns the date strip and month calendar. Select a day to see every available edition, each with its own exact play, resume or results action. Community retains creator navigation and reporting. All mixes both catalogs chronologically and is the sole home for Surprise Me. Keep the same conservative Unplayed criteria below. Preserve earlier deep links and the public creator collection separately. Keep draft titles, private reports and account details off the public surfaces.
 

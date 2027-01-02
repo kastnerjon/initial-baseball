@@ -1,4 +1,5 @@
 import 'server-only';
+import { recentWithCounts } from './serverRecentCounts';
 import { getDailyPuzzleNumber, validateIssuedDailyCalendarDate } from '@initial-baseball/daily';
 import { requiredPreparedPrimaryStart } from './forwardPrimaryPolicy';
 import { isIssuanceBoundCompetitionEnabled } from './officialDailyCompetitionMode';
@@ -64,7 +65,7 @@ export async function readDiscoverHighlights(now = new Date()): Promise<Highligh
   return { kind: data.kind, items };
 }
 
-export type RankedItem = { puzzleId: string; title: string; plays: number | null; rank: number | null } & (
+export type RankedItem = { lifetimePlays?: number; puzzleId: string; title: string; plays: number | null; rank: number | null } & (
   { creator: string; creatorKey: string; publishedAt: string; atBats: number } |
   { puzzleDate: string; puzzleNumber: number; primary: boolean; href: string }
 );
@@ -178,5 +179,8 @@ export async function readRankedLineups(request: AbortSignal): Promise<RankedLin
   });
   checkPublicationOrder(items, new Date());
   if (signal.aborted || getPacificDailyDateString() !== today) unavailable();
-  return { kind, items };
+  if (kind === 'hot') return { kind, items };
+  const counted = await recentWithCounts(items, signal);
+  if (signal.aborted || getPacificDailyDateString() !== today) unavailable();
+  return { kind, items: counted };
 }

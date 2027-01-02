@@ -4,6 +4,7 @@ import * as primary from './serverAuthoritativeOriginalPrimary';
 import { readRankedLineups } from './serverDiscoverHighlights';
 
 vi.mock('server-only', () => ({}));
+vi.mock('./serverRecentCounts', () => ({ recentWithCounts: async (items: unknown[]) => items }));
 const db = vi.hoisted(() => ({ rpc: vi.fn() }));
 vi.mock('./serverSupabaseClient', () => ({ createServerSupabaseClient: () => db }));
 const today = '2027-01-04';

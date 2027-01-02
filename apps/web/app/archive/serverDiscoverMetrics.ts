@@ -15,7 +15,7 @@ const OPTIONAL_READ_MS = 2500;
 // Shared across concurrent Discover renders in this server instance. No queued
 // optional reads under saturation; gameplay reads do not acquire these slots.
 let activeReads = 0;
-async function optionalRead<T>(signal: AbortSignal, read: () => Promise<T>): Promise<T | undefined> {
+export async function optionalRead<T>(signal: AbortSignal, read: () => Promise<T>): Promise<T | undefined> {
   if (signal.aborted || activeReads >= OPTIONAL_READ_LIMIT) return undefined;
   activeReads++;
   try { return await read(); }

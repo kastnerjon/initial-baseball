@@ -64,8 +64,8 @@ it('shares one directory across title, creator and date filters, with separate r
   expect(host.querySelector('a.lineup-creator')?.getAttribute('href')).toBe('/archive?tab=community&creator=' + key);
   expect(host.querySelector('a.lineup-row')?.getAttribute('href')).toBe(official(1).href);
   expect(host.querySelectorAll('li > button[aria-label="Report Lefties"]')).toHaveLength(1);
-  expect(host.textContent).toContain('Official · Dec 20 · Medium');
-  expect(host.textContent).toContain('Community · Dec 20 · Easy');
+  expect(host.textContent).toContain('Official · Dec 20 · Medium · 3 plays');
+  expect(host.textContent).toContain('Community · Dec 20 · Easy · 2 plays');
   // q=12/20 is a literal title or byline. Only a parsed date matches publication day.
   await show('12/20');
   expect(host.textContent).not.toContain('Lefties');
@@ -78,6 +78,15 @@ it('shares one directory across title, creator and date filters, with separate r
   await show('xyz');
   expect(host.textContent).not.toContain('Lefties');
   expect(request.mock.calls.map(call=>call[0])).toEqual(['/api/community?view=creators']);
+});
+
+it('keeps zero and missing totals separate for different editions on one day', async () => {
+  await act(async () => root.render(<AllLineups {...base} rows={[official(1), official(2)]}
+    metrics={{ 'daily-ed-v1-1': { average: null, plays: 0 } }} />));
+  const links = host.querySelectorAll('a.lineup-row');
+  expect(links[0]?.textContent).toContain('Unrated · 0 plays');
+  expect(links[1]?.textContent).toContain('Stats unavailable');
+  expect(links[1]?.textContent).not.toContain('0 plays');
 });
 
 it.each(['pageshow', 'popstate'])('drops withdrawn lineups on %s restoration', async event => {

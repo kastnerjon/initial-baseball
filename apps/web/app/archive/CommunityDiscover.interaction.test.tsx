@@ -47,7 +47,8 @@ describe('Community Discover', () => {
     await act(async () => root.render(<React.StrictMode><CommunityDiscover /></React.StrictMode>));
     expect(host.textContent).not.toContain('10.0 / 12');
     expect(host.textContent).toContain('3 at-bats');
-    expect(host.textContent).toContain('by José · Dec 27 · Easy');
+    expect(host.textContent).toContain('by José · Dec 27 · Easy · 4 plays');
+    expect(host.textContent).toContain('Unrated · 0 plays');
     expect(host.querySelectorAll('.lineup-badge')[1]?.textContent).toBe('3');
     expect([...host.querySelectorAll('.lineup-list > li')].map(row => row.querySelector('.lineup-badge')?.getAttribute('data-difficulty')))
       .toEqual(['Unrated', 'Easy', 'Hard']);
@@ -78,6 +79,15 @@ describe('Community Discover', () => {
       request.mockResolvedValueOnce(Response.json({ asOf, items: [{ ...short, puzzleId: id }, long] }));
       await act(async () => root.render(<CommunityDiscover />));
       const links = host.querySelectorAll('.lineup-row');
+      expect(links[0]?.textContent).toContain('Easy · 4 plays');
+      const sort = host.querySelector<HTMLSelectElement>('[aria-label="Sort community lineups"]')!;
+      for (const option of sort.options) {
+        act(() => { sort.value = option.value; sort.dispatchEvent(new Event('change', { bubbles: true })); });
+        const row = host.querySelector('[href="/custom/' + id + '"]')!;
+        expect(row.textContent?.match(/4 plays/g)).toHaveLength(1);
+        expect(row.textContent).toContain('At bat 2 of 3');
+        expect(row.textContent?.includes('1 this week')).toBe(option.value === 'This Week');
+      }
       expect(links[0]?.textContent).toContain('At bat 2 of 3');
       expect(links[0]?.textContent).toContain('Resume');
       expect(links[1]?.textContent).toContain('Play');
@@ -91,7 +101,8 @@ describe('Community Discover', () => {
     const sort = host.querySelectorAll('select')[1]!;
     act(() => { sort.value = 'This Week'; sort.dispatchEvent(new Event('change', { bubbles: true })); });
     expect(host.textContent).toContain('No finishes in the last 7 days.');
-    expect(host.textContent).toContain('4 total');
+    expect(host.textContent).toContain('Hard · 4 plays');
+    expect(host.textContent).toContain('0 this week');
     expect(host.textContent).not.toContain('12.0 / 40');
     expect(host.textContent).toContain('Unrated');
   });

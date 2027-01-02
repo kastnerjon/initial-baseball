@@ -44,7 +44,7 @@ describe('Discover row interactions', () => {
       expect(completed!.textContent).toContain('Results');
       expect(completed!.querySelector('a')?.getAttribute('href')).toContain('/results?');
       expect(completed!.querySelectorAll('a')).toHaveLength(1);
-      expect(active!.textContent).toContain('0 plays · Unrated');
+      expect(active!.textContent).toContain('Unrated · 0 plays');
       expect(active!.textContent).toContain('Resume');
       expect(fresh!.textContent).toContain('Play');
       expect(fresh!.querySelector('[data-difficulty="Easy"]')?.textContent).toBe('GA');
@@ -92,9 +92,10 @@ describe('Discover row interactions', () => {
       expect(host.querySelector('.official-month a')?.getAttribute('href')).toBe('/archive?month=2027-01&day=' + today);
       const links = () => [...host.querySelectorAll<HTMLAnchorElement>('a.lineup-row')];
       expect(links().map(link => link.querySelector('strong')?.textContent)).toEqual(['All Eras', 'Alpha']);
-      expect(links()[0]?.textContent).toContain('Medium · 28/36 pts');
+      expect(links()[0]?.textContent).toContain('Medium · 4 plays · 28/36 pts');
       expect(links()[0]?.getAttribute('href')).toBe('/results?dailyPuzzleId=' + current.puzzleId + '&date=' + today + '&puzzleNumber=257');
       expect(links()[1]?.getAttribute('href')).toBe(games[1]?.href);
+      expect(links()[1]?.textContent).toContain('Medium · 4 plays');
       expect(links()[1]?.textContent).toContain('Resume');
       expect(links()[1]?.querySelector('[data-difficulty="Medium"]')?.textContent).toBe('9');
       expect(readCompleted).toHaveBeenCalledOnce();

@@ -71,8 +71,8 @@ export function parseCommunityCommand(value: unknown): Command | null {
   return null;
 }
 
-async function call(name: string, args: Record<string, unknown>): Promise<unknown> {
-  const { data, error } = await createServerSupabaseClient().rpc(name, args).abortSignal(AbortSignal.timeout(3500));
+async function call(name: string, args: Record<string, unknown>, signal = AbortSignal.timeout(3500)): Promise<unknown> {
+  const { data, error } = await createServerSupabaseClient().rpc(name, args).abortSignal(signal);
   if (error) throw new Error('Community unavailable');
   return data;
 }
@@ -95,8 +95,8 @@ function listing(row: unknown): CommunityListing {
   throw new Error('Invalid listing');
 }
 
-export async function readCommunity() {
-  const result = await call('community_directory_v1', {});
+export async function readCommunity(signal?: AbortSignal) {
+  const result = await call('community_directory_v1', {}, signal);
   if (!record(result) || !Array.isArray(result.items) || result.items.length > 50) throw new Error('Invalid snapshot');
   return { asOf: instant(result.asOf), items: result.items.map(listing) };
 }

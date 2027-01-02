@@ -225,9 +225,10 @@ it('shares the community rate limit, keeps ranks uncached and returns only gener
   try {
     const row = { puzzleId, ...preview, creatorKey: key, publishedAt: asOf, atBats: 9 };
     respond({ kind:'recent', items:[row] });
+    respond({asOf,items:[item]});
     const response = await request(ranked);
     expect(response.headers.get('cache-control')).toContain('no-store');
-    expect(await response.json()).toEqual({ kind:'recent', items:[{ ...row, plays:null, rank:null }] });
+    expect(await response.json()).toEqual({ kind:'recent', items:[{ ...row, plays:null, rank:null, lifetimePlays:0 }] });
     expect(rpc).toHaveBeenCalledWith('discover_lineups_v2',expect.objectContaining({ p_current_primary_id:null }));
     respond({ kind:'recent', items:[{ ...row, owner_id:'private' }] });
     const failed = await request(ranked);
@@ -237,7 +238,8 @@ it('shares the community rate limit, keeps ranks uncached and returns only gener
     rpc.mockReturnValue({ abortSignal: async () => ({ data:{ kind:'recent',items:[] } }) });
     for (let i = 0; i < 58; i++) expect((await request(url+'?view=highlights')).status).toBe(200);
     expect((await request(ranked)).status).toBe(429);
-    expect(rpc).toHaveBeenCalledTimes(60);
+    expect(rpc.mock.calls.filter(([name])=>name!=='community_directory_v1')).toHaveLength(60);
+    expect(rpc).toHaveBeenCalledTimes(61);
     expect(user).not.toHaveBeenCalled();
   } finally { vi.useRealTimers(); }
 });
