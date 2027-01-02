@@ -2,24 +2,28 @@
 import React,{act} from 'react';
 import {createRoot} from 'react-dom/client';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {afterEach,it,expect,vi} from 'vitest';
+import {beforeEach,afterEach,it,expect,vi} from 'vitest';
 import {CreatorReport,CreatorReportBody} from './CreatorReport';
+import {scoreBars} from '../atBatBars';
 
 const report={username:'Yoni',title:'Lefties',issuedAt:'2026-12-20',average:2,total:2,players:[{name:'First Batter',average:2}],leaders:[{rank:1,points:4,name:null},{rank:2,points:0,name:'Ace'}]};
-afterEach(()=>{vi.unstubAllGlobals();});
+const summary={kind:'summary',title:report.title,issuedAt:report.issuedAt,listed:false};
+beforeEach(()=>{vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT',true);});
+afterEach(()=>{vi.unstubAllGlobals();vi.useRealTimers();});
 it('shows points per at-bat and anonymous entries, leaving empty scores undefined',()=>{
   const html=renderToStaticMarkup(<CreatorReportBody report={report}/>);
   expect(html).toContain('Lineup');
   expect(html).toContain('Avg score');
   expect(html).not.toContain('%');
   expect(html).toContain('Anonymous');
+  expect(html.indexOf('Lineup')).toBeLessThan(html.indexOf('Leaderboard'));
+  expect(html).not.toContain('<details');
   const empty=renderToStaticMarkup(<CreatorReportBody report={{...report,average:null,total:0,players:[{name:'First Batter',average:null}],leaders:[]}}/>);
   expect(empty).toContain('First Batter');
   expect(empty).toContain('No eligible finishes');
   expect(empty).not.toContain('NaN');
 });
 it('reads on the dedicated page, clears on departure and ignores late responses',async()=>{
-  Object.assign(globalThis,{IS_REACT_ACT_ENVIRONMENT:true,React});
   const host=document.createElement('div');
   document.body.append(host);
   const root=createRoot(host);
@@ -29,6 +33,8 @@ it('reads on the dedicated page, clears on departure and ignores late responses'
   await act(async()=>root.render(<CreatorReport puzzleId="id"/>));
   expect(host.textContent).toContain('First Batter');
   expect(host.textContent).toContain('2.0/4');
+  expect(host.querySelector('.ib-report-meta')?.textContent).not.toMatch(/Public|Link only/);
+  await act(async()=>host.querySelector('button')!.click());
   expect(host.textContent).toContain('Created by Yoni');
   expect(host.textContent).not.toContain('Creator credit');
   expect(host.querySelector('dialog')).toBeNull();
@@ -39,26 +45,44 @@ it('reads on the dedicated page, clears on departure and ignores late responses'
   expect(host.textContent).not.toContain('First Batter');
   act(()=>root.unmount());host.remove();
 });
-it('keeps the public friend link available when stats fail',async()=>{
-  vi.stubGlobal('fetch',vi.fn().mockResolvedValue(new Response(null,{status:503})));
+it.each([new Response(null,{status:503}),Response.json({}),Response.json({...summary,players:report.players}),
+  Response.json({...summary,listed:'false'}),Response.json({...report,players:[{}]})])(
+  'requires owner evidence before showing Share or management on retryable failure %#',async failure=>{
+  vi.stubGlobal('fetch',vi.fn().mockResolvedValueOnce(failure).mockResolvedValueOnce(Response.json(report)));
   const host=document.createElement('div');
   const root=createRoot(host);
-  await act(async()=>root.render(<CreatorReport puzzleId="fixture" attributionEnabled/>));
+  await act(async()=>root.render(<CreatorReport puzzleId={puzzle} attributionEnabled communityEnabled/>));
   expect(host.textContent).toContain('Lineup unavailable');
+  expect(host.textContent).not.toMatch(/Lefties|Share|Manage|Community listing|First Batter/);
+  expect(host.querySelector('button')?.textContent).toBe('Try again');
   await act(async()=>host.querySelector('button')!.click());
-  expect(host.querySelector('a[href="/custom/fixture"]')).toBeTruthy();
+  expect(host.textContent).toContain('First Batter');
+  act(()=>root.unmount());
+});
+it('keeps only the verified friend link and attribution available when stats fail',async()=>{
+  vi.stubGlobal('fetch',vi.fn().mockResolvedValueOnce(Response.json(summary,{headers:{'x-creator-management':context}}))
+    .mockResolvedValueOnce(new Response(null,{status:503})).mockResolvedValueOnce(missing()));
+  const host=document.createElement('div');
+  const root=createRoot(host);
+  await act(async()=>root.render(<CreatorReport puzzleId={puzzle} attributionEnabled communityEnabled/>));
+  expect(host.textContent).toContain('Link only · ');
+  expect(host.textContent).not.toMatch(/First Batter|Community listing|Manage|Top scores/);
+  await act(async()=>host.querySelector('button')!.click());
+  expect(host.querySelector('a[href="/custom/'+puzzle+'"]')).toBeTruthy();
   expect(host.textContent).toContain('Copy friend link');
   expect(host.textContent).toContain('Could not check the public name');
+  await act(async()=>host.querySelector<HTMLButtonElement>('.creator-account-secondary')!.click());
+  expect(host.textContent).not.toMatch(/Share|Link only|Lefties|Copy friend link/);
   act(()=>root.unmount());
 });
 it('lets an owner remove an earlier public name independently of stats',async()=>{
-  const request=vi.fn().mockResolvedValueOnce(new Response(null,{status:503}))
+  const request=vi.fn().mockResolvedValueOnce(Response.json(summary))
     .mockResolvedValueOnce(Response.json({alias:'Old Name'}))
     .mockResolvedValueOnce(Response.json({alias:null}));
   vi.stubGlobal('fetch',request);
   const host=document.createElement('div');
   const root=createRoot(host);
-  await act(async()=>root.render(<CreatorReport puzzleId="fixture" attributionEnabled/>));
+  await act(async()=>root.render(<CreatorReport puzzleId={puzzle} attributionEnabled/>));
   await act(async()=>host.querySelector('button')!.click());
   expect(host.textContent).toContain('Friend link shows Old Name');
   await act(async()=>host.querySelector<HTMLButtonElement>('.custom-creator-attribution button')!.click());
@@ -70,6 +94,78 @@ const puzzle='custom-lineup-v2-11111111-1111-4111-8111-111111111111';
 const context='a'.repeat(64);
 const privateReport=()=>Response.json(report,{headers:{'x-creator-management':context}});
 const missing=()=>new Response(null,{status:404});
+
+it('clears a timed-out read even if its response arrives after retry',async()=>{
+  vi.useFakeTimers();
+  let finish!:(value:Response)=>void;
+  const request=vi.fn().mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;})).mockResolvedValueOnce(missing());
+  vi.stubGlobal('fetch',request);
+  const host=document.createElement('div');
+  const root=createRoot(host);
+  await act(async()=>root.render(<CreatorReport puzzleId={puzzle}/>));
+  await act(async()=>{await vi.advanceTimersByTimeAsync(12000);});
+  expect(request.mock.calls[0]![1].signal.aborted).toBe(true);
+  expect(host.textContent).toContain('Request timed out.');
+  expect(host.textContent).not.toContain('Share');
+  await act(async()=>host.querySelector('button')!.click());
+  await act(async()=>finish(privateReport()));
+  expect(host.querySelector('button')).toBeNull();
+  act(()=>root.unmount());
+});
+it('keeps tied leaders, 3 to 10 disclosure and the collapsed at-bat chart',async()=>{
+  const chart=scoreBars([0,0,0,0,11,0,0,0,0],11);
+  const leaders=Array.from({length:10},()=>({name:null,points:2,rank:1}));
+  vi.stubGlobal('fetch',vi.fn().mockResolvedValueOnce(Response.json({...report,total:11,leaders,
+    players:[{...report.players[0],chart}]})));
+  const host=document.createElement('div');
+  const root=createRoot(host);
+  await act(async()=>root.render(<CreatorReport puzzleId={puzzle}/>));
+  const rows=()=>host.querySelectorAll('[aria-label="Leaderboard"] tbody tr');
+  expect(rows()).toHaveLength(3);
+  expect(host.querySelector('h2')?.textContent).toBe('Top scores');
+  expect(host.querySelector('details')?.open).toBe(false);
+  await act(async()=>host.querySelector<HTMLButtonElement>('.ib-report-scores button')!.click());
+  expect(rows()).toHaveLength(10);
+  expect(rows()[9]?.textContent).toBe('1Anonymous2 pts');
+  await act(async()=>host.querySelector('summary')!.click());
+  await act(async()=>host.querySelector<HTMLButtonElement>('.ab-toggle')!.click());
+  expect(host.querySelector('.ab-detail')?.textContent).toContain('11 plays');
+  act(()=>root.unmount());
+});
+it('forgets pending copy and listing feedback when switching puzzles and when losing ownership',async()=>{
+  let copied!:()=>void,listed!:(response:Response)=>void;
+  const writeText=vi.fn(()=>new Promise<void>(resolve=>{copied=resolve;}));
+  vi.stubGlobal('navigator',{clipboard:{writeText}});
+  const status={creator:'Ace',revision:1,title:report.title,state:'public'};
+  const request=vi.fn().mockResolvedValueOnce(privateReport())
+    .mockImplementationOnce(()=>new Promise(resolve=>{listed=resolve;}))
+    .mockResolvedValueOnce(Response.json({...report,listed:true}))
+    .mockResolvedValueOnce(Response.json(status)).mockResolvedValueOnce(new Response(null,{status:503}))
+    .mockResolvedValueOnce(Response.json({...status,state:'unlisted'}))
+    .mockResolvedValueOnce(missing());
+  vi.stubGlobal('fetch',request);
+  const host=document.createElement('div');
+  const root=createRoot(host);
+  const click=async(selector:string)=>{await act(async()=>host.querySelector<HTMLButtonElement>(selector)!.click());};
+  const manageButton='.ib-report > .creator-account-actions > button';
+  await act(async()=>root.render(<CreatorReport puzzleId={puzzle} communityEnabled/>));
+  await click('.ib-action');await click('.ib-report-share button');await click(manageButton);
+  expect(writeText).toHaveBeenCalledWith(location.origin+'/custom/'+puzzle);
+  await act(async()=>root.render(<CreatorReport puzzleId={puzzle.slice(0,-1)+'2'} communityEnabled/>));
+  expect(request.mock.calls[1]![1].signal.aborted).toBe(true);
+  expect(host.textContent).not.toMatch(/Manage|Copy friend link/);
+  await click('.ib-action');
+  await act(async()=>{copied();listed(Response.json({...status,state:'unlisted'}));});
+  expect(host.textContent).not.toContain('Link copied.');
+  expect(host.textContent).toContain('Public · ');
+  await click(manageButton);await click('.creator-account-actions .creator-account-actions > button');
+  expect(host.querySelector('.ib-report-meta')?.textContent).not.toMatch(/Public|Link only/);
+  await click('.ib-report > .creator-account-actions > button:last-of-type');
+  expect(host.textContent).toContain('Link only · ');
+  await click(manageButton);await click(manageButton);
+  expect(host.textContent).not.toMatch(/Share|Link only|Lefties|First Batter|Community listing/);
+  act(()=>root.unmount());
+});
 
 async function manage(request:ReturnType<typeof vi.fn>,run:(host:HTMLElement,click:(selector:string)=>Promise<void>)=>Promise<void>){
   vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT',true);

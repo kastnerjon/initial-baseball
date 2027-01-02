@@ -10,6 +10,12 @@ Offer More of today’s lineups below the complete share section when a differen
 
 My Games shows named official progress and finishes from this browser alongside verified account entries. Only account results contribute to My Stats. In a mixed list, [Account percentile](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8294883809) orders account games first. Device games follow by date. Show their comparisons only on the visible page and omit percentile sorting in the Themed filter. Keep guest primary and Custom recovery separate. Use each edition’s exact dated destination and keep primary numbers searchable when the display title changes to All Eras. A decoded finish suppresses a stale resume shortcut. On return to the same document, restore the view, search, sort and expanded cards only after rechecking the same identity. Clear private rows during verification. Store no private filters or scores in the URL. A blocked Create link retains the route back to the account and creation library.
 
+### [Private creator library and reports](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8295119867)
+
+Saved lineups and Drafts have separate searches for the verified owner. Saved rows open private reports. Show confirmed Public or Link only status when available, creation date and eligible play statistics. Drafts show the selected count and edit date. Resume opens the exact draft. Discard requires confirmation. Public listings remain a separate Discover destination.
+
+In a verified owner report, Share uses only the playable friend link. Keep top scores, the private Lineup breakdown and permitted listing actions separate. If statistics fail but the server verifies ownership of the exact active lineup, allow the link and attribution settings while offering a retry. Hide private controls when ownership cannot be confirmed. Unlisting preserves play by link. Existing deletion gates and recovery are unchanged.
+
 ## December 31 — Unplayed and Surprise Me
 
 [Discover eligibility](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8263432405) uses the same source, search and filters for the full matching list and a single random pick. Apply it before pagination. A second pick skips the last one if alternatives exist. Return to the filtered list without saving the choice or starting a game. Exclude My creations. Explain incompatible statuses.

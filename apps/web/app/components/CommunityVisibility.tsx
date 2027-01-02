@@ -12,19 +12,21 @@ const messages = {
 };
 
 /** Mounted only for a saved puzzle. Opening checks the latest state, never publishes. */
-export function CommunityVisibility({ puzzleId, onManage, management, listingEnabled=true }: {
+export function CommunityVisibility({ puzzleId, onManage, management, listingEnabled=true, onListed, onOwnerLost }: {
   puzzleId: string; onManage?: () => void; management?: React.ReactNode; listingEnabled?: boolean;
+  onListed?: (listed: boolean | undefined) => void; onOwnerLost?: () => void;
 }) {
   const [open, setOpen] = useState(false);
   const [listing, setListing] = useState<CommunityStatus | null>(null);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const active = useRef<AbortController | null>(null);
-  useEffect(() => () => { active.current?.abort(); }, []);
+  useEffect(() => () => { active.current?.abort(); active.current = null; }, []);
 
   async function request(action: 'status' | 'publish' | 'unlist') {
     if (active.current || (action !== 'status' && !listing)) return;
     const controller = new AbortController();
+    let listed: boolean | undefined;
     active.current = controller;
     const timer = window.setTimeout(() => controller.abort(), 12000);
     setBusy(true);
@@ -40,8 +42,10 @@ export function CommunityVisibility({ puzzleId, onManage, management, listingEna
           ...(action === 'publish' && { title: listing?.title, creator: listing?.creator }),
         }),
       });
+      if (controller.signal.aborted) throw new Error();
       if (response.status === 409) setError('This listing changed. Check the latest details before continuing.');
       else if (response.status === 403 && (await response.json()).error === 'blocked') setError(messages.hidden);
+      else if (onOwnerLost && [401,403,404].includes(response.status) && !controller.signal.aborted) onOwnerLost();
       else if (response.status === 401 || response.status === 403) setError('Sign in as the creator to manage this lineup.');
       else if (response.status === 422) setError('You already have a listing with this title. Unlist it before publishing this one.');
       else if (response.status === 429) setError('Listing limit reached. Try again later.');
@@ -52,11 +56,14 @@ export function CommunityVisibility({ puzzleId, onManage, management, listingEna
           !Number.isSafeInteger(next.revision) || typeof next.title !== 'string' ||
           (next.creator !== null && typeof next.creator !== 'string')) throw new Error();
         setListing(next);
+        listed = next.state === 'public';
       }
     } catch {
       setError('Couldn’t confirm the listing. Check its status before trying again.');
     } finally {
       window.clearTimeout(timer);
+      // A conflict or lost acknowledgement invalidates the report's old visibility label.
+      if (active.current === controller) onListed?.(listed);
       active.current = null;
       setBusy(false);
     }
@@ -66,7 +73,7 @@ export function CommunityVisibility({ puzzleId, onManage, management, listingEna
   return <div className="creator-account-actions" style={{ overflowWrap: 'anywhere' }}>
     <button type="button" className="creator-account-secondary" aria-expanded={open} disabled={busy}
       onClick={() => { if (!open) { onManage?.(); if (listingEnabled) void request('status'); } setOpen(!open); }}>
-      {management ? 'Manage' : 'Community listing'} {open ? '−' : '+'}
+      {management ? 'Manage' : 'Community listing'} <span>{open ? '−' : '+'}</span>
     </button>
     {open && <>
       {busy && <span role="status">Checking listing…</span>}

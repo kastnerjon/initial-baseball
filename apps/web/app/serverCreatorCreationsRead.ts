@@ -1,4 +1,5 @@
 import 'server-only';
+import { isCommunityEnabled } from './serverCommunity';
 import { retirementReadsEnabled } from './serverCustomLineupRetirement';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { parseCustomLineupTitle } from '@initial-baseball/shared';
@@ -54,6 +55,52 @@ function readItem(value: unknown): CreatorCreationListItem {
   return { puzzleId: row.puzzle_id, title: title.title, issuedAt: row.issued_at };
 }
 
+function ownedCreations(client: SupabaseClient, owner: string, retiredFiltered: boolean) {
+  const source = retiredFiltered ? 'custom_lineup_creations_v1' : TABLE;
+  return client.from(source).select(PROJECTION).eq('creator_account_id', owner).eq('schema_version', 2);
+}
+
+/** Bound optional reads even when the transport ignores cancellation. */
+export async function boundedCreatorRead<T>(read: (signal: AbortSignal) => PromiseLike<T>, ms = 1200) {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<'timeout'>(resolve => {
+    timer = setTimeout(() => { resolve('timeout'); controller.abort(); }, ms);
+  });
+  try { return await Promise.race([read(controller.signal), deadline]); }
+  finally { clearTimeout(timer); }
+}
+
+/** Only call with verified, active creations. A partial listing cannot prove link-only status. */
+export async function listedCreations(client: SupabaseClient, ids: string[]) {
+  if (!isCommunityEnabled() || !ids.length || ids.length > MAX_CREATIONS_PAGE) return;
+  try {
+    const result = await boundedCreatorRead(signal => client.from('community_current')
+      .select('puzzle_id', { count: 'exact' }).in('puzzle_id', ids).eq('state', 'public').abortSignal(signal));
+    if (result === 'timeout' || result.error || !Array.isArray(result.data) || result.data.length !== result.count) return;
+    const listed = new Set<string>();
+    for (const row of result.data) {
+      if (!ids.includes(row?.puzzle_id) || listed.has(row.puzzle_id)) return;
+      listed.add(row.puzzle_id);
+    }
+    return listed;
+  } catch { return; }
+}
+
+/** Match the report's ownership and ruleset predicates without reading its roster. */
+export async function verifiedCreationSummary(client: SupabaseClient, owner: string, puzzle: string) {
+  if (!ACCOUNT.test(owner) || !ID.test(puzzle)) throw new CreatorCreationsReadError();
+  const filtered = retirementReadsEnabled();
+  let query = ownedCreations(client, owner, filtered).eq('puzzle_id', puzzle);
+  if (!filtered) query = query.eq('ruleset_version', 'points-v4'); // Already enforced by the view.
+  const result = await boundedCreatorRead(signal => query.abortSignal(signal).maybeSingle());
+  if (result === 'timeout' || result.error) throw new CreatorCreationsReadError();
+  if (result.data === null) return null;
+  const { puzzleId, title, issuedAt } = readItem(result.data);
+  if (puzzleId !== puzzle) throw new CreatorCreationsReadError();
+  return { kind: 'summary', title, issuedAt };
+}
+
 /** Stable keyset paging, including equal issued_at timestamps, without offset drift.
  * Only projected public-safe metadata can cross the service-role read boundary.
  */
@@ -67,9 +114,7 @@ export async function listVerifiedCreatorCreations(
   }
   let result;
   try {
-    const source = retirementReadsEnabled() ? 'custom_lineup_creations_v1' : TABLE;
-    let query = client.from(source).select(PROJECTION)
-      .eq('creator_account_id', verifiedAccountId).eq('schema_version', 2);
+    let query = ownedCreations(client, verifiedAccountId, retirementReadsEnabled());
     if (search !== null) query = query.ilike('display_title', '%' + search.replace(/[\\%_]/g, match => '\\' + match) + '%');
     if (cursor !== null) {
       const [issuedAt, puzzleId] = cursor.split('|');
