@@ -64,8 +64,13 @@ it('shares one directory across title, creator and date filters, with separate r
   expect(host.querySelector('a.lineup-creator')?.getAttribute('href')).toBe('/archive?tab=community&creator=' + key);
   expect(host.querySelector('a.lineup-row')?.getAttribute('href')).toBe(official(1).href);
   expect(host.querySelectorAll('li > button[aria-label="Report Lefties"]')).toHaveLength(1);
-  expect(host.textContent).toContain('3 plays · Medium');
-  expect(host.textContent).toContain('2 plays · Easy');
+  expect(host.textContent).toContain('Official · Dec 20 · Medium');
+  expect(host.textContent).toContain('Community · Dec 20 · Easy');
+  // q=12/20 is a literal title or byline. Only a parsed date matches publication day.
+  await show('12/20');
+  expect(host.textContent).not.toContain('Lefties');
+  await show('',date);
+  expect(host.textContent).toContain('Lefties');
   await show('jose', date);
   expect(host.textContent).toContain('Lefties');
   await show('LEFT', '2026-12-21');

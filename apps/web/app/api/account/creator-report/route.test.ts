@@ -10,7 +10,10 @@ vi.mock('../../../serverCreatorAccountAuth',async original=>({
   ...await original<typeof import('../../../serverCreatorAccountAuth')>(),
   creatorAuthClient:()=>({client:{},finish:(r:Response)=>r}),inspectCreatorAccountSession:verify,
 }));
-vi.mock('../../../serverSupabaseClient',()=>({createServerSupabaseClient:()=>({from,rpc})}));
+vi.mock('../../../serverSupabaseClient',()=>({createServerSupabaseClient:()=>({from,rpc:(...args:unknown[])=>{
+  const reply=rpc(...args);
+  return Object.assign(reply,{abortSignal:()=>reply});
+}})}));
 vi.mock('../../../canonicalDailyPlayerLookup',()=>({getCanonicalDailyPlayer:(id:string)=>({displayName:id==='secret-A'?'Alpha':'Beta'})}));
 const id='custom-lineup-v2-123e4567-e89b-42d3-a456-426614174000';
 const owner='123e4567-e89b-42d3-a456-426614174099';
@@ -23,6 +26,7 @@ const read=(context=owner,puzzle=id)=>GET(new NextRequest(url,{headers:{'x-creat
 const write=vi.fn(),select=vi.fn(),done=vi.fn();
 beforeEach(()=>{
   vi.resetAllMocks();
+  vi.stubEnv('COMMUNITY_LINEUPS_ENABLED','false');
   for(const key of ['CUSTOM_LINEUP_V2_GAMEPLAY_TRANSPORT_ENABLED','CUSTOM_LINEUP_V2_COMPARISON_READ_ENABLED',
     'CUSTOM_LINEUP_RETIREMENT_READ_ENABLED','CUSTOM_LINEUP_RETIREMENT_WRITE_ENABLED','CREATOR_AUTH_ENABLED'])vi.stubEnv(key,'true');
   vi.stubEnv('CREATOR_AUTH_SITE_URL',origin);
@@ -34,6 +38,63 @@ beforeEach(()=>{
   done.mockResolvedValue({data:[{puzzle_id:id}],error:null});
 });
 afterEach(()=>{vi.unstubAllEnvs();});
+
+const metadata={puzzle_id:id,display_title:'Team',issued_at:'2026-12-23T12:00:00Z',private:owner};
+function query(data:unknown){
+  const chain={select:vi.fn().mockReturnThis(),eq:vi.fn().mockReturnThis(),in:vi.fn().mockReturnThis(),
+    abortSignal:vi.fn().mockReturnThis(),maybeSingle:vi.fn().mockResolvedValue({data})};
+  from.mockReturnValueOnce(chain);
+  return chain;
+}
+it('reports visibility only on the verified page and withholds management on statistics timeout',async()=>{
+  for(const key of ['COMMUNITY_LINEUPS_ENABLED','ACCOUNT_PROFILE_ENABLED','CUSTOM_LINEUP_PUBLIC_CREATION_ENABLED'])vi.stubEnv(key,'true');
+  expect(await (await read()).json()).not.toHaveProperty('listed');
+  expect(from).not.toHaveBeenCalled();
+  query(null).abortSignal.mockResolvedValue({data:[{puzzle_id:id}],count:1});
+  expect(await (await read('page')).json()).toMatchObject({listed:true,total:0});
+  rpc.mockResolvedValueOnce({data:null,error:{code:'57014'},status:500});
+  const owned=query(metadata);
+  query(null).abortSignal.mockResolvedValue({data:[],count:0});
+  const result=await read('page');
+  expect(result.headers.has('x-creator-management')).toBe(false);
+  expect(result.headers.get('cache-control')).toBe('private, no-store');
+  expect(await result.json()).toEqual({kind:'summary',title:'Team',issuedAt:metadata.issued_at,listed:false});
+  expect(from.mock.calls).toEqual([['community_current'],['custom_lineup_creations_v1'],['community_current']]);
+  expect(owned.select).toHaveBeenCalledWith('puzzle_id,display_title,issued_at');
+  expect(owned.eq.mock.calls).toEqual([['creator_account_id',owner],['schema_version',2],['puzzle_id',id]]);
+  expect(write).not.toHaveBeenCalled();
+});
+it('requires an independent owner check when the report never settles',async()=>{
+  vi.useFakeTimers();
+  try{
+    rpc.mockReturnValueOnce(new Promise(()=>{}));
+    query(metadata);
+    const pending=read('page');
+    await vi.advanceTimersByTimeAsync(5001);
+    expect(await (await pending).json()).toEqual({kind:'summary',title:'Team',issuedAt:metadata.issued_at});
+    expect(from.mock.calls).toEqual([['custom_lineup_creations_v1']]);
+  }finally{vi.useRealTimers();}
+});
+it('never recovers a denied, invalid, missing, or non-page report',async()=>{
+  rpc.mockResolvedValueOnce({data:null,error:{code:'42501'},status:403}).mockResolvedValueOnce({data:{}})
+    .mockResolvedValueOnce({data:null}).mockResolvedValueOnce({data:null,error:{code:''},status:503});
+  for(const status of [503,503,404])expect((await read('page')).status).toBe(status);
+  expect((await read()).status).toBe(503);
+  expect(from).not.toHaveBeenCalled();
+});
+it('rechecks the exact active issuer after transport loss and never bypasses retirement',async()=>{
+  rpc.mockResolvedValue({data:null,error:{code:''},status:0});
+  query(null);
+  expect((await read('page')).status).toBe(404);
+  query({...metadata,puzzle_id:id.slice(0,-1)+'1'});
+  expect((await read('page')).status).toBe(503);
+  expect(from.mock.calls).toEqual([['custom_lineup_creations_v1'],['custom_lineup_creations_v1']]);
+  vi.stubEnv('CUSTOM_LINEUP_RETIREMENT_READ_ENABLED','false');
+  const owned=query(metadata);
+  expect(await (await read('page')).json()).toEqual({kind:'summary',title:'Team',issuedAt:metadata.issued_at});
+  expect(from).toHaveBeenLastCalledWith('custom_nine_issued_challenges');
+  expect(owned.eq).toHaveBeenCalledWith('ruleset_version','points-v4');
+});
 
 it('rejects missing session, owner changes, malformed ID and disabled reads before privileged access',async()=>{
   verify.mockResolvedValueOnce({kind:'guest'});

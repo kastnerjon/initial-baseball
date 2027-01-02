@@ -85,7 +85,14 @@ export async function verifyCreators(page,puzzleId) {
   }
   await input.fill('Queens');
   const length = page.getByRole('combobox',{name:'Lineup length'});
+  const filters = page.getByRole('button',{name:/^Filter lineups/});
+  assert.equal(await filters.getAttribute('aria-expanded'),'false');
+  await filters.tap();
   await length.selectOption('3');
+  assert.equal(await length.inputValue(),'3');
+  await length.press('Escape');
+  assert.equal(await filters.getAttribute('aria-expanded'),'false');
+  assert.ok(await filters.evaluate(el=>document.activeElement===el));
   assert.equal(personal,1);
   accountId = null;
   await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));

@@ -32,7 +32,7 @@ const bundle = await build({
   define: { 'process.env.NODE_ENV': '"production"' },
 });
 assert.equal(bundle.outputFiles.length, 1, 'Expected one in-memory component bundle');
-const styles = ['styles.css', 'account/creator-account.css', 'daily-score-distributions.css'].map(path =>
+const styles = ['styles.css', 'daily-score-distributions.css', 'account/creator-account.css', 'player-surfaces.css'].map(path =>
   readFileSync(new URL('../apps/web/app/' + path, import.meta.url), 'utf8')).join('\n');
 const server = createServer((request, response) => {
   response.setHeader('cache-control', 'no-store');
@@ -57,13 +57,13 @@ const puzzleId = index => 'custom-lineup-v2-123e4567-e89b-42d3-a456-'
   + index.toString(16).padStart(12, '0');
 const creation = index => ({
   puzzleId: puzzleId(index), title: 'Synthetic lineup ' + index,
-  issuedAt: '2026-11-10T12:00:00Z',
+  issuedAt: '2026-11-10T12:00:00Z', listed: index % 2 === 0, plays: 2, average: 2,
 });
 
 async function assertLayout(page) {
   const layout = await page.locator('main').evaluate(main => ({
     fits: document.documentElement.scrollWidth <= innerWidth,
-    targets: [...main.querySelectorAll('button, input:not([type=hidden]), a.creator-account-primary, a.creator-account-secondary, li a[href^="/account/creations/"]')]
+    targets: [...main.querySelectorAll('button, input:not([type=hidden]), a, summary, select')]
       .filter(node => node.getClientRects().length > 0).every(node => node.getBoundingClientRect().height >= 44),
   }));
   assert.deepEqual(layout, { fits: true, targets: true });
@@ -101,7 +101,7 @@ try {
               assert.equal(route.request().headers()['x-creator-context'], 'page');
               assert.equal(route.request().headers()['x-creator-lineup'], puzzleId(0));
               return route.fulfill({ json: {
-                title: creation(0).title, issuedAt: creation(0).issuedAt, average: 2,
+                title: creation(0).title, issuedAt: creation(0).issuedAt, username: null, average: 2, listed: true,
                 total: 2, players: [{ name: 'Fixture Batter', average: 2, chart: {total:2,bars:[{points:4,count:1,selected:false},{points:0,count:1,selected:false}]} }],
                 leaders: [{ rank: 1, name: 'Ace', points: 4 }, { rank: 2, name: null, points: 0 }],
               } });
@@ -126,6 +126,8 @@ try {
           assert.equal((await page.goto(base, { waitUntil: 'domcontentloaded' }))?.status(), 200);
           await page.getByRole('button', { name: 'Show older lineups', exact: true }).waitFor();
           assert.equal(await page.locator('li').count(), 40, 'First page must show 40 rows');
+          assert.match(await page.locator('li').first().innerText(), /Public/);
+          assert.match(await page.locator('li').nth(1).innerText(), /Link only/);
           await assertLayout(page);
           assert.equal(reports, 0);
 
@@ -155,6 +157,16 @@ try {
             report.on('pageerror', () => pageErrors.push('uncaught report error'));
             assert.equal((await report.goto(base + href))?.status(), 200);
             await report.getByRole('heading', { name: creation(0).title, exact: true }).waitFor();
+            assert.match(await report.locator('main').innerText(), /Public/);
+            assert.equal(await report.getByRole('table', {name:'Lineup'}).count(), 0);
+            const lineup = report.locator('summary').filter({ hasText: 'Lineup' });
+            for (const narrow of [320, 375, 430, width]) {
+              await page.setViewportSize({width:narrow, height:900});
+              await report.setViewportSize({width:narrow, height:900});
+              await assertLayout(page);
+              await assertLayout(report);
+            }
+            await lineup.press('Enter');
             await report.getByText('Fixture Batter').waitFor();
             await report.getByText('Anonymous').waitFor();
             await report.getByRole('heading', { name: 'Lineup', exact: true }).waitFor();

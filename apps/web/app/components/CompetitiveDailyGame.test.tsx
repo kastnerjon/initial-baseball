@@ -127,8 +127,8 @@ describe('competitive Daily authoritative response-loss recovery', () => {
     expect(mocks.scorecardComparison).toHaveBeenCalledWith(expect.objectContaining({
       puzzle, enabled: true, excludedResultId: null, completedPitchNumbers: [1, 2, 3, 4, 5, 6, 7, 8, 9],
     }));
-    expect(mocks.formatShare).toHaveBeenCalledWith(expect.any(Object), 'Night game');
-    expect(mocks.complete.mock.lastCall?.[0]).toHaveProperty('shareText', 'Night game');
+    expect(mocks.formatShare).toHaveBeenCalledWith(expect.any(Object), 'Night game · 11/19/2026');
+    expect(mocks.complete.mock.lastCall?.[0]).toHaveProperty('shareText', 'Night game · 11/19/2026');
     expect(mocks.complete.mock.lastCall?.[0]).not.toHaveProperty('practiceOnly', true);
     expect(mocks.complete.mock.lastCall?.[0]).toHaveProperty('leaderboard', { puzzle, officialEdition: true });
     expect(mocks.bootstrap).not.toHaveBeenCalled();

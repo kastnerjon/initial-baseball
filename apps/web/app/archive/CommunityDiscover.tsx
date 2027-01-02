@@ -1,8 +1,9 @@
 'use client';
 
 import React, { useEffect, useRef, useState, type JSX } from 'react';
+import { numericDiscoverDate } from '../discoverDateSearch';
 import { LineupRow } from '../components/presentation/LineupRow';
-import { lineupInitials, playCount } from '../lineupIdentity';
+import { playCount } from '../lineupIdentity';
 import type { LibraryGame } from '../gameLibrary';
 import { DiscoverStatus, UnplayedList, ProgressNote, useDiscoverStatus, useStatusSuffix } from './DiscoverStatus';
 import { useLocalOfficialHistory } from './OfficialDiscoverRows';
@@ -102,7 +103,7 @@ const normalize = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '')
 const averagePerAB = (row: CommunityListing) => row.average === null ? null : row.average / row.atBats;
 
 // One complete, bounded server snapshot fixes the clock and counts across all filters.
-export function communityRows(snapshot: Snapshot, search: string, order: Order, length: string) {
+export function communityRows(snapshot: Snapshot, search: string, order: Order, length: string, matchPublishedDate = false) {
   const match = normalize(search.trim());
   const asOf = Date.parse(snapshot.asOf);
   const midnight = asOf - asOf % 86400000;
@@ -110,7 +111,9 @@ export function communityRows(snapshot: Snapshot, search: string, order: Order, 
     if (order === 'New Today' && Date.parse(item.publishedAt) < midnight) return false;
     const group = item.atBats <= 3 ? '1' : item.atBats <= 6 ? '2' : '3';
     if (length && length !== group) return false;
-    return normalize(item.title).includes(match) || normalize(item.creator).includes(match);
+    const day=new Date(item.publishedAt).toISOString().slice(0,10);
+    return normalize(item.title).includes(match) || normalize(item.creator).includes(match)
+      || (matchPublishedDate && numericDiscoverDate(match,day.slice(0,4))===day);
   }).sort((a, b) => {
     // Stable sort keeps the RPC's microsecond publication order, then exact puzzle ID.
     if (order === 'This Week') return b.weekPlays - a.weekPlays || b.plays - a.plays;
@@ -225,7 +228,8 @@ function CommunityCollection({ data, creator, owner, query, controls }: {
   const local = useLocalOfficialHistory(noOfficialRows, !!status && !fresh && progress.guest);
   const pending = progress.pending || (!fresh && progress.guest && !local.history);
   if (mismatch) return <p role="status">Your account changed. <a href="/archive?tab=mine">Refresh My creations</a></p>;
-  const rows = communityRows(data, search, order, length).filter(row => fresh
+  // Only Community receives raw search text. All already separates dates from literal titles.
+  const rows = communityRows(data, search, order, length, true).filter(row => fresh
     ? !owner && !pending && !!row.creatorKey && unplayed.custom(row.puzzleId)
     : !status || (!pending && customStatus(row.puzzleId, local.history) === status));
   const render = (item: PublicListing) => <CommunityLineupRow key={item.puzzleId} item={item} order={order} creator={creator}
@@ -239,10 +243,12 @@ function CommunityCollection({ data, creator, owner, query, controls }: {
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
           <circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" strokeLinecap="round" />
         </svg>
-        <input type="search" aria-label="Search by lineup or creator" placeholder="Search by lineup or creator"
+        <input type="search" aria-label="Search by lineup or creator" placeholder="Title, creator or date"
           ref={input} maxLength={80} autoComplete="off" value={search} onChange={event => update({ search: event.target.value })} />
         {search && <button className="discover-clear" aria-label="Clear search" onClick={() => { update({ search: '' }); input.current?.focus(); }}>×</button>}
       </div>
+      <DiscoverStatus enabled={controls&&!!selection} value={status} onChange={value=>selection?.change(value)}
+        filtered={!!length||order!=='Newest'}>
       <div className="discover-controls-heading">
         <label className="discover-sort">
           <select aria-label="Lineup length" value={length} onChange={event => update({ length: event.target.value })}>
@@ -256,14 +262,15 @@ function CommunityCollection({ data, creator, owner, query, controls }: {
           </select>
         </label>
       </div>
-      {controls && selection && <DiscoverStatus value={status} onChange={selection.change} />}
+      </DiscoverStatus>
+      <div className="discover-list-heading"><h2>{order==='Newest'?'Most recent':order}</h2></div>
     </div>
     {fresh ? <UnplayedList items={rows} pending={pending} guest={progress.guest} community
       errorShown={unplayed.errorShown} unavailable={unplayed.customMissing}
       label="Community lineups" id={item => item.puzzleId} render={render} /> : <>
     {status ? <ProgressNote pending={pending} incomplete={progress.incomplete ||
       (progress.guest && (local.history?.status !== 'ready' || local.history.unreadableRecords > 0))} count={rows.length} /> :
-    <p className="discover-sort-note" role="status">{!rows.length ? 'No lineups match these filters.' :
+    order==='Newest' && rows.length ? null : <p className="discover-sort-note" role="status">{!rows.length ? 'No lineups match these filters.' :
       order === 'This Week' ? (rows[0]?.weekPlays ? 'Finishes in the last 7 days.' :
         'No finishes in the last 7 days.') :
       order === 'New Today' ? 'First published today (UTC).' : order === 'Difficulty' ? 'Hardest first, based on points per at-bat.' :
@@ -275,8 +282,8 @@ function CommunityCollection({ data, creator, owner, query, controls }: {
   </>;
 }
 
-export function CommunityLineupRow({ item, order = 'Newest', creator = null, hint, completed }: {
-  item: PublicListing; order?: Order; creator?: string | null; hint: LibraryGame | undefined; completed?: boolean | undefined;
+export function CommunityLineupRow({ item, order = 'Newest', creator = null, hint, completed, mixed=false }: {
+  item: PublicListing; mixed?:boolean; order?: Order; creator?: string | null; hint: LibraryGame | undefined; completed?: boolean | undefined;
 }) {
   const suffix = useStatusSuffix();
   const perAB = averagePerAB(item);
@@ -286,12 +293,14 @@ export function CommunityLineupRow({ item, order = 'Newest', creator = null, hin
   const byline = !creator && item.creatorKey
     ? { name: item.creator, href: '/archive?tab=community&creator=' + encodeURIComponent(item.creatorKey) + suffix }
     : undefined;
-  const summary = (creator || byline ? '' : 'by ' + item.creator + ' · ') + plays + ' · ' + (difficulty ?? 'Unrated');
+  const summary = (mixed?'Community · ':'')+(creator || byline ? '' : 'by ' + item.creator + ' · ') +
+    published.format(Date.parse(item.publishedAt)) + ' · ' + (difficulty ?? 'Unrated');
   const detail = active ? 'At bat ' + hint.at + ' of ' + hint.total
-    : item.atBats + ' AB · ' + published.format(Date.parse(item.publishedAt));
+    : order==='Newest'?'':plays;
   return <li>
+    <span className="sr-only">{item.atBats} {item.atBats===1?'at-bat':'at-bats'}</span>
     <LineupRow title={item.title} href={'/custom/' + encodeURIComponent(item.puzzleId)}
-      badge={lineupInitials(item.title)} difficulty={difficulty} summary={summary} byline={byline} detail={detail}
+      badge={String(item.atBats)} difficulty={difficulty} summary={summary} byline={byline} detail={detail}
       action={active ? 'Resume' : completed || hint?.state === 'complete' ? 'Results' : 'Play'} />
     <LineupReport item={item} />
   </li>;

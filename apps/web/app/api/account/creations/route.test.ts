@@ -1,7 +1,8 @@
 import { createHash } from 'node:crypto';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextRequest } from 'next/server';
 vi.mock('server-only', () => ({}));
+vi.mock('../../../serverCommunity', () => ({ isCommunityEnabled: () => process.env.COMMUNITY_LINEUPS_ENABLED === 'true' }));
 vi.mock('../../../serverCreatorAccountAuth', () => ({
   creatorAuthConfiguration: vi.fn(() => ({ origin: 'https://example.test' })),
   creatorAuthClient: vi.fn(() => ({ client: {}, finish: (response: unknown) => response })),
@@ -25,6 +26,7 @@ function request(query = '') {
   return new NextRequest('https://example.test/api/account/creations' + query);
 }
 beforeEach(() => {
+  vi.stubEnv('COMMUNITY_LINEUPS_ENABLED','false');
   vi.mocked(creatorAuthConfiguration).mockReset();
   vi.mocked(creatorAuthConfiguration).mockReturnValue({
     origin: 'https://example.test', supabaseUrl: 'https://qa.supabase.co', key: 'publishable',
@@ -35,6 +37,7 @@ beforeEach(() => {
   vi.mocked(listVerifiedCreatorCreations).mockResolvedValue({ creations: [], nextCursor: null });
   vi.mocked(createServerSupabaseClient).mockClear();
 });
+afterEach(()=>{vi.unstubAllEnvs();});
 
 describe('verified creator My Creations paginated API', () => {
   it('fails closed before DB access on disabled config or unsigned session', async () => {
@@ -107,8 +110,34 @@ it('searches the account library with a bounded title filter and exact cursor', 
   expect(listVerifiedCreatorCreations).not.toHaveBeenCalled();
 });
 
-it('returns saved links even if the optional stats transport never settles',async()=>{
+it('checks only this verified page in one read and omits uncertain visibility', async () => {
+  const creations = [PUZZLE,PUZZLE.slice(0,-1)+'1'].map(puzzleId=>({puzzleId,title:'Team',issuedAt:'2026-12-23T00:00:00Z'}));
+  vi.mocked(listVerifiedCreatorCreations).mockResolvedValue({creations,nextCursor:CURSOR});
+  const data = [{puzzle_id:PUZZLE,private:UUID}];
+  const abortSignal = vi.fn().mockResolvedValue({data,count:1});
+  const query = {select:vi.fn().mockReturnThis(),in:vi.fn().mockReturnThis(),eq:vi.fn().mockReturnThis(),abortSignal};
+  const from = vi.fn(()=>query);
+  const read = async () => {
+    vi.mocked(createServerSupabaseClient).mockReturnValueOnce({from} as unknown as ReturnType<typeof createServerSupabaseClient>);
+    return (await GET(request('?q=Team&cursor='+encodeURIComponent(CURSOR)))).json();
+  };
+  expect((await read()).creations).toEqual(creations);
+  expect(from).not.toHaveBeenCalled();
+  vi.stubEnv('COMMUNITY_LINEUPS_ENABLED','true');
+  expect((await read()).creations).toEqual(creations.map((row,i)=>({...row,listed:i===0})));
+  expect(from.mock.calls).toEqual([['community_current']]);
+  expect(query.select).toHaveBeenCalledWith('puzzle_id',{count:'exact'});
+  expect(query.in).toHaveBeenCalledWith('puzzle_id',creations.map(row=>row.puzzleId));
+  expect(query.eq).toHaveBeenCalledWith('state','public');
+  for (const result of [{error:{message:UUID},data,count:1},{data,count:2},{data:[{puzzle_id:UUID}],count:1}]) {
+    abortSignal.mockResolvedValueOnce(result);
+    expect((await read()).creations).toEqual(creations);
+  }
+});
+
+it('returns saved links even if both optional reads never settle',async()=>{
   vi.useFakeTimers();
+  vi.stubEnv('COMMUNITY_LINEUPS_ENABLED','true');
   vi.stubEnv('CUSTOM_LINEUP_V2_COMPARISON_READ_ENABLED','true');
   vi.stubEnv('CUSTOM_LINEUP_V2_GAMEPLAY_TRANSPORT_ENABLED','true');
   try{
@@ -116,12 +145,13 @@ it('returns saved links even if the optional stats transport never settles',asyn
     vi.mocked(listVerifiedCreatorCreations).mockResolvedValueOnce({creations,nextCursor:CURSOR});
     const abortSignal=vi.fn((_signal:AbortSignal)=>new Promise<never>(()=>{}));
     const rpc=vi.fn(()=>({abortSignal}));
-    vi.mocked(createServerSupabaseClient).mockReturnValueOnce({rpc} as unknown as ReturnType<typeof createServerSupabaseClient>);
+    const from=()=>({select:vi.fn().mockReturnThis(),in:vi.fn().mockReturnThis(),eq:vi.fn().mockReturnThis(),abortSignal});
+    vi.mocked(createServerSupabaseClient).mockReturnValueOnce({rpc,from} as unknown as ReturnType<typeof createServerSupabaseClient>);
     const pending=GET(request());
     await vi.advanceTimersByTimeAsync(1201);
     const response=await pending;
     expect(rpc).toHaveBeenCalledWith('custom_creator_summaries_v1',{p_owner:UUID,p_ids:[PUZZLE]});
-    expect(abortSignal.mock.calls[0]?.[0].aborted).toBe(true);
+    expect(abortSignal.mock.calls.map(([signal])=>signal.aborted)).toEqual([true,true]);
     expect(await response.json()).toMatchObject({creations,nextCursor:CURSOR});
   }finally{vi.useRealTimers();vi.unstubAllEnvs();}
 });

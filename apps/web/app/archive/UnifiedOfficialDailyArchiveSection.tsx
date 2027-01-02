@@ -1,10 +1,11 @@
 import React, { type JSX } from 'react';
+import { primaryLineupTitle } from '../officialLineupDisplay';
 import { datedMainPath } from '../officialMainNavigation';
 import { originalPrimaryReplayPath } from '../originalPrimaryReplayIdentity';
 import type { UnifiedArchivePage } from '../unifiedOfficialDailyArchiveMerge';
 import type { OfficialDailyCatalogEdition } from '../serverOfficialDailyEditionCatalog';
 import type { OfficialDailyEditionChoicePage } from '../serverOfficialDailyEditionChoice';
-import { discoverPath, MAIN_LINEUP_TITLE, type DiscoverFilter } from '../officialDiscoverQuery';
+import { discoverPath, type DiscoverFilter } from '../officialDiscoverQuery';
 
 import type { DiscoverMetricsPage } from './discoverTableModel';
 import type { ProgressFilter } from './DiscoverStatus';
@@ -21,7 +22,7 @@ export function UnifiedOfficialDailyArchiveSection({ mixed, progressFilter, disp
 }: {
   progressFilter?: ProgressFilter;
   mixed?: { afterDate: string | null } | undefined;
-  display?: Readonly<{ today: string; earliest: string; strip?: boolean; month?: string }> | undefined;
+  display?: Readonly<{ today: string; earliest: string; strip?: boolean; month?: string; day?:string|undefined }> | undefined;
   page: UnifiedArchivePage;
   practiceAvailable: boolean;
   competitiveAvailable: boolean | ((edition: EditionEligibility) => 'ranked' | 'practice' | 'unavailable');
@@ -42,7 +43,7 @@ export function UnifiedOfficialDailyArchiveSection({ mixed, progressFilter, disp
   };
   let unavailable = false;
   if (today !== null) {
-    rows.push({ date: today, title: MAIN_LINEUP_TITLE, href: datedMainPath(today), status: 'Play / resume' });
+    rows.push({ date: today, title: primaryLineupTitle(today), href: datedMainPath(today), status: 'Play / resume' });
     if (practiceAvailable && current?.puzzleDate === today) {
       for (const edition of current.editions) {
         const status = editionStatus(edition);
@@ -58,10 +59,10 @@ export function UnifiedOfficialDailyArchiveSection({ mixed, progressFilter, disp
   for (const group of page.dates) {
     for (const entry of group.editions) {
       if (entry.kind === 'current-primary') {
-        rows.push({ date: entry.puzzleDate, title: entry.title, href: datedMainPath(entry.puzzleDate), status: 'Play / resume',
+        rows.push({ date: entry.puzzleDate, title: primaryLineupTitle(entry.puzzleDate,entry.title), href: datedMainPath(entry.puzzleDate), status: 'Play / resume',
           ...(metrics?.currentIdentity ? { identity: metrics.currentIdentity } : {}) });
       } else if (entry.kind === 'sealed-primary') {
-        rows.push({ date: entry.puzzleDate, title: MAIN_LINEUP_TITLE,
+        rows.push({ date: entry.puzzleDate, title: primaryLineupTitle(entry.puzzleDate),
           href: originalPrimaryReplayPath(entry.puzzleDate, entry.puzzleId), status: 'Play / resume',
           identity: { puzzleId: entry.puzzleId, puzzleDate: entry.puzzleDate, puzzleNumber: entry.puzzleNumber } });
       } else if (entry.kind === 'official-secondary' && practiceAvailable) {

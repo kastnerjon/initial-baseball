@@ -9,6 +9,8 @@ import { isAbsolute, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { checkDiscoverPicks } from './qa-discover-picks.mjs';
 import { checkCompactNavigation } from './qa-compact-navigation.mjs';
+import { checkMyGamesReturn } from './qa-my-games-return.mjs';
+import { checkCompactHeadings } from './qa-compact-headings.mjs';
 
 const modulePath = process.env.IB_FEATURED_QA_PLAYWRIGHT_MODULE;
 assert.ok(modulePath && isAbsolute(modulePath) && modulePath.endsWith('/playwright/index.mjs'));
@@ -31,7 +33,15 @@ let pending = [];
 try {
   const entry = join(temp, 'entry.tsx');
   const shim = join(temp, 'navigation.js');
-  await writeFile(shim, 'export function usePathname(){return location.pathname;}');
+  await writeFile(shim, `
+    export function usePathname(){return location.pathname;}
+    export function useSearchParams(){return new URLSearchParams(location.search);}
+    const router={
+      push(url){location.assign(url);},
+      replace(url){history.replaceState(history.state,'',url);window.dispatchEvent(new Event('routechange'));}
+    };
+    export function useRouter(){return router;}
+  `);
   await writeFile(entry, [
     'import React from ' + JSON.stringify(require.resolve('react')) + ';',
     'import {createRoot} from ' + JSON.stringify(require.resolve('react-dom/client')) + ';',
@@ -80,6 +90,8 @@ try {
   browser = await chromium.launch({ headless: true, ignoreDefaultArgs: ['--hide-scrollbars'],
     ...(executablePath ? { executablePath } : {}) });
   await checkCompactNavigation({ browser, base, firstPath, build, buildOptions, web });
+  await checkCompactHeadings({ browser, base, build, buildOptions, web });
+  await checkMyGamesReturn({ browser, base, build, buildOptions, web });
   await checkDiscoverPicks({ browser, base, build, buildOptions, web });
   for (const width of [320,390,430,641,768,850,851,960,1280,1440]) {
     const context = await browser.newContext({ viewport: {width,height:844}, serviceWorkers:'block' });
@@ -263,7 +275,9 @@ try {
       assert.equal(await strip.locator('[aria-current]').count(),0);
       assert.equal(await link('Discover').getAttribute('aria-current'),'location');
       mode='empty';
-      const emptyRead = page.waitForResponse(r=>new URL(r.url()).pathname==='/api/featured-lineups');
+      // A late retry from the failed Archive fixture can arrive during navigation.
+      const emptyRead = page.waitForResponse(r=>new URL(r.url()).pathname==='/api/featured-lineups'
+        && r.request().headers().referer === base + '/results');
       await page.goto(base+'/results');
       await trigger.focus();
       assert.equal((await emptyRead).status(),200);

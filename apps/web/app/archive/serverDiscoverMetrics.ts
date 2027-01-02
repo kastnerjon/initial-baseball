@@ -2,7 +2,7 @@ import 'server-only';
 import { createDailyNineComparisonService, deriveDailyNineCompletedComparison } from '@initial-baseball/daily';
 import { createSupabaseDailyNineComparisonRepository, readDiscoverCompletedSources } from '../supabaseDailyNineComparisonRepository';
 import { createServerSupabaseClient } from '../serverSupabaseClient';
-import type { UnifiedArchivePage } from '../unifiedOfficialDailyArchiveMerge';
+import type { UnifiedArchiveEntry, UnifiedArchivePage } from '../unifiedOfficialDailyArchiveMerge';
 import { getOfficialDailyEditionPlayMode } from '../serverOfficialDailyEditionChoice';
 import { isDailyNineComparisonReadApiEnabled } from '../dailyNineComparisonHttp';
 import { isAuthoritativeOriginalPrimaryReadEnabled } from '../originalPrimaryReadAvailability';
@@ -26,11 +26,13 @@ async function optionalRead<T>(signal: AbortSignal, read: () => Promise<T>): Pro
 /** Only already-admitted exact-ID rows, using existing completed-result aggregates.
  * Never initiate primary issuance or send bucket distributions, result identifiers,
  * clues or other player records. All optional provider reads share one deadline. */
-export async function readDiscoverMetrics(page: UnifiedArchivePage): Promise<DiscoverMetricsPage> {
+export async function readDiscoverMetrics(page: UnifiedArchivePage,
+  statusOnly?: Extract<UnifiedArchiveEntry, { kind: 'current-primary' }>): Promise<DiscoverMetricsPage> {
   const entries = page.dates.flatMap(group => group.editions);
   let currentIdentity: ExactSavedProgressIdentity | undefined;
   const identities: ExactSavedProgressIdentity[] = [];
-  const current = entries.find(e => e.kind === 'current-primary');
+  const visibleCurrent = entries.find(e => e.kind === 'current-primary');
+  const current = visibleCurrent ?? statusOnly;
   for (const entry of entries) {
     if (entry.kind === 'sealed-primary' || (entry.kind === 'official-secondary' && getOfficialDailyEditionPlayMode(entry) === 'ranked')) {
       identities.push({ puzzleId: entry.puzzleId, puzzleDate: entry.puzzleDate, puzzleNumber: entry.puzzleNumber });
@@ -71,7 +73,7 @@ export async function readDiscoverMetrics(page: UnifiedArchivePage): Promise<Dis
         || identity.puzzleNumber !== current.puzzleNumber) return;
       const key = { puzzleId: identity.puzzleId, puzzleDate: identity.puzzleDate, puzzleNumber: identity.puzzleNumber };
       currentIdentity = key;
-      if (!aggregateEnabled) return;
+      if (!aggregateEnabled || !visibleCurrent) return;
       const service = createDailyNineComparisonService(createSupabaseDailyNineComparisonRepository(db, { signal }));
       const result = await optionalRead(signal, () => service.getCompletedGames({ ...key, rulesetVersion: 'points-v4' }));
       if (!signal.aborted && result) byPuzzleId[identity.puzzleId] = { plays: result.completedGameCount, average: result.averageTotalPoints };
