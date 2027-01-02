@@ -130,3 +130,60 @@ it('retires stale labels offline and refreshes only once on reconnect', async ()
   });
   expect(router.refresh).toHaveBeenCalledOnce();
 });
+
+const waitForRetry = () => act(async () => { await vi.advanceTimersByTimeAsync(10000); });
+const signal = (name: string) => act(async () => { window.dispatchEvent(new Event(name)); });
+
+it('retries an unacknowledged rollover once, then waits for a new foreground signal', async () => {
+  await render(table(jan3));
+  await tick(); // No new props arrive, even though the browser reports online.
+  await waitForRetry();
+  expect(router.refresh).toHaveBeenCalledTimes(2);
+  await waitForRetry();
+  await waitForRetry();
+  expect(router.refresh).toHaveBeenCalledTimes(2);
+  await signal('focus');
+  await restore();
+  expect(router.refresh).toHaveBeenCalledTimes(3);
+  await render(table(jan4));
+  await waitForRetry();
+  await restore();
+  await signal('online');
+  expect(router.refresh).toHaveBeenCalledTimes(3);
+  expect(document.querySelector('.official-dates a')?.textContent).toContain('TodayJan 4');
+});
+
+it('coalesces a fast reconnect after failed refresh and defers further attempts while offline', async () => {
+  const online = vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(true);
+  await render(table(jan3, { strip: true }));
+  await tick();
+  online.mockReturnValue(false);
+  await waitForRetry();
+  expect(router.refresh).toHaveBeenCalledOnce();
+  online.mockReturnValue(true);
+  await signal('online');
+  await signal('online');
+  await restore();
+  expect(router.refresh).toHaveBeenCalledTimes(2);
+  await waitForRetry();
+  expect(router.refresh).toHaveBeenCalledTimes(3);
+  await waitForRetry();
+  expect(router.refresh).toHaveBeenCalledTimes(3);
+});
+
+it('cancels stale retries on hide and unmount, then revalidates on a persisted return', async () => {
+  await render(table(jan3, { month: '2027-01', day: jan3 }));
+  await tick();
+  await signal('pagehide');
+  await signal('online');
+  await waitForRetry();
+  expect(router.refresh).toHaveBeenCalledOnce();
+  await restore();
+  expect(router.refresh).toHaveBeenCalledTimes(2);
+  await signal('online');
+  await render(<p>Game</p>);
+  await waitForRetry();
+  await restore();
+  await signal('online');
+  expect(router.refresh).toHaveBeenCalledTimes(2);
+});
