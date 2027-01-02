@@ -246,3 +246,78 @@ test('a failed confirmation still handles the later response rejection without r
     assert.deepEqual(samples,[]);
   }
 });
+
+test('the optional second ID belongs exclusively to Today and cannot carry a URL, arbitrary ID or earlier day',()=>{
+  const primary='daily-2027-01-04-editorial-abcdef12';
+  const named='daily-ed-v1-123e4567-e89b-42d3-a456-426614174000';
+  const pair=cmd+' today-pair '+primary+' '+named;
+  const request=parseRequest(pair);
+  assert.deepEqual(request,{sha,deployment,mode:'today-pair',date:'2027-01-04',lineupId:primary,namedId:named});
+  for(const invalid of [cmd+' today-pair '+primary,pair+' ',pair+'\n',pair+'?date=2027-01-04',
+    pair.replace('today-pair','gameplay'),pair.replace('today-pair','readiness'),pair.replace('today-pair','community'),
+    pair.replace(named,'https://example.test'),pair.replace(named,primary),pair.replace('-42d3','-12d3'),
+    pair.replace('-a456','-2456'),pair.replace(primary,named),pair.replace('01-04','02-29')])
+    assert.throws(()=>parseRequest(invalid));
+  assert.throws(()=>assertQaDay(request,new Date('2027-01-04T07:59:59Z')));
+  assertQaDay(request,new Date('2027-01-04T08:00:00Z'));
+  assert.throws(()=>assertQaDay(request,new Date('2027-01-05T08:00:00Z')));
+});
+
+test('Today exercises only an already public exact pair on the isolated current day',async()=>{
+  const {admitTodayPair,publicationFields}=await import('./qa-hosted-today-pair.mjs');
+  const now=new Date('2027-01-04T18:00:00Z'),date='2027-01-04';
+  const request=parseRequest(cmd+' today-pair daily-2027-01-04-editorial-abcdef12 daily-ed-v1-123e4567-e89b-42d3-a456-426614174000');
+  const primary={puzzleId:request.lineupId,puzzleDate:date,puzzleNumber:253,title:'All Eras',kind:'primary'};
+  const named={...primary,puzzleId:request.namedId,title:'QA Today',kind:'ranked'};
+  const row={puzzle_id:named.puzzleId,puzzle_date:date,puzzle_number:253,edition_number:2,edition_key:'qa-today',
+    title:'QA Today',competition_mode:'ranked',schema_version:1,ruleset_version:'points-v4'};
+  assert.deepEqual(publicationFields.split(',').sort(),Object.keys(row).sort());
+  const feed={date,rows:[primary,{...named,href:'https://example.test'}]};
+  const pair=admitTodayPair(request,feed,row,now);
+  assert.deepEqual(pair,{primary:{...primary,href:'/daily/main/'+date},
+    named:{...named,href:'/daily/editions/'+named.puzzleId+'?date='+date}});
+  for(const rows of [[],[primary],[primary,named,named],[named,primary],[primary,primary],
+    [{...primary,puzzleId:named.puzzleId},named],[{...primary,puzzleNumber:252},named],
+    [primary,{...named,kind:'practice'}],[primary,{...named,puzzleDate:'2027-01-03'}],
+    [primary,{...named,puzzleId:named.puzzleId.slice(0,-1)+'1'}],[primary,{...named,title:'Private'}]])
+    assert.throws(()=>admitTodayPair(request,{date,rows},row,now));
+  for(const delta of [{puzzle_id:primary.puzzleId},{puzzle_date:'2027-01-05'},{puzzle_number:252},
+    {edition_number:1},{edition_key:'other'},{ruleset_version:'classic'},{schema_version:2},
+    {title:'Modern'},{competition_mode:'legacy-practice'}])
+    assert.throws(()=>admitTodayPair(request,feed,{...row,...delta},now));
+  assert.throws(()=>admitTodayPair(request,{...feed,date:'2027-01-05'},row,now));
+  assert.throws(()=>admitTodayPair(request,feed,row,new Date('2027-01-05T08:00:00Z')));
+});
+
+test('the paired journey rejects interchangeable scores, stale attempts and swapped shares',async()=>{
+  const {verifyNamedScorecard,verifyTodayShare,runTodayJourney}=await import('./qa-hosted-today-journey.mjs');
+  const puzzleDate='2027-01-04',puzzleNumber=253;
+  const primary={puzzleDate,puzzleNumber,puzzleId:'daily-2027-01-04-editorial-abcdef12',kind:'primary',title:'All Eras'};
+  const id='daily-ed-v1-123e4567-e89b-42d3-a456-426614174000';
+  const named={puzzleDate,puzzleNumber,puzzleId:id,kind:'ranked',title:'QA Today',href:'/daily/editions/'+id+'?date='+puzzleDate};
+  const facts=Array.from({length:9},(_,index)=>({pitchNumber:index+1,outcome:'K',resolution:'give_up',
+    wrongGuesses:0,hintsRevealed:index===0?2:0}));
+  const base={puzzle:{id,puzzleDate,puzzleNumber},rulesetVersion:'points-v4',status:'active'};
+  for(const revision of [0,1]){
+    const card={...base,revision,atBats:facts.slice(0,revision),hintBundle:{pitchNumber:revision+1,revealedCount:0}};
+    verifyNamedScorecard(card,named,revision);
+    assert.throws(()=>verifyNamedScorecard({...card,revision:revision+1},named,revision));
+    assert.throws(()=>verifyNamedScorecard({...card,hintBundle:{pitchNumber:3,revealedCount:0}},named,revision));
+  }
+  const final={...base,status:'completed',revision:9,atBats:facts,summary:{points:0,strikeouts:9}};
+  verifyNamedScorecard(final,named,9);
+  for(const delta of [{puzzle:{...base.puzzle,id:primary.puzzleId}},{puzzle:{...base.puzzle,puzzleNumber:252}},
+    {puzzle:{...base.puzzle,puzzleDate:'2027-01-03'}},{status:'active'},{revision:8},{rulesetVersion:'classic'},
+    {atBats:[{...facts[0],hintsRevealed:1},...facts.slice(1)]},{summary:{points:1,strikeouts:9}}])
+    assert.throws(()=>verifyNamedScorecard({...final,...delta},named,9));
+  const card=[named.title+' · Jan 4, 2027','by Initial Baseball','','0 PTS','','   SCORE   AVG   Percentile',
+    ...Array(9).fill('AB:    0   —   —'),'',ORIGIN+named.href].join('\n');
+  verifyTodayShare(card,named);
+  const original=card.replace('QA Today','All Eras').replace(named.href,'/archive/original/'+puzzleDate+'/'+primary.puzzleId);
+  verifyTodayShare(original,primary);
+  for(const bad of [original,card+'?x=1',card.replace(id,primary.puzzleId),card.replace(ORIGIN,'https://example.test'),
+    card.replace('Jan 4','Jan 5'),card.replace('0 PTS','1 PTS'),card.replace('AB:    0','AB:    1')])
+    assert.throws(()=>verifyTodayShare(bad,named));
+  const pair={primary,named},request={mode:'today-pair',lineupId:primary.puzzleId,namedId:id,date:puzzleDate};
+  await assert.rejects(runTodayJourney({pair,request,gameEmails:{player:'same',other:'same'}}),/Unexpected Today pair/);
+});

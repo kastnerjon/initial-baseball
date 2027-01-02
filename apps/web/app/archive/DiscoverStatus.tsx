@@ -111,11 +111,13 @@ function SinglePick<T>({ items, render, id }: { items: T[]; render: (item:T) => 
   </div>;
 }
 
-export function UnplayedList<T>({ items, pending, guest, unavailable, errorShown, community, render, id, label }: {
+export function UnplayedList<T>({ items, pending, guest, unavailable, errorShown, community, render, id, label, paging }: {
   items: T[]; pending:boolean; guest:boolean; unavailable:boolean; errorShown:boolean; community:boolean;
   render: (item:T) => ReactNode; id:(item:T) => string; label:string;
+  paging?: { limit:number; more:React.MouseEventHandler<HTMLButtonElement>; list:React.Ref<HTMLUListElement> };
 }) {
-  const [limit, setLimit] = useState(30);
+  const [localLimit, setLimit] = useState(30);
+  const limit = paging?.limit ?? localLimit;
   const status = useDiscoverStatus();
   if (errorShown) return null;
   if (pending) return <p role="status">Checking unplayed games…</p>;
@@ -132,8 +134,8 @@ export function UnplayedList<T>({ items, pending, guest, unavailable, errorShown
       {unavailable && <> Some games couldn’t be checked. <button type="button" className="discover-reset" onClick={() => window.location.reload()}>Try again</button></>}
     </p>
     {items.length > 0 && (status?.drawing ? <SinglePick items={items} render={render} id={id} /> : <>
-      <ul role="list" className="lineup-list" aria-label={label}>{items.slice(0,limit).map(render)}</ul>
-      {items.length > limit && <button type="button" className="discover-reset" onClick={() => setLimit(n => n+30)}>More lineups →</button>}
+      <ul ref={paging?.list} role="list" className="lineup-list" aria-label={label}>{items.slice(0,limit).map(render)}</ul>
+      {items.length > limit && <button type="button" className="discover-reset" onClick={paging?.more ?? (() => setLimit(n => n+30))}>More lineups →</button>}
     </>)}
   </>;
 }

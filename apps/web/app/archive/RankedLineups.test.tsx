@@ -9,7 +9,7 @@ import { rememberGame } from '../gameLibrary';
 import { scopedSignedGameStorage } from '../signedGameLocalStorage';
 import type { DiscoverFilter } from '../officialDiscoverQuery';
 import type { RankedItem } from '../serverDiscoverHighlights';
-import { DiscoverBrowser, type ProgressFilter } from './DiscoverStatus';
+import { DiscoverBrowser, useDiscoverStatus, type ProgressFilter } from './DiscoverStatus';
 import { DiscoverResults } from './DiscoverResults';
 import { RankedLineups } from './RankedLineups';
 
@@ -36,6 +36,7 @@ const hot = (...items:RankedItem[]) => Response.json({ kind:'hot',
   items:items.map((row,i)=>({ ...row, rank:i+1, plays:items.length-i })) });
 const recent = (...items:RankedItem[]) => Response.json({ kind:'recent',
   items:items.map(row=>({ ...row, rank:null, plays:null })) });
+const full = [...Array.from({length:32},(_,i)=>edition(i+2)),custom];
 const guest = () => Response.json({ error:'authentication_required' },{ status:401 });
 const account = vi.fn(), feed = vi.fn(), http = vi.fn();
 let root:ReturnType<typeof createRoot>, host:HTMLDivElement;
@@ -55,6 +56,7 @@ beforeEach(()=>{
 afterEach(()=>{
   act(()=>root.unmount());
   host.remove(); localStorage.clear(); vi.restoreAllMocks(); vi.useRealTimers(); vi.unstubAllGlobals();
+  history.replaceState(null,'','/');
 });
 const show = (status:ProgressFilter='', filter:Partial<DiscoverFilter>={}, initiallyGuest=false) =>
   act(async()=>root.render(<DiscoverBrowser ranked selected="hot" initial={status}>
@@ -67,6 +69,11 @@ const badges = ()=>[...host.querySelectorAll('.lineup-badge')].map(b=>b.textCont
 const event = (name:string)=>act(async()=>{ window.dispatchEvent(new Event(name)); });
 const reset = ()=>act(async()=>host.querySelector<HTMLButtonElement>('button.discover-reset')!.click());
 const tick = (ms:number)=>act(async()=>{ await vi.advanceTimersByTimeAsync(ms); });
+const restored = ()=>act(async()=>{window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));});
+const visible = (hidden:boolean)=>act(async()=>{
+  vi.spyOn(document,'hidden','get').mockReturnValue(hidden);
+  document.dispatchEvent(new Event('visibilitychange'));
+});
 
 it('keeps exact results apart across same-titled editions, signed primary and Community without comparisons',async()=>{
   const named = edition(2);
@@ -140,7 +147,7 @@ it('requires verified Unplayed evidence and excludes named, started, blocked and
 });
 
 it('preserves positions through paging, title, creator and date searches on one public read',async()=>{
-  feed.mockResolvedValueOnce(hot(...Array.from({length:32},(_,i)=>edition(i+2)),custom));
+  feed.mockResolvedValueOnce(hot(...full));
   await show('',{},true);
   expect([...host.querySelectorAll('nav a')].map(a=>a.textContent)).toEqual(['Hot','Official','Community','All']);
   expect(host.querySelector('nav [aria-current="page"]')?.textContent).toBe('Hot');
@@ -150,6 +157,8 @@ it('preserves positions through paging, title, creator and date searches on one 
   await reset();
   expect(links()).toHaveLength(33);
   expect(badges().at(-1)).toBe('#33');
+  await show('',{title:'Eras'},true);
+  expect(links()).toHaveLength(30);
   for (const filter of [{title:'RAMON'},{title:'Left'},{date:'2027-01-03'}]) {
     await show('',filter,true);
     expect(links()).toEqual(['/custom/'+custom.puzzleId]);
@@ -160,6 +169,132 @@ it('preserves positions through paging, title, creator and date searches on one 
   expect(links()).toEqual([]);
   expect(host.textContent).toContain('No matching lineups');
   expect(http).toHaveBeenCalledOnce();
+});
+
+it.each(['page cache','visibility','hourly'])('restores expanded Hot after %s revalidation, using fresh rows only',async kind=>{
+  const scroll = vi.spyOn(window,'scrollTo').mockImplementation(()=>{});
+  feed.mockImplementation(async()=>hot(...full));
+  await show();
+  await reset();
+  vi.stubGlobal('scrollY',1824);
+  let finish!:(value:Response)=>void;
+  feed.mockReturnValueOnce(new Promise<Response>(resolve=>{finish=resolve;}));
+  if(kind==='page cache') { await event('pagehide'); await restored(); }
+  else if(kind==='visibility') { await visible(true); await visible(false); }
+  else await tick(300000);
+  expect(links()).toEqual([]);
+  expect(scroll).not.toHaveBeenCalled();
+  vi.stubGlobal('scrollY',0);
+  await act(async()=>finish(hot(...full)));
+  expect(badges().at(-1)).toBe('#33');
+  expect(scroll).toHaveBeenCalledWith(0,1824);
+  await event('pagehide');
+  feed.mockResolvedValueOnce(recent(...full.slice(0,32)));
+  await restored();
+  expect(links()).toHaveLength(32);
+  expect(links()).not.toContain('/custom/'+custom.puzzleId);
+  expect(badges()).not.toContain('#1');
+});
+
+it('restores only numeric public positions on Back, with fresh reads for each entry',async()=>{
+  history.replaceState({existing:true},'','/archive?tab=hot');
+  const scroll = vi.spyOn(window,'scrollTo').mockImplementation(()=>{});
+  feed.mockImplementation(async()=>hot(...full));
+  await show();
+  await reset();
+  vi.stubGlobal('scrollY',1430);
+  await event('pagehide');
+  const entry=history.state;
+  expect(entry.existing).toBe(true);
+  expect(JSON.stringify(entry)).not.toMatch(/daily|custom|Lefties|Ramón|123e4567|All Eras/);
+  await act(async()=>root.render(null));
+  vi.stubGlobal('scrollY',0);
+  await show();
+  expect(badges().at(-1)).toBe('#33');
+  expect(scroll).toHaveBeenCalledWith(0,1430);
+  history.replaceState({},'');
+  await event('popstate');
+  expect(links()).toHaveLength(30);
+  history.replaceState(entry,'');
+  await event('popstate');
+  expect(badges().at(-1)).toBe('#33');
+  expect(feed).toHaveBeenCalledTimes(4);
+});
+
+it('ignores invalid history, works in memory during write denial and resets after a status change',async()=>{
+  history.replaceState({ibRanked:{limit:1e6,y:1500}},'');
+  vi.spyOn(history,'replaceState').mockImplementation(()=>{throw new Error('restricted');});
+  feed.mockImplementation(async()=>hot(...full));
+  function ChangeStatus(){
+    const {value,change}=useDiscoverStatus()!;
+    return <button id="change" onClick={()=>change(value?'':'active')}>Change status</button>;
+  }
+  await act(async()=>root.render(<DiscoverBrowser ranked selected="hot" initial="">
+    <DiscoverResults initiallyGuest origin={location.origin} cutoff="2026-12-24">
+      <ChangeStatus/><RankedLineups filter={{order:'newest'}}/>
+    </DiscoverResults>
+  </DiscoverBrowser>));
+  expect(links()).toHaveLength(30);
+  await reset();
+  const creator=()=>host.querySelector<HTMLAnchorElement>('.lineup-creator')!;
+  creator().focus();
+  await event('pagehide');
+  await restored();
+  expect(document.activeElement).toBe(creator());
+  const toggle=()=>act(async()=>host.querySelector<HTMLButtonElement>('#change')!.click());
+  await toggle();
+  expect(links()).toEqual([]);
+  await toggle();
+  expect(links()).toHaveLength(30);
+});
+
+it('restores Unplayed only for the verified owner and drops removed games',async()=>{
+  const scroll = vi.spyOn(window,'scrollTo').mockImplementation(()=>{});
+  const items = Array.from({length:33},(_,i)=>({...custom,puzzleId:custom.puzzleId.slice(0,-2)+String(i).padStart(2,'0')}));
+  const availableCustom=items.map(row=>row.puzzleId);
+  const state={...signed,unplayed:{...signed.unplayed,availableCustom}};
+  account.mockImplementation(async()=>Response.json(state));
+  feed.mockImplementation(async()=>hot(...items));
+  await show('unplayed');
+  expect(links()).toHaveLength(30);
+  await reset();
+  expect(links()).toHaveLength(33);
+  vi.stubGlobal('scrollY',1660);
+  await event('blur');
+  vi.stubGlobal('scrollY',0);
+  await event('pagehide');
+  expect(history.state).toBeNull();
+  let finish!:(value:Response)=>void;
+  account.mockReturnValueOnce(new Promise<Response>(resolve=>{finish=resolve;}));
+  await restored();
+  expect(links()).toEqual([]);
+  expect(scroll).not.toHaveBeenCalled();
+  await act(async()=>finish(Response.json({...state,custom:[availableCustom[0]]})));
+  expect(links()).toHaveLength(32);
+  expect(badges()).toEqual(items.slice(1).map((_,i)=>'#'+(i+2)));
+  expect(scroll).toHaveBeenCalledWith(0,1660);
+  scroll.mockClear();
+  vi.stubGlobal('scrollY',1700);
+  await event('blur');
+  account.mockResolvedValueOnce(Response.json({...state,accountId:other}));
+  await event('focus');
+  expect(links()).toHaveLength(30);
+  expect(scroll).not.toHaveBeenCalled();
+});
+
+it('moves keyboard focus to the first added row and preserves it through a failed read and retry',async()=>{
+  feed.mockImplementation(async()=>hot(...full));
+  await show();
+  host.querySelector<HTMLButtonElement>('button.discover-reset')!.focus();
+  await reset();
+  expect(document.activeElement).toBe(host.querySelectorAll('li a')[30]);
+  await event('pagehide');
+  feed.mockResolvedValueOnce(new Response(null,{status:503}));
+  await restored();
+  expect(links()).toEqual([]);
+  await reset();
+  expect(links()).toHaveLength(33);
+  expect(document.activeElement).toBe(host.querySelectorAll('li a')[30]);
 });
 
 it('retires a timed-out request, retries, and never presents stale hourly counts on Recent',async()=>{
