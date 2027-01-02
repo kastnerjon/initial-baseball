@@ -18,6 +18,7 @@ import type { LoadedSavedDailyGame, SavedDailyGame } from '../dailyLocalStorage'
 import { createDailySavedGameRestoreController } from '../dailySavedGameRestoreController';
 import { useDailyGameplayPersistence } from '../useDailyGameplayPersistence';
 import { createCompletedDailyShareResult } from '../dailyCompletedShareResult';
+import { officialShareHeading } from '../officialLineupDisplay';
 import { requireHintBundle, requireReveal } from '../dailyRuntimeResponseRequirements';
 import { createOfficialDailyEditionHttpTransport } from '../officialDailyEditionHttpTransport';
 import { restoreCompetitiveWrongGuessesSafely, saveCompetitiveHintSafely, saveCompetitiveWrongGuessesSafely } from '../competitiveDailyLocalHint';
@@ -67,12 +68,9 @@ export function DailyInningGame(props: DailyInningGameProps): JSX.Element {
   return <DailyInningGameSession {...props} />;
 }
 function DailyInningGameSession({
-  header,
-  headerProgressTarget,
-  puzzle,
-  rulesetVersion,
-  initialProgressionToken,
-  initialHintBundle,
+  header, headerProgressTarget,
+  puzzle, rulesetVersion,
+  initialProgressionToken, initialHintBundle,
   archivePath,
   signedCompletion = false,
   editionTitle, officialEditionPractice = false, competitiveCard, onCompetitiveActionFailure,
@@ -186,13 +184,16 @@ function DailyInningGameSession({
           completedComparison: completedComparison.state,
         })
       : undefined;
+    const heading = !archive && isDailyPointsRulesetVersion(gameState.rulesetVersion)
+      ? officialShareHeading(gameState.puzzle, isolatedEdition ? { title: editionTitle, practice: editionPractice } : 'primary')
+      : undefined;
     return withHeader(
       <GameCompleteView
         practiceOnly={editionPractice}
         {...(signedCompletion ? { deliveryStatus: signedDelivery.status } : {})}
         scorecardAnswers={scorecardAnswers}
         shareResult={shareResult}
-        shareText={`${archive ? 'Archive beta\n' : ''}${formatDailyShareText(shareResult, editionTitle)}`}
+        shareText={`${archive ? 'Archive beta\n' : ''}${formatDailyShareText(shareResult, heading)}`}
         comparison={completedComparison.state}
         atBatPoints={scorecardPoints}
         atBatComparisons={scorecardComparisons.comparisons}

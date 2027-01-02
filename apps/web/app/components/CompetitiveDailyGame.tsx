@@ -6,6 +6,7 @@ import { formatDailyShareText } from '@initial-baseball/engine';
 import { createOfficialDailyCompetitiveHttpTransport } from '../officialDailyCompetitiveHttpTransport';
 import type { restoreCompetitiveScorecard } from '../restoreCompetitiveScorecard';
 import { createCompletedDailyShareResult } from '../dailyCompletedShareResult';
+import { officialShareHeading } from '../officialLineupDisplay';
 import { createDailyScorecardPoints } from '../dailyScorecard';
 import { restoreCompetitiveHintSafely } from '../competitiveDailyLocalHint';
 import { getBrowserDailyAtBatLockPort } from '../dailyAtBatOwnershipCoordinator';
@@ -100,7 +101,7 @@ function CompletedCompetitiveDailyGame({ card, path, title }: {
   });
   const share = createCompletedDailyShareResult(gameState, true, path)!;
   return <GameCompleteView scorecardAnswers={scorecardAnswers} shareResult={share}
-    shareText={formatDailyShareText(share, title)} comparison={comparison.state}
+    shareText={formatDailyShareText(share, officialShareHeading(puzzle, { title }))} comparison={comparison.state}
     atBatComparisons={scorecard.comparisons}
     leaderboard={{ puzzle, officialEdition: true }}
     atBatPoints={createDailyScorecardPoints(gameState.completedAtBats, rulesetVersion)} />;

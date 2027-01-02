@@ -3,6 +3,9 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { createDailyShareResult, formatDailyShareText } from '@initial-baseball/engine';
 import { createInitialDemoGameState, DEMO_DAILY_PUZZLE } from '../mockDailyPuzzle';
+import { createCompletedDailyShareResult } from '../dailyCompletedShareResult';
+import { officialShareHeading } from '../officialLineupDisplay';
+import { originalPrimaryReplayPath } from '../originalPrimaryReplayIdentity';
 import { GameCompleteView } from './GameCompleteView';
 import { PitchResultList } from './PitchResultList';
 
@@ -43,6 +46,35 @@ describe('private scorecard and public share card', () => {
     expect(html).not.toContain('Barry Bonds');
     expect(html).not.toContain('Ken Griffey Jr.');
 
+  });
+
+  it('keeps the admitted date, exact URL and practice status for identical lineups', () => {
+    const puzzleDate = '2027-01-04';
+    const primary = 'daily-' + puzzleDate + '-editorial-12345678';
+    const named = 'daily-ed-v1-907f33db-c38f-43c3-8e6b-a3aaf19bbd08';
+    const replay = originalPrimaryReplayPath(puzzleDate, primary);
+    const edition = '/daily/editions/' + named + '?date=' + puzzleDate;
+    for (const [id, path, kind, expected] of [
+      [primary, replay, 'primary', 'All Eras'],
+      [named, edition, { title: 'Modern' }, 'Modern'],
+      [named, edition, { title: 'All Eras', practice: true }, 'All Eras'],
+    ] as const) {
+      const state = createInitialDemoGameState({ ...DEMO_DAILY_PUZZLE, id, puzzleDate });
+      state.completedPitchLines = [{ initials: 'KGJ', outcome: 'K' }];
+      const result = createCompletedDailyShareResult(state, true, path)!;
+      const text = formatDailyShareText(result, officialShareHeading(state.puzzle, kind));
+      const practice = kind !== 'primary' && 'practice' in kind;
+      expect(text.split('\n')[0]).toBe(expected + ' · Jan 4, 2027' + (practice ? ' · Practice' : ''));
+      expect(text.endsWith(path)).toBe(true);
+      const html = renderToStaticMarkup(<GameCompleteView practiceOnly={practice}
+        shareResult={result} shareText={text} scorecardAnswers={{ 1: 'Ken Griffey Jr.' }} />);
+      const card = html.slice(html.indexOf('aria-label="Spoiler-free share card"'));
+      expect(card).toContain(text.split('\n')[0]);
+      expect(card).toContain(path);
+      expect(card).not.toContain('Griffey');
+    }
+    expect(officialShareHeading({ puzzleDate: '2027-01-03', puzzleNumber: 252 }, 'primary'))
+      .toBe('Daily Nine #252 · 1/3/2027');
   });
 
   it('keeps Classic answer and baseball-outcome rows unchanged', () => {

@@ -210,9 +210,7 @@
 .custom-lineup-name p { margin: 0; }
 
 /* Public builder: compact scorebook canvas, one inline player search, shared sage selectors. */
-.custom-lineup-public-creator { gap: 32px; padding-top: 0; }
-.custom-lineup-public-creator header p { margin: 14px 0 0; text-align: center; }
-.custom-lineup-public-creator .custom-lineup-masthead h1 { margin: 0; }
+.custom-lineup-public-creator { padding-top: 12px; }
 .custom-lineup-public-creator > section[aria-label="Build your lineup"] {
   padding: 0;
   border: 0;

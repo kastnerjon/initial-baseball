@@ -45,12 +45,30 @@ export type BrowserCompletedGameHistory =
 // contract, not a guessed length for future Daily or Custom formats.
 const LEGACY_SUBMISSION_TOTAL_AT_BATS = 9;
 
-export function readBrowserCompletedGameHistory(storage: ReadOnlyStorage | null): BrowserCompletedGameHistory {
+type OfficialSelection = { identities: readonly { puzzleId: string; puzzleDate: string }[]; signedGuest: boolean };
+
+// Use direct keys for the admitted day. Signed guest outboxes alone are keyed
+// by attempt, so inspect that namespace only when a guest primary needs it.
+function historyKeys(storage: ReadOnlyStorage, selection?: OfficialSelection) {
+  if (!selection) return Array.from({ length: storage.length }, (_, i) => storage.key(i));
+  const keys = selection.identities.map(({ puzzleId, puzzleDate }) => puzzleId.startsWith('daily-ed-v1-')
+    ? EDITION_HISTORY + puzzleId + ':' + puzzleDate
+    : getDailyCompletedResultStorageKey({ puzzleId, puzzleDate, rulesetVersion: 'points-v4' }));
+  if (selection.signedGuest) {
+    for (let i = 0, length = storage.length; i < length; i++) {
+      const key = storage.key(i);
+      if (key?.startsWith(SIGNED_COMPLETION_STORAGE_PREFIX)) keys.push(key);
+    }
+  }
+  return keys;
+}
+
+export function readBrowserCompletedGameHistory(storage: ReadOnlyStorage | null, selection?: OfficialSelection): BrowserCompletedGameHistory {
   if (storage === null) return { status: 'unavailable' };
   const games: BrowserCompletedGame[] = [];
   let unreadableRecords = 0;
   try {
-    const keys = Array.from({ length: storage.length }, (_, i) => storage.key(i));
+    const keys = historyKeys(storage, selection);
     for (const key of keys) {
       if (key?.startsWith(CUSTOM_GUEST_HISTORY)) {
         try {
@@ -66,6 +84,8 @@ export function readBrowserCompletedGameHistory(storage: ReadOnlyStorage | null)
         try {
           const row = readSignedGuestCompletion(key, storage.getItem(key));
           if (!row) continue;
+          if (selection && !selection.identities.some(id => id.puzzleId === row.identity.puzzleId
+            && id.puzzleDate === row.identity.puzzleDate)) continue;
           if (!isCalendarDate(row.identity.puzzleDate)) { unreadableRecords++; continue; }
           const replay = replayCompletedAtBats(row.facts as DailyCompletedAtBat[], 'points-v4');
           if (!replay) { unreadableRecords++; continue; }

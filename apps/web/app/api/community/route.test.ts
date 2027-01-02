@@ -196,3 +196,48 @@ it('preserves archive admission, rejects extra inputs and fails closed on invali
   expect((await (await picks()).json()).items[0].plays).toBeNull();
   expect(rpc).toHaveBeenLastCalledWith('discover_highlights_v1',expect.objectContaining({p_ranked_ids:[]}));
 });
+
+const ranked = url + '?view=ranked';
+it('requires an exact opt-in, both catalogs, the configured origin and no client selectors for full rankings', async () => {
+  enablePicks();
+  const hidden = async (path = ranked) => expect((await GET(new NextRequest(path))).status).toBe(404);
+  for (const value of [undefined, 'false', 'TRUE']) {
+    vi.stubEnv('DISCOVER_RANKED_LINEUPS_ENABLED', value);
+    await hidden();
+  }
+  vi.stubEnv('DISCOVER_RANKED_LINEUPS_ENABLED', 'true');
+  for (const path of [ranked.replace('example.test','wrong.test'), ranked+'&view=ranked', ranked+'&page=2',
+    ranked+'&creator='+key, ranked+'&puzzleId='+puzzleId]) await hidden(path);
+  for (const flag of ['COMMUNITY_LINEUPS_ENABLED', 'OFFICIAL_DAILY_EDITION_ARCHIVE_ENABLED']) {
+    vi.stubEnv(flag, 'false');
+    await hidden();
+    vi.stubEnv(flag, 'true');
+  }
+  expect(rpc).not.toHaveBeenCalled();
+});
+
+it('shares the community rate limit, keeps ranks uncached and returns only generic errors', async () => {
+  enablePicks();
+  vi.stubEnv('DISCOVER_RANKED_LINEUPS_ENABLED','true');
+  vi.stubEnv('VERCEL','1');
+  vi.useFakeTimers().setSystemTime(new Date('2027-01-04T20:00Z'));
+  const request = (path: string) => GET(new NextRequest(path, { headers: { 'x-vercel-forwarded-for': '192.0.2.17' } }));
+  try {
+    const row = { puzzleId, ...preview, creatorKey: key, publishedAt: asOf, atBats: 9 };
+    respond({ kind:'recent', items:[row] });
+    const response = await request(ranked);
+    expect(response.headers.get('cache-control')).toContain('no-store');
+    expect(await response.json()).toEqual({ kind:'recent', items:[{ ...row, plays:null, rank:null }] });
+    expect(rpc).toHaveBeenCalledWith('discover_lineups_v2',expect.objectContaining({ p_current_primary_id:null }));
+    respond({ kind:'recent', items:[{ ...row, owner_id:'private' }] });
+    const failed = await request(ranked);
+    expect(failed.status).toBe(503);
+    expect(failed.headers.get('cache-control')).toContain('no-store');
+    expect(await failed.json()).toEqual({ error:'unavailable' });
+    rpc.mockReturnValue({ abortSignal: async () => ({ data:{ kind:'recent',items:[] } }) });
+    for (let i = 0; i < 58; i++) expect((await request(url+'?view=highlights')).status).toBe(200);
+    expect((await request(ranked)).status).toBe(429);
+    expect(rpc).toHaveBeenCalledTimes(60);
+    expect(user).not.toHaveBeenCalled();
+  } finally { vi.useRealTimers(); }
+});

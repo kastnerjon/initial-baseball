@@ -216,3 +216,254 @@ it('keeps one return path when an exact account result falls back to device hist
     expect(host.querySelector('a[href^="/archive/original/"]')).toBeNull();
   } finally { window.history.replaceState(null,'',previous); }
 });
+
+async function searchCollection(value: string) {
+  await act(async () => {
+    const input = host.querySelector('input[type=search]')!;
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+}
+
+it('restores filters, summary and Stats only after the same account returns, without persisting the search', async () => {
+  const visit = (id: string) => fetchMock.mockResolvedValueOnce(Response.json({accountId:id})).mockResolvedValueOnce(Response.json(page));
+  visit(owner);
+  await act(async () => root.render(<AccountGameResultsView accountOrigin={location.origin}/>));
+  await searchCollection('mets');
+  const showStats = () => host.querySelectorAll<HTMLButtonElement>('.library-views button')[1]!;
+  await act(async () => {
+    host.querySelector('summary')!.click();
+    const select = host.querySelector('select')!;
+    select.value = 'custom';
+    select.dispatchEvent(new Event('change', {bubbles:true}));
+  });
+  await act(async () => showStats().click());
+  await act(async () => { window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})); });
+  expect(host.querySelector('input, .my-result, .account-result-stats')).toBeNull();
+  expect(location.href).not.toContain('mets');
+  expect(JSON.stringify(history.state)).not.toContain('mets');
+  visit(owner);
+  await act(async () => { window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})); });
+  expect(showStats().getAttribute('aria-pressed')).toBe('true');
+  await act(async () => host.querySelector<HTMLButtonElement>('.library-views button')!.click());
+  expect(host.querySelector('input')?.value).toBe('mets');
+  expect(host.querySelector('select')?.value).toBe('custom');
+  expect(host.querySelector<HTMLDetailsElement>('.my-result')?.open).toBe(true);
+  visit(other);
+  await act(async () => { window.dispatchEvent(new Event('focus')); });
+  expect(host.querySelector('input')?.value).toBe('');
+  expect(host.querySelector('select')?.value).toBe('all');
+  expect(host.querySelector<HTMLDetailsElement>('.my-result')?.open).toBe(false);
+});
+
+it('combines exact named device games with signed history, without counting them or importing guest shortcuts', async () => {
+  const { rememberCompletedEdition } = await import('../browserCompletedGameHistory');
+  const { rememberGame } = await import('../gameLibrary');
+  vi.useFakeTimers({toFake:['Date']});
+  vi.setSystemTime(new Date('2027-01-04T12:00:00Z'));
+  const day = '2027-01-04';
+  const first = 'daily-ed-v1-' + attempt, second = 'daily-ed-v1-' + other;
+  const primary = 'daily-' + day + '-editorial-abcdef12';
+  const facts = Array.from({length:9}, (_,i)=>({...result.atBats[0]!,pitchNumber:i+1}));
+  const signed = {...result, resultKey:'primary_signed:primary-signed-'+attempt,
+    lineupId:primary, lineupNumber:252, lineupTitle:'Daily Nine', lineupDate:day,
+    recordedAt:day+'T09:30:00Z',points:36,maximumPoints:36,lineupLength:9,atBats:facts};
+  try {
+    const hint = {title:'Modern',state:'active' as const, date:day, at:3, total:9};
+    rememberGame(null,{...hint,id:first});
+    rememberGame(null,{...hint,id:second,title:'Another game'});
+    rememberGame(null,{...hint,id:result.lineupId,date:null,title:'Guest Custom'});
+    rememberGame(null,{...hint,id:primary,title:'Guest primary'});
+    rememberCompletedEdition(localStorage,'Modern',{puzzle:{id:first,puzzleNumber:252,puzzleDate:day},
+      rulesetVersion:'points-v4',completedAtBats:facts});
+    fetchMock.mockResolvedValueOnce(Response.json({accountId:owner}))
+      .mockResolvedValueOnce(Response.json({...page,results:[signed]}))
+      .mockResolvedValue(Response.json({}, {status:503}));
+    await act(async()=>root.render(<AccountGameResultsView accountOrigin={location.origin} originalPrimaryReplayEnabled/>));
+    const shelf=host.querySelector('.games-shelf')!;
+    expect(shelf.textContent).toContain('Another game');
+    expect(shelf.textContent).not.toMatch(/Modern|Guest Custom|Guest primary/);
+    expect(shelf.querySelector('a')?.getAttribute('href')).toBe('/daily/editions/'+second+'?date='+day);
+    expect(shelf.textContent).toContain('Jan 4');
+    expect(host.querySelectorAll('.games-completed-row')).toHaveLength(2);
+    await searchCollection('Modern');
+    expect(host.querySelector('.games-completed-row')?.textContent).toContain('Modern');
+    expect(host.querySelector('.my-result a')?.getAttribute('href')).toBe('/daily/editions/'+first+'?date='+day);
+    await searchCollection('Daily Nine #252');
+    expect(host.querySelector('.games-completed-row strong')?.textContent).toBe('All Eras');
+    expect(host.querySelector('.my-result a')?.getAttribute('href')).toBe('/archive/original/'+day+'/'+primary);
+    await searchCollection('Jan 4, 2027');
+    expect(host.querySelectorAll('.games-completed-row')).toHaveLength(2);
+    await act(async()=>host.querySelectorAll<HTMLButtonElement>('.library-views button')[1]!.click());
+    expect(host.querySelector('dd')?.textContent).toBe(String(page.stats.games));
+    expect(fetchMock.mock.calls.every(([,init])=>!init?.method||init.method==='GET')).toBe(true);
+  } finally {localStorage.clear();vi.useRealTimers();}
+});
+
+it('discards a late private result and its filters after an intervening verified owner', async () => {
+  const render = () => act(async()=>root.render(<AccountGameResultsView accountOrigin={location.origin}/>));
+  const refresh = () => act(async()=>{window.dispatchEvent(new Event('focus'));});
+  const session = (id:string) => fetchMock.mockResolvedValueOnce(Response.json({accountId:id}));
+  session(owner).mockResolvedValueOnce(Response.json(page));
+  await render();
+  await searchCollection('Mets');
+  let release!: (res:Response)=>void;
+  session(owner).mockImplementationOnce(()=>new Promise(resolve=>{release=resolve;}));
+  await refresh();
+  expect(host.querySelector('input')).toBeNull();
+  session(other).mockResolvedValueOnce(Response.json({...page,results:[{...result,lineupTitle:'New collection'}]}));
+  await refresh();
+  await act(async()=>release(Response.json(page)));
+  expect(host.textContent).not.toContain('Favorite Mets');
+  expect(host.textContent).toContain('New collection');
+  expect(host.querySelector('input')?.value).toBe('');
+  session(owner).mockResolvedValueOnce(Response.json(page));
+  await refresh();
+  expect(host.querySelector('input')?.value).toBe('');
+});
+
+it('only requests comparisons for the current page of device editions, resetting the page on filter changes', async () => {
+  const {newGameView}=await import('./gameViewMemory');
+  const view=newGameView();
+  const named=Array.from({length:21},(_,i)=>({
+    key:'private-device-'+i,puzzleId:'daily-ed-v1-123e4567-e89b-42d3-a456-'+String(i).padStart(12,'0'),
+    puzzleDate:'2027-01-04', puzzleNumber:252,mode:'Daily' as const,editionTitle:'Series '+i,
+    rulesetVersion:'points-v4',submissionStatus:'submitted' as const,score:36,maximum:36,totalAtBats:9,atBats:[],
+  }));
+  fetchMock.mockImplementation(async()=>Response.json({},{status:503}));
+  await act(async()=>root.render(<AccountResultsList visible={false} view={view} owner={owner} page={page} named={named}/>));
+  expect(fetchMock).not.toHaveBeenCalled();
+  await act(async()=>root.render(<AccountResultsList view={view} owner={owner} page={page} named={named}/>));
+  expect(host.querySelectorAll('.games-completed-row')).toHaveLength(15);
+  expect(fetchMock).toHaveBeenCalledTimes(15);
+  await act(async()=>host.querySelectorAll<HTMLButtonElement>('nav button')[1]!.click());
+  expect(host.textContent).toContain('16–22 of 22');
+  expect(fetchMock).toHaveBeenCalledTimes(21);
+  await searchCollection('Series');
+  expect(host.textContent).toContain('1–15 of 21');
+  expect(fetchMock).toHaveBeenCalledTimes(21);
+  expect(host.innerHTML).not.toContain('private-device-');
+});
+
+it('restores a later mixed page and its open card with the fresh cursor of the same owner only', async () => {
+  const { rememberCompletedEdition } = await import('../browserCompletedGameHistory');
+  const day = '2026-12-21';
+  const stats = { games: 100, points: 400, maximumPoints: 400, atBats: 100, strikeouts: 0 };
+  const batch = (offset: number, nextCursor: string | null) => Response.json({stats, nextCursor,
+    results: Array.from({length: 50}, (_, i) => {
+      const n = offset + i + 1;
+      const id = attempt.slice(0, -4) + String(n).padStart(4, '0');
+      return {...result, resultKey:'custom_v2:' + id, lineupId:'custom-lineup-v2-' + id, lineupTitle:'Lineup ' + n};
+    }),
+  });
+  const visit = (id: string, cursor: string) => fetchMock.mockResolvedValueOnce(Response.json({accountId:id}))
+    .mockResolvedValueOnce(batch(0, cursor));
+  const original = result.recordedAt + '|custom_v2|' + attempt;
+  const fresh = result.recordedAt + '|custom_v2|' + other;
+  const refresh = () => act(async () => { window.dispatchEvent(new Event('focus')); });
+  try {
+    rememberCompletedEdition(localStorage,'Modern',{puzzle:{id:'daily-ed-v1-'+attempt,puzzleNumber:238,puzzleDate:day},
+      rulesetVersion:'points-v4',completedAtBats:Array.from({length:9},(_,i)=>({...result.atBats[0]!,pitchNumber:i+1}))});
+    visit(owner, original);
+    await act(async () => root.render(<AccountGameResultsView accountOrigin={location.origin}/>));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    fetchMock.mockResolvedValueOnce(batch(50, null));
+    await act(async () => host.querySelector<HTMLButtonElement>('p.my-results-pagination button')!.click());
+    for (let i=0;i<5;i++) await act(async () => host.querySelectorAll<HTMLButtonElement>('nav button')[1]!.click());
+    expect(host.textContent).toContain('76–90 of 101');
+    await act(async () => host.querySelector('summary')!.click());
+    visit(owner, fresh).mockResolvedValueOnce(batch(50, null));
+    await refresh();
+    expect(host.textContent).toContain('76–90 of 101');
+    expect(host.querySelector('details[open] strong')?.textContent).toBe('Lineup 76');
+    expect(fetchMock.mock.calls[5]?.[0]).toBe('/api/account/results?cursor=' + encodeURIComponent(fresh));
+    expect(fetchMock.mock.calls[5]?.[1]?.headers).toEqual({'x-expected-account-id':owner});
+    for (let i=0;i<5;i++) await act(async () => host.querySelectorAll<HTMLButtonElement>('nav button')[0]!.click());
+    visit(owner, original);
+    await refresh();
+    expect(host.textContent).toContain('1–15 of 51');
+    expect(fetchMock).toHaveBeenCalledTimes(8);
+    fetchMock.mockResolvedValueOnce(batch(50, null));
+    await act(async () => host.querySelector<HTMLButtonElement>('p.my-results-pagination button')!.click());
+    for (let i=0;i<5;i++) await act(async () => host.querySelectorAll<HTMLButtonElement>('nav button')[1]!.click());
+    expect(host.querySelector('details[open] strong')?.textContent).toBe('Lineup 76');
+    visit(other, original);
+    await refresh();
+    expect(host.textContent).toContain('1–15 of 51');
+    expect(host.querySelector('details[open]')).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(11);
+  } finally { localStorage.clear(); }
+});
+
+it.each([15,10,9,0])('counts only the %i device games ahead of the account cutoff on page four', async newer => {
+  const {newGameView}=await import('./gameViewMemory');
+  const view={...newGameView(),page:3,accountDepth:100};
+  const loadOlder=vi.fn(async()=>{});
+  const results=Array.from({length:50},(_,i)=>({...result,resultKey:'custom_v2:'+i,lineupTitle:'Lineup '+(i+1)}));
+  const named=Array.from({length:15},(_,i)=>({key:'local-'+i,puzzleId:'daily-ed-v1-'+attempt.slice(0,-2)+String(i).padStart(2,'0'),
+    puzzleDate:i<newer?'2026-12-23':'2026-12-21',puzzleNumber:239,mode:'Daily' as const,editionTitle:'Edition '+i,
+    rulesetVersion:'points-v4',submissionStatus:'submitted' as const,score:36,maximum:36,totalAtBats:9,atBats:[]}));
+  await act(async()=>root.render(<AccountResultsList view={view} page={{...page,results,nextCursor:'older'}} named={named}
+    pagination={{loadOlder,loadingOlder:false,olderError:false}}/>));
+  expect(loadOlder).toHaveBeenCalledTimes(newer>=10?0:1);
+  if(newer>=10){
+    expect(host.textContent).toContain('46–60 of 65');
+    expect(host.querySelector('summary strong')?.textContent).toBe('Lineup '+(46-newer));
+  }else expect(host.textContent).toContain('Loading older games');
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it('keeps Themed independent of account cursors and still restores unpaged account cards', async () => {
+  const {newGameView}=await import('./gameViewMemory');
+  const view=newGameView();
+  view.type='themed';
+  view.accountDepth=100;
+  view.expanded.add('custom_v2:'+other);
+  const loadOlder=vi.fn(async()=>{});
+  const named=[{key:'local',puzzleId:'daily-ed-v1-'+other,puzzleDate:'2027-01-04',puzzleNumber:253,
+    mode:'Daily' as const,editionTitle:'Modern',rulesetVersion:'points-v4',submissionStatus:'submitted' as const,
+    score:36,maximum:36,totalAtBats:9,atBats:[]}];
+  fetchMock.mockImplementation(async()=>Response.json({},{status:503}));
+  const render=(olderError:boolean)=>act(async()=>root.render(<AccountResultsList view={view} page={{...page,nextCursor:'older'}}
+    pagination={{loadOlder,loadingOlder:false,olderError}} named={named}/>));
+  await render(false);
+  expect(loadOlder).not.toHaveBeenCalled();
+  expect(host.textContent).toContain('1 matching game');
+  await render(true);
+  expect(host.textContent).not.toMatch(/Partial results|Retry older|Older results are temporarily/);
+  view.type='all';
+  await act(async()=>root.render(<AccountResultsList key="unpaged" view={view} page={{...page,nextCursor:'fresh'}}
+    pagination={{loadOlder,loadingOlder:false,olderError:false}}/>));
+  expect(loadOlder).toHaveBeenCalledTimes(1);
+});
+
+it('scopes percentile sorting to account games and preserves visible device comparisons', async () => {
+  const {newGameView} = await import('./gameViewMemory');
+  const view = newGameView();
+  const edition = {key:'local',puzzleId:'daily-ed-v1-'+other,puzzleDate:'2027-01-04',puzzleNumber:252,
+    mode:'Daily' as const,editionTitle:'Modern',rulesetVersion:'points-v4',submissionStatus:'submitted' as const,
+    score:36,maximum:36,totalAtBats:9,atBats:[]};
+  const {puzzleId,puzzleDate,puzzleNumber,rulesetVersion} = edition;
+  fetchMock.mockImplementation(async()=>Response.json({schemaVersion:1,kind:'completed',comparison:{
+    puzzleId,puzzleDate,puzzleNumber,rulesetVersion,completedGameCount:1,averageTotalPoints:20,
+    scoreHistogram:Array.from({length:73},(_,i)=>Number(i===40)),
+  },freshness:{sourceReadAt:'2027-01-04T10:30:00Z',cacheStatus:'live'}}));
+  const account = {...page,results:[{...result,rank:{place:2,total:2}}]};
+  await act(async()=>root.render(<AccountResultsList page={account} named={[edition]} view={view}/>));
+  const [filter,sort]=host.querySelectorAll('select');
+  async function select(field:HTMLSelectElement,value:string) {
+    await act(async()=>{field.value=value;field.dispatchEvent(new Event('change',{bubbles:true}));});
+  }
+  await select(sort!,'percentile');
+  const rows=host.querySelectorAll('.games-completed-row');
+  expect(rows[0]?.textContent).toContain('0th Percentile');
+  expect(rows[1]?.textContent).toContain('100th percentile');
+  expect(sort!.selectedOptions[0]?.textContent).toBe('Account percentile');
+  expect(host.textContent).toContain('Games saved only on this device follow in date order.');
+  await select(filter!,'themed');
+  expect(sort!.querySelector('[value="percentile"]')).toBeNull();
+  expect(sort!.value).toBe('newest');
+  expect(view.sort).toBe('newest');
+  expect(host.querySelectorAll('.games-completed-row')).toHaveLength(1);
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+});

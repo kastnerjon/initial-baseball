@@ -28,7 +28,7 @@ export function officialDiscoverStatus(row: OfficialDiscoverRow, history: Browse
 
 const fullDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
 
-export function useLocalOfficialHistory(rows: readonly OfficialDiscoverRow[], compact: boolean, guestCutoff: string | null = null,
+export function useLocalOfficialHistory(rows: readonly OfficialDiscoverRow[], compact: boolean | 'today', guestCutoff: string | null = null,
   scope?: string, cutoff?: string | null | false) {
   const [local, setLocal] = useState<{
     history: BrowserCompletedGameHistory; saved: ReadonlySet<string>; empty: ReadonlySet<string>;
@@ -45,7 +45,8 @@ export function useLocalOfficialHistory(rows: readonly OfficialDiscoverRow[], co
         const saved = readBrowserExactSavedProgress(storage, identities.filter(id => !signed(id)));
         const scoped = guestCutoff ? readBrowserExactSavedProgress(scopedSignedGameStorage(storage,'guest'),
           identities.filter(signed)) : [];
-        const history = readBrowserCompletedGameHistory(storage);
+        const history = readBrowserCompletedGameHistory(storage, compact === 'today'
+          ? { identities, signedGuest: identities.some(signed) } : undefined);
         const empty = new Set<string>();
         let failed = false;
         if (scope && cutoff !== false && history.status === 'ready' && !history.unreadableRecords) {
@@ -82,7 +83,7 @@ export function useLocalOfficialHistory(rows: readonly OfficialDiscoverRow[], co
 }
 
 export function OfficialDiscoverRows({ display, rows, compact, metrics, dateOrder, dateSortHref, hasMore }: {
-  display?: Readonly<{ today: string; earliest: string; strip?: boolean; month?: string }> | undefined;
+  display?: Readonly<{ today: string; earliest: string; strip?: boolean; month?: string; day?:string|undefined }> | undefined;
   rows: readonly OfficialDiscoverRow[]; compact: boolean;
   metrics?: Readonly<Record<string, DiscoverMetrics>> | undefined; dateOrder?: 'newest' | 'oldest' | undefined;
   dateSortHref?: string | undefined; hasMore?: boolean | undefined;

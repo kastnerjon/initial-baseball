@@ -1,7 +1,10 @@
 import type { JSX } from 'react';
 import type { Metadata } from 'next';
 import { SignedGameCompletionRecovery } from './components/SignedGameCompletionRecovery';
+import { isAuthoritativeOriginalPrimaryReadEnabled } from './originalPrimaryReadAvailability';
 import { HighlightsProvider } from './components/PostgameHighlights';
+import { TodayProvider } from './components/TodayLineups';
+import { primarySignedCutover } from './primarySignedCohort';
 import { PlayerNavigation } from './components/PlayerNavigation';
 import { FeaturedLineupIdentityProvider } from './components/FeaturedLineupNavigation';
 import { isCommunityEnabled } from './serverCommunity';
@@ -23,6 +26,7 @@ import './daily-your-nine.css';
 import './daily-responsive.css';
 import './daily-refined-gameplay.css';
 import './archive/discover.css';
+import './archive/discover-official.css';
 import './account/creator-account.css';
 import './results/results.css';
 import './player-surfaces.css';
@@ -40,6 +44,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }):
   const compact = isOfficialDailyArchiveVisible() && isCommunityEnabled();
   const featuredAvailable = !compact && isFeaturedLineupTickerEnabled();
   const accountOrigin = creatorAuthEnvironment()?.origin ?? null;
+  let cutoff: string | null | false = null;
+  try { cutoff = primarySignedCutover(); } catch { cutoff = false; }
   const content = <>
     {process.env.PRIMARY_DAILY_SIGNED_FROM ? <SignedGameCompletionRecovery /> : null}
     <PlayerNavigation compact={compact}
@@ -50,12 +56,15 @@ export default function RootLayout({ children }: { children: React.ReactNode }):
       accountOrigin={accountOrigin}
       customAvailable={isCustomLineupV2GameplayTransportEnabled()}
     />
-    {compact ? <HighlightsProvider>{children}</HighlightsProvider> : children}
+    {children}
   </>;
   return (
     <html lang="en">
       <body>
-        {featuredAvailable ? <FeaturedLineupIdentityProvider>{content}</FeaturedLineupIdentityProvider> : content}
+        {compact && isOfficialDailyEditionChooserVisible() && isAuthoritativeOriginalPrimaryReadEnabled() ? <TodayProvider cutoff={cutoff}
+          origin={process.env.ACCOUNT_GAME_RESULTS_ENABLED === 'true' ? accountOrigin : null}>{content}</TodayProvider>
+          : compact ? <HighlightsProvider>{content}</HighlightsProvider>
+          : featuredAvailable ? <FeaturedLineupIdentityProvider>{content}</FeaturedLineupIdentityProvider> : content}
       </body>
     </html>
   );

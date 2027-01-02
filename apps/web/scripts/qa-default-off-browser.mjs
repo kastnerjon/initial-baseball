@@ -75,6 +75,12 @@ async function startNext() {
   throw new Error('Default-OFF local Next app did not return HTTP 200');
 }
 
+async function assertPrimaryIdentity(page) {
+  const date = await page.locator('.daily-masthead .compact-puzzle-meta time').getAttribute('datetime');
+  assert.match(date ?? '', /^\d{4}-\d{2}-\d{2}$/, 'Official heading must retain its machine-readable date');
+  await page.getByRole('heading', { name: date >= '2027-01-04' ? 'All Eras' : 'Daily Nine', exact: true }).waitFor();
+}
+
 // Assert the same reveal depth through the actual four permanent slots, not a redundant counter.
 async function assertHintDepth(page, depth) {
   await page.waitForFunction(n => document.querySelectorAll('.refined-clue .hint-slot').length === 4
@@ -146,8 +152,7 @@ try {
       const dismiss = watchOpeningReads(page);
       const home = await page.goto(base + '/', { waitUntil: 'domcontentloaded' });
       assert.equal(home?.status(), 200, 'Default Daily home must return HTTP 200');
-      await page.getByRole('heading', { name: 'Daily Nine', exact: true }).waitFor();
-      assert.match(await page.locator('.daily-masthead .compact-puzzle-meta time').getAttribute('datetime') ?? '', /^\d{4}-\d{2}-\d{2}$/, 'Official date heading must retain a machine-readable date');
+      await assertPrimaryIdentity(page);
       assert.equal(await page.locator('.official-date-selector').count(), 0, 'Default-OFF chooser must not expose a dropdown');
       await dismiss(viewport.width > 600);
       await assertTutorialSeen(page);
@@ -166,8 +171,7 @@ try {
       }
       assert.equal(await page.getByRole('heading', { name: 'Shared With Me', exact: true }).count(), 0);
       await nav.getByRole('link', { name: 'Today', exact: true }).click();
-      await page.getByRole('heading', { name: 'Daily Nine', exact: true }).waitFor();
-      assert.match(await page.locator('.daily-masthead .compact-puzzle-meta time').getAttribute('datetime') ?? '', /^\d{4}-\d{2}-\d{2}$/, 'Official date heading must retain a machine-readable date');
+      await assertPrimaryIdentity(page);
       assert.equal(await page.locator('.official-date-selector').count(), 0, 'Default-OFF chooser must not expose a dropdown');
       await assertTutorialSeen(page, true);
 
@@ -244,7 +248,9 @@ try {
           colors:getComputedStyle(document.querySelector('.refined-actions > .button-hint')).backgroundColor==='rgb(233, 196, 94)'&&getComputedStyle(document.querySelector('.refined-actions > .button-give-up')).backgroundColor==='rgb(238, 214, 208)',
           sameRow:Math.abs(guess.y+guess.height/2-(hint.y+hint.height/2))<=1};
       });
-      assert.ok(geometry.pageFits&&geometry.ordered&&geometry.centered&&geometry.sameRow&&geometry.footer&&geometry.dividers&&geometry.colors&&geometry.equalButtons&&geometry.titleBand&&geometry.straightRule,'Option B status, flush title, straight dividers, equal action buttons and score/leaderboard footer');
+      const failed = ['pageFits', 'ordered', 'centered', 'sameRow', 'footer', 'dividers', 'colors',
+        'equalButtons', 'titleBand', 'straightRule'].filter(key => geometry[key] !== true);
+      assert.deepEqual(failed, [], 'Gameplay layout at ' + viewport.width + 'x' + viewport.height + ': ' + failed.join(', '));
       assert.equal(await page.locator('.refined-game-total strong').textContent(),'0');
       // Test visible text (not just its containing box), equal action geometry
       // and compact alignment across both responsive arrangements.
@@ -788,6 +794,11 @@ try {
       assert.ok(Math.abs(completedSpacing.above-14)<=2&&Math.abs(completedSpacing.below-14)<=2,
         'Completed score tiles retain the same 14px spacing as gameplay status');
       assert.ok(shareText&&!shareText.includes(authorizedTerminalPlayer.displayName),'Share stays spoiler-free');
+      const published = await page.locator('.compact-puzzle-meta time').innerText();
+      const gameTitle = await page.locator('.compact-puzzle-identity h1').innerText();
+      const firstLine = shareText.split('\n')[0];
+      assert.ok(firstLine.startsWith(gameTitle + (gameTitle === 'Daily Nine' ? ' #' : ' · '))
+        && firstLine.endsWith(' · ' + published), 'Copy must use the visible primary and its publication date');
       assert.equal(await resultSummary.getByRole('heading',{name:'Summary',exact:true}).count(),0,
         'No visible redundant Summary heading; labeled region remains');
       // Expanded share text contains a long, unbroken archive URL. It may scroll

@@ -1,0 +1,59 @@
+/* Official date selection stays distinct from the legacy one-game links. */
+.daily-dates-heading.official-month { margin: 0 0 6px; }
+.official-month a { gap: 6px; font-size: .9375rem; }
+.official-month a span { font-size: 1.375rem; }
+.official-dates {
+  /* Keep today at the right edge, even with larger system text. */
+  direction: rtl;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(max(44px, 3.25rem), 1fr));
+  gap: clamp(4px, 1.5vw, 8px);
+  overflow-x: auto;
+  margin-bottom: 14px;
+}
+.official-dates a, .daily-calendar a {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  padding: 8px 1px;
+  border-radius: 10px;
+  background: var(--surface-sage);
+  color: var(--clubhouse-deep);
+  text-decoration: none;
+  text-align: center;
+  font: 400 .75rem/1.3 var(--body-font);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.official-dates a { direction: ltr; min-height: 79px; }
+.official-dates a span { font-weight: 700; text-transform: uppercase; }
+.official-dates strong {
+  font: 700 clamp(1rem, 5vw, 1.375rem)/1.15 var(--display-font);
+  font-variant-numeric: tabular-nums;
+}
+.daily-calendar a {
+  width: min(100%, 56px);
+  min-height: max(44px, 2.25rem);
+  align-content: center;
+  aspect-ratio: 1;
+  padding: 3px 1px;
+  font: 700 1.125rem/1 var(--display-font);
+}
+.daily-calendar a small { position: static; font-size: min(.75rem, 14px); }
+.daily-calendar:has(a) > span { font-size: min(.8125rem, 15px); }
+@media (max-width: 350px) {
+  .daily-calendar:has(a) { margin-inline: min(0px, calc((100% - 308px) / 2)); }
+}
+:is(.official-dates, .daily-calendar) a[aria-current="date"] {
+  background: var(--clubhouse);
+  color: var(--paper-light);
+}
+.official-dates a[aria-current] span { color: var(--lineup-medium); }
+:is(.official-dates, .daily-calendar) a:is(:hover, :focus-visible, [aria-busy]) {
+  outline: 2px solid var(--clubhouse-deep);
+  outline-offset: -3px;
+}
+:is(.official-dates, .daily-calendar) a[aria-current]:is(:hover, :focus-visible, [aria-busy]) {
+  outline-color: var(--paper-light);
+}
+:is(.official-dates, .daily-calendar) a[aria-busy] { outline-style: dashed; cursor: progress; }

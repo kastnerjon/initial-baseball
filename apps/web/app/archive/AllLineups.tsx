@@ -2,7 +2,6 @@
 
 import React, { type JSX } from 'react';
 import { LineupRow } from '../components/presentation/LineupRow';
-import { lineupInitials, playCount } from '../lineupIdentity';
 import { ProgressNote, UnplayedList, type ProgressFilter } from './DiscoverStatus';
 import { useDiscoverGames } from './DiscoverResults';
 import type { DiscoverFilter } from '../officialDiscoverQuery';
@@ -39,7 +38,7 @@ export function mergeLineups({ rows, filter, afterDate, throughDate }: Page, com
   return combined.sort((a, b) => compare(a.date, b.date));
 }
 
-const fullDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+const shortDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
 export function AllLineups({ metrics, progressFilter = '', officialOnly = false, ...page }: Page & {
   progressFilter?: ProgressFilter; officialOnly?: boolean;
@@ -82,7 +81,7 @@ export function AllLineups({ metrics, progressFilter = '', officialOnly = false,
   function render(item: Item) {
     if ('community' in item) {
       const row = item.community;
-      return <CommunityLineupRow key={row.puzzleId} item={row} completed={progressFilter === 'complete' || custom?.includes(row.puzzleId)}
+      return <CommunityLineupRow mixed key={row.puzzleId} item={row} completed={progressFilter === 'complete' || custom?.includes(row.puzzleId)}
         hint={games.find(game => game.date === null && game.id === row.puzzleId)} />;
     }
     const row = item.official;
@@ -90,10 +89,10 @@ export function AllLineups({ metrics, progressFilter = '', officialOnly = false,
     const href = status === 'Results' && row.identity ? dailyResultPath(row.identity) : row.href;
     const stats = id ? metrics?.[id] : undefined;
     const difficulty = discoverDifficulty(stats?.average);
-    const date = fullDate.format(Date.parse(row.date));
-    const summary = progressFilter ? '' : stats ? playCount(stats.plays) + ' · ' + (difficulty ?? 'Unrated') : 'Stats unavailable';
+    const date = shortDate.format(Date.parse(row.date));
+    const summary = progressFilter ? '' : stats ? difficulty ?? 'Unrated' : 'Stats unavailable';
     return <li key={row.href}><LineupRow title={row.title} href={href}
-      badge={row.status === 'Play / resume' ? String(Number(row.date.slice(8))) : lineupInitials(row.title)}
+      badge="9"
       difficulty={difficulty} summary={'Official · ' + date + (summary ? ' · ' + summary : '')}
       action={complete ? 'Results' : active ? 'Resume' : 'Play'}
       detail={!complete && hint?.state === 'active' ? 'At bat ' + hint.at + ' of ' + hint.total : ''} /></li>;

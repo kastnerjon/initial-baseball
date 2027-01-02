@@ -1,5 +1,8 @@
 'use client';
 import { useGameCreators } from './useGameCreators';
+import { primaryLineupTitle } from '../officialLineupDisplay';
+import type { BrowserCompletedGame } from '../browserCompletedGameHistory';
+import { useGameDisclosure, type GameView } from './gameViewMemory';
 import { LastPlace, MyGames } from './MyGames';
 import React, { useEffect, useMemo, useRef, useSyncExternalStore, type JSX } from 'react';
 import { AccountGameViews } from './AccountGameViews';
@@ -8,9 +11,10 @@ import { formatDailyNinePercentileOrdinal } from '../formatDailyNinePercentileOr
 import { readDailyResultSelection } from '../dailyResultNavigation';
 import { originalPrimaryReplayPath } from '../originalPrimaryReplayIdentity';
 import { isPrimarySignedCohort } from '../primarySignedCohort';
-import { BackToMyGames, ResultsView } from './ResultsView';
+import { BackToMyGames, PagedResults, ResultsList, ResultsView, useDeviceResults } from './ResultsView';
 import { useGameSearch, type GameSearchItem } from './useGameSearch';
 import { useAccountGameHistory } from './useAccountGameHistory';
+import { RESULTS_PAGE_SIZE } from './resultPercentiles';
 
 function subscribeToOrigin(): () => void { return () => {}; }
 function browserOrigin(): string | null { return globalThis.location?.origin ?? null; }
@@ -38,7 +42,7 @@ export function AccountGameResultsView({ datedMain = false, accountOrigin, signe
   if (state.kind === 'guest') return <>
     {!selection && <><MyGames datedMain={datedMain} replay={originalPrimaryReplayEnabled} owner={null}/><h2>Completed</h2></>}
     <p className="library-note"><a href="/account">Sign in</a> to see completed games saved to your account across devices.</p>
-    <DeviceHistory originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />
+    <DeviceHistory view={state.view} originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />
   </>;
   if (state.kind === 'checking') return <p role="status">Checking your account…</p>;
   if (state.kind === 'selected') return <>
@@ -57,33 +61,52 @@ export function AccountGameResultsView({ datedMain = false, accountOrigin, signe
     <p role="status">{state.kind === 'account_changed' ? 'Your account changed. Refresh to see its results.' : 'Account results are temporarily unavailable.'}</p>
     <button className="button-secondary" type="button" onClick={() => { void refresh(); }}>Refresh</button>
   </>;
-  return <AccountGameViews key={state.accountId} stats={state.page.stats}>
+  return <AccountCollection key={state.accountId} state={state} datedMain={datedMain}
+    originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} refresh={refresh}
+    pagination={{loadingOlder, olderError, loadOlder}} />;
+}
+
+function AccountCollection({state, datedMain, originalPrimaryReplayEnabled, refresh, pagination}: {
+  state: Extract<ReturnType<typeof useAccountGameHistory>['state'], {kind:'ready'}>;
+  datedMain: boolean; originalPrimaryReplayEnabled: boolean; refresh: () => void; pagination: Paging;
+}) {
+  const { history } = useDeviceResults(false);
+  const named = useMemo(() => history?.status === 'ready' ? history.games.filter(game => game.editionTitle) : [], [history]);
+  const older = useMemo(() => history?.status === 'ready'
+    ? { ...history, games: history.games.filter(game => !game.editionTitle) } : history, [history]);
+  const disclosure = useGameDisclosure(state.view, 'older');
+  const [showOlder, setShowOlder] = React.useState(state.view.expanded.has('older'));
+  return <AccountGameViews view={state.view} stats={state.page.stats}>
     {visible => <>
       <MyGames datedMain={datedMain} replay={originalPrimaryReplayEnabled} owner={state.accountId} progress={state.page.progress} retry={refresh}
-        completed={state.page.results.map(result=>result.lineupId)}/>
-      <AccountResultsList visible={visible} owner={state.accountId} page={state.page} pagination={{loadingOlder, olderError, loadOlder}} originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />
-      {state.page.nextCursor !== null && <p className="my-results-pagination">
-        <button type="button" className="button-secondary" disabled={loadingOlder} onClick={() => { void loadOlder(); }}>
-          {loadingOlder ? 'Loading…' : olderError ? 'Retry older games' : 'Show older games'}
-        </button>
-      </p>}
-      {olderError && <p role="status">Older results are temporarily unavailable. Try again.</p>}
-      <details className="account-device-history">
+        completed={[...state.page.results.map(result=>result.lineupId), ...named.map(game=>game.puzzleId)]}/>
+      {history?.status === 'unavailable' && <p className="library-note" role="status">Saved results aren’t available in this browser right now.</p>}
+      {history && <AccountResultsList visible={visible} owner={state.accountId} page={state.page} pagination={pagination}
+        named={named} view={state.view} originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />}
+      <details ref={disclosure} className="account-device-history" onToggle={event => setShowOlder(event.currentTarget.open)}>
         <summary>Older results saved on this device</summary>
-        <DeviceHistory originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />
+        {showOlder && visible && <>
+          <DeviceNotice />
+          <ResultsList history={older} view={state.view.older} originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />
+        </>}
       </details>
     </>}
   </AccountGameViews>;
 }
 
-function DeviceHistory({ originalPrimaryReplayEnabled }: { originalPrimaryReplayEnabled: boolean }) {
+function DeviceNotice() {
+  return <p className="library-note">Saved on this device · clearing site data removes history. Not associated with your account.</p>;
+}
+
+function DeviceHistory({ originalPrimaryReplayEnabled, view }: { originalPrimaryReplayEnabled: boolean; view?: GameView }) {
   return <>
-    <p className="library-note">Saved on this device · clearing site data removes history. Not associated with your account.</p>
-    <ResultsView originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />
+    <DeviceNotice />
+    <ResultsView view={view} originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />
   </>;
 }
 function accountGameTitle(result: AccountGameResult): string {
-  return result.lineupNumber === null ? result.lineupTitle : result.lineupTitle + ' #' + result.lineupNumber;
+  return result.lineupDate === null ? result.lineupTitle
+    : primaryLineupTitle(result.lineupDate, result.lineupTitle + ' #' + result.lineupNumber);
 }
 
 // Same inclusive, self-excluding comparison as the lifetime percentile.
@@ -93,49 +116,75 @@ function accountPercentile({ rank }: AccountGameResult): number | null {
 
 type Paging = Pick<ReturnType<typeof useAccountGameHistory>, 'loadingOlder' | 'olderError' | 'loadOlder'>;
 
-export function AccountResultsList({ owner, page, originalPrimaryReplayEnabled = false, pagination, visible = true }: {
+const noEditions: BrowserCompletedGame[] = [];
+
+export function AccountResultsList({ owner, page, named = noEditions, view, originalPrimaryReplayEnabled = false, pagination, visible = true }: {
+  named?: BrowserCompletedGame[]; view?: GameView | undefined;
   visible?: boolean; owner?: string; page: AccountGameResultsPage; originalPrimaryReplayEnabled?: boolean; pagination?: Paging;
 }): JSX.Element {
   const {names:creators,pending} = useGameCreators(page.results.filter(result => result.lineupDate === null).map(result => result.lineupId));
+  const [cache] = React.useState(() => new WeakMap<BrowserCompletedGame, string | null>());
+  const editions = useMemo(() => new Map(named.map(game => [game.key, game])), [named]);
   const items = useMemo(() => page.results.map((result): GameSearchItem => ({
-    key: result.resultKey, title: accountGameTitle(result),
+    key: result.resultKey, title: accountGameTitle(result), puzzleNumber: result.lineupNumber,
     date: result.lineupDate ?? result.recordedAt, recordedAt: result.recordedAt, creator: creators[result.lineupId],
     type: result.lineupDate === null ? 'custom' : 'daily',
     score: result.points, percentile: accountPercentile(result),
-  })), [page.results, creators]);
+  })).concat(named.map((game): GameSearchItem => ({
+    key: game.key, date: game.puzzleDate, title: game.editionTitle!, type: 'themed', score: game.score, percentile: null,
+  }))), [page.results, creators, named]);
   const byKey = useMemo(() => new Map(page.results.map(result => [result.resultKey, result])), [page.results]);
-  const { keys, controls, active } = useGameSearch(items, pending || !!page.nextCursor && !!pagination && !pagination.olderError, true, !!pagination?.olderError);
+  const { keys, controls, active, deviceOnly, resetKey } = useGameSearch(items, pending || !!page.nextCursor && !!pagination && !pagination.olderError, true, !!pagination?.olderError, view);
   const requested = useRef(new Set<string>());
   const { nextCursor } = page;
+  // Once device history is known, restore only the selected mixed page.
+  // Only the unpaged account list needs to follow off-screen disclosures.
+  const loaded = page.results.length;
+  // Newest first is complete through the last fetched account row, including
+  // device rows ahead of it. Older device rows can still move on the next read.
+  const last = page.results.at(-1);
+  const covered = !active && named.length && last ? keys.indexOf(last.resultKey) + 1 : loaded;
+  const restore = !deviceOnly && nextCursor && pagination && !pagination.olderError && view && loaded < view.accountDepth && (named.length > 0
+    ? view.page > 0 && covered < (view.page + 1) * RESULTS_PAGE_SIZE
+    : [...view.expanded].some(key => /^(primary_signed|custom_v2):/.test(key) && !byKey.has(key)));
   useEffect(() => {
-    // Only fetch beyond the visible page for an explicit search, filter or sort.
-    // Failed pages can be retried using the existing manual control.
-    if (!visible || !active || !nextCursor || !pagination || pagination.loadingOlder || pagination.olderError
+    if (!visible || deviceOnly || (!active && !restore) || !nextCursor || !pagination || pagination.loadingOlder || pagination.olderError
       || requested.current.has(nextCursor)) return;
     requested.current.add(nextCursor);
     void pagination.loadOlder();
-  }, [visible, active, nextCursor, pagination]);
+  }, [visible, deviceOnly, active, nextCursor, pagination, restore]);
+  function accountCard(key: string) {
+    const result = byKey.get(key)!;
+    return <AccountResultCard key={key} view={view} owner={owner} result={result}
+      creator={creators[result.lineupId]} originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />;
+  }
   return <>
     <h2>Completed</h2>
-    {page.results.length === 0 ? <p>No completed games saved to your account yet.</p> : <>
+    {items.length === 0 ? <p>No completed games saved to your account yet.</p> : <>
       {controls}
-      {!active && <p className="library-note" role="status">{keys.length} of {page.stats.games} completed games</p>}
-      {keys.length > 0 && <ul className="games-completed" aria-label="Your account results">
-        {keys.map(key => {
-          const result = byKey.get(key)!;
-          return <AccountResultCard key={key} owner={owner} result={result}
-            creator={creators[result.lineupId]} originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />;
-        })}
-      </ul>}
+      {!active && <p className="library-note" role="status">{named.length > 0
+        ? <>{page.results.length}{page.nextCursor && ' of ' + page.stats.games} on your account · {named.length} on this device</>
+        : <>{page.results.length} of {page.stats.games} completed games</>}</p>}
+      {restore ? <p role="status">Loading older games…</p> : keys.length > 0 && (named.length > 0
+        ? <PagedResults key={resetKey} compare={visible} games={keys.map(key => editions.get(key) ?? key)} creators={creators}
+            cache={cache} view={view} renderAccount={accountCard} expanded={false} originalPrimaryReplayEnabled={originalPrimaryReplayEnabled}/>
+        : <ul className="games-completed" aria-label="Your account results">{keys.map(accountCard)}</ul>)}
     </>}
+    {!deviceOnly && nextCursor && pagination && <p className="my-results-pagination">
+      <button type="button" className="button-secondary" disabled={pagination.loadingOlder} onClick={() => { void pagination.loadOlder(); }}>
+        {pagination.loadingOlder ? 'Loading…' : pagination.olderError ? 'Retry older games' : 'Show older games'}
+      </button>
+    </p>}
+    {!deviceOnly && pagination?.olderError && <p role="status">Older results are temporarily unavailable. Try again.</p>}
   </>;
 }
-export function AccountResultCard({ owner, creator, result, expanded = false, originalPrimaryReplayEnabled = false }: { owner?: string | undefined; creator?: string | undefined; result: AccountGameResult; expanded?: boolean; originalPrimaryReplayEnabled?: boolean }): JSX.Element {
+export function AccountResultCard({ owner, view, creator, result, expanded = false, originalPrimaryReplayEnabled = false }: { view?: GameView | undefined; owner?: string | undefined; creator?: string | undefined; result: AccountGameResult; expanded?: boolean; originalPrimaryReplayEnabled?: boolean }): JSX.Element {
+  const disclosure = useGameDisclosure(view, result.resultKey);
   const title = accountGameTitle(result);
   const percentile = accountPercentile(result);
   const date = result.lineupDate ?? result.recordedAt;
   const dateValue = result.lineupDate === null ? new Date(date) : new Date(date + 'T00:00:00Z');
-  return <li><details className="my-result" open={expanded || undefined}>
+  return <li><details className="my-result" ref={disclosure} open={expanded || undefined}>
     <summary className="games-completed-row">
       <span className="games-info">
         <strong>{title}</strong>

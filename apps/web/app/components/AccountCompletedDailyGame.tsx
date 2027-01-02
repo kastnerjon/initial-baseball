@@ -5,6 +5,7 @@ import type { DailyPublicPuzzle, DailyGameState } from '@initial-baseball/shared
 import type { AccountGameResult, AccountCompletedDetails } from '../accountGameResultsContract';
 import { createInitialDailyGameState } from '../dailyClientState';
 import { createCompletedDailyShareResult } from '../dailyCompletedShareResult';
+import { officialShareHeading } from '../officialLineupDisplay';
 import { createDailyScorecardPoints } from '../dailyScorecard';
 import { useDailyGameComparisons } from '../useDailyGameComparisons';
 import { GameCompleteView } from './GameCompleteView';
@@ -49,7 +50,7 @@ function Completed({ puzzle, result, details, accountId, header, archivePath, st
   return <>
     {header && <DailyGameplayHeader {...header} hideHelp />}
     {details?.resolvedNames == null && <p role="status">Player reveals are temporarily unavailable.</p>}
-    <GameCompleteView shareResult={share} shareText={formatDailyShareText(share)}
+    <GameCompleteView shareResult={share} shareText={formatDailyShareText(share, officialShareHeading(puzzle, 'primary'))}
       scorecardAnswers={answers} atBatPoints={createDailyScorecardPoints(state.completedAtBats, state.rulesetVersion)}
       comparison={comparisons.completedComparison.state} atBatComparisons={comparisons.scorecardComparisons.comparisons}
       deliveryStatus={result.populationAdmitted ? 'saved' : 'private'}
