@@ -9,11 +9,11 @@ import { readDiscoverCompletedSources } from './supabaseDailyNineComparisonRepos
 
 // The ranked reader has already admitted every identity. Keep counts optional,
 // separate from ranking, and bounded even if a provider ignores cancellation.
-export async function recentWithCounts(items: RankedItem[], parent: AbortSignal): Promise<RankedItem[]> {
+export async function recentWithCounts(items: RankedItem[], parent: AbortSignal, budget = 900): Promise<RankedItem[]> {
   const counts = new Map<string, number>();
   const controller = new AbortController();
   const signal = AbortSignal.any([parent, controller.signal]);
-  const timer = setTimeout(() => controller.abort(), 900);
+  const timer = setTimeout(() => controller.abort(), budget);
   const community = async () => {
     if (!items.some(item => 'creator' in item)) return;
     const directory = await optionalRead(signal, () => readCommunity(signal));

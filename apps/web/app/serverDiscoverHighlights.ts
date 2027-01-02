@@ -109,6 +109,7 @@ export async function readRankedLineups(request: AbortSignal): Promise<RankedLin
   const today = getPacificDailyDateString();
   const { last, ids } = namedAdmission(today);
   const archive = isOriginalPrimaryArchiveReplayVisible();
+  const started = performance.now();
   const signal = AbortSignal.any([request, AbortSignal.timeout(3500)]);
   signal.throwIfAborted();
   const db = createServerSupabaseClient();
@@ -180,7 +181,9 @@ export async function readRankedLineups(request: AbortSignal): Promise<RankedLin
   checkPublicationOrder(items, new Date());
   if (signal.aborted || getPacificDailyDateString() !== today) unavailable();
   if (kind === 'hot') return { kind, items };
-  const counted = await recentWithCounts(items, signal);
-  if (signal.aborted || getPacificDailyDateString() !== today) unavailable();
+  // A slow optional provider must never invalidate an admitted list.
+  const budget = Math.min(900, 3400 - (performance.now() - started));
+  const counted = budget > 0 ? await recentWithCounts(items, signal, budget) : items;
+  if (request.aborted || getPacificDailyDateString() !== today) unavailable();
   return { kind, items: counted };
 }
