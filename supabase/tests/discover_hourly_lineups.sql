@@ -107,6 +107,17 @@ begin
   if jsonb_array_length(public.discover_highlights_v1(current_date-3,current_date,'{}')->'items')<>2
     or jsonb_array_length(public.discover_highlights_v1(current_date-3,current_date,array[edition])->'items')<>3
     then raise exception 'Deployment selection'; end if;
+  -- New readers must preserve both v1 admission modes and the existing tie order.
+  a:=public.discover_lineups_v2(current_date-3,current_date,null,null,false,null,null);
+  if a->>'kind' is distinct from 'hot' or jsonb_array_length(a->'items') is distinct from 3
+    or a#>>'{items,0,puzzle_id}' is distinct from edition or a#>>'{items,0,plays}' is distinct from '2'
+    or a#>>'{items,1,puzzleId}' is distinct from current_setting('ib.qa.p2')
+    or a#>>'{items,2,puzzleId}' is distinct from current_setting('ib.qa.p1')
+    or a#>>'{items,2,rank}' is distinct from '3'
+    or a::text like '%'||current_setting('ib.qa.uid')||'%' or a::text~'snapshot|canonical|submission|summary|account'
+    or jsonb_array_length(public.discover_lineups_v2(current_date-3,current_date,'{}',null,false,null,null)->'items') is distinct from 2
+    or jsonb_array_length(public.discover_lineups_v2(current_date-3,current_date,array[edition],null,false,null,null)->'items') is distinct from 3
+    then raise exception 'Ranked selection or disclosure'; end if;
 end;
 $hot$;
 
@@ -121,6 +132,15 @@ begin
   a:=public.discover_highlights_v1(current_date-3,current_date,'{}');
   if a->>'kind' is distinct from 'recent' or jsonb_array_length(a->'items')<>3 or a::text like '%"plays"%'
     or a::text like '%'||current_setting('ib.qa.p2')||'%' then raise exception 'Fallback'; end if;
+  a:=public.discover_lineups_v2(current_date-3,current_date,null,null,false,null,null);
+  if a->>'kind' is distinct from 'hot' or jsonb_array_length(a->'items') is distinct from 2
+    or a#>>'{items,1,rank}' is distinct from '2'
+    or a#>>'{items,1,puzzleId}' is distinct from current_setting('ib.qa.p1')
+    then raise exception 'Recheck withdrawal before assigning ranks'; end if;
+  a:=public.discover_lineups_v2(current_date-3,current_date,'{}',null,false,null,null);
+  if a->>'kind' is distinct from 'recent' or jsonb_array_length(a->'items')<4
+    or a::text~'"(plays|rank)"' or a::text like '%'||current_setting('ib.qa.p2')||'%'
+    then raise exception 'Recent depth or withdrawal'; end if;
   update public.discover_lineup_activity set as_of=now()-interval '2 hours';
   if public.discover_highlights_v1(current_date-3,current_date,null)->>'kind' is distinct from 'recent'
     then raise exception 'Stale snapshot'; end if;

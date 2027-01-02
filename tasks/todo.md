@@ -11,8 +11,10 @@
 - [x] Verify [game titles and exact shares](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8292583655) on 6279e1a with [full main CI](https://github.com/kastnerjon/initial-baseball/actions/runs/53209802180) and matching production alias. Check all 22 mobile images in the owner's Google Doc.
 - [x] Verify [My Games and draft recovery](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8295876674) on 88ab4f0 with matched tree, full CI, production alias and public read-only checks.
 - [ ] The three matching-order isolated drafts were created with owner approval. Reconcile existing schedule reviews and obtain separate scheduling and issuance decisions. Test both play orders and identical rosters, delayed retries, account changes, device history and midnight on the integrated candidate.
-- [ ] Verify named Resume and results across entry points. Review and ship [owner-scoped searches and private report actions](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8295119867) and verify the resulting release.
-- [ ] Verify four Discover tabs, status, date counts, stable ranking and filters. Independently review the new ranking read and hourly aggregate, retain the old shortlist contract and check CPU and latency.
+- [x] Merge [owner-scoped searches and private reports](https://github.com/kastnerjon/initial-baseball/pull/947#issuecomment-8296516653) as b887902. [Production](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8296596956) passed signed-out checks. Repeat the signed-in flow in protected QA.
+- [x] Rehearse the [full hourly read](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8296072220) on local PostgreSQL and in an isolated hosted rollback transaction. Neither environment's serving reader changed.
+- [ ] Complete independent ranking review and source gates. Install and refresh in isolated QA. Confirm v1, v2, cutoffs, latencies and CPU. Require separate production database and activation approvals.
+- [ ] Verify named Resume and results, four Discover tabs, status, date counts, stable ranks and filters. Update the protected mobile check for the dated shelf before acceptance.
 - [ ] Compare actual captures and device acceptance with the handoff. Rehearse Pacific rollover and rollback. Request applicable production approvals separately before any release. Resume discretionary work only afterward.
 
 ## #815 · Creator deletion
