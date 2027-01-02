@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { getDailyPuzzleNumber } from '@initial-baseball/daily';
 
 const mocked = vi.hoisted(() => ({ primary: vi.fn(), secondary: vi.fn(), client: vi.fn() }));
 vi.mock('server-only', () => ({}));
@@ -174,5 +175,75 @@ describe('status catalog before display pagination', () => {
     expect(mocked.client).not.toHaveBeenCalled();
     await expect(readPrivateOfficialDiscover({q:'Lineup'},options)).rejects.toMatchObject({kind:'unavailable'});
     expect(mocked.secondary).toHaveBeenCalledTimes(5);
+  });
+});
+
+describe('published games by Pacific date', () => {
+  const environment = { ...ON, VERCEL_ENV: 'preview', OFFICIAL_DAILY_EDITION_CHOICE_ENABLED: 'true',
+    OFFICIAL_DAILY_COMPETITIVE_UI_QA: 'true', OFFICIAL_DAILY_EDITION_COMPETITIVE_HTTP_ENABLED: 'true',
+    OFFICIAL_DAILY_ISSUANCE_BOUND_COMPETITION_ENABLED: 'true', ORIGINAL_PRIMARY_AUTHORITATIVE_READ_ENABLED: 'true',
+    ORIGINAL_PRIMARY_ARCHIVE_REPLAY_ENABLED: 'true' };
+  const options = { environment, now: new Date('2027-01-09T07:59:59Z'), view: 'recent' as const };
+  const primary = (puzzleDate: string) => ({ puzzleDate, puzzleNumber: getDailyPuzzleNumber(puzzleDate),
+    sealedPrimaryPuzzleId: 'daily-' + puzzleDate + '-editorial-12345678' });
+  const named = (puzzleDate: string, i: number) => ({
+    puzzleDate, puzzleNumber: getDailyPuzzleNumber(puzzleDate), puzzleId: ID.slice(0, -4) + String(i).padStart(4, '0'),
+    editionNumber: i + 2, competitionMode: 'ranked', title: 'Game ' + i,
+  });
+  it('keeps five released dates, including a named-only day and every eligible same-day occurrence', async () => {
+    const dates = ['2027-01-08', '2027-01-07', '2027-01-06', '2027-01-05', '2027-01-04', '2027-01-03'];
+    mocked.primary.mockResolvedValue({ publications: dates.slice(2).map(primary), nextCursor: null });
+    mocked.secondary.mockResolvedValue({ dates: dates.map((puzzleDate, i) => ({
+      puzzleDate, editions: [named(puzzleDate, i), { ...named(puzzleDate, i + 10), competitionMode: 'legacy-practice' },
+        { ...named(puzzleDate, i + 20), competitionMode: undefined }],
+    })), nextCursor: null });
+    const result = await readPrivateOfficialDiscover({}, options);
+    expect(result?.dates.map(day => day.puzzleDate)).toEqual(dates.slice(0, 5));
+    expect(result?.dates.map(day => day.editions.map(entry => entry.kind))).toEqual([
+      ['current-primary', 'official-secondary'], ['official-secondary'],
+      ...Array(3).fill(['sealed-primary', 'official-secondary']),
+    ]);
+    expect(mocked.secondary.mock.calls[0]?.[3]).toEqual({ order: 'newest', includeToday: true });
+    expect(result?.nextCursor).toBeNull();
+  });
+  it('joins a dense day across pages and rejects incomplete or repeated identities instead of giving a partial count', async () => {
+    const puzzleDate = '2027-01-08';
+    const editions = Array.from({ length: 500 }, (_, i) => named(puzzleDate, i));
+    mocked.primary.mockResolvedValue({ publications: [], nextCursor: null });
+    let count = 120;
+    mocked.secondary.mockImplementation((_db, { after, pageSize }) => {
+      const start = after ? after.editionNumber - 1 : 0;
+      return { dates: [{ puzzleDate, editions: editions.slice(start, Math.min(start + pageSize, count)) }], nextCursor: null };
+    });
+    const result = await readPrivateOfficialDiscover({}, options);
+    expect(result?.dates).toHaveLength(1);
+    expect(result?.dates[0]?.editions.map(e => e.editionNumber)).toEqual(Array.from({ length: 121 }, (_, i) => i + 1));
+    expect(mocked.secondary).toHaveBeenCalledTimes(2);
+    count = 500;
+    mocked.secondary.mockClear();
+    await expect(readPrivateOfficialDiscover({}, options)).rejects.toMatchObject({ kind: 'unavailable' });
+    expect(mocked.secondary).toHaveBeenCalledTimes(5);
+    editions[119]!.puzzleId = editions[0]!.puzzleId;
+    await expect(readPrivateOfficialDiscover({}, options)).rejects.toMatchObject({ kind: 'unavailable' });
+  });
+  it('includes every December game when crossing into January without pulling any January editions', async () => {
+    const puzzleDate = '2026-12-31';
+    mocked.primary.mockResolvedValue({ publications: [primary(puzzleDate)], nextCursor: null });
+    mocked.secondary.mockResolvedValue({ dates: [{ puzzleDate, editions: [named(puzzleDate, 0), named(puzzleDate, 1)] }],
+      nextCursor: null });
+    const result = await readPrivateOfficialDiscover({ month: '2026-12' }, { ...options, view: 'calendar' });
+    expect(result?.dates[0]?.editions.map(e => e.editionNumber)).toEqual([1, 2, 3]);
+    expect(mocked.secondary.mock.calls[0]?.[1].after).toEqual({ puzzleDate: '2027-01-01', editionNumber: 2_147_483_647 });
+    expect(mocked.primary.mock.calls[0]?.[1].afterDate).toBe('2027-01-01');
+  });
+  it('leaves the legacy strip primary-only and rejects date-window cursors before any catalog read', async () => {
+    await expect(readPrivateOfficialDiscover({ afterDate: '2027-01-04', afterEdition: '2' }, options))
+      .rejects.toMatchObject({ kind: 'invalid' });
+    expect(mocked.client).not.toHaveBeenCalled();
+    mocked.primary.mockResolvedValue({ publications: [primary('2027-01-07')], nextCursor: null });
+    const strip = await readPrivateOfficialDiscover({}, { ...options, view: 'strip' });
+    expect(strip?.dates.map(d => d.puzzleDate)).toEqual(['2027-01-08', '2027-01-07']);
+    expect(mocked.secondary).not.toHaveBeenCalled();
+    expect(mocked.primary.mock.calls[0]?.[1]).toEqual({ pageSize: 11 });
   });
 });

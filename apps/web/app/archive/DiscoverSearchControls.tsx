@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState, useTransition, type JSX } from 'react';
-import { DiscoverStatus, useDiscoverStatus, type ProgressFilter } from './DiscoverStatus';
+import { AllPick, DiscoverStatus, useDiscoverStatus, type ProgressFilter } from './DiscoverStatus';
 import { useRouter, useSearchParams } from 'next/navigation';
 import type { DiscoverOrder } from '../officialDiscoverQuery';
 
@@ -16,8 +16,8 @@ export function discoverSearchUrl(text: string, order: DiscoverOrder, fixedDate?
 }
 
 /** Debounced server navigation, not a filter of the already-loaded page. */
-export function DiscoverSearchControls({ initialText, initialOrder, fixedDate, initialLiteralTitle = false, landing = false, all = false, controls = false, status = '' }: {
-  controls?: boolean; status?: ProgressFilter; initialText: string; initialOrder: DiscoverOrder; all?: boolean; landing?: boolean; fixedDate?: string | undefined; initialLiteralTitle?: boolean;
+export function DiscoverSearchControls({ initialText, initialOrder, fixedDate, initialLiteralTitle = false, landing = false, all = false, hot = false, selectedDay, controls = false, status = '' }: {
+  controls?: boolean; hot?:boolean; selectedDay?:string|undefined; status?: ProgressFilter; initialText: string; initialOrder: DiscoverOrder; all?: boolean; landing?: boolean; fixedDate?: string | undefined; initialLiteralTitle?: boolean;
 }): JSX.Element {
   const router = useRouter();
   const routeKey = useSearchParams()?.toString() ?? '';
@@ -59,7 +59,8 @@ export function DiscoverSearchControls({ initialText, initialOrder, fixedDate, i
       ownNavigations.current.clear();
     };
     window.addEventListener('popstate', cancel);
-    return () => { window.removeEventListener('popstate', cancel); cancel(); };
+    window.addEventListener('ib:official-day', cancel);
+    return () => { window.removeEventListener('popstate', cancel);window.removeEventListener('ib:official-day', cancel);cancel(); };
   }, []);
 
   // Picking or returning can race an edit just like sorting or searching.
@@ -74,38 +75,38 @@ export function DiscoverSearchControls({ initialText, initialOrder, fixedDate, i
     startTransition(() => router.replace(url, { scroll: false }));
   }
 
+  function destination(text: string, nextOrder: DiscoverOrder, nextDate: string|undefined, asTitle:boolean) {
+    const base=discoverSearchUrl(text,nextOrder,nextDate,asTitle,!landing&&!hot&&!selectedDay,all);
+    if(all) return base;
+    const params=new URLSearchParams(base.split('?')[1]);
+    if(hot||selectedDay||selection) params.set('tab',hot?'hot':'official');
+    if(selectedDay)params.set('day',selectedDay);
+    return '/archive?'+params;
+  }
+
   function navigate(text: string, nextOrder: DiscoverOrder, nextDate: string | undefined, asTitle: boolean, debounce = false, filter = choice) {
     if (timer.current !== null) clearTimeout(timer.current);
     timer.current = null;
     const commit = () => {
       timer.current = null;
-      const base = discoverSearchUrl(text, nextOrder, nextDate, asTitle, !landing, all);
+      const base = destination(text,nextOrder,nextDate,asTitle);
       replaceOwned(filter ? base + '&status=' + filter : base);
     };
     if (debounce) timer.current = setTimeout(commit, 300);
     else commit();
   }
 
-  return <form className="discover-controls" action="/archive" method="get" aria-label={all ? 'Search all lineups' : 'Search official lineups'}
+  return <form className="discover-controls" action="/archive" method="get" aria-label={hot ? 'Search Hot lineups' : all ? 'Search all lineups' : 'Search official lineups'}
     onSubmit={event => { event.preventDefault(); navigate(value, order, date, literalTitle); }}>
-    {all && <input type="hidden" name="tab" value="all" />}
-    {!landing && <div className="discover-controls-heading">
-      <h2>{all ? 'All lineups' : 'Official'}</h2>
-      <label className="discover-sort">
-        <span className="sr-only">Sort lineups</span>
-        <select name="sort" value={order} onChange={event => {
-          const next = event.target.value === 'oldest' ? 'oldest' : 'newest';
-          setOrder(next); navigate(value, next, date, literalTitle);
-        }}><option value="newest">Newest</option><option value="oldest">Oldest</option></select>
-      </label>
-    </div>}
+    <input type="hidden" name="tab" value={hot?'hot':all?'all':'official'} />
+    {selectedDay&&<input type="hidden" name="day" value={selectedDay}/>}
     <div className="discover-search">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
         <circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 4 4" strokeLinecap="round" />
       </svg>
       <input ref={input} type="search" name={literalTitle ? "q" : "search"} maxLength={80} value={value}
-        aria-label={all ? 'Search by title, creator or date' : 'Search by title or date'}
-        placeholder={all ? 'Title, creator or date' : 'Search by title or date'} enterKeyHint="search"
+        aria-label={all||hot ? 'Search by title, creator or date' : 'Search by title or date'}
+        placeholder={all||hot ? 'Title, creator or date' : selectedDay?(landing?'Search this date':'Search '+selectedDay):'Search by title or date'} enterKeyHint="search"
         autoComplete="off" onChange={event => {
           const text = event.target.value; setValue(text); setLiteralTitle(false);
           navigate(text, order, date, false, true);
@@ -120,9 +121,22 @@ export function DiscoverSearchControls({ initialText, initialOrder, fixedDate, i
         Date: {date} ×
       </button>
     </div>}
-    {controls && <DiscoverStatus value={choice} onChange={next => {
+    {(controls||(!landing&&!hot))&&<DiscoverStatus enabled={controls} filtered={order!=='newest'} value={choice} onChange={next => {
       setChoice(next); navigate(value, order, date, literalTitle, false, next);
-    }} onDraw={() => {
+    }}>
+      {!landing&&!hot&&
+      <label className="discover-sort">
+        <span className="sr-only">Sort lineups</span>
+        <select name="sort" value={order} onChange={event => {
+          const next = event.target.value === 'oldest' ? 'oldest' : 'newest';
+          setOrder(next); navigate(value, next, date, literalTitle);
+        }}><option value="newest">Newest</option><option value="oldest">Oldest</option></select>
+      </label>
+      }
+    </DiscoverStatus>}
+    {all&&<div className="discover-list-heading">
+      <h2>{order==='oldest'?'Oldest first':'Most recent'}</h2>
+      {controls&&<AllPick value={choice} onDraw={() => {
       if (timer.current !== null) clearTimeout(timer.current);
       timer.current = null;
       const params = new URLSearchParams(routeKey);
@@ -135,10 +149,12 @@ export function DiscoverSearchControls({ initialText, initialOrder, fixedDate, i
         replaceOwned(destination);
         return;
       }
+      params.set('tab','all');
       if (selection?.drawing) params.delete('pick');
       else params.set('pick','1');
       replaceOwned('/archive' + (params.size ? '?' + params : ''));
-    }} />}
+      }} />}
+    </div>}
     <button type="submit" className="sr-only">Search</button>
     <span className="sr-only" role="status">{pending ? 'Updating lineups' : ''}</span>
   </form>;

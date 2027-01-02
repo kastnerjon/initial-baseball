@@ -13,7 +13,8 @@
 - [ ] The three matching-order isolated drafts were created with owner approval. Reconcile existing schedule reviews and obtain separate scheduling and issuance decisions. Test both play orders and identical rosters, delayed retries, account changes, device history and midnight on the integrated candidate.
 - [x] Merge [owner-scoped searches and private reports](https://github.com/kastnerjon/initial-baseball/pull/947#issuecomment-8296516653) as b887902. [Production](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8296596956) passed signed-out checks. Repeat the signed-in flow in protected QA.
 - [x] Rehearse the [full hourly read](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8296072220) on local PostgreSQL and in an isolated hosted rollback transaction. Neither environment's serving reader changed.
-- [ ] Complete independent ranking review and source gates. Install and refresh in isolated QA. Confirm v1, v2, cutoffs, latencies and CPU. Require separate production database and activation approvals.
+- [x] Verify [#948 integration and isolated installation](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8296964886) and [approved production DB installation and one refresh](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8296998082). One scheduler remains.
+- [ ] Confirm the automatic refresh, hosted performance, ranking PASS and rollback. Keep web activation separate.
 - [ ] Verify named Resume and results, four Discover tabs, status, date counts, stable ranks and filters. Update the protected mobile check for the dated shelf before acceptance.
 - [ ] Compare actual captures and device acceptance with the handoff. Rehearse Pacific rollover and rollback. Request applicable production approvals separately before any release. Resume discretionary work only afterward.
 

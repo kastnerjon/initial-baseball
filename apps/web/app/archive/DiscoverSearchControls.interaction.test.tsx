@@ -122,7 +122,7 @@ it('keeps All lineups while editing, reordering or clearing and drops the old pa
 it('combines the pending search with status, preserves it on sort and clears it without changing source',async()=>{
   act(()=>root.render(<DiscoverSearchControls all controls initialText="" initialOrder="newest"/>));
   type('Mets');
-  const select=host.querySelector('.discover-progress select') as HTMLSelectElement;
+  const select=host.querySelector('.discover-progress select[name=status]') as HTMLSelectElement;
   const choose=(value:string)=>act(()=>{select.value=value;select.dispatchEvent(new Event('change',{bubbles:true}));});
   choose('active');
   act(()=>vi.advanceTimersByTime(500));
@@ -141,7 +141,7 @@ it.each(['all','official'] as const)('updates %s source links before the server 
   </DiscoverBrowser>;
   act(() => root.render(view('')));
   type('Mets');
-  const choice = host.querySelector<HTMLSelectElement>('.discover-progress select')!;
+  const choice = host.querySelector<HTMLSelectElement>('.discover-progress select[name=status]')!;
   const community = () => host.querySelector('a[href*="tab=community"]')?.getAttribute('href');
   act(() => { choice.value='active'; choice.dispatchEvent(new Event('change',{bubbles:true})); });
   expect(community()).toBe('/archive?tab=community&status=active');
@@ -168,20 +168,20 @@ it('draws with a pending search, restores the exact cursor on return and explain
   act(()=>root.render(controls(true)));
   act(()=>button().click());
   expect(mock.replace).toHaveBeenLastCalledWith('/archive?tab=all&afterDate=2026-12-11&afterEdition=3',{scroll:false});
-  const select=host.querySelector<HTMLSelectElement>('.discover-progress select')!;
+  const select=host.querySelector<HTMLSelectElement>('.discover-progress select[name=status]')!;
   act(()=>{select.value='complete';select.dispatchEvent(new Event('change',{bubbles:true}));});
   expect(button().disabled).toBe(true);
   expect(host.textContent).toContain('Choose All statuses or Unplayed');
 });
 
 it('interprets a retyped date as a date on a pick even when the old literal title was identical',()=>{
-  mock.route='q=12%2F6';
-  act(()=>root.render(<DiscoverSearchControls controls initialText="12/6" initialLiteralTitle initialOrder="newest"/>));
+  mock.route='tab=all&q=12%2F6';
+  act(()=>root.render(<DiscoverSearchControls controls all initialText="12/6" initialLiteralTitle initialOrder="newest"/>));
   type(''); type('12/6');
   act(()=>host.querySelector<HTMLButtonElement>('.discover-pick')!.click());
   act(()=>vi.advanceTimersByTime(350));
   expect(mock.replace).toHaveBeenCalledOnce();
-  expect(mock.replace).toHaveBeenLastCalledWith('/archive?search=12%2F6&pick=1',{scroll:false});
+  expect(mock.replace).toHaveBeenLastCalledWith('/archive?tab=all&search=12%2F6&pick=1',{scroll:false});
 });
 
 it.each(['pick','draft pick','return'])('keeps newer edits when a delayed %s arrives',operation=>{
@@ -200,4 +200,38 @@ it.each(['pick','draft pick','return'])('keeps newer edits when a delayed %s arr
   expect(host.querySelector<HTMLInputElement>('input[type="search"]')!.value).toBe('Mets');
   act(()=>vi.advanceTimersByTime(350));
   expect(mock.replace).toHaveBeenLastCalledWith('/archive?tab=all&search=Mets',{scroll:false});
+});
+
+it('keeps the selected Hot source and status on search and restores focus on Escape',()=>{
+  act(()=>root.render(<DiscoverBrowser ranked initial="" selected="hot">
+    <DiscoverSearchControls hot controls initialOrder="newest" initialText=""/>
+  </DiscoverBrowser>));
+  const open=host.querySelector<HTMLButtonElement>('.discover-filter-button')!;
+  expect(open.getAttribute('aria-expanded')).toBe('false');
+  act(()=>open.click());
+  expect(open.getAttribute('aria-expanded')).toBe('true');
+  const select=host.querySelector<HTMLSelectElement>('select[name=status]')!;
+  act(()=>{select.value='complete';select.dispatchEvent(new Event('change',{bubbles:true}));});
+  expect(mock.replace).toHaveBeenLastCalledWith('/archive?tab=hot&status=complete',{scroll:false});
+  act(()=>select.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true})));
+  expect(document.activeElement).toBe(open);
+  expect(host.querySelector('.discover-status-chip')?.textContent).toMatch(/Completed/);
+  type('Reds');
+  act(()=>vi.advanceTimersByTime(310));
+  expect(mock.replace).toHaveBeenLastCalledWith('/archive?search=Reds&tab=hot&status=complete',{scroll:false});
+  expect(host.querySelector('.discover-pick')).toBeNull();
+});
+it('drops a pending title search when selecting a different day',()=>{
+  act(()=>root.render(<DiscoverSearchControls selectedDay="2027-01-04" controls landing initialOrder="newest" initialText=""/>));
+  type('Modern');
+  act(()=>{window.dispatchEvent(new Event('ib:official-day'));vi.advanceTimersByTime(310);});
+  expect(mock.replace).not.toHaveBeenCalled();
+});
+it('returns to the exact Official date strip when clearing search or status',()=>{
+  const day='2027-01-04';
+  act(()=>root.render(<DiscoverSearchControls selectedDay={day} controls status="complete" initialOrder="newest" initialText="Modern"/>));
+  act(()=>host.querySelector<HTMLButtonElement>('.discover-clear')!.click());
+  expect(mock.replace).toHaveBeenLastCalledWith('/archive?tab=official&day='+day+'&status=complete',{scroll:false});
+  act(()=>host.querySelector<HTMLButtonElement>('.discover-status-chip')!.click());
+  expect(mock.replace).toHaveBeenLastCalledWith('/archive?tab=official&day='+day,{scroll:false});
 });

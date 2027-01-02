@@ -3,6 +3,48 @@ import assert from 'node:assert/strict';
 import {runReadiness,gameplayStageReporter,dismissFirstDailyTutorial,waitForCompletedContext,verifyProgressList} from './qa-hosted-gameplay.mjs';
 import {ORIGIN} from './qa-hosted-account-guard.mjs';
 
+test('guest Discover checks the real ranked GET, selected tab, rank order and current first page',async()=>{
+  const {checkDiscoverLanding}=await import('./qa-hosted-gameplay.mjs');
+  const path='/api/community?view=ranked';
+  const items=[{rank:1,plays:2,href:'/test-private'},{rank:2,plays:1,creator:'test-private',puzzleId:'custom',atBats:3}];
+  async function run({off=false,recent=false,kind=recent?'recent':'hot',code=200,
+    tabs=off?['All','Official','Community']:['Hot','Official','Community','All'],
+    current=off?'/archive':'/archive?tab=hot',denied={error:'unavailable'},reads=off?0:1,
+    updated=!recent,label=recent?'Recent lineups':'Last 24 hours',
+    data=recent?items.map(i=>({...i,rank:null,plays:null})):items,cache='private, no-store',
+    rows=[{href:'/test-private',badge:recent?'9':'#1'},{href:'/custom/custom',badge:recent?'3':'#2'}]}={}){
+    let closed=false,observe;
+    const locator=selector=>({
+      locator,waitFor:async()=>{},getAttribute:async()=>current,allTextContents:async()=>tabs,
+      count:async()=>selector==='a'?tabs.length:Number(updated),
+      isVisible:async()=>true,innerText:async()=>selector.endsWith('small')?'Updated hourly':label,
+      evaluateAll:async()=>rows,
+    });
+    const page={locator,getByRole:()=>({locator}),on:(event,handler)=>{assert.equal(event,'response');observe=handler;}};
+    const guest={newPage:async()=>page,close:async()=>{closed=true;}};
+    try{
+      return await checkDiscoverLanding({context:async()=>guest,navigate:async(p,url)=>{
+        assert.equal(p,page);assert.equal(url,'/archive');
+        for(let i=0;i<reads;i++)observe({request:()=>({method:()=>'GET'}),url:()=>ORIGIN+path,
+          status:()=>code,headers:()=>({'cache-control':cache}),json:async()=>({kind,items:data})});
+      },json:async(c,url,owner,status)=>{
+        assert.equal(c,guest);assert.equal(url,path);assert.equal(owner,null);assert.equal(status,404);return denied;
+      }});
+    }finally{assert.equal(closed,true);}
+  }
+  assert.equal(await run(),'Hot ranking');
+  assert.equal(await run({recent:true}),'Recent fallback');
+  assert.equal(await run({off:true}),'ranked disabled');
+  for(const bad of [{code:404},{code:503},{cache:'public'},{reads:0},{reads:2},{kind:'invalid'},
+    {data:[items[0]]},{data:items.slice().reverse()},{rows:[]},{current:'/archive?tab=official'},
+    {recent:true,updated:true},{recent:true,data:items},{label:'test-private'},
+    {rows:[{href:'/wrong',badge:'#1'},{href:'/custom/custom',badge:'#2'}]},
+    {rows:[{href:'/test-private',badge:'#2'},{href:'/custom/custom',badge:'#2'}]},
+    {off:true,denied:{error:'other'}},{off:true,denied:{error:'unavailable',items}},{off:true,tabs:['All']},{off:true,reads:1}]){
+    await assert.rejects(run(bad),e=>e.code==='ERR_ASSERTION'&&!/test-private/.test(e.message));
+  }
+});
+
 test('a progress check requires the verified owner and exact saved row without private data',()=>{
   const accountId='test-owner', expected={id:'test-game',date:null,at:2,total:3};
   const row={...expected,state:'active',title:'Test'};
@@ -133,25 +175,35 @@ test('completion polling uses each device’s first successful read without a du
   await assert.rejects(waitForCompletedContext(wait,async()=>{throw Error('account changed');}),/account changed/);
 });
 
-test('visible Resume checks the link, action, at-bat and shelf independently of a private title',async()=>{
+test('visible Resume checks the exact date only on dated My Games rows, independent of a private title',async()=>{
   const {visibleResume}=await import('./qa-hosted-gameplay.mjs');
-  const correct={href:'/exact',action:'Resume ›',detail:'At bat 2 of 3',total:3,done:1,visible:true};
-  for(const discover of [true,false]){
+  for(const options of [{discover:true},{},{date:'2027-01-01'}]){
+    const {date,discover}=options;
+    const prefix=date?'Jan 1 · ':'';
+    const total=date||discover?9:3;
+    const correct={href:'/exact',action:'Resume ›',detail:prefix+'At bat 2 of '+total,total,done:1,visible:true,
+      stamps:date?1:0,datetime:date,day:prefix};
     const testRow=async patch=>{
       const data={...correct,...patch};
       const item=selector=>({
-        locator:item, waitFor:async()=>{},isVisible:async()=>data.visible&&!(selector==='.games-progress'&&data.hiddenBar),
-        getAttribute:async name=>name==='href'?data.href:null,
-        innerText:async()=>selector==='b'||selector==='.lineup-action'?data.action
+        locator:item, waitFor:async()=>{},isVisible:async()=>data.visible&&!(selector==='.games-progress'&&data.hiddenBar)
+          &&!(selector==='time'&&data.hiddenDate),
+        getAttribute:async name=>name==='href'?data.href:name==='datetime'?data.datetime:null,
+        innerText:async()=>selector==='time'?data.day:selector==='b'||selector==='.lineup-action'?data.action
           :selector.includes('last-')?data.detail:'Private title Resume At bat 2 of 3 '+(data.label??''),
-        count:async()=>selector.includes('data-complete')?data.done:selector.endsWith(':visible')&&data.hiddenSlot?2:data.total,
+        count:async()=>selector==='time'?data.stamps:selector.includes('data-complete')?data.done
+          :selector.endsWith(':visible')&&data.hiddenSlot?2:data.total,
       });
-      return visibleResume({locator:item},'/exact',3,discover);
+      return visibleResume({locator:item},'/exact',total,options);
     };
     await testRow({});
-    for(const bad of [{href:'/wrong'}, {action:'Play'}, {visible:false}, {detail:'At bat 2 of 30'},
+    for(const bad of [{href:'/private'}, {action:'Play'}, {visible:false}, {detail:correct.detail+'0'},
+      {detail:prefix+'At bat 3 of '+total},{detail:'Private title '+correct.detail},
+      ...(date?[{stamps:0},{stamps:2},{hiddenDate:true},{datetime:null},{datetime:'2026-01-01'},{datetime:'private'},
+        {day:'Private title'},{detail:'At bat 2 of 9'},{detail:'Jan 2 · At bat 2 of 9'}]
+        :[{stamps:1},{detail:'Jan 1 · '+correct.detail}]),
       ...(discover?[]:[{hiddenBar:true},{hiddenSlot:true},{total:2},{done:2},{label:'Saved to account'},{label:'On this device'}])]){
-      await assert.rejects(testRow(bad),e=>e.code==='ERR_ASSERTION'&&!e.message.includes('Private title'));
+      await assert.rejects(testRow(bad),e=>e.code==='ERR_ASSERTION'&&!/private/i.test(e.message));
     }
   }
 });

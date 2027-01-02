@@ -16,6 +16,12 @@ Saved lineups and Drafts have separate searches for the verified owner. Saved ro
 
 In a verified owner report, Share uses only the playable friend link. Keep top scores, the private Lineup breakdown and permitted listing actions separate. If statistics fail but the server verifies ownership of the exact active lineup, allow the link and attribution settings while offering a retry. Hide private controls when ownership cannot be confirmed. Unlisting preserves play by link. Existing deletion gates and recovery are unchanged.
 
+### [Discover · January 4](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8296621994)
+
+The active Discover layout opens Hot on a fresh visit. Show eligible finishes across frozen primary, ranked named and public Community games over the last 24 hours. Reuse one hourly snapshot. Show Recent instead of positions and counts when fewer than two eligible entries remain or the snapshot is stale. Keep an empty search distinct from an unavailable list. The ranking switch requires separate production approval.
+
+Official owns the date strip and month calendar. Select a day to see every available edition, each with its own exact play, resume or results action. Community retains creator navigation and reporting. All mixes both catalogs chronologically and is the sole home for Surprise Me. Keep the same conservative Unplayed criteria below. Preserve earlier deep links and the public creator collection separately. Keep draft titles, private reports and account details off the public surfaces.
+
 ## December 31 — Unplayed and Surprise Me
 
 [Discover eligibility](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8263432405) uses the same source, search and filters for the full matching list and a single random pick. Apply it before pagination. A second pick skips the last one if alternatives exist. Return to the filtered list without saving the choice or starting a game. Exclude My creations. Explain incompatible statuses.

@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+vi.mock('next/navigation',()=>({useRouter:()=>({push:vi.fn()})}));
 import React, { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -279,7 +280,7 @@ it('keeps the status across public source links, never leaking My creations sear
   history.replaceState({},'', '/archive?tab=mine');
   try {
     await render(<DiscoverBrowser initial="" selected="mine"><CommunityDiscover controls mine /></DiscoverBrowser>);
-    const choose = host.querySelector('.discover-progress select') as HTMLSelectElement;
+    const choose = host.querySelector('.discover-progress select[name=status]') as HTMLSelectElement;
     const search = host.querySelector('input[type=search]') as HTMLInputElement;
     await act(async()=>{
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value')!.set!.call(search,'Lefties');

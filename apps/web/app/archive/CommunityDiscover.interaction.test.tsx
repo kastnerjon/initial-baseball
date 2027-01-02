@@ -38,7 +38,8 @@ describe('Community Discover', () => {
   it('loads once, then searches titles and creators, filters and sorts locally', async () => {
     await act(async () => root.render(<React.StrictMode><CommunityDiscover /></React.StrictMode>));
     expect(host.textContent).not.toContain('10.0 / 12');
-    expect(host.textContent).toContain('by José · 4 plays · Easy');
+    expect(host.textContent).toContain('by José · Dec 27 · Easy');
+    expect(host.querySelectorAll('.lineup-badge')[1]?.textContent).toBe('3');
     expect([...host.querySelectorAll('.lineup-list > li')].map(row => row.querySelector('.lineup-badge')?.getAttribute('data-difficulty')))
       .toEqual(['Unrated', 'Easy', 'Hard']);
     const input = host.querySelector('input')!;
@@ -46,6 +47,8 @@ describe('Community Discover', () => {
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value);
       input.dispatchEvent(new Event('input', { bubbles: true }));
     });
+    type('12/26');
+    expect(host.querySelector('.lineup-row')?.getAttribute('href')).toBe('/custom/long');
     type(' JOSE ');
     expect(host.querySelectorAll('.lineup-list > li')).toHaveLength(2);
     type('long');
