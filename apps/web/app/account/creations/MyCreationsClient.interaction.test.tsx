@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import React,{act} from 'react';
-import { createRoot,type Root } from 'react-dom/client';
+import { renderToString } from 'react-dom/server';
+import { createRoot,hydrateRoot,type Root } from 'react-dom/client';
 import { afterEach,beforeEach,expect,it,vi } from 'vitest';
 import { ACCOUNT_DRAFT_REQUEST_TIMEOUT_MS, persistDraftRecovery } from '../../accountCustomDraftBrowser';
 import MyCreationsClient from './MyCreationsClient';
@@ -23,6 +24,35 @@ async function search(value:string,submit=true){
   if(submit)await act(async()=>host.querySelector<HTMLButtonElement>('button[aria-label="Search"]')!.click());
 }
 function button(name:string){return [...host.querySelectorAll('button')].find(b=>b.textContent===name)!;}
+it.each(['saved','drafts'] as const)('accepts the first enabled tab click before account reads finish from %s',async initialTab=>{
+  const switchToDrafts=initialTab==='saved';
+  const locationBefore='/account/creations'+(switchToDrafts?'':'?tab=drafts');
+  window.history.replaceState(null,'',locationBefore);
+  const view=<MyCreationsClient initialTab={initialTab}/>;
+  act(()=>root.unmount());
+  host.innerHTML=renderToString(view);
+  const target=button(switchToDrafts?'Drafts':'Saved lineups');
+  const before=[button('Saved lineups').disabled,button('Drafts').disabled];
+  target.click();
+  expect(window.location.pathname+window.location.search).toBe(locationBefore);
+  const errors=vi.fn();
+  let finish!:(value:Response)=>void;
+  mockFetch.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));
+  await act(async()=>{root=hydrateRoot(host,view,{onRecoverableError:errors});});
+  expect(before).toEqual([true,true]);
+  expect(errors).not.toHaveBeenCalled();
+  expect(target.isConnected).toBe(true);
+  expect(target.disabled).toBe(false);
+  expect(host.textContent).toContain('Loading creations');
+  await act(async()=>{target.focus();target.click();});
+  expect(target.getAttribute('aria-pressed')).toBe('true');
+  expect(document.activeElement).toBe(target);
+  expect(window.location.search).toBe(switchToDrafts?'?tab=drafts':'');
+  await act(async()=>finish(response([saved])));
+  expect(target.getAttribute('aria-pressed')).toBe('true');
+  expect(mockFetch).toHaveBeenCalledTimes(1);
+  expect(host.textContent).not.toContain('Loading creations');
+});
 it('opens Drafts directly from Create and keeps the selected tab on reload',async()=>{
   window.history.replaceState(null,'','/account/creations?tab=drafts');
   mockFetch.mockResolvedValueOnce(response([saved]));
