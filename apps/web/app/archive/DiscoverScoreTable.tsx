@@ -107,18 +107,17 @@ export function DiscoverScoreTable({ display, rows, history, saved, metrics = {}
     const resume = active || (local && row.identity && saved.has(row.identity.puzzleId));
     const action = practice ? 'Practice' : result ? 'Results' : resume ? 'Resume' : 'Play';
     const href = !practice && (verified || game) && row.identity ? dailyResultPath(row.identity) : row.href;
-    const summary = [label, typeof data.plays === 'number' ? playCount(data.plays) : null, stats ? difficulty ?? 'Unrated' : 'Stats unavailable'];
+    const level = stats ? (difficulty ?? 'Unrated') + ' · ' + playCount(stats.plays) : 'Stats unavailable';
     const score = game ? game.score + (dated && game.maximum !== null ? '/' + game.maximum : '') + ' pts' + (typeof data.percentile === 'number'
       ? ' · ' + formatDailyNinePercentileOrdinal(data.percentile) + ' percentile' : '') : '';
-    return { row, data, difficulty, action, href, summary: summary.filter(Boolean).join(' · '),
+    return { row, data, difficulty, action, href, level, summary: label + ' · ' + level,
       detail: practice ? row.status : result ? score : active ? 'At bat ' + hint.at + ' of ' + hint.total : '',
       daily: row.status === 'Play / resume' };
 
   }).sort((a, b) => compareDiscoverRows(a.data, b.data, sort));
   const list = dated ? records.filter(item => item.row.date === selected) : records;
   const lineups = <ul role="list" className="lineup-list" aria-label="Playable official lineups">
-    {list.map(({ row, action, href, summary, detail, difficulty, daily, data }) => {
-      const level = data.plays === null ? 'Stats unavailable' : difficulty ?? 'Unrated';
+    {list.map(({ row, action, href, summary, detail, difficulty, daily, level }) => {
       return <li key={row.href}>
         <LineupRow title={dated && daily ? primaryLineupTitle(row.date, row.title) : row.title} href={href}
           badge={dated ? '9' : daily ? String(Number(row.date.slice(8))) : lineupInitials(row.title)}

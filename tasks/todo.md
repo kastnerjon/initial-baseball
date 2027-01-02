@@ -18,7 +18,9 @@
 - [x] Transfer the identical tree with [#950](https://github.com/kastnerjon/initial-baseball/pull/950). [#788](https://github.com/kastnerjon/initial-baseball/issues/788#issuecomment-8297989518) and [five hosted checks](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8298112251) passed. Ranked reader PASS with Recent fallback.
 - [x] Verify [#951](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8298591468) on ac7393f including later Hot rows, Pacific date refresh, current main checks and live fallback.
 - [x] Close the [interrupted midnight refresh](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8298859083) on 20dcd10 and repeat #952 with the identical tree on da0ccd4.
-- [ ] Resolve the [first Drafts interaction](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8299677873) and confirm all three recovery paths in protected QA. Recheck activation separately after CI, review, integration, transfer and hosted validation. Verify real Hot ordering when eligible activity supports it.
+- [x] Verify Drafts recovery, transfer and [activate four-tab Discover](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8311354893).
+- [ ] Release [inline plays](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8311986053), recheck Hot when activity qualifies and follow up on untouched saves.
+- [ ] Prove signed-in named continuity with exact editions and protected QA before separate production decisions.
 - [ ] Verify named Resume and results, four Discover tabs, status, date counts, stable ranks and filters. Retain the passing dated-shelf checks. Exercise both orders through the restricted Today pair command after a same-day QA pair is available.
 - [ ] Compare actual captures and device acceptance with the handoff. Rehearse Pacific rollover and rollback. Request applicable production approvals separately before any release. Resume discretionary work only afterward.
 

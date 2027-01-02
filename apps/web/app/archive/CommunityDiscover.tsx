@@ -289,14 +289,13 @@ export function CommunityLineupRow({ item, order = 'Newest', creator = null, hin
   const perAB = averagePerAB(item);
   const difficulty = discoverDifficulty(perAB === null ? null : perAB * 9);
   const active = !completed && hint?.state === 'active';
-  const plays = order === 'This Week' ? item.weekPlays + ' this week · ' + item.plays + ' total' : playCount(item.plays);
+  const weekly = order === 'This Week' ? item.weekPlays + ' this week' : '';
   const byline = !creator && item.creatorKey
     ? { name: item.creator, href: '/archive?tab=community&creator=' + encodeURIComponent(item.creatorKey) + suffix }
     : undefined;
   const summary = (mixed?'Community · ':'')+(creator || byline ? '' : 'by ' + item.creator + ' · ') +
-    published.format(Date.parse(item.publishedAt)) + ' · ' + (difficulty ?? 'Unrated');
-  const detail = active ? 'At bat ' + hint.at + ' of ' + hint.total
-    : order==='Newest'?'':plays;
+    published.format(Date.parse(item.publishedAt)) + ' · ' + (difficulty ?? 'Unrated') + ' · ' + playCount(item.plays);
+  const detail = [weekly, active ? 'At bat ' + hint.at + ' of ' + hint.total : ''].filter(Boolean).join(' · ');
   return <li>
     <span className="sr-only">{item.atBats} {item.atBats===1?'at-bat':'at-bats'}</span>
     <LineupRow title={item.title} href={'/custom/' + encodeURIComponent(item.puzzleId)}

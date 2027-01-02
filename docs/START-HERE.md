@@ -1,3 +1,7 @@
+## January 2 ET · Discover counts and signed-in Modern
+
+[Four-tab Discover is live](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8311354893) on 4fae8aa following [hosted acceptance](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8300320057). [Current scope](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8311986053) adds public play totals. Verify the final review, full CI, Preview and production. A separate isolated stream covers named account sync. Keep production installation and activation separate. Retain the January 4 rollover and identical-order QA gates. Opening an untouched primary can suppress Unplayed. The save change awaits an owner decision.
+
 ## January 2 ET · My Creations cold start
 
 [Official recovery](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8299187658) passed [main CI](https://github.com/kastnerjon/initial-baseball/actions/runs/53250127767) and production verification on 20dcd10. [#952](https://github.com/kastnerjon/initial-baseball/pull/952#issuecomment-8299362833) transferred the identical tree to da0ccd4. [#788](https://github.com/kastnerjon/initial-baseball/issues/788#issuecomment-8299554589) passed after the protected alias moved. [Gameplay, WebKit, interrupted gameplay](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8299677873) and [Community](https://github.com/kastnerjon/initial-baseball/actions/runs/53253370288) passed. The synthetic listing is unlisted and its owner name restored.

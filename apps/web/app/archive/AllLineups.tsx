@@ -5,6 +5,7 @@ import { LineupRow } from '../components/presentation/LineupRow';
 import { ProgressNote, UnplayedList, type ProgressFilter } from './DiscoverStatus';
 import { useDiscoverGames } from './DiscoverResults';
 import type { DiscoverFilter } from '../officialDiscoverQuery';
+import { playCount } from '../lineupIdentity';
 import { dailyResultPath } from '../dailyResultNavigation';
 import { officialDiscoverStatus, useLocalOfficialHistory, type OfficialDiscoverRow } from './OfficialDiscoverRows';
 import { CommunityLineupRow, communityRows, useCommunityDirectory, type PublicListing } from './CommunityDiscover';
@@ -90,7 +91,7 @@ export function AllLineups({ metrics, progressFilter = '', officialOnly = false,
     const stats = id ? metrics?.[id] : undefined;
     const difficulty = discoverDifficulty(stats?.average);
     const date = shortDate.format(Date.parse(row.date));
-    const summary = progressFilter ? '' : stats ? difficulty ?? 'Unrated' : 'Stats unavailable';
+    const summary = stats ? (difficulty ?? 'Unrated') + ' · ' + playCount(stats.plays) : progressFilter ? '' : 'Stats unavailable';
     return <li key={row.href}><LineupRow title={row.title} href={href}
       badge="9"
       difficulty={difficulty} summary={'Official · ' + date + (summary ? ' · ' + summary : '')}

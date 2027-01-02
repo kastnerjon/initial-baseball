@@ -93,7 +93,7 @@ it('fences current, archive, chooser and per-edition gates independently', async
   vi.stubEnv('OFFICIAL_DAILY_COMPETITIVE_UI_QA','false');
   respond(recent(main(today)));
   expect((await read()).items).toHaveLength(1);
-  expect(db.rpc).toHaveBeenLastCalledWith('discover_lineups_v2', expect.objectContaining({
+  expect(db.rpc).toHaveBeenCalledWith('discover_lineups_v2', expect.objectContaining({
     p_current_primary_id:frozen.puzzleId, p_include_archive:false, p_last_day:yesterday, p_ranked_ids:[],
   }));
   await reject(recent(main(yesterday)));
@@ -110,7 +110,7 @@ it('fences current, archive, chooser and per-edition gates independently', async
   await reject(recent({ ...named(2), competition_mode:'unknown' }));
   respond(recent(named(2)));
   expect((await read()).items).toHaveLength(1);
-  expect(db.rpc).toHaveBeenLastCalledWith('discover_lineups_v2', expect.objectContaining({ p_ranked_ids:[named(2).puzzle_id] }));
+  expect(db.rpc).toHaveBeenCalledWith('discover_lineups_v2', expect.objectContaining({ p_ranked_ids:[named(2).puzzle_id] }));
 });
 
 it('never issues a missing primary and stops before the ranking read if the shared deadline expires', async () => {
@@ -126,7 +126,7 @@ it('never issues a missing primary and stops before the ranking read if the shar
   vi.spyOn(AbortSignal,'timeout').mockReturnValueOnce(deadline.signal);
   db.rpc.mockReturnValueOnce({ abortSignal:async () => { deadline.abort(); return { data:state }; } });
   await expect(read()).rejects.toThrow();
-  expect(db.rpc).toHaveBeenCalledTimes(3);
+  expect(db.rpc.mock.calls.map(([name]) => name)).toEqual(['read_authoritative_original_primary', 'discover_lineups_v2', 'community_directory_v1', 'read_authoritative_original_primary']);
   expect(db.rpc).toHaveBeenLastCalledWith('read_authoritative_original_primary',{ p_date:today });
 });
 
@@ -149,4 +149,27 @@ it('rejects invalid current proofs, policy errors, cancellation and reads spanni
     return { data:recent() };
   } });
   await expect(read()).rejects.toThrow();
+});
+
+it('keeps an admitted Recent list when the counts stall after slow admission',async()=>{
+  vi.spyOn(performance,'now').mockImplementation(()=>Date.now());
+  const deadline = new AbortController();
+  vi.spyOn(AbortSignal,'timeout').mockReturnValueOnce(deadline.signal);
+  setTimeout(()=>deadline.abort(),3500);
+  db.rpc.mockReturnValueOnce({abortSignal: async()=>{
+    await new Promise(resolve=>setTimeout(resolve,2800));
+    return {data:recent(custom)};
+  }}).mockReturnValueOnce({abortSignal:()=>new Promise(()=>{})});
+  const result = read();
+  await vi.advanceTimersByTimeAsync(3400);
+  expect(db.rpc).toHaveBeenCalledTimes(2);
+  expect(await result).toMatchObject({kind:'recent',items:[{puzzleId:custom.puzzleId,plays:null}]});
+  expect(deadline.signal.aborted).toBe(false);
+});
+
+it('honors caller cancellation during optional reads',async()=>{
+  const request = new AbortController();
+  respond(recent(custom));
+  db.rpc.mockReturnValueOnce({abortSignal: async()=>{request.abort();return {error:true};}});
+  await expect(readRankedLineups(request.signal)).rejects.toThrow();
 });

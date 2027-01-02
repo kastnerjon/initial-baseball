@@ -352,3 +352,14 @@ it('clears on background and page-cache entry and rechecks retired links when re
   await reset();
   expect(links()).toHaveLength(4);
 });
+
+it('labels the Hot window and shows only verified lifetime counts after a Recent refresh',async()=>{
+  await show();
+  expect(host.textContent).toContain('4 plays in 24h');
+  feed.mockImplementation(()=>recent({...main,lifetimePlays:0},edition(2),{...custom,lifetimePlays:1}));
+  await restored();
+  expect(host.textContent).toContain('0 plays');
+  expect(host.textContent).toContain('1 play');
+  expect(host.textContent?.match(/\bplays?\b/g)).toHaveLength(2);
+  expect(host.textContent).not.toMatch(/24h|Updated hourly/);
+});

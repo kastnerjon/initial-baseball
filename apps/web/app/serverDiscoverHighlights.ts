@@ -1,4 +1,5 @@
 import 'server-only';
+import { recentWithCounts } from './serverRecentCounts';
 import { getDailyPuzzleNumber, validateIssuedDailyCalendarDate } from '@initial-baseball/daily';
 import { requiredPreparedPrimaryStart } from './forwardPrimaryPolicy';
 import { isIssuanceBoundCompetitionEnabled } from './officialDailyCompetitionMode';
@@ -64,7 +65,7 @@ export async function readDiscoverHighlights(now = new Date()): Promise<Highligh
   return { kind: data.kind, items };
 }
 
-export type RankedItem = { puzzleId: string; title: string; plays: number | null; rank: number | null } & (
+export type RankedItem = { lifetimePlays?: number; puzzleId: string; title: string; plays: number | null; rank: number | null } & (
   { creator: string; creatorKey: string; publishedAt: string; atBats: number } |
   { puzzleDate: string; puzzleNumber: number; primary: boolean; href: string }
 );
@@ -108,6 +109,7 @@ export async function readRankedLineups(request: AbortSignal): Promise<RankedLin
   const today = getPacificDailyDateString();
   const { last, ids } = namedAdmission(today);
   const archive = isOriginalPrimaryArchiveReplayVisible();
+  const started = performance.now();
   const signal = AbortSignal.any([request, AbortSignal.timeout(3500)]);
   signal.throwIfAborted();
   const db = createServerSupabaseClient();
@@ -178,5 +180,10 @@ export async function readRankedLineups(request: AbortSignal): Promise<RankedLin
   });
   checkPublicationOrder(items, new Date());
   if (signal.aborted || getPacificDailyDateString() !== today) unavailable();
-  return { kind, items };
+  if (kind === 'hot') return { kind, items };
+  // A slow optional provider must never invalidate an admitted list.
+  const budget = Math.min(900, 3400 - (performance.now() - started));
+  const counted = budget > 0 ? await recentWithCounts(items, signal, budget) : items;
+  if (request.aborted || getPacificDailyDateString() !== today) unavailable();
+  return { kind, items: counted };
 }

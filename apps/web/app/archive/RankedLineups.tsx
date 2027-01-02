@@ -122,7 +122,9 @@ function RankedRows({feed,filter,point}:{feed:Feed;filter:DiscoverFilter;point:R
   function render({item,action,day,href}:typeof rows[number]){
     const creator='creator' in item;
     const byline=creator?{name:item.creator,href:'/archive?tab=community&creator='+encodeURIComponent(item.creatorKey)+suffix}:undefined;
-    const summary=[item.plays!==null?playCount(item.plays):'',creator?'':'Official',label.format(Date.parse(day))].filter(Boolean).join(' · ');
+    const plays=feed.kind==='hot' && item.plays!==null ? playCount(item.plays)+' in 24h'
+      : feed.kind==='recent' && item.lifetimePlays!==undefined ? playCount(item.lifetimePlays) : '';
+    const summary=[plays,creator?'':'Official',label.format(Date.parse(day))].filter(Boolean).join(' · ');
     return <li key={item.puzzleId}>
       {item.rank!==null&&<span className="sr-only">Rank {item.rank}</span>}
       <span className="sr-only">{creator?item.atBats:9} {creator&&item.atBats===1?'at-bat':'at-bats'}</span>
