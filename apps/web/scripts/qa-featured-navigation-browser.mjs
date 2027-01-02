@@ -33,7 +33,15 @@ let pending = [];
 try {
   const entry = join(temp, 'entry.tsx');
   const shim = join(temp, 'navigation.js');
-  await writeFile(shim, 'export function usePathname(){return location.pathname;}');
+  await writeFile(shim, `
+    export function usePathname(){return location.pathname;}
+    export function useSearchParams(){return new URLSearchParams(location.search);}
+    const router={
+      push(url){location.assign(url);},
+      replace(url){history.replaceState(history.state,'',url);window.dispatchEvent(new Event('routechange'));}
+    };
+    export function useRouter(){return router;}
+  `);
   await writeFile(entry, [
     'import React from ' + JSON.stringify(require.resolve('react')) + ';',
     'import {createRoot} from ' + JSON.stringify(require.resolve('react-dom/client')) + ';',

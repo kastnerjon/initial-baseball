@@ -45,7 +45,7 @@ export function verifyProgressList(value,owner,expected=null){
 // One synthetic start. Check the controls separately from the title, which
 // can contain arbitrary text. Never include private text or URLs in errors.
 const shelf='.games-shelf > section:first-child';
-export async function visibleResume(page,expected,total,discover=false){
+export async function visibleResume(page,expected,total,{discover=false,date=null}={}){
   const row=page.locator(discover?'a.lineup-row':shelf+' li');
   await row.waitFor({state:'visible',timeout:25000});
   const link=discover?row:row.locator('a');
@@ -53,7 +53,15 @@ export async function visibleResume(page,expected,total,discover=false){
   const detail=row.locator(discover?'.lineup-copy > span:last-child':'.games-info small:last-of-type');
   assert.ok(await link.getAttribute('href')===expected,'Wrong resume destination');
   assert.ok(await action.isVisible()&&/^Resume\s*›?$/.test((await action.innerText()).trim()),'Missing Resume action');
-  assert.ok(await detail.isVisible()&&(await detail.innerText()).trim()==='At bat 2 of '+total,'Wrong at-bat display');
+  let progress='At bat 2 of '+total;
+  const stamp=detail.locator('time');
+  if(date&&!discover){
+    const day=new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',timeZone:'UTC'}).format(new Date(date));
+    assert.ok(await stamp.count()===1&&await stamp.isVisible()&&await stamp.getAttribute('datetime')===date
+      &&(await stamp.innerText()).trim()===day+' ·','Wrong resume date');
+    progress=day+' · '+progress;
+  }else assert.ok(await stamp.count()===0,'Unexpected resume date');
+  assert.ok(await detail.isVisible()&&(await detail.innerText()).trim()===progress,'Wrong at-bat display');
   if(!discover){
     const section=page.locator(shelf);
     assert.ok(!/saved to account|on this device/i.test(await section.innerText()),'Unexpected storage label');
@@ -88,6 +96,71 @@ export const give=page=>page.getByRole('button',{name:'Give up',exact:true});
 // Do not log Playwright error text, request/response payloads, DOM text, or cookies.
 export function gameplayStageReporter(setStage,log=console.log){
   return label=>{setStage(label);log('HOSTED gameplay step: '+label);};
+}
+
+// A fresh guest visits the public mobile landing. Observe the page's own GET.
+// A flag-off rollback must independently prove the old landing and API denial.
+export async function checkDiscoverLanding({context,navigate,json}){
+  const guest=await context();
+  const path='/api/community?view=ranked';
+  try{
+    const page=await guest.newPage();
+    const reads=[];
+    page.on('response',r=>{
+      if(r.url()===ORIGIN+path&&r.request().method()==='GET')reads.push(r);
+    });
+    await navigate(page,'/archive');
+    const nav=page.locator('nav.discover-tabs');
+    const current=nav.locator('a[aria-current=page]');
+    await current.waitFor({state:'visible',timeout:15000});
+    const tabs=await nav.locator('a:visible').allTextContents();
+    if(await current.getAttribute('href')==='/archive'){
+      assert.ok(tabs.join('|')==='All|Official|Community'&&await nav.locator('a').count()===3,'Wrong rollback tabs');
+      const denied=await json(guest,path,null,404);
+      assert.ok(denied?.error==='unavailable'&&Object.keys(denied).length===1&&!reads.length,'Expected ranked denial');
+      return 'ranked disabled';
+    }
+    assert.ok(await current.getAttribute('href')==='/archive?tab=hot'
+      &&tabs.join('|')==='Hot|Official|Community|All','Missing default Hot tab');
+    const heading=page.locator('.discover-list-heading h2');
+    await heading.waitFor({state:'visible',timeout:15000});
+    const response=reads.at(-1);
+    assert.ok(reads.length>=1&&reads.length<=2&&reads.every(r=>r.status()===200
+      &&/(?:^|,)\s*no-store\s*(?:,|$)/i.test(r.headers()['cache-control'])),'Expected uncached ranked reads');
+    // The client discards an in-flight feed at the hour and an in-flight
+    // Hot feed when the previous snapshot expires at five past. Compare
+    // browser request starts, not response arrivals (both can arrive late).
+    if(reads.length===2){
+      const start=reads[0].request().timing().startTime,end=response.request().timing().startTime;
+      const hour=3600000,grace=300000;
+      const rollover=Math.floor(start/hour)!==Math.floor(end/hour);
+      const expires=start%hour<grace&&end%hour>=grace&&(await reads[0].json()).kind==='hot';
+      assert.ok(start>0&&end>start&&end-start<=15000&&(rollover||expires),'Unexpected duplicate ranked read');
+    }
+    const {kind,items}=await response.json();
+    const hot=kind==='hot',title=hot?'Last 24 hours':'Recent lineups';
+    // Prepared QA always has an eligible current primary, even with no activity.
+    assert.ok((hot||kind==='recent')&&Array.isArray(items)&&items.length>=(hot?2:1)&&items.length<=545,
+      'Invalid ranked feed');
+    const updated=page.locator('.discover-list-heading small');
+    assert.ok((await heading.innerText()).trim()===title&&await updated.count()===(hot?1:0)
+      &&(!hot||(await updated.isVisible()&&(await updated.innerText()).trim()==='Updated hourly')),'Wrong discovery freshness');
+    const list=page.getByRole('list',{name:title,exact:true});
+    const rows=await list.locator('> li > .lineup-row:visible').evaluateAll(nodes=>nodes.map(node=>({
+      href:(node.matches('a')?node:node.querySelector('.lineup-primary'))?.getAttribute('href'),
+      badge:node.querySelector('.lineup-badge')?.innerText.trim()
+    })));
+    assert.ok(rows.length===Math.min(items.length,30),'Wrong first page length');
+    for(const [index,item] of items.entries()){
+      assert.ok(hot?item.rank===index+1&&Number.isSafeInteger(item.plays)&&item.plays>0
+        &&(!index||items[index-1].plays>=item.plays):item.rank===null&&item.plays===null,'Wrong ranked activity');
+      if(index>=rows.length)continue;
+      const href='creator' in item?'/custom/'+encodeURIComponent(item.puzzleId):item.href;
+      assert.ok(rows[index].href===href&&rows[index].badge===(hot?'#'+item.rank:String(item.atBats??9)),
+        'Wrong ranked link or badge');
+    }
+    return hot?'Hot ranking':'Recent fallback';
+  }finally{await guest.close();}
 }
 export const next=page=>page.locator('.button-next-at-bat');
 // A fresh browser shows the native modal tutorial on first Daily entry.
@@ -198,6 +271,9 @@ export async function runGameplay({request,context,login,gameEmails,json,navigat
   assert.ok(['gameplay','gameplay-webkit','gameplay-resilience'].includes(request.mode));assertQaDay(request);await binding();
   const stage=gameplayStageReporter(setStage);
   const resilience=request.mode==='gameplay-resilience';
+  stage('Guest Discover landing and ranking availability');
+  const discover=await checkDiscoverLanding({context,navigate,json});
+  console.log(JSON.stringify({kind:'qa-discover-landing',result:discover==='ranked disabled'?'SKIP':'PASS',view:discover}));
   const daily=request.lineupId,samples={daily:[],custom:[]};
   const a=await context(true),b=await context(),foreign=await context(),creator=await context(true);
   const owner=await login(a,gameEmails.player),mobileOwner=await login(b,gameEmails.player);
@@ -248,10 +324,10 @@ export async function runGameplay({request,context,login,gameEmails,json,navigat
   const dated='/daily/main/'+request.date;
   stage('Daily visible in fresh mobile My Games');
   await navigate(q,'/results');
-  await visibleResume(q,dated,9);
+  await visibleResume(q,dated,9,{date:request.date});
   stage('Daily filtered Discover Resume opens the exact checkpoint');
   await navigate(q,'/archive?tab=official&status=active');
-  const link=await visibleResume(q,dated,9,true);
+  const link=await visibleResume(q,dated,9,{discover:true});
   const [resumedDaily]=await Promise.all([gameResponse(q,RESUME),link.click({timeout:15000})]);
   const second=await resumedDaily.json();
   assert.equal(second.kind,'active');sameAttempt(first,second,1);

@@ -55,6 +55,18 @@ describe('Discover aggregate read', () => {
     expect(mock.rpc).toHaveBeenCalledWith(single, { p_puzzle_id: id, p_puzzle_date: date, p_puzzle_number: 234,
       p_ruleset_version: 'points-v4', p_excluded_result_id: null });
   });
+  it('resolves today for a calendar marker or status filter without comparing hidden games', async () => {
+    const entry = page.dates[0]!.editions.find(e => e.kind === 'current-primary')!;
+    const visible = month(1);
+    const keys = monthKeys(visible);
+    mock.rpc.mockReturnValue(ok(keys.map(key=>({...key,buckets:[]}))));
+    const result = await readDiscoverMetrics(visible, entry);
+    expect(result.currentIdentity).toEqual(current);
+    expect(result.byPuzzleId[id]).toBeUndefined();
+    expect(mock.rpc).toHaveBeenCalledWith(bulk, { p_keys: keys });
+    expect(await readDiscoverMetrics({dates:[],nextCursor:null}, entry)).toEqual({currentIdentity:current,byPuzzleId:{}});
+    expect(mock.rpc).toHaveBeenCalledOnce();
+  });
   it('reads up to 31 sealed identities in one request and rejects oversized pages before IO', async () => {
     const input = month(31);
     const keys = monthKeys(input);

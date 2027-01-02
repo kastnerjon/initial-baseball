@@ -26,6 +26,7 @@ import './daily-your-nine.css';
 import './daily-responsive.css';
 import './daily-refined-gameplay.css';
 import './archive/discover.css';
+import './archive/discover-official.css';
 import './account/creator-account.css';
 import './results/results.css';
 import './player-surfaces.css';

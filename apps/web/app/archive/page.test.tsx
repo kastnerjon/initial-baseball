@@ -17,10 +17,11 @@ vi.mock('../serverOfficialDailyEditionChoice', () => ({
   isOfficialDailyEditionChooserVisible: () => true, isOfficialDailyEditionPracticeVisible: mocked.practice, getOfficialDailyEditionPlayMode: () => mocked.competitive() ? 'ranked' : 'practice',
 }));
 vi.mock('../getPacificDailyDateString', () => ({ getPacificDailyDateString: () => catalog.today() ?? '2026-12-07' }));
-vi.mock('../serverUnifiedOfficialDailyArchiveSection', () => ({ readPrivateOfficialDiscover: mocked.archive }));
+vi.mock('../serverUnifiedOfficialDailyArchiveSection', () => ({ readPrivateOfficialDiscover: mocked.archive, RECENT_OFFICIAL_DATES: 5 }));
 vi.mock('./serverDiscoverMetrics', () => ({ readDiscoverMetrics: vi.fn(async () => ({ byPuzzleId: {} })) }));
 vi.mock('./ArchiveLocalResults', () => ({ ArchiveLocalResults: () => React.createElement('div', { 'data-testid': 'beta-results' }) }));
 import { discoverSearchUrl } from './DiscoverSearchControls';
+import { readDiscoverMetrics } from './serverDiscoverMetrics';
 import ArchivePage from './page';
 const ID = 'daily-ed-v1-907f33db-c38f-43c3-8e6b-a3aaf19bbd08';
 beforeEach(() => {
@@ -70,7 +71,7 @@ describe('Discover official library', () => {
     expect(home).not.toContain('tab=mine');
     expect(home).not.toContain('See all ›');
     expect(mocked.archive).toHaveBeenCalledWith({}, { now: expect.any(Date), view: 'strip' });
-    expect(await render({tab:'official'})).toContain('More lineups</h2>');
+    expect(await render({tab:'official'})).toContain('Recent official dates');
     mocked.community.mockReturnValue(false);
     expect(await render({ tab: 'community' })).not.toContain('Community');
   });
@@ -89,14 +90,15 @@ describe('Discover official library', () => {
     expect(await render()).toContain('beta-results');
     expect(mocked.archive).not.toHaveBeenCalled();
   });
-  it('shows a dated strip and a separate themed preview on the landing page', async () => {
+  it('shows one official day and links to the other published date on the official page', async () => {
     const html = await render();
-    expect(html).toContain('Recent Daily Nine games');
+    expect(html).toContain('Recent official dates');
     expect(html).toContain('/archive?month=2026-12');
     expect(html).toContain('href="/daily/main/2026-12-07"');
     expect(html).toContain('aria-current="date"');
-    expect(html).toContain('More lineups');
-    expect(html).toContain('/archive?sort=newest');
+    expect(html).not.toContain('More lineups</h2>');
+    expect(html).toContain('tab=official&amp;day=2026-12-06');
+    expect(html).not.toContain('Retro');
     expect(html).not.toContain('Order this page');
     expect(html).not.toContain('Sort lineups');
     expect(mocked.archive).toHaveBeenCalledWith({}, { now: expect.any(Date), view: 'recent' });
@@ -185,6 +187,79 @@ describe('Discover official library', () => {
 describe('server calendar window', () => {
   const actual = () => vi.importActual<typeof import('../serverUnifiedOfficialDailyArchiveSection')>(
     '../serverUnifiedOfficialDailyArchiveSection');
+  it('opens an older Official link on its exact calendar date and reads only that day’s comparisons', async () => {
+    const day = '2027-01-01';
+    catalog.today.mockReturnValue('2027-01-08');
+    catalog.replay.mockReturnValue(true);
+    catalog.primary.mockResolvedValue({ nextCursor: null, publications: ['2027-01-04', day].map(puzzleDate => ({
+      puzzleDate, puzzleNumber: getDailyPuzzleNumber(puzzleDate), sealedPrimaryPuzzleId: 'daily-' + puzzleDate + '-editorial-12345678',
+    })) });
+    catalog.secondary.mockResolvedValue({ nextCursor: null, dates: [{ puzzleDate: day, editions: [{
+      puzzleId: ID, puzzleDate: day, puzzleNumber: getDailyPuzzleNumber(day), title: 'New Year', editionNumber: 2,
+    }] }] });
+    mocked.archive.mockImplementation((await actual()).readPrivateOfficialDiscover);
+    const html = await render({ tab: 'official', day });
+    expect(html).toContain('Daily Nine Archive');
+    expect(html).toContain('aria-label="Jan 1, 2027 · 2 games"');
+    expect(html).toContain('/archive/original/2027-01-01/daily-2027-01-01-editorial-12345678');
+    expect(html).toContain('/daily/editions/' + ID + '?date=2027-01-01');
+    expect(html).not.toContain('/daily/main/');
+    expect(mocked.archive).toHaveBeenCalledOnce();
+    expect(mocked.archive).toHaveBeenCalledWith({ month: '2027-01' }, { now: expect.any(Date), view: 'calendar' });
+    expect(readDiscoverMetrics).toHaveBeenCalledOnce();
+    expect(readDiscoverMetrics).toHaveBeenCalledWith({
+      dates: [{ puzzleDate: day, editions: [expect.objectContaining({ kind: 'sealed-primary' }), expect.objectContaining({ puzzleId: ID })] }],
+      nextCursor: null,
+    }, expect.objectContaining({ kind: 'current-primary', puzzleDate: '2027-01-08' }));
+    const recent = await render({ tab: 'official', day: '2027-01-04' });
+    expect(recent).toContain('Recent official dates');
+    expect(recent).toContain('/archive/original/2027-01-04/');
+    expect(recent).not.toContain('/daily/main/');
+  });
+  it('applies an entered date before the selected day but keeps title searches local',async()=>{
+    catalog.today.mockReturnValue('2027-01-04');
+    for(const search of ['1/3','2027-01-03']){
+      const html=await render({tab:'official',day:'2027-01-04',search});
+      expect(html).toContain('name="day" value="2027-01-03"');
+      const params=mocked.archive.mock.calls.at(-1)![0];
+      expect(params.search).toBe(search);
+      expect(params.date).toBeUndefined();
+    }
+    await render({tab:'official',day:'2027-01-04',q:'1/3'});
+    expect(mocked.archive.mock.calls.at(-1)![0]).toMatchObject({q:'1/3',date:'2027-01-04'});
+  });
+  it('leaves an unavailable selected day empty in the calendar and recent strip without reading other scores', async () => {
+    catalog.today.mockReturnValue('2026-12-09');
+    for (const query of [{ tab: 'official' }, { month: '2026-12' }]) {
+      const html = await render({ ...query, day: '2026-12-08' });
+      expect(html).toContain('No games available for Dec 8, 2026.');
+      expect(html).not.toMatch(/href="\/daily\/|aria-current="date"/);
+    }
+    mocked.archive.mockRejectedValue(new Error('SENSITIVE_PROVIDER_DETAILS'));
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      for (const query of [{ tab: 'official' }, { month: '2026-12' }]) {
+        const html = await render({ ...query, day: '2026-12-08' });
+        expect(html).toContain('unavailable');
+        expect(html).not.toMatch(/href="\/daily\/|SENSITIVE_PROVIDER_DETAILS/);
+      }
+    } finally { log.mockRestore(); }
+    expect(readDiscoverMetrics).not.toHaveBeenCalled();
+  });
+  it('rejects invalid, repeated, future, pre-launch or conflicting days before a catalog read', async () => {
+    catalog.today.mockReturnValue('2027-01-08');
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      for (const query of [{ day: '' }, { day: ['2027-01-05', 'PRIVATE'] }, { day: '2027-01-09' }, { day: '2026-12-32' },
+        { day: '2026-12-05' }, { day: '2026-12-31', month: '2027-01' }, { day: '2027-01-05', date: '2027-01-06' }]) {
+        const html = await render({ tab: 'official', ...query });
+        expect(html).toContain('Invalid official date.');
+        expect(html).not.toMatch(/href="\/daily\/|PRIVATE/);
+      }
+    } finally { log.mockRestore(); }
+    expect(mocked.archive).not.toHaveBeenCalled();
+    expect(readDiscoverMetrics).not.toHaveBeenCalled();
+  });
   it('rejects repeated, invalid, pre-launch and future months before any database connection', async () => {
     const { readPrivateOfficialDiscover } = await actual();
     for (const month of [['2026-12','2026-12'], '2026-13', '2026-11', '2027-01', '2026-12-01']) {
@@ -192,17 +267,18 @@ describe('server calendar window', () => {
     }
     expect(catalog.connect).not.toHaveBeenCalled();
   });
-  it('crosses years with an exclusive upper bound and omits other months and editions', async () => {
+  it('crosses years with an exclusive upper bound and requests both eligible kinds', async () => {
     const { readPrivateOfficialDiscover } = await actual();
     catalog.today.mockReturnValue('2028-01-01');
     catalog.replay.mockReturnValue(true);
     catalog.primary.mockResolvedValue({ nextCursor:null, publications:['2027-12-31','2027-11-30'].map(puzzleDate => ({
       puzzleDate, puzzleNumber:getDailyPuzzleNumber(puzzleDate), sealedPrimaryPuzzleId:'daily-'+puzzleDate+'-editorial-12345678',
     })) });
+    catalog.secondary.mockResolvedValue({dates:[],nextCursor:null});
     const data = await readPrivateOfficialDiscover({month:'2027-12'}, {view:'calendar'});
-    expect(catalog.primary.mock.calls[0]?.[1]).toEqual({afterDate:'2028-01-01',pageSize:32});
+    expect(catalog.primary.mock.calls[0]?.[1]).toEqual({afterDate:'2028-01-01',pageSize:100});
     expect(data?.dates.map(group => group.puzzleDate)).toEqual(['2027-12-31']);
-    expect(catalog.secondary).not.toHaveBeenCalled();
+    expect(catalog.secondary).toHaveBeenCalledOnce();
   });
   it('preserves today when replay is closed and excludes practice previews', async () => {
     const { readPrivateOfficialDiscover } = await actual();
@@ -257,4 +333,30 @@ it('uses the whole matching catalog for personal filters even on a prior page, b
     mocked.community.mockReturnValue(false);
     expect(await render({tab:'all',status:'active'})).not.toContain('Game status');
   } finally { vi.unstubAllEnvs(); }
+});
+
+it('opens only the full ranked feed for fresh visits and explicit Hot filters, with the other three sources intact',async()=>{
+  vi.stubEnv('DISCOVER_RANKED_LINEUPS_ENABLED','true');
+  mocked.community.mockReturnValue(true);
+  try{
+    for(const q of [{},{tab:'hot',search:'Blue'},{tab:'hot',q:'12/7',status:'active'}]){
+      const html=await render(q);
+      expect(html).toMatch(/tab=hot[^"]*" aria-current="page"/);
+      expect(html).toContain('Search Hot lineups');
+      expect(html).toContain('Loading lineups');
+      expect(html).not.toMatch(/Surprise Me|Recent Daily Nine games|daily-calendar/);
+      const tabs=['hot','official','community','all'].map(tab=>html.indexOf('tab='+tab));
+      expect(tabs[0]).toBeGreaterThan(0);
+      expect(tabs).toEqual([...tabs].sort((a,b)=>a-b));
+    }
+    expect(mocked.archive).not.toHaveBeenCalled();
+    expect(await render({tab:'hot',search:['bad','url']})).toContain('Invalid search');
+    expect(await render({tab:'community'})).toContain('Loading community lineups');
+    expect(mocked.archive).not.toHaveBeenCalled();
+    expect(await render({tab:'all'})).toContain('Search all lineups');
+    expect(await render({status:'complete'})).toContain('Search all lineups');
+    expect(await render({tab:'official'})).toContain('Recent official dates');
+    expect(await render({q:'Retro'})).toContain('Search official lineups');
+    expect(await render({month:'2026-12'})).toContain('Daily Nine Archive');
+  }finally{vi.unstubAllEnvs();}
 });

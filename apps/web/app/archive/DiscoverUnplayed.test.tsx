@@ -165,7 +165,7 @@ it('keeps a confirmed game from the other source when one read is incomplete and
   expect(host.textContent?.match(/Try again/g)).toHaveLength(1);
 });
 
-it('explains incompatible statuses, own creations and guest-only Community without drawing', async()=>{
+it('keeps Surprise Me exclusive to All and explains personal and guest Community status', async()=>{
   const show = async (tab:'community'|'mine', status: ProgressFilter) => {
     history.replaceState({},'', '/archive?tab='+tab+'&status='+status);
     await act(async()=>root.render(<DiscoverBrowser selected={tab} initial={status}>
@@ -176,33 +176,30 @@ it('explains incompatible statuses, own creations and guest-only Community witho
   };
   for (const status of ['active','complete'] as const) {
     await show('community', status);
-    expect(host.querySelector<HTMLButtonElement>('.discover-pick')!.disabled).toBe(true);
-    expect(host.textContent).toContain('Choose All statuses or Unplayed');
+    expect(host.querySelector('.discover-pick')).toBeNull();
+    expect(host.textContent).not.toContain('Surprise Me');
   }
   account.mockResolvedValueOnce(guest());
   await show('community','unplayed');
   expect(host.textContent).toContain('Sign in to check Community games');
   expect(ids()).toEqual([]);
   await show('mine','unplayed');
-  expect(host.querySelector<HTMLButtonElement>('.discover-pick')!.disabled).toBe(true);
+  expect(host.querySelector('.discover-pick')).toBeNull();
   expect(host.textContent).toContain('own lineups are excluded');
 });
 
-it('keeps Community filters and byline on a pick and returns without putting a title or ID in the URL',async()=>{
+it('keeps Community filters and byline without a pick or private URL data',async()=>{
   history.replaceState({},'', '/archive?tab=community&status=unplayed');
   await act(async()=>root.render(<DiscoverBrowser initial="unplayed" selected="community">
     <DiscoverResults initiallyGuest={false} origin={location.origin} cutoff="2026-12-24">
       <CommunityDiscover controls />
     </DiscoverResults>
   </DiscoverBrowser>));
-  const press = () => act(async()=>{ host.querySelector<HTMLButtonElement>('.discover-pick')!.click(); });
-  await press();
-  expect(host.textContent).toContain('Your pick');
+  expect(host.querySelector('.discover-pick')).toBeNull();
   expect(host.textContent).toContain('Based on this account');
   expect(host.textContent).toContain('may open in preview');
   expect(ids()).toContain('/custom/'+custom);
   expect(host.querySelector('a[href*="creator="]')?.getAttribute('href')).toContain('&status=unplayed');
-  await press();
   expect(host.textContent).not.toContain('Your pick');
   expect(location.search).toBe('?tab=community&status=unplayed');
   expect(http).toHaveBeenCalledTimes(2);

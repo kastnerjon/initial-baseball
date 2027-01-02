@@ -5,6 +5,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { BrowserCompletedGame, BrowserCompletedGameHistory } from '../browserCompletedGameHistory';
 import type { OfficialDiscoverRow } from './OfficialDiscoverRows';
 const readCompleted = vi.hoisted(() => vi.fn());
+const push = vi.hoisted(() => vi.fn());
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
 vi.mock('../dailyNineComparisonClient', () => ({ createBrowserDailyNineComparisonClient: () => ({ readCompleted }) }));
 import { lineupInitials, playCount } from '../lineupIdentity';
 import { DiscoverScoreTable } from './DiscoverScoreTable';
@@ -58,5 +60,73 @@ describe('Discover row interactions', () => {
       expect(host.querySelector('[role=status]')?.textContent).toContain('Ascending');
       expect(readCompleted).toHaveBeenCalledTimes(1);
     } finally {act(()=>root.unmount()); host.remove();}
+  });
+
+  it('selects one released date at a time, preserving exact actions and cancelling off-date comparisons', async () => {
+    Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
+    const today = '2027-01-08';
+    const yesterday = '2027-01-07';
+    const current = { puzzleId: 'daily-' + today + '-editorial-12345678', puzzleDate: today, puzzleNumber: 257 };
+    const main: OfficialDiscoverRow = { date: today, title: 'Daily Nine (All Eras)', href: '/daily/main/' + today,
+      status: 'Play / resume', identity: current };
+    const named = (i: number, day: string): OfficialDiscoverRow => ({
+      ...rows[i]!, date: day, href: '/daily/editions/' + ids[i] + '?date=' + day,
+      identity: { puzzleId: ids[i]!, puzzleDate: day, puzzleNumber: day === today ? 257 : 256 },
+    });
+    const games = [main, named(0, today), named(1, yesterday), named(2, yesterday)];
+    const local: BrowserCompletedGameHistory = { status: 'ready', unreadableRecords: 0, games: [
+      { ...game, ...current, score: 28, comparisonResultId: 'verified-primary' },
+      { ...game, ...games[2]!.identity!, key: 'older-game' },
+    ] };
+    const host = document.createElement('div'); document.body.append(host); const root = createRoot(host);
+    const show = (day?: string, month?: string) => act(async () => root.render(<DiscoverScoreTable rows={games}
+      display={{ today, earliest: '2026-12', day, ...(month ? { month } : {}) }}
+      history={local} saved={new Set([ids[0]!])} metrics={{ ...metrics, [current.puzzleId]: { average: 18, plays: 4 } }} />));
+    readCompleted.mockReset().mockImplementation(() => new Promise(() => {}));
+    try {
+      await show();
+      const dates = () => [...host.querySelectorAll<HTMLAnchorElement>('.official-dates a')];
+      expect(dates().map(el => el.textContent)).toEqual(['TodayJan 82 games', 'ThuJan 72 games']);
+      expect(dates()[0]?.getAttribute('aria-current')).toBe('date');
+      expect(host.querySelector('.official-month a')?.getAttribute('href')).toBe('/archive?month=2027-01&day=' + today);
+      const links = () => [...host.querySelectorAll<HTMLAnchorElement>('a.lineup-row')];
+      expect(links().map(link => link.querySelector('strong')?.textContent)).toEqual(['All Eras', 'Alpha']);
+      expect(links()[0]?.textContent).toContain('Medium · 28/36 pts');
+      expect(links()[0]?.getAttribute('href')).toBe('/results?dailyPuzzleId=' + current.puzzleId + '&date=' + today + '&puzzleNumber=257');
+      expect(links()[1]?.getAttribute('href')).toBe(games[1]?.href);
+      expect(links()[1]?.textContent).toContain('Resume');
+      expect(links()[1]?.querySelector('[data-difficulty="Medium"]')?.textContent).toBe('9');
+      expect(readCompleted).toHaveBeenCalledOnce();
+      expect(readCompleted.mock.calls[0]?.[0]).toMatchObject({ puzzleId: current.puzzleId, excludedResultId: 'verified-primary' });
+      const cancelDraft = vi.fn();
+      window.addEventListener('ib:official-day', cancelDraft, { once: true });
+      await act(async () => dates()[0]!.click());
+      expect(cancelDraft).not.toHaveBeenCalled();
+      expect(push).not.toHaveBeenCalled();
+      await act(async () => dates()[1]!.click());
+      expect(cancelDraft.mock.invocationCallOrder[0]).toBeLessThan(push.mock.invocationCallOrder[0]!);
+      expect(push).toHaveBeenCalledWith('/archive?tab=official&day=' + yesterday, { scroll: false });
+      await show(yesterday);
+      expect(readCompleted.mock.calls[0]?.[1].aborted).toBe(true);
+      expect(readCompleted.mock.calls[1]?.[0]).toMatchObject({ puzzleId: ids[1], puzzleDate: yesterday });
+      expect(links().map(link => link.querySelector('strong')?.textContent)).toEqual(['Beta', 'Gamma']);
+      expect(links()[1]?.textContent).toContain('Play');
+      expect(links()[1]?.getAttribute('href')).toBe(games[3]?.href);
+      await show(); // Browser Back supplies the previous route's props.
+      expect(dates()[0]?.getAttribute('aria-current')).toBe('date');
+      await show(yesterday, '2027-01');
+      const archived = host.querySelector<HTMLAnchorElement>('.daily-calendar a[aria-current="date"]')!;
+      expect(archived.getAttribute('href')).toBe('/archive?month=2027-01&day=' + yesterday);
+      expect(archived.getAttribute('aria-label')).toBe('Jan 7, 2027 · 2 games');
+      expect(links().map(link => link.querySelector('strong')?.textContent)).toEqual(['Beta', 'Gamma']);
+      expect(host.querySelectorAll('.daily-calendar button[disabled]')).toHaveLength(29);
+      expect(host.querySelector('.month-jump')).toBeTruthy();
+      const reads = readCompleted.mock.calls.length;
+      await show('2027-01-01', '2027-01');
+      expect(host.textContent).toContain('No games available for Jan 1, 2027.');
+      expect(links()).toHaveLength(0);
+      expect(readCompleted).toHaveBeenCalledTimes(reads);
+      expect(readCompleted.mock.calls.at(-1)?.[1].aborted).toBe(true);
+    } finally { act(() => root.unmount()); host.remove(); }
   });
 });
