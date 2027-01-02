@@ -99,6 +99,12 @@ async function navigate(p,path){
   const url=new URL(path,ORIGIN);assert.ok(sameOrigin(url.href));
   const r=await p.goto(url.href,{waitUntil:'domcontentloaded',timeout:25000});assert.equal(r.status(),200,'QA page unavailable');
 }
+async function showDrafts(page,journey){
+  stage=journey+' tab selection';
+  await page.getByRole('button',{name:'Drafts',exact:true}).click({timeout:25000});
+  await page.getByRole('button',{name:'Drafts',exact:true,pressed:true}).waitFor({timeout:5000});
+  stage=journey+' local row';
+}
 const field=p=>p.getByLabel('Lineup name',{exact:true});
 async function wait(check){for(let i=0;i<100;i++){if(await check())return;await delay(150);}throw Error('Condition did not settle');}
 async function open(p,path='/create'){await navigate(p,path);await field(p).waitFor({timeout:25000});await wait(()=>field(p).isEnabled());}
@@ -248,9 +254,10 @@ try{
   console.log('PASS hosted stale implicit import rejected before write');
   stage='explicit recovery';
   await navigate(stale,'/account/creations');
-  await stale.getByRole('button',{name:/^Drafts/}).click();
+  await showDrafts(stale,'explicit recovery');
   const row=stale.getByRole('listitem').filter({has:stale.getByText(title+' current',{exact:true})});
   await row.getByRole('link',{name:'Import guest draft'}).click();
+  stage='explicit recovery payload';
   await field(stale).waitFor({timeout:25000});
   assert.equal(await field(stale).inputValue(),title+' current');
   assert.equal((await draft(a,id,d)).payload.title,title+' current');
@@ -340,8 +347,9 @@ try{
   assert.deepEqual(await draft(e,id,d2),imported);
   await q.close();
   const recovery=await e.newPage();await navigate(recovery,'/account/creations');
-  await recovery.getByRole('button',{name:/^Drafts/}).click();
+  await showDrafts(recovery,'unsynced recovery');
   await recovery.getByRole('listitem').filter({has:recovery.getByText(title+' unsynced',{exact:true})}).getByRole('link',{name:'Recover changes'}).click();
+  stage='unsynced recovery payload';
   await field(recovery).waitFor({timeout:25000});
   assert.equal(await field(recovery).inputValue(),title+' unsynced');
   // Recovery is explicitly retriable if the interrupted save was not auto-resumed.
@@ -367,13 +375,14 @@ try{
   let unrelatedWrites=0;f.on('request',r=>{if(new URL(r.url()).pathname==='/api/account/drafts'&&r.method()==='POST')unrelatedWrites++;});
   assert.equal(await login(f,ownerEmail,fresh),id);
   await navigate(fresh,'/account/creations');
-  await fresh.getByRole('button',{name:/^Drafts/}).click();
+  await showDrafts(fresh,'fresh tab');
   const freshRow=fresh.getByRole('listitem').filter({has:fresh.getByText(title+' fresh tab',{exact:true})});
   await freshRow.getByRole('link',{name:'Import guest draft'}).waitFor({timeout:25000});
   assert.equal(unrelatedWrites,0);
   assert.ok(!(await list(f,id)).some(x=>x.id===d3));
   fixtures.set(d3,{context:f,id});
   await freshRow.getByRole('link',{name:'Import guest draft'}).click();
+  stage='fresh tab payload';
   await field(fresh).waitFor({timeout:25000});
   assert.equal(await field(fresh).inputValue(),title+' fresh tab');
   const chosen=await draft(f,id,d3);assert.equal(chosen.payload.title,title+' fresh tab');

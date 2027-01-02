@@ -142,6 +142,8 @@ export function CreationRow({ accountScope, creation, copyStatus, onCopy, attrib
 export default function MyCreationsClient({publicBrowse=false,initialTab='saved',reportsEnabled=true,attributionEnabled=false,cloudDraftsEnabled=false}:{publicBrowse?:boolean;initialTab?:'saved'|'drafts';reportsEnabled?:boolean;attributionEnabled?:boolean;cloudDraftsEnabled?:boolean}={}): JSX.Element {
   const [creations, setCreations] = useState<readonly Creation[] | null>(null);
   const [oldestFirst,setOldestFirst]=useState(false);
+  // The HTML arrives before onClick. Enable both tabs at hydration, independently of account latency.
+  const [interactive,setInteractive]=useState(false);
   const [tab, setTab] = useState<'saved' | 'drafts'>(initialTab);
   function selectTab(next: 'saved' | 'drafts') {
     const url = new URL(window.location.href);
@@ -208,6 +210,7 @@ export default function MyCreationsClient({publicBrowse=false,initialTab='saved'
   }
 
   useEffect(() => {
+    setInteractive(true);
     function hide() {
       active.current?.abort(); olderController.current?.abort(); discardController.current?.abort();
       setChecking(true); setLoadingMore(false); setOlderError(false); setCopyStatus(null);
@@ -362,8 +365,8 @@ export default function MyCreationsClient({publicBrowse=false,initialTab='saved'
     <header className="creator-account-masthead"><h1>My Creations</h1></header>
     <div className="creator-account-content creator-account-library ib-book ib-creations">
       <div className="creator-account-tabs" role="group" aria-label="Lineup status">
-        <button type="button" aria-pressed={tab === 'saved'} onClick={() => selectTab('saved')}>Saved lineups</button>
-        <button type="button" aria-pressed={tab === 'drafts'} onClick={() => selectTab('drafts')}>Drafts</button>
+        <button type="button" disabled={!interactive} aria-pressed={tab === 'saved'} onClick={() => selectTab('saved')}>Saved lineups</button>
+        <button type="button" disabled={!interactive} aria-pressed={tab === 'drafts'} onClick={() => selectTab('drafts')}>Drafts</button>
       </div>
       <form className="creator-account-search" role="search" onSubmit={event => { event.preventDefault(); updateSearch(filter.input,true); }}>
         {!locked&&filter.input&&<button type="button" aria-label="Clear search" onClick={() => {
