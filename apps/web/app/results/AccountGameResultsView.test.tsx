@@ -395,6 +395,24 @@ it('restores a later mixed page and its open card with the fresh cursor of the s
   } finally { localStorage.clear(); }
 });
 
+it.each([15,10,9,0])('counts only the %i device games ahead of the account cutoff on page four', async newer => {
+  const {newGameView}=await import('./gameViewMemory');
+  const view={...newGameView(),page:3,accountDepth:100};
+  const loadOlder=vi.fn(async()=>{});
+  const results=Array.from({length:50},(_,i)=>({...result,resultKey:'custom_v2:'+i,lineupTitle:'Lineup '+(i+1)}));
+  const named=Array.from({length:15},(_,i)=>({key:'local-'+i,puzzleId:'daily-ed-v1-'+attempt.slice(0,-2)+String(i).padStart(2,'0'),
+    puzzleDate:i<newer?'2026-12-23':'2026-12-21',puzzleNumber:239,mode:'Daily' as const,editionTitle:'Edition '+i,
+    rulesetVersion:'points-v4',submissionStatus:'submitted' as const,score:36,maximum:36,totalAtBats:9,atBats:[]}));
+  await act(async()=>root.render(<AccountResultsList view={view} page={{...page,results,nextCursor:'older'}} named={named}
+    pagination={{loadOlder,loadingOlder:false,olderError:false}}/>));
+  expect(loadOlder).toHaveBeenCalledTimes(newer>=10?0:1);
+  if(newer>=10){
+    expect(host.textContent).toContain('46–60 of 65');
+    expect(host.querySelector('summary strong')?.textContent).toBe('Lineup '+(46-newer));
+  }else expect(host.textContent).toContain('Loading older games');
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
 it('keeps Themed independent of account cursors and still restores unpaged account cards', async () => {
   const {newGameView}=await import('./gameViewMemory');
   const view=newGameView();

@@ -140,8 +140,12 @@ export function AccountResultsList({ owner, page, named = noEditions, view, orig
   // Once device history is known, restore only the selected mixed page.
   // Only the unpaged account list needs to follow off-screen disclosures.
   const loaded = page.results.length;
+  // Newest first is complete through the last fetched account row, including
+  // device rows ahead of it. Older device rows can still move on the next read.
+  const last = page.results.at(-1);
+  const covered = !active && named.length && last ? keys.indexOf(last.resultKey) + 1 : loaded;
   const restore = !deviceOnly && nextCursor && pagination && !pagination.olderError && view && loaded < view.accountDepth && (named.length > 0
-    ? view.page > 0 && loaded < (view.page + 1) * RESULTS_PAGE_SIZE
+    ? view.page > 0 && covered < (view.page + 1) * RESULTS_PAGE_SIZE
     : [...view.expanded].some(key => /^(primary_signed|custom_v2):/.test(key) && !byKey.has(key)));
   useEffect(() => {
     if (!visible || deviceOnly || (!active && !restore) || !nextCursor || !pagination || pagination.loadingOlder || pagination.olderError
