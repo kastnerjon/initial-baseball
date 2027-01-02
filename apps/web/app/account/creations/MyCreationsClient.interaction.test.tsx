@@ -2,7 +2,7 @@
 import React,{act} from 'react';
 import { createRoot,type Root } from 'react-dom/client';
 import { afterEach,beforeEach,expect,it,vi } from 'vitest';
-import { persistDraftRecovery } from '../../accountCustomDraftBrowser';
+import { ACCOUNT_DRAFT_REQUEST_TIMEOUT_MS, persistDraftRecovery } from '../../accountCustomDraftBrowser';
 import MyCreationsClient from './MyCreationsClient';
 import { CUSTOM_LINEUP_DRAFT_KEY } from '../../admin/custom-nine/customLineupDraftSession';
 const mockFetch=vi.fn<typeof fetch>();
@@ -102,7 +102,8 @@ it('checks the owner before reusing a saved search, rejects late results and iso
   await act(async()=>button('Saved lineups').click());
   expect(input().value).toBe('Rays');
   let release!:(value:Response)=>void;
-  mockFetch.mockResolvedValueOnce(Response.json({accountId:'a'})).mockImplementationOnce(()=>new Promise(resolve=>{release=resolve;}));
+  mockFetch.mockResolvedValueOnce(Response.json({accountId:'a'})).mockImplementationOnce(()=>new Promise(resolve=>{release=resolve;}))
+    .mockResolvedValueOnce(Response.json({accountScope:'a'.repeat(64),drafts:[draft]}));
   await search('Reds');
   account('b',[{...saved,title:'New lineup'}],[]);
   await act(async()=>window.dispatchEvent(new Event('focus')));
@@ -165,9 +166,10 @@ it.each(['a','b'])('recovers both tabs without reissuing a failed title query fo
   account('a',[saved],[draft]);await render({cloudDraftsEnabled:true,initialTab:'drafts'});
   await search('Mets');
   await act(async()=>button('Saved lineups').click());
-  mockFetch.mockResolvedValueOnce(Response.json({accountId:'a'})).mockResolvedValueOnce(new Response(null,{status:503}));
+  mockFetch.mockResolvedValueOnce(Response.json({accountId:'a'})).mockResolvedValueOnce(new Response(null,{status:503}))
+    .mockResolvedValueOnce(new Response(null,{status:503}));
   await search('red');
-  expect(mockFetch.mock.calls.at(-1)?.[0]).toBe('/api/account/creations?q=red');
+  expect(mockFetch.mock.calls.slice(-2).map(call=>call[0])).toEqual(['/api/account/creations?q=red','/api/account/drafts']);
   expect(input().value).toBe('');expect(host.textContent).not.toContain(saved.title);
   await act(async()=>button('Drafts').click());
   expect(input().value).toBe('');expect(host.textContent).not.toContain(draft.title);
@@ -219,4 +221,85 @@ it.each([401,403,404,409])('clears both tabs on a live sharing lookup denial (%i
   expect(input().value).toBe('');expect(host.querySelector('li')).toBeNull();
   await act(async()=>button('Drafts').click());
   expect(host.textContent).not.toContain(draft.title);expect(input().readOnly).toBe(true);
+});
+function savedOutage(id='a',drafts:unknown[]=[draft]){
+  mockFetch.mockResolvedValueOnce(Response.json({accountId:id})).mockResolvedValueOnce(new Response(null,{status:503}))
+    .mockResolvedValueOnce(Response.json({accountScope:id.repeat(64),drafts}));
+}
+it('loads verified drafts on a direct visit and after repeated saved outages, including account changes',async()=>{
+  savedOutage();await render({cloudDraftsEnabled:true,initialTab:'drafts'});
+  expect(mockFetch.mock.calls.at(-1)?.[0]).toBe('/api/account/drafts');
+  expect(mockFetch.mock.calls.at(-1)?.[1]?.headers).toEqual({'x-expected-account-id':'a'});
+  expect(host.querySelector('a[href*="?draft="]')?.getAttribute('href')).toBe('/create?draft='+draft.id);
+  await search('Not there');expect(host.textContent).toContain('No matching drafts.');
+  await search('Mets');expect(host.textContent).toContain(draft.title);
+  expect(mockFetch).toHaveBeenCalledTimes(3);
+  await act(async()=>button('Saved lineups').click());
+  expect(host.textContent).toContain('Saved lineups are temporarily unavailable.');
+  expect(host.textContent).not.toContain('No saved lineups yet.');
+  savedOutage();await act(async()=>button('Retry').click());
+  await act(async()=>button('Drafts').click());
+  expect(input().value).toBe('Mets');expect(host.textContent).toContain(draft.title);
+  savedOutage('b',[{...draft,title:'New draft'}]);
+  await act(async()=>window.dispatchEvent(new Event('focus')));
+  expect(input().value).toBe('');expect(host.textContent).toContain('New draft');
+  expect(host.textContent).not.toContain(draft.title);
+});
+it('drops stale saved rows on failure, preserves working drafts and retries without the failed query',async()=>{
+  account('a',[saved],[draft]);await render({cloudDraftsEnabled:true});
+  savedOutage();await search('red');
+  expect(mockFetch.mock.calls.at(-2)?.[0]).toBe('/api/account/creations?q=red');
+  expect(host.textContent).not.toContain(saved.title);expect(input().value).toBe('');
+  await act(async()=>button('Drafts').click());
+  expect(host.textContent).not.toContain(saved.title);expect(input().readOnly).toBe(false);
+  await search('Mets');expect(host.textContent).toContain(draft.title);
+  await act(async()=>button('Saved lineups').click());
+  account('a',[saved],[draft]);await act(async()=>button('Retry without saved search').click());
+  expect(mockFetch.mock.calls.at(-2)?.[0]).toBe('/api/account/creations');
+  expect(host.textContent).toContain(saved.title);
+  await act(async()=>button('Drafts').click());expect(input().value).toBe('Mets');
+});
+it('keeps Drafts available after a Saved timeout',async()=>{
+  vi.useFakeTimers();
+  try{
+    mockFetch.mockResolvedValueOnce(Response.json({accountId:'a'}))
+      .mockImplementationOnce((_,init)=>new Promise((_,reject)=>init?.signal?.addEventListener('abort',()=>reject(new Error('timeout')))))
+      .mockResolvedValueOnce(Response.json({accountScope:'a'.repeat(64),drafts:[draft]}));
+    await render({cloudDraftsEnabled:true,initialTab:'drafts'});
+    expect(mockFetch.mock.calls.at(-1)?.[0]).toBe('/api/account/drafts');
+    await act(async()=>vi.advanceTimersByTimeAsync(ACCOUNT_DRAFT_REQUEST_TIMEOUT_MS));
+    expect(host.textContent).toContain(draft.title);expect(input().readOnly).toBe(false);
+  }finally{vi.useRealTimers();}
+});
+it.each(['mismatch','saved401','draft409','known-scope'])('rejects inconsistent or denied ownership (%s) across both tabs',async condition=>{
+  account('a',[saved],[draft]);await render({cloudDraftsEnabled:true});
+  mockFetch.mockResolvedValueOnce(Response.json({accountId:'a'}))
+    .mockResolvedValueOnce(condition==='saved401'?new Response(null,{status:401}):condition==='known-scope'?new Response(null,{status:503}):response([saved]))
+    .mockResolvedValueOnce(condition==='draft409'?new Response(null,{status:409}):Response.json({
+      accountScope:(condition==='saved401'?'a':'b').repeat(64),drafts:[draft],
+    }));
+  await act(async()=>window.dispatchEvent(new Event('focus')));
+  expect(host.textContent).toMatch(/Sign in to view|Your account changed/);
+  expect(host.querySelector('li')).toBeNull();expect(input().readOnly).toBe(true);
+  await act(async()=>button('Drafts').click());
+  expect(host.querySelector('li')).toBeNull();expect(input().readOnly).toBe(true);
+});
+it('rejects conflicting scopes on the first visit without a previously known owner',async()=>{
+  mockFetch.mockResolvedValueOnce(Response.json({accountId:'a'})).mockResolvedValueOnce(response([saved]))
+    .mockResolvedValueOnce(Response.json({accountScope:'b'.repeat(64),drafts:[draft]}));
+  await render({cloudDraftsEnabled:true,initialTab:'drafts'});
+  expect(host.textContent).toContain('Your account changed.');
+  expect(host.querySelector('li')).toBeNull();expect(input().readOnly).toBe(true);
+});
+it('cancels delayed drafts on owner change even while Saved is offline',async()=>{
+  let release!:(value:Response)=>void;
+  mockFetch.mockResolvedValueOnce(Response.json({accountId:'a'})).mockResolvedValueOnce(new Response(null,{status:503}))
+    .mockImplementationOnce(()=>new Promise(resolve=>{release=resolve;}));
+  await render({cloudDraftsEnabled:true,initialTab:'drafts'});
+  const oldRequest=mockFetch.mock.calls.at(-1)?.[1]?.signal;
+  savedOutage('b',[{...draft,title:'New draft'}]);
+  await act(async()=>window.dispatchEvent(new Event('focus')));
+  expect(oldRequest?.aborted).toBe(true);
+  await act(async()=>release(Response.json({accountScope:'a'.repeat(64),drafts:[draft]})));
+  expect(host.textContent).toContain('New draft');expect(host.textContent).not.toContain(draft.title);
 });

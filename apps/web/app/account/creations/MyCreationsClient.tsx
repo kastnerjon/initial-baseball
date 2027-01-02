@@ -78,6 +78,16 @@ async function savedPage(signal: AbortSignal, accountId: string|null, owner: Own
   return page;
 }
 
+function draftPage(accountId:string,signal:AbortSignal){
+  return withAccountDraftDeadline(async deadline=>{
+    const response=await fetch('/api/account/drafts',{credentials:'same-origin',cache:'no-store',signal:deadline,
+      headers:{'x-expected-account-id':accountId}});
+    if(response.status===401)return 'sign-in' as const;
+    if(response.status===409)return 'account-changed' as const;
+    return response.ok?parseAccountDraftSummaries(await response.json()):null;
+  },signal);
+}
+
 function date(value:string){
   const when=new Date(value);
   return <time dateTime={value}>{when.toLocaleDateString('en-US',{month:'short',day:'numeric',
@@ -219,35 +229,38 @@ export default function MyCreationsClient({publicBrowse=false,initialTab='saved'
             catch{if(!controller.signal.aborted)setImportError(true);}
             if(controller.signal.aborted)return;
           }
-          const page=await savedPage(controller.signal,expectedAccount,owner.current);
+          // Either verified collection can survive an outage of the other. A
+          // denial cancels both reads immediately, before any rows are shown.
+          async function checked<T extends {accountScope:string}>(request:Promise<T|'sign-in'|'account-changed'|null>){
+            const result=await request.catch(()=>null);
+            if(controller.signal.aborted||!result)return null;
+            if(typeof result==='string'){endSession(result);return null;}
+            if(expectedAccount&&owner.current&&owner.current.scope!==result.accountScope){
+              endSession('account-changed');return null;
+            }
+            return result;
+          }
+          const [page,drafts]=await Promise.all([
+            checked(savedPage(controller.signal,expectedAccount,owner.current)),
+            expectedAccount?checked(draftPage(expectedAccount,controller.signal)):null,
+          ]);
           if(controller.signal.aborted)return;
-          if(typeof page==='string')return endSession(page);
-          if(owner.current&&owner.current.scope!==page.accountScope)forgetOwner();
+          const scope=page?.accountScope??drafts?.accountScope;
+          if(!scope)throw new Error('Creations unavailable');
+          if(drafts&&drafts.accountScope!==scope)return endSession('account-changed');
+          if(owner.current&&owner.current.scope!==scope)forgetOwner();
           if(expectedAccount){
-            try{
-              const drafts=await withAccountDraftDeadline(async signal=>{
-                const response=await fetch('/api/account/drafts',{credentials:'same-origin',cache:'no-store',signal,
-                  headers:{'x-expected-account-id':expectedAccount}});
-                if(response.status===401||response.status===409)return null;
-                const value=response.ok&&parseAccountDraftSummaries(await response.json());
-                if(!value)throw new Error('Draft unavailable');
-                return value;
-              },controller.signal);
-              if(controller.signal.aborted)return;
-              if(!drafts||drafts.accountScope!==page.accountScope)return endSession('account-changed');
-              setAccountDrafts(drafts.drafts);
-            }catch{if(!controller.signal.aborted)setDraftUnavailable(true);}
-            if(!controller.signal.aborted)setLocalRecoveries(listDraftRecoveries(expectedAccount));
-          }
-          if(!controller.signal.aborted){
-            if(!cloudDraftsEnabled)try{
-              const storage=(globalThis as unknown as {sessionStorage?:{getItem(key:string):string|null}}).sessionStorage;
-              setDraft(readCustomLineupDraftSummary(storage?.getItem(CUSTOM_LINEUP_DRAFT_KEY)??null));
-            }catch{/* Browser storage is optional. */}
-            if(cloudDraftsEnabled)setGuestCopies(listDurableGuestDrafts());
-            owner.current={id:expectedAccount,scope:page.accountScope,query:owner.current?.query??''};
-            setCreations(page.creations);setAccountScope(page.accountScope);setNextCursor(page.nextCursor);setChecking(false);
-          }
+            if(drafts)setAccountDrafts(drafts.drafts);
+            else setDraftUnavailable(true);
+            setLocalRecoveries(listDraftRecoveries(expectedAccount));
+            setGuestCopies(listDurableGuestDrafts());
+          }else try{
+            const storage=(globalThis as unknown as {sessionStorage?:{getItem(key:string):string|null}}).sessionStorage;
+            setDraft(readCustomLineupDraftSummary(storage?.getItem(CUSTOM_LINEUP_DRAFT_KEY)??null));
+          }catch{/* Browser storage is optional. */}
+          owner.current={id:expectedAccount,scope,query:owner.current?.query??''};
+          setCreations(page?.creations??null);setAccountScope(scope);
+          setNextCursor(page?.nextCursor??null);setChecking(false);
         }catch{if(!controller.signal.aborted){setCreations(null);setAccountScope(null);setError('unavailable');setChecking(false);}}
       })();
     }
@@ -326,7 +339,8 @@ export default function MyCreationsClient({publicBrowse=false,initialTab='saved'
   const visibleRecoveries=localRecoveries.filter(matches);
   const visibleGuestCopies=guestCopies.filter(matches);
   const filter=filters[tab];
-  const locked=checking||error!==null;
+  const savedUnavailable=tab==='saved'&&!checking&&!error&&creations===null;
+  const locked=checking||error!==null||savedUnavailable;
   function retryUnfiltered(){
     if(!owner.current)return;
     owner.current={...owner.current,query:''};
@@ -364,7 +378,8 @@ export default function MyCreationsClient({publicBrowse=false,initialTab='saved'
       {!locked&&filter.invalid && <p role="alert">Use a title search without asterisks or control characters.</p>}
       {checking ? <p role="status">Loading creations…</p> : error === 'sign-in' ? <p role="alert">Sign in to view your creations. <a href="/account">Sign in</a></p>
         : error === 'account-changed' ? <p role="alert">Your account changed. <a href="/account/creations">Reload your creations</a>.</p>
-        : error === 'unavailable' ? <p role="alert">Your creations are temporarily unavailable.{' '}
+        : error === 'unavailable'||savedUnavailable ? <p role="alert">
+          {savedUnavailable?'Saved lineups are temporarily unavailable. You can still use Drafts.':'Your creations are temporarily unavailable.'}{' '}
           <button type="button" className="creator-account-secondary" onClick={()=>refreshList.current()}>Retry</button>{' '}
           {filters.saved.query&&<button type="button" className="creator-account-secondary" onClick={retryUnfiltered}>Retry without saved search</button>}
         </p>
