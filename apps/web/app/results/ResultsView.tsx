@@ -136,8 +136,9 @@ function resultTitle(game: BrowserCompletedGame) {
 
 // Account rows already have their own comparisons. Only decoded browser
 // records on the current page go through the bounded percentile queue.
-export function PagedResults({ games, creators, cache, expanded, originalPrimaryReplayEnabled, view, renderAccount }: {
+export function PagedResults({ games, creators, cache, expanded, originalPrimaryReplayEnabled, view, renderAccount, compare = true }: {
   games: (BrowserCompletedGame | string)[];
+  compare?: boolean;
   view?: GameView | undefined;
   renderAccount?: (key: string) => JSX.Element;
   cache: WeakMap<BrowserCompletedGame, string | null>;
@@ -154,7 +155,7 @@ export function PagedResults({ games, creators, cache, expanded, originalPrimary
   const currentPage = Math.min(page, Math.max(0, pageCount - 1));
   const first = currentPage * RESULTS_PAGE_SIZE;
   const visible = useMemo(() => games.slice(first, first + RESULTS_PAGE_SIZE), [games, first]);
-  const local = useMemo(() => visible.filter(game => typeof game !== 'string'), [visible]);
+  const local = useMemo(() => compare ? visible.filter(game => typeof game !== 'string') : [], [compare, visible]);
   const ranks = useResultPercentiles(local, cache);
   return <>
     <ul className="games-completed" aria-label="Your completed games">

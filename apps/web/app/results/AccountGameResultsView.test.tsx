@@ -331,6 +331,8 @@ it('only requests comparisons for the current page of device editions, resetting
     rulesetVersion:'points-v4',submissionStatus:'submitted' as const,score:36,maximum:36,totalAtBats:9,atBats:[],
   }));
   fetchMock.mockImplementation(async()=>Response.json({},{status:503}));
+  await act(async()=>root.render(<AccountResultsList visible={false} view={view} owner={owner} page={page} named={named}/>));
+  expect(fetchMock).not.toHaveBeenCalled();
   await act(async()=>root.render(<AccountResultsList view={view} owner={owner} page={page} named={named}/>));
   expect(host.querySelectorAll('.games-completed-row')).toHaveLength(15);
   expect(fetchMock).toHaveBeenCalledTimes(15);
@@ -341,4 +343,45 @@ it('only requests comparisons for the current page of device editions, resetting
   expect(host.textContent).toContain('1–15 of 21');
   expect(fetchMock).toHaveBeenCalledTimes(21);
   expect(host.innerHTML).not.toContain('private-device-');
+});
+
+it('restores a later mixed page and its open card with the fresh cursor of the same owner only', async () => {
+  const { rememberCompletedEdition } = await import('../browserCompletedGameHistory');
+  const day = '2026-12-21';
+  const stats = { games: 100, points: 400, maximumPoints: 400, atBats: 100, strikeouts: 0 };
+  const batch = (offset: number, nextCursor: string | null) => Response.json({stats, nextCursor,
+    results: Array.from({length: 50}, (_, i) => {
+      const n = offset + i + 1;
+      const id = attempt.slice(0, -4) + String(n).padStart(4, '0');
+      return {...result, resultKey:'custom_v2:' + id, lineupId:'custom-lineup-v2-' + id, lineupTitle:'Lineup ' + n};
+    }),
+  });
+  const visit = (id: string, cursor: string) => fetchMock.mockResolvedValueOnce(Response.json({accountId:id}))
+    .mockResolvedValueOnce(batch(0, cursor));
+  const original = result.recordedAt + '|custom_v2|' + attempt;
+  const fresh = result.recordedAt + '|custom_v2|' + other;
+  const refresh = () => act(async () => { window.dispatchEvent(new Event('focus')); });
+  try {
+    rememberCompletedEdition(localStorage,'Modern',{puzzle:{id:'daily-ed-v1-'+attempt,puzzleNumber:238,puzzleDate:day},
+      rulesetVersion:'points-v4',completedAtBats:Array.from({length:9},(_,i)=>({...result.atBats[0]!,pitchNumber:i+1}))});
+    visit(owner, original);
+    await act(async () => root.render(<AccountGameResultsView accountOrigin={location.origin}/>));
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    fetchMock.mockResolvedValueOnce(batch(50, null));
+    await act(async () => host.querySelector<HTMLButtonElement>('p.my-results-pagination button')!.click());
+    for (let i=0;i<5;i++) await act(async () => host.querySelectorAll<HTMLButtonElement>('nav button')[1]!.click());
+    expect(host.textContent).toContain('76–90 of 101');
+    await act(async () => host.querySelector('summary')!.click());
+    visit(owner, fresh).mockResolvedValueOnce(batch(50, null));
+    await refresh();
+    expect(host.textContent).toContain('76–90 of 101');
+    expect(host.querySelector('details[open] strong')?.textContent).toBe('Lineup 76');
+    expect(fetchMock.mock.calls[5]?.[0]).toBe('/api/account/results?cursor=' + encodeURIComponent(fresh));
+    expect(fetchMock.mock.calls[5]?.[1]?.headers).toEqual({'x-expected-account-id':owner});
+    visit(other, original);
+    await refresh();
+    expect(host.textContent).toContain('1–15 of 51');
+    expect(host.querySelector('details[open]')).toBeNull();
+    expect(fetchMock).toHaveBeenCalledTimes(8);
+  } finally { localStorage.clear(); }
 });

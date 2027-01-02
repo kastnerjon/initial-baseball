@@ -185,6 +185,8 @@ Read across to find the files that render each component directly. Follow each c
 | `CustomLineupLeaderboard` | `custom/CustomLineupCompletedResults.tsx`, `custom/CustomLineupGame.tsx` |
 | `LastPlace` | `results/AccountGameResultsView.tsx`, `results/MyGames.tsx`, `results/ResultsView.tsx` |
 | `BackToMyGames` | `results/AccountGameResultsView.tsx`, `results/ResultsView.tsx` |
+| `ResultsList` | `results/AccountGameResultsView.tsx`, `results/ResultsView.tsx` |
+| `PagedResults` | `results/AccountGameResultsView.tsx`, `results/ResultsView.tsx` |
 | `AccountResultCard` | `components/AccountLineupGate.tsx`, `results/AccountGameResultsView.tsx` |
 | `CustomNineCreatorView` | `admin/custom-lineup/page.tsx`, `admin/custom-nine/page.tsx`, `create/AccountCustomLineupBuilder.tsx`, `create/page.tsx` |
 | `CommunityVisibility` | `components/CreatorReport.tsx`, `create/AccountCustomLineupBuilder.tsx` |

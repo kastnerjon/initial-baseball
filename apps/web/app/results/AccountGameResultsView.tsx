@@ -14,6 +14,7 @@ import { isPrimarySignedCohort } from '../primarySignedCohort';
 import { BackToMyGames, PagedResults, ResultsList, ResultsView, useDeviceResults } from './ResultsView';
 import { useGameSearch, type GameSearchItem } from './useGameSearch';
 import { useAccountGameHistory } from './useAccountGameHistory';
+import { RESULTS_PAGE_SIZE } from './resultPercentiles';
 
 function subscribeToOrigin(): () => void { return () => {}; }
 function browserOrigin(): string | null { return globalThis.location?.origin ?? null; }
@@ -91,7 +92,7 @@ function AccountCollection({state, datedMain, originalPrimaryReplayEnabled, refr
       {olderError && <p role="status">Older results are temporarily unavailable. Try again.</p>}
       <details ref={disclosure} className="account-device-history" onToggle={event => setShowOlder(event.currentTarget.open)}>
         <summary>Older results saved on this device</summary>
-        {showOlder && <>
+        {showOlder && visible && <>
           <DeviceNotice />
           <ResultsList history={older} view={state.view.older} originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />
         </>}
@@ -143,14 +144,18 @@ export function AccountResultsList({ owner, page, named = noEditions, view, orig
   const { keys, controls, active, resetKey } = useGameSearch(items, pending || !!page.nextCursor && !!pagination && !pagination.olderError, true, !!pagination?.olderError, view);
   const requested = useRef(new Set<string>());
   const { nextCursor } = page;
+  // Restore only a previously reached page or expanded account row. A large
+  // device history alone must not cause extra private pagination on return.
+  const loaded = page.results.length;
+  const restore = nextCursor && pagination && !pagination.olderError && view && loaded < view.accountDepth && (view.page > 0
+    ? loaded < (view.page + 1) * RESULTS_PAGE_SIZE
+    : [...view.expanded].some(key => /^(primary_signed|custom_v2):/.test(key) && !byKey.has(key)));
   useEffect(() => {
-    // Only fetch beyond the visible page for an explicit search, filter or sort.
-    // Failed pages can be retried using the existing manual control.
-    if (!visible || !active || !nextCursor || !pagination || pagination.loadingOlder || pagination.olderError
+    if (!visible || (!active && !restore) || !nextCursor || !pagination || pagination.loadingOlder || pagination.olderError
       || requested.current.has(nextCursor)) return;
     requested.current.add(nextCursor);
     void pagination.loadOlder();
-  }, [visible, active, nextCursor, pagination]);
+  }, [visible, active, nextCursor, pagination, restore]);
   function accountCard(key: string) {
     const result = byKey.get(key)!;
     return <AccountResultCard key={key} view={view} owner={owner} result={result}
@@ -163,8 +168,8 @@ export function AccountResultsList({ owner, page, named = noEditions, view, orig
       {!active && <p className="library-note" role="status">{named.length > 0
         ? <>{page.results.length}{page.nextCursor && ' of ' + page.stats.games} on your account · {named.length} on this device</>
         : <>{page.results.length} of {page.stats.games} completed games</>}</p>}
-      {keys.length > 0 && (named.length > 0
-        ? <PagedResults key={resetKey} games={keys.map(key => editions.get(key) ?? key)} creators={creators}
+      {restore ? <p role="status">Loading older games…</p> : keys.length > 0 && (named.length > 0
+        ? <PagedResults key={resetKey} compare={visible} games={keys.map(key => editions.get(key) ?? key)} creators={creators}
             cache={cache} view={view} renderAccount={accountCard} expanded={false} originalPrimaryReplayEnabled={originalPrimaryReplayEnabled}/>
         : <ul className="games-completed" aria-label="Your account results">{keys.map(accountCard)}</ul>)}
     </>}

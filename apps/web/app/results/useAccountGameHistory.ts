@@ -103,9 +103,13 @@ export function useAccountGameHistory(enabled: boolean, selection: DailyResultSe
       if (controller.signal.aborted) return;
       const seen = new Set(current.page.results.map(item => item.resultKey));
       if (next.nextCursor !== null && next.nextCursor === current.page.nextCursor) throw new Error('Invalid cursor');
+      const results = [...current.page.results, ...next.results.filter(item => !seen.has(item.resultKey))];
+      // A numeric bound for restoration. Never carry a cursor across verifications.
+      current.view.accountDepth = next.nextCursor === null
+        ? results.length : Math.max(current.view.accountDepth, results.length);
       setState({ kind: 'ready', accountId: current.accountId, view: current.view, page: {
         ...current.page,
-        results: [...current.page.results, ...next.results.filter(item => !seen.has(item.resultKey))],
+        results,
         nextCursor: next.nextCursor,
         // Empty older page does not carry aggregates. New completions may have
         // appeared during paging; refresh obtains a fresh first-page snapshot.

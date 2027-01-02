@@ -3,7 +3,7 @@ import { useCallback } from 'react';
 // Document-local UI choices only. Never retain a score, a response, or a cursor
 // while the account is being checked. Discard the choices on identity change.
 function newCollectionView() {
-  return { stats: false, query: '', type: 'all', sort: 'newest', page: 0, expanded: new Set<string>() };
+  return { stats: false, query: '', type: 'all', sort: 'newest', page: 0, accountDepth: 0, expanded: new Set<string>() };
 }
 export type GameView = ReturnType<typeof newCollectionView>;
 export function newGameView() {
