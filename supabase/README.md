@@ -1,5 +1,11 @@
 # Supabase
 
+## Discover full hourly rankings
+
+Apply `20270102015344_discover_ranked_lineups.sql` only after the original hourly snapshot, prepared-primary and signed-completion migrations. The new index takes a short write lock. Check load before installation and let a lock timeout abort the migration. Check current grants and release cutoffs first. Rehearse in isolated QA with an outer rollback and run both `tests/discover_hourly_lineups.sql` and `tests/discover_ranked_lineups.sql` in isolated transactions. The latter needs one released prepared day on each side of the signed cutoff. Never run fixtures in production.
+
+This migration replaces the existing refresh body. Do not schedule a second job. After separate approval for the target database, refresh once or observe a successful full hour before using v2. Verify metadata and counts against eligible finishes and confirm one healthy scheduler. Retain the v1 shortlist as the rollback path. If refresh fails, keep the web reader on v1 and restore only the previous refresh definition from `20261229193000_discover_hourly_lineups.sql` under separate database authorization. Do not replay the old table creation, change release policies or remove records.
+
 ## Discover highlights
 
 The migration does not enable a scheduler. Run `supabase/tests/discover_hourly_lineups.sql` in isolated QA in a transaction with the migration, keeping the outer rollback. It writes synthetic fixtures only inside the transaction. Check the current visibility and stale fallback tests, refresh time and read time. Confirm no fixture or job remains. Keep the serving app compatible with an absent RPC.

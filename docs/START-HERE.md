@@ -1,3 +1,11 @@
+## January 1 ET · Option B hourly Discover data
+
+[My Creations and private reports](https://github.com/kastnerjon/initial-baseball/pull/947#issuecomment-8296516653) merged as b887902 with exact source tree, [full CI](https://github.com/kastnerjon/initial-baseball/actions/runs/53233705777), independent review, Codex and matching Preview. The creator can recover independently verified Drafts during a Saved outage. The report closes on denied ownership. [Serving production](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8296596956) passed signed-out checks. Verify [main CI](https://github.com/kastnerjon/initial-baseball/actions/runs/53234450016) and repeat signed-in acceptance in QA. Deletion stays off.
+
+[Hourly ranking scope](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8296072220) uses only public, rechecked identities. Local PostgreSQL 17 and isolated hosted transaction rollback passed. The source merge does not install the migration or enable v2. Verify exact-head review, full CI, account race workflow, Preview and main before isolated installation. Retain v1. Production DB, reader activation, competition and editorial decisions stay separate.
+
+Next integrate the four Discover tabs, [fix the dated My Games assertion](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8296379275), then repeat #788 for the protected transfer and hosted journeys. The three identical-order QA drafts still need separate scheduling and issuance. Do not backdate. Physical mobile and rollback acceptance remain open. A one-time read-only production observer is scheduled for January 4 at 02:56 Eastern to cover the public Pacific rollover. Verify its actual report.
+
 ## January 1 ET · Option B private creator tools
 
 [My Games and blocked draft recovery shipped on 88ab4f0](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8295876674). Independent review, [main CI](https://github.com/kastnerjon/initial-baseball/actions/runs/53229491698), production alias and anonymous phone-width and desktop checks passed. Delayed creator metadata may restart pending visible comparisons. Preserve the hidden-page and owner boundaries when optimizing.
