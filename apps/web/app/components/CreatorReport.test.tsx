@@ -317,3 +317,24 @@ it('ignores a late attribution denial after returning to a freshly verified page
   expect(host.textContent).not.toContain('Lineup unavailable');
   act(()=>root.unmount());
 });
+
+it.each([null,'','{','null','{"error":"unavailable"}','{"error":"blocked"}'])(
+  'requires an explicit moderation response to keep owner controls on a listing 403 (%s)',async body=>{
+    vi.stubGlobal('fetch',vi.fn().mockResolvedValueOnce(privateReport())
+      .mockResolvedValueOnce(new Response(body,{status:403})));
+    const host=document.createElement('div');
+    const root=createRoot(host);
+    try{
+      await act(async()=>root.render(<CreatorReport puzzleId={puzzle} communityEnabled/>));
+      await act(async()=>host.querySelector<HTMLButtonElement>('.ib-action')!.click());
+      await act(async()=>host.querySelector<HTMLButtonElement>('.creator-account-actions > button')!.click());
+      if(body==='{"error":"blocked"}'){
+        expect(host.textContent).toContain('Removed from Discover');
+        expect(host.textContent).toContain('Copy friend link');
+      }else{
+        expect(host.textContent).toContain('Lineup unavailable');
+        expect(host.textContent).not.toMatch(/Lefties|First Batter|Share|Copy friend link|Manage|Delete lineup/);
+        expect(host.querySelector('a[href^="/custom/"]')).toBeNull();
+      }
+    }finally{act(()=>root.unmount());}
+  });

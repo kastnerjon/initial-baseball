@@ -42,10 +42,14 @@ export function CommunityVisibility({ puzzleId, onManage, management, listingEna
           ...(action === 'publish' && { title: listing?.title, creator: listing?.creator }),
         }),
       });
-      if (controller.signal.aborted) throw new Error();
-      if (response.status === 409) setError('This listing changed. Check the latest details before continuing.');
-      else if (response.status === 403 && (await response.json()).error === 'blocked') setError(messages.hidden);
-      else if (onOwnerLost && [401,403,404].includes(response.status) && !controller.signal.aborted) onOwnerLost();
+      // Only an explicit moderation response is distinct from loss of access.
+      // Parsing a truncated denial must never leave the private report open.
+      const blocked = response.status === 403 && (await response.json().catch(() => null))?.error === 'blocked';
+      if (active.current !== controller) return;
+      if (blocked) setError(messages.hidden);
+      else if (onOwnerLost && [401,403,404].includes(response.status)) onOwnerLost();
+      else if (controller.signal.aborted) throw new Error();
+      else if (response.status === 409) setError('This listing changed. Check the latest details before continuing.');
       else if (response.status === 401 || response.status === 403) setError('Sign in as the creator to manage this lineup.');
       else if (response.status === 422) setError('You already have a listing with this title. Unlist it before publishing this one.');
       else if (response.status === 429) setError('Listing limit reached. Try again later.');
