@@ -223,8 +223,11 @@ describe('published games by Pacific date', () => {
     mocked.secondary.mockClear();
     await expect(readPrivateOfficialDiscover({}, options)).rejects.toMatchObject({ kind: 'unavailable' });
     expect(mocked.secondary).toHaveBeenCalledTimes(5);
+    count = 120;
+    mocked.secondary.mockClear();
     editions[119]!.puzzleId = editions[0]!.puzzleId;
     await expect(readPrivateOfficialDiscover({}, options)).rejects.toMatchObject({ kind: 'unavailable' });
+    expect(mocked.secondary).toHaveBeenCalledTimes(2);
   });
   it('includes every December game when crossing into January without pulling any January editions', async () => {
     const puzzleDate = '2026-12-31';

@@ -63,6 +63,7 @@ function RankedRows({feed,filter}:{feed:Feed;filter:DiscoverFilter}) {
     const summary=[item.plays!==null?playCount(item.plays):'',creator?'':'Official',label.format(Date.parse(day))].filter(Boolean).join(' · ');
     return <li key={item.puzzleId}>
       {item.rank!==null&&<span className="sr-only">Rank {item.rank}</span>}
+      <span className="sr-only">{creator?item.atBats:9} {creator&&item.atBats===1?'at-bat':'at-bats'}</span>
       <LineupRow title={item.title} action={action} href={href} difficulty={null} byline={byline}
         badge={item.rank===null?String(creator?item.atBats:9):'#'+item.rank} summary={summary}/>
       {creator&&<LineupReport item={item}/>}

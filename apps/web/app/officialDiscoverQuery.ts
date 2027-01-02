@@ -1,3 +1,4 @@
+import { numericDiscoverDate } from './discoverDateSearch';
 import { validateIssuedDailyCalendarDate } from '@initial-baseball/daily';
 
 export const OFFICIAL_DISCOVER_START = '2026-12-06';
@@ -25,16 +26,9 @@ export function parseDiscoverFilter(query: Record<string, string | string[] | un
   let title = rawTitle.trim();
   let date = query.date ?? '';
   if (query.search !== undefined && date === '' && title) {
-    const short = /^(\d{1,2})\/(\d{1,2})(?:\/(\d{4}))?$/.exec(title);
-    if (short) {
-      const year = short[3] ?? referenceDate?.slice(0, 4);
-      if (year === undefined) throw new DiscoverQueryError();
-      date = year + '-' + short[1]!.padStart(2, '0') + '-' + short[2]!.padStart(2, '0');
-      title = '';
-    } else if (/^\d{4}-\d{1,2}-\d{1,2}$/.test(title)) {
-      date = title;
-      title = '';
-    }
+    const parsed = numericDiscoverDate(title, referenceDate?.slice(0,4));
+    if (parsed === null) throw new DiscoverQueryError();
+    if (parsed) { date = parsed; title = ''; }
   }
   if (typeof date !== 'string') throw new DiscoverQueryError();
   if (date !== '') {

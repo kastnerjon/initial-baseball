@@ -118,8 +118,15 @@ async function officialLibrary(query: Awaited<ArchivePageProps['searchParams']>,
     }
     const raw = calendar ? { month: query.month }
       : status ? { ...query, afterDate: undefined, afterEdition: undefined } : query;
-    const params = !calendar && !recent && selectedDay ? { ...raw, date: selectedDay } : raw;
-    filter = parseDiscoverFilter(params, today);
+    filter = parseDiscoverFilter(raw, today);
+    // A date in the editable search changes days. A literal q stays scoped.
+    const dateSearch = !calendar && selectedDay && query.search !== undefined && !query.date && filter.date;
+    if (dateSearch) {
+      if (dateSearch < OFFICIAL_DISCOVER_START || dateSearch > today) throw new DiscoverQueryError();
+      selectedDay = dateSearch;
+    }
+    const params = !calendar && !recent && selectedDay && !dateSearch ? { ...raw, date: selectedDay } : raw;
+    if (params !== raw) filter = parseDiscoverFilter(params, today);
     official = await readPrivateOfficialDiscover(params, { now,
       ...(status ? { view: 'status' as const } : landing ? { view: 'strip' as const } : calendar ? { view: 'calendar' as const } : recent ? { view: 'recent' as const } : {}),
     });
@@ -147,7 +154,7 @@ async function officialLibrary(query: Awaited<ArchivePageProps['searchParams']>,
   const metrics = visible && (visible.dates.length || statusOnly)
     ? await readDiscoverMetrics(visible, statusOnly) : undefined;
   return <>
-    {calendar ? <a className="discover-reset" href="/archive">‹ Discover</a> : <DiscoverSearchControls controls={controls} status={selectedStatus} all={all} selectedDay={selectedDay ?? (recent && !all ? selected?.puzzleDate : undefined)} landing={recent} initialText={filter.title ?? (selectedDay===filter.date?'':filter.date) ?? ''}
+    {calendar ? <a className="discover-reset" href="/archive">‹ Discover</a> : <DiscoverSearchControls controls={controls} status={selectedStatus} all={all} selectedDay={selectedDay ?? (recent && !all ? selected?.puzzleDate : undefined)} landing={recent} initialText={filter.title ?? (selectedDay===filter.date && query.search===undefined?'':filter.date) ?? ''}
       initialOrder={filter.order} initialLiteralTitle={filter.title !== undefined} fixedDate={filter.title && filter.date && filter.date!==selectedDay ? filter.date : undefined} />}
     {invalid && <p role="status" className="library-note">{!all && query.day !== undefined ? 'Invalid official date.' : calendar ? 'Invalid archive month.' : 'Invalid search.'} <a className="discover-reset" href={all ? '/archive?tab=all' : '/archive?tab=official'}>Clear filters</a> and try again.</p>}
     {status && unavailable ? <p role="status">Lineups unavailable. <a href="/archive">Return to Discover</a></p> : calendar && unavailable ? <p role="status">Archive unavailable. <a href="/archive">Return to Discover</a></p>

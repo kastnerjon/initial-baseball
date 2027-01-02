@@ -124,9 +124,19 @@ export async function checkDiscoverLanding({context,navigate,json}){
       &&tabs.join('|')==='Hot|Official|Community|All','Missing default Hot tab');
     const heading=page.locator('.discover-list-heading h2');
     await heading.waitFor({state:'visible',timeout:15000});
-    const response=reads[0];
-    assert.ok(reads.length===1&&response.status()===200&&/\bno-store\b/i.test(response.headers()['cache-control']),
-      'Expected a single uncached ranked read');
+    const response=reads.at(-1);
+    assert.ok(reads.length>=1&&reads.length<=2&&reads.every(r=>r.status()===200
+      &&/(?:^|,)\s*no-store\s*(?:,|$)/i.test(r.headers()['cache-control'])),'Expected uncached ranked reads');
+    // The client discards an in-flight feed at the hour and an in-flight
+    // Hot feed when the previous snapshot expires at five past. Compare
+    // browser request starts, not response arrivals (both can arrive late).
+    if(reads.length===2){
+      const start=reads[0].request().timing().startTime,end=response.request().timing().startTime;
+      const hour=3600000,grace=300000;
+      const rollover=Math.floor(start/hour)!==Math.floor(end/hour);
+      const expires=start%hour<grace&&end%hour>=grace&&(await reads[0].json()).kind==='hot';
+      assert.ok(start>0&&end>start&&end-start<=15000&&(rollover||expires),'Unexpected duplicate ranked read');
+    }
     const {kind,items}=await response.json();
     const hot=kind==='hot',title=hot?'Last 24 hours':'Recent lineups';
     // Prepared QA always has an eligible current primary, even with no activity.

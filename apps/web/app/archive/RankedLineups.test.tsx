@@ -179,6 +179,7 @@ it('retires a timed-out request, retries, and never presents stale hourly counts
   expect(links()).toEqual(['/custom/'+custom.puzzleId]);
   expect(host.textContent).toContain('Recent lineups');
   expect(badges()).toEqual(['4']);
+  expect(host.textContent).toContain('4 at-bats');
   expect(host.textContent).not.toMatch(/plays?|Updated hourly|24 hours|#1/);
 });
 

@@ -25,6 +25,14 @@ it('ranks the whole snapshot with deterministic ties, UTC boundaries and length-
   expect(communityRows({ asOf, items: [idle, zero] }, '', 'Difficulty', '')).toEqual([zero, idle]);
 });
 
+it('matches padded or unpadded Community dates without widening literal titles in All',()=>{
+  const fixture={...data,items:[{...short,publishedAt:'2027-01-04T23:59:00Z'}]};
+  for(const term of ['1/4','01/04','1/4/2027','01/04/2027','2027-01-04']){
+    expect(communityRows(fixture,term,'Newest','',true)).toEqual(fixture.items);
+    expect(communityRows(fixture,term,'Newest','')).toEqual([]);
+  }
+});
+
 describe('Community Discover', () => {
   let root: Root, host: HTMLDivElement;
   const request = vi.fn();
@@ -38,6 +46,7 @@ describe('Community Discover', () => {
   it('loads once, then searches titles and creators, filters and sorts locally', async () => {
     await act(async () => root.render(<React.StrictMode><CommunityDiscover /></React.StrictMode>));
     expect(host.textContent).not.toContain('10.0 / 12');
+    expect(host.textContent).toContain('3 at-bats');
     expect(host.textContent).toContain('by José · Dec 27 · Easy');
     expect(host.querySelectorAll('.lineup-badge')[1]?.textContent).toBe('3');
     expect([...host.querySelectorAll('.lineup-list > li')].map(row => row.querySelector('.lineup-badge')?.getAttribute('data-difficulty')))

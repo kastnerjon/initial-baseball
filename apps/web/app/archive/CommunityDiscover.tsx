@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useEffect, useRef, useState, type JSX } from 'react';
+import { numericDiscoverDate } from '../discoverDateSearch';
 import { LineupRow } from '../components/presentation/LineupRow';
 import { playCount } from '../lineupIdentity';
 import type { LibraryGame } from '../gameLibrary';
@@ -110,10 +111,9 @@ export function communityRows(snapshot: Snapshot, search: string, order: Order, 
     if (order === 'New Today' && Date.parse(item.publishedAt) < midnight) return false;
     const group = item.atBats <= 3 ? '1' : item.atBats <= 6 ? '2' : '3';
     if (length && length !== group) return false;
-    const day=new Date(item.publishedAt);
-    const localDate=(day.getUTCMonth()+1)+'/'+day.getUTCDate();
+    const day=new Date(item.publishedAt).toISOString().slice(0,10);
     return normalize(item.title).includes(match) || normalize(item.creator).includes(match)
-      || (matchPublishedDate && [localDate,localDate+'/'+day.getUTCFullYear(),day.toISOString().slice(0,10)].includes(match));
+      || (matchPublishedDate && numericDiscoverDate(match,day.slice(0,4))===day);
   }).sort((a, b) => {
     // Stable sort keeps the RPC's microsecond publication order, then exact puzzle ID.
     if (order === 'This Week') return b.weekPlays - a.weekPlays || b.plays - a.plays;
@@ -298,6 +298,7 @@ export function CommunityLineupRow({ item, order = 'Newest', creator = null, hin
   const detail = active ? 'At bat ' + hint.at + ' of ' + hint.total
     : order==='Newest'?'':plays;
   return <li>
+    <span className="sr-only">{item.atBats} {item.atBats===1?'at-bat':'at-bats'}</span>
     <LineupRow title={item.title} href={'/custom/' + encodeURIComponent(item.puzzleId)}
       badge={String(item.atBats)} difficulty={difficulty} summary={summary} byline={byline} detail={detail}
       action={active ? 'Resume' : completed || hint?.state === 'complete' ? 'Results' : 'Play'} />

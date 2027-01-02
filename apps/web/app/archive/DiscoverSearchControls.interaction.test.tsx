@@ -235,3 +235,10 @@ it('returns to the exact Official date strip when clearing search or status',()=
   act(()=>host.querySelector<HTMLButtonElement>('.discover-status-chip')!.click());
   expect(mock.replace).toHaveBeenLastCalledWith('/archive?tab=official&day='+day,{scroll:false});
 });
+it('updates the selected Official day in the search URL',()=>{
+  vi.setSystemTime(new Date('2027-01-04T17:00:00Z'));
+  act(()=>root.render(<DiscoverSearchControls selectedDay="2027-01-04" landing initialOrder="newest" initialText=""/>));
+  type('1/3');
+  act(()=>vi.advanceTimersByTime(310));
+  expect(mock.replace).toHaveBeenLastCalledWith('/archive?search=1%2F3&tab=official&day=2027-01-03',{scroll:false});
+});

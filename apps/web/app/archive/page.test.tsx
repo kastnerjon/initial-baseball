@@ -216,6 +216,18 @@ describe('server calendar window', () => {
     expect(recent).toContain('/archive/original/2027-01-04/');
     expect(recent).not.toContain('/daily/main/');
   });
+  it('applies an entered date before the selected day but keeps title searches local',async()=>{
+    catalog.today.mockReturnValue('2027-01-04');
+    for(const search of ['1/3','2027-01-03']){
+      const html=await render({tab:'official',day:'2027-01-04',search});
+      expect(html).toContain('name="day" value="2027-01-03"');
+      const params=mocked.archive.mock.calls.at(-1)![0];
+      expect(params.search).toBe(search);
+      expect(params.date).toBeUndefined();
+    }
+    await render({tab:'official',day:'2027-01-04',q:'1/3'});
+    expect(mocked.archive.mock.calls.at(-1)![0]).toMatchObject({q:'1/3',date:'2027-01-04'});
+  });
   it('leaves an unavailable selected day empty in the calendar and recent strip without reading other scores', async () => {
     catalog.today.mockReturnValue('2026-12-09');
     for (const query of [{ tab: 'official' }, { month: '2026-12' }]) {

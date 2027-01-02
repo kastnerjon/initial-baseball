@@ -3,6 +3,8 @@
 import React, { useEffect, useRef, useState, useTransition, type JSX } from 'react';
 import { AllPick, DiscoverStatus, useDiscoverStatus, type ProgressFilter } from './DiscoverStatus';
 import { useRouter, useSearchParams } from 'next/navigation';
+import { numericDiscoverDate } from '../discoverDateSearch';
+import { getPacificDailyDateString } from '../getPacificDailyDateString';
 import type { DiscoverOrder } from '../officialDiscoverQuery';
 
 export function discoverSearchUrl(text: string, order: DiscoverOrder, fixedDate?: string, literalTitle = false, listing = false, all = false): string {
@@ -80,7 +82,10 @@ export function DiscoverSearchControls({ initialText, initialOrder, fixedDate, i
     if(all) return base;
     const params=new URLSearchParams(base.split('?')[1]);
     if(hot||selectedDay||selection) params.set('tab',hot?'hot':'official');
-    if(selectedDay)params.set('day',selectedDay);
+    if(selectedDay){
+      const searched = !asTitle && !nextDate ? numericDiscoverDate(text.trim(),getPacificDailyDateString().slice(0,4)) : undefined;
+      params.set('day',searched ?? selectedDay);
+    }
     return '/archive?'+params;
   }
 

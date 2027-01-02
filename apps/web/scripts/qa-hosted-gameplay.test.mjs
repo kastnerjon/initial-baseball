@@ -10,8 +10,9 @@ test('guest Discover checks the real ranked GET, selected tab, rank order and cu
   async function run({off=false,recent=false,kind=recent?'recent':'hot',code=200,
     tabs=off?['All','Official','Community']:['Hot','Official','Community','All'],
     current=off?'/archive':'/archive?tab=hot',denied={error:'unavailable'},reads=off?0:1,
-    updated=!recent,label=recent?'Recent lineups':'Last 24 hours',
+    updated=!recent,label=recent?'Recent lineups':'Last 24 hours',times=[],firstKind='hot',
     data=recent?items.map(i=>({...i,rank:null,plays:null})):items,cache='private, no-store',
+    firstCode=code,firstCache=cache,
     rows=[{href:'/test-private',badge:recent?'9':'#1'},{href:'/custom/custom',badge:recent?'3':'#2'}]}={}){
     let closed=false,observe;
     const locator=selector=>({
@@ -25,8 +26,12 @@ test('guest Discover checks the real ranked GET, selected tab, rank order and cu
     try{
       return await checkDiscoverLanding({context:async()=>guest,navigate:async(p,url)=>{
         assert.equal(p,page);assert.equal(url,'/archive');
-        for(let i=0;i<reads;i++)observe({request:()=>({method:()=>'GET'}),url:()=>ORIGIN+path,
-          status:()=>code,headers:()=>({'cache-control':cache}),json:async()=>({kind,items:data})});
+        for(let i=0;i<reads;i++){
+          const first=reads>1&&i===0;
+          observe({request:()=>({method:()=>'GET',timing:()=>({startTime:times[i]??10000+i})}),url:()=>ORIGIN+path,
+            status:()=>first?firstCode:code,headers:()=>({'cache-control':first?firstCache:cache}),
+            json:async()=>first?{kind:firstKind,items}:{kind,items:data}});
+        }
       },json:async(c,url,owner,status)=>{
         assert.equal(c,guest);assert.equal(url,path);assert.equal(owner,null);assert.equal(status,404);return denied;
       }});
@@ -35,7 +40,14 @@ test('guest Discover checks the real ranked GET, selected tab, rank order and cu
   assert.equal(await run(),'Hot ranking');
   assert.equal(await run({recent:true}),'Recent fallback');
   assert.equal(await run({off:true}),'ranked disabled');
+  const hour={reads:2,times:[3599800,3600160]},grace={reads:2,times:[299900,300040]};
+  assert.equal(await run({...hour,recent:true}),'Recent fallback');
+  assert.equal(await run({...hour,firstKind:'recent'}),'Hot ranking');
+  assert.equal(await run({...grace,recent:true}),'Recent fallback');
   for(const bad of [{code:404},{code:503},{cache:'public'},{reads:0},{reads:2},{kind:'invalid'},
+    {...hour,reads:3},{...hour,firstCache:'public'},{...hour,cache:'public'},{...hour,code:503},{...hour,firstCode:503},
+    {...hour,times:[3600010,3599990]},{...hour,times:[-1,1]},{...hour,times:[300,3600010]},
+    {...grace,firstKind:'recent'},{...grace,times:[300002,300006]},{...hour,kind:'recent'},
     {data:[items[0]]},{data:items.slice().reverse()},{rows:[]},{current:'/archive?tab=official'},
     {recent:true,updated:true},{recent:true,data:items},{label:'test-private'},
     {rows:[{href:'/wrong',badge:'#1'},{href:'/custom/custom',badge:'#2'}]},
