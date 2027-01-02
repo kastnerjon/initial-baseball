@@ -6,6 +6,10 @@ In the combined catalog with the current chooser and authoritative primary avail
 
 Offer More of today’s lineups below the complete share section when a different official game remains unfinished on the same day. Reuse the menu and leave the open game intact. At rollover retire the old prompt, never change the scorecard’s identity. When Today is available, recommendations appear only in Discover. The Today catalog labels primaries dated Jan 4, 2027 or later All Eras. Discover still uses Daily Nine (All Eras) and the primary game heading still reads Daily Nine until the separate title update. No change to receipts, competition or publishing.
 
+### [Personal game history](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8293728904)
+
+My Games shows named official progress and finishes from this browser alongside verified account entries. Only account results contribute to My Stats. In a mixed list, [Account percentile](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8294883809) orders account games first. Device games follow by date. Show their comparisons only on the visible page and omit percentile sorting in the Themed filter. Keep guest primary and Custom recovery separate. Use each edition’s exact dated destination and keep primary numbers searchable when the display title changes to All Eras. A decoded finish suppresses a stale resume shortcut. On return to the same document, restore the view, search, sort and expanded cards only after rechecking the same identity. Clear private rows during verification. Store no private filters or scores in the URL. A blocked Create link retains the route back to the account and creation library.
+
 ## December 31 — Unplayed and Surprise Me
 
 [Discover eligibility](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8263432405) uses the same source, search and filters for the full matching list and a single random pick. Apply it before pagination. A second pick skips the last one if alternatives exist. Return to the filtered list without saving the choice or starting a game. Exclude My creations. Explain incompatible statuses.

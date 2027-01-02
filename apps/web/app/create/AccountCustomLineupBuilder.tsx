@@ -248,7 +248,7 @@ export default function AccountCustomLineupBuilder(props:Props):JSX.Element{
   useEffect(()=>{
     let active:AbortController|null=null;
     let blocked=false;
-    function hide(){active?.abort();setChecking(true);}
+    function hide(){active?.abort();if(!blocked)setChecking(true);}
     function refresh(){
       if(blocked||document.visibilityState==='hidden')return;
       hide();setUnavailable(false);

@@ -49,6 +49,15 @@ it('keeps the same accessible heading when a draft link is blocked', async () =>
     });
     expect(host.querySelector('[role="alert"]')?.textContent).toBe('This draft link is invalid.');
     expectCreateHeading(host);
+    await act(async () => { window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})); });
+    await act(async () => {
+      window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
+      window.dispatchEvent(new Event('focus'));
+    });
+    expect(host.textContent).not.toContain('Checking draft');
+    expect(host.querySelector('[role="alert"]')?.textContent).toBe('This draft link is invalid.');
+    expect(host.querySelector('a[href="/account/creations"]')?.closest('[hidden],[inert]')).toBeNull();
+    expectCreateHeading(host);
   } finally {
     await act(async () => { root.unmount(); });
     history.replaceState(null, '', original);
