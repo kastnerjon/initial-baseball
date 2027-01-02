@@ -70,7 +70,6 @@ function AccountCollection({state, datedMain, originalPrimaryReplayEnabled, refr
   state: Extract<ReturnType<typeof useAccountGameHistory>['state'], {kind:'ready'}>;
   datedMain: boolean; originalPrimaryReplayEnabled: boolean; refresh: () => void; pagination: Paging;
 }) {
-  const { loadingOlder, olderError, loadOlder } = pagination;
   const { history } = useDeviceResults(false);
   const named = useMemo(() => history?.status === 'ready' ? history.games.filter(game => game.editionTitle) : [], [history]);
   const older = useMemo(() => history?.status === 'ready'
@@ -82,14 +81,8 @@ function AccountCollection({state, datedMain, originalPrimaryReplayEnabled, refr
       <MyGames datedMain={datedMain} replay={originalPrimaryReplayEnabled} owner={state.accountId} progress={state.page.progress} retry={refresh}
         completed={[...state.page.results.map(result=>result.lineupId), ...named.map(game=>game.puzzleId)]}/>
       {history?.status === 'unavailable' && <p className="library-note" role="status">Saved results aren’t available in this browser right now.</p>}
-      <AccountResultsList visible={visible} owner={state.accountId} page={state.page} pagination={pagination}
-        named={named} view={state.view} originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />
-      {state.page.nextCursor !== null && <p className="my-results-pagination">
-        <button type="button" className="button-secondary" disabled={loadingOlder} onClick={() => { void loadOlder(); }}>
-          {loadingOlder ? 'Loading…' : olderError ? 'Retry older games' : 'Show older games'}
-        </button>
-      </p>}
-      {olderError && <p role="status">Older results are temporarily unavailable. Try again.</p>}
+      {history && <AccountResultsList visible={visible} owner={state.accountId} page={state.page} pagination={pagination}
+        named={named} view={state.view} originalPrimaryReplayEnabled={originalPrimaryReplayEnabled} />}
       <details ref={disclosure} className="account-device-history" onToggle={event => setShowOlder(event.currentTarget.open)}>
         <summary>Older results saved on this device</summary>
         {showOlder && visible && <>
@@ -141,21 +134,21 @@ export function AccountResultsList({ owner, page, named = noEditions, view, orig
     key: game.key, date: game.puzzleDate, title: game.editionTitle!, type: 'themed', score: game.score, percentile: null,
   }))), [page.results, creators, named]);
   const byKey = useMemo(() => new Map(page.results.map(result => [result.resultKey, result])), [page.results]);
-  const { keys, controls, active, resetKey } = useGameSearch(items, pending || !!page.nextCursor && !!pagination && !pagination.olderError, true, !!pagination?.olderError, view);
+  const { keys, controls, active, deviceOnly, resetKey } = useGameSearch(items, pending || !!page.nextCursor && !!pagination && !pagination.olderError, true, !!pagination?.olderError, view);
   const requested = useRef(new Set<string>());
   const { nextCursor } = page;
-  // Restore only a previously reached page or expanded account row. A large
-  // device history alone must not cause extra private pagination on return.
+  // Once device history is known, restore only the selected mixed page.
+  // Only the unpaged account list needs to follow off-screen disclosures.
   const loaded = page.results.length;
-  const restore = nextCursor && pagination && !pagination.olderError && view && loaded < view.accountDepth && (view.page > 0
-    ? loaded < (view.page + 1) * RESULTS_PAGE_SIZE
+  const restore = !deviceOnly && nextCursor && pagination && !pagination.olderError && view && loaded < view.accountDepth && (named.length > 0
+    ? view.page > 0 && loaded < (view.page + 1) * RESULTS_PAGE_SIZE
     : [...view.expanded].some(key => /^(primary_signed|custom_v2):/.test(key) && !byKey.has(key)));
   useEffect(() => {
-    if (!visible || (!active && !restore) || !nextCursor || !pagination || pagination.loadingOlder || pagination.olderError
+    if (!visible || deviceOnly || (!active && !restore) || !nextCursor || !pagination || pagination.loadingOlder || pagination.olderError
       || requested.current.has(nextCursor)) return;
     requested.current.add(nextCursor);
     void pagination.loadOlder();
-  }, [visible, active, nextCursor, pagination, restore]);
+  }, [visible, deviceOnly, active, nextCursor, pagination, restore]);
   function accountCard(key: string) {
     const result = byKey.get(key)!;
     return <AccountResultCard key={key} view={view} owner={owner} result={result}
@@ -173,6 +166,12 @@ export function AccountResultsList({ owner, page, named = noEditions, view, orig
             cache={cache} view={view} renderAccount={accountCard} expanded={false} originalPrimaryReplayEnabled={originalPrimaryReplayEnabled}/>
         : <ul className="games-completed" aria-label="Your account results">{keys.map(accountCard)}</ul>)}
     </>}
+    {!deviceOnly && nextCursor && pagination && <p className="my-results-pagination">
+      <button type="button" className="button-secondary" disabled={pagination.loadingOlder} onClick={() => { void pagination.loadOlder(); }}>
+        {pagination.loadingOlder ? 'Loading…' : pagination.olderError ? 'Retry older games' : 'Show older games'}
+      </button>
+    </p>}
+    {!deviceOnly && pagination?.olderError && <p role="status">Older results are temporarily unavailable. Try again.</p>}
   </>;
 }
 export function AccountResultCard({ owner, view, creator, result, expanded = false, originalPrimaryReplayEnabled = false }: { view?: GameView | undefined; owner?: string | undefined; creator?: string | undefined; result: AccountGameResult; expanded?: boolean; originalPrimaryReplayEnabled?: boolean }): JSX.Element {

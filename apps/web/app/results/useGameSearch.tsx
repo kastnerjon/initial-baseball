@@ -48,7 +48,8 @@ export function useGameSearch(items:GameSearchItem[],pending=false,allowPercenti
   const [{query,type,sort:requestedSort}, setFilters] = useState(() => ({
     query: view?.query ?? '', type: view?.type ?? 'all', sort: view?.sort ?? 'newest',
   }));
-  const canRank=allowPercentile && type!=='themed' && items.some(item=>item.type!=='themed');
+  const deviceOnly=type==='themed';
+  const canRank=allowPercentile && !deviceOnly && items.some(item=>item.type!=='themed');
   const mixed=type==='all' && items.some(item=>item.type==='themed');
   const sort=requestedSort==='percentile' && !canRank ? 'newest' : requestedSort;
   function change(filters: Partial<{query:string; type:string; sort:string}>) {
@@ -81,11 +82,11 @@ export function useGameSearch(items:GameSearchItem[],pending=false,allowPercenti
     {mixed && sort==='percentile' && <div className="games-search-feedback" role="status">
       Account games are ranked by percentile. Games saved only on this device follow in date order.
     </div>}
-    {(active || query.length > 0) && <div className="games-search-feedback"><span role="status">{partial?'Partial results · retry below':pending?'Searching…':keys.length?keys.length+' matching '+(keys.length===1?'game':'games'): 'No matching games'}</span>
+    {(active || query.length > 0) && <div className="games-search-feedback"><span role="status">{!deviceOnly && partial?'Partial results · retry below':!deviceOnly && pending?'Searching…':keys.length?keys.length+' matching '+(keys.length===1?'game':'games'): 'No matching games'}</span>
       {query && <button type="button" onClick={()=>clearQuery()}>Clear search</button>}
       {(type!=='all' || sort!=='newest') && <button type="button"
         onClick={()=>clearQuery(true)}>Reset all</button>}
     </div>}
   </div>;
-  return {keys,controls,active,sort,resetKey:JSON.stringify([query,type,sort])};
+  return {keys,controls,active,deviceOnly,sort,resetKey:JSON.stringify([query,type,sort])};
 }

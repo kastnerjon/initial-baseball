@@ -378,12 +378,45 @@ it('restores a later mixed page and its open card with the fresh cursor of the s
     expect(host.querySelector('details[open] strong')?.textContent).toBe('Lineup 76');
     expect(fetchMock.mock.calls[5]?.[0]).toBe('/api/account/results?cursor=' + encodeURIComponent(fresh));
     expect(fetchMock.mock.calls[5]?.[1]?.headers).toEqual({'x-expected-account-id':owner});
+    for (let i=0;i<5;i++) await act(async () => host.querySelectorAll<HTMLButtonElement>('nav button')[0]!.click());
+    visit(owner, original);
+    await refresh();
+    expect(host.textContent).toContain('1–15 of 51');
+    expect(fetchMock).toHaveBeenCalledTimes(8);
+    fetchMock.mockResolvedValueOnce(batch(50, null));
+    await act(async () => host.querySelector<HTMLButtonElement>('p.my-results-pagination button')!.click());
+    for (let i=0;i<5;i++) await act(async () => host.querySelectorAll<HTMLButtonElement>('nav button')[1]!.click());
+    expect(host.querySelector('details[open] strong')?.textContent).toBe('Lineup 76');
     visit(other, original);
     await refresh();
     expect(host.textContent).toContain('1–15 of 51');
     expect(host.querySelector('details[open]')).toBeNull();
-    expect(fetchMock).toHaveBeenCalledTimes(8);
+    expect(fetchMock).toHaveBeenCalledTimes(11);
   } finally { localStorage.clear(); }
+});
+
+it('keeps Themed independent of account cursors and still restores unpaged account cards', async () => {
+  const {newGameView}=await import('./gameViewMemory');
+  const view=newGameView();
+  view.type='themed';
+  view.accountDepth=100;
+  view.expanded.add('custom_v2:'+other);
+  const loadOlder=vi.fn(async()=>{});
+  const named=[{key:'local',puzzleId:'daily-ed-v1-'+other,puzzleDate:'2027-01-04',puzzleNumber:253,
+    mode:'Daily' as const,editionTitle:'Modern',rulesetVersion:'points-v4',submissionStatus:'submitted' as const,
+    score:36,maximum:36,totalAtBats:9,atBats:[]}];
+  fetchMock.mockImplementation(async()=>Response.json({},{status:503}));
+  const render=(olderError:boolean)=>act(async()=>root.render(<AccountResultsList view={view} page={{...page,nextCursor:'older'}}
+    pagination={{loadOlder,loadingOlder:false,olderError}} named={named}/>));
+  await render(false);
+  expect(loadOlder).not.toHaveBeenCalled();
+  expect(host.textContent).toContain('1 matching game');
+  await render(true);
+  expect(host.textContent).not.toMatch(/Partial results|Retry older|Older results are temporarily/);
+  view.type='all';
+  await act(async()=>root.render(<AccountResultsList key="unpaged" view={view} page={{...page,nextCursor:'fresh'}}
+    pagination={{loadOlder,loadingOlder:false,olderError:false}}/>));
+  expect(loadOlder).toHaveBeenCalledTimes(1);
 });
 
 it('scopes percentile sorting to account games and preserves visible device comparisons', async () => {
