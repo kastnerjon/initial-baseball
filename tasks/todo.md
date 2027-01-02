@@ -14,8 +14,11 @@
 - [x] Merge [owner-scoped searches and private reports](https://github.com/kastnerjon/initial-baseball/pull/947#issuecomment-8296516653) as b887902. [Production](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8296596956) passed signed-out checks. Repeat the signed-in flow in protected QA.
 - [x] Rehearse the [full hourly read](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8296072220) on local PostgreSQL and in an isolated hosted rollback transaction. Neither environment's serving reader changed.
 - [x] Verify [#948 integration and isolated installation](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8296964886) and [approved production DB installation and one refresh](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8296998082). One scheduler remains.
-- [ ] Confirm the automatic refresh, hosted performance, ranking PASS and rollback. Keep web activation separate.
-- [ ] Verify named Resume and results, four Discover tabs, status, date counts, stable ranks and filters. Update the protected mobile check for the dated shelf before acceptance.
+- [x] Confirm the automatic refresh and [#949 live fallback on d04b4e1](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8297714264). No second scheduler.
+- [x] Transfer the identical tree with [#950](https://github.com/kastnerjon/initial-baseball/pull/950). [#788](https://github.com/kastnerjon/initial-baseball/issues/788#issuecomment-8297989518) and [five hosted checks](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8298112251) passed. Ranked reader PASS with Recent fallback.
+- [x] Verify [#951](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8298591468) on ac7393f including later Hot rows, Pacific date refresh, current main checks and live fallback.
+- [ ] Close the [interrupted midnight refresh](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8298859083) on main and repeat #952 with the identical tree. Recheck activation separately after CI, review, integration, transfer and hosted validation. Verify real Hot ordering when eligible activity supports it.
+- [ ] Verify named Resume and results, four Discover tabs, status, date counts, stable ranks and filters. Retain the passing dated-shelf checks. Exercise both orders through the restricted Today pair command after a same-day QA pair is available.
 - [ ] Compare actual captures and device acceptance with the handoff. Rehearse Pacific rollover and rollback. Request applicable production approvals separately before any release. Resume discretionary work only afterward.
 
 ## #815 · Creator deletion

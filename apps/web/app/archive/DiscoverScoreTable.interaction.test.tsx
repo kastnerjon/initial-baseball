@@ -6,7 +6,7 @@ import type { BrowserCompletedGame, BrowserCompletedGameHistory } from '../brows
 import type { OfficialDiscoverRow } from './OfficialDiscoverRows';
 const readCompleted = vi.hoisted(() => vi.fn());
 const push = vi.hoisted(() => vi.fn());
-vi.mock('next/navigation', () => ({ useRouter: () => ({ push }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push, refresh: vi.fn() }) }));
 vi.mock('../dailyNineComparisonClient', () => ({ createBrowserDailyNineComparisonClient: () => ({ readCompleted }) }));
 import { lineupInitials, playCount } from '../lineupIdentity';
 import { DiscoverScoreTable } from './DiscoverScoreTable';
@@ -65,6 +65,7 @@ describe('Discover row interactions', () => {
   it('selects one released date at a time, preserving exact actions and cancelling off-date comparisons', async () => {
     Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
     const today = '2027-01-08';
+    vi.useFakeTimers().setSystemTime(new Date(today + 'T12:00:00Z'));
     const yesterday = '2027-01-07';
     const current = { puzzleId: 'daily-' + today + '-editorial-12345678', puzzleDate: today, puzzleNumber: 257 };
     const main: OfficialDiscoverRow = { date: today, title: 'Daily Nine (All Eras)', href: '/daily/main/' + today,
@@ -127,6 +128,6 @@ describe('Discover row interactions', () => {
       expect(links()).toHaveLength(0);
       expect(readCompleted).toHaveBeenCalledTimes(reads);
       expect(readCompleted.mock.calls.at(-1)?.[1].aborted).toBe(true);
-    } finally { act(() => root.unmount()); host.remove(); }
+    } finally { act(() => root.unmount()); host.remove(); vi.useRealTimers(); }
   });
 });

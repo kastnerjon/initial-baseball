@@ -1,3 +1,17 @@
+## January 1 ET · Official recovery on return
+
+[Integrated #951](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8298591468) passed [main CI](https://github.com/kastnerjon/initial-baseball/actions/runs/53246452822) and production checks on ac7393f. The [#952 transfer review](https://github.com/kastnerjon/initial-baseball/pull/952#issuecomment-8298859275) found that a dropped refresh could leave the previous day's games in Official. Keep protected QA at 7a8cc3f until the correction passes independent review, full CI and Preview and is verified on main. Transfer the exact new tree through the same PR. Repeat #788 and isolated checks. See [the release tracker](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8298859083).
+
+Verify one automatic retry while the server date is stale, bounded foreground and reconnect retries, cancellation on hide, unmount and server catch-up, and the same selected date. Keep the four-tab Discover switch separate from deployment. Production schedule, game identity and competition are unchanged.
+
+## January 1 ET · Option B return and midnight acceptance
+
+[January 4 release evidence](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8298112251) covers main d04b4e1, protected 7a8cc3f and their common tree. All seven All Eras games are prepared and the seven Modern editions are issued. Keep the same records. The one-time January 4 public observer is scheduled for 02:56 Eastern. Read its actual findings after the boundary. Production serves the classic three-tab landing until a separate activation decision. Never infer activation from main.
+
+The [independent audit](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8298192851) found a loss of later Hot rows on background return. A second reproduction showed the Official dates could keep yesterday's Today label after Pacific midnight. Verify both against the integrated candidate. Preserve selected dates and exact result identity. Keep public revalidation and account isolation. Run full CI, independent final review, matching Preview, main checks, #788, protected transfer and hosted QA again for the corrections. Confirm the protected alias explicitly. A READY build previously left it on the older deployment.
+
+[Hosted acceptance](operations/hosted-account-candidate-qa.md) on 7a8cc3f passed Chromium, WebKit, interrupted gameplay, drafts and owner Community checks. Recent fallback proved the new landing in isolated QA. A populated Hot board has SQL and simulated browser evidence only. Keep the separate activation, physical-device, same-roster and live rollover checks open until observed. The three QA Today records are drafts only. Scheduling and immutable issuance still require independent editorial authorization. Never backdate. Only use the new pair check after exact eligibility, owner approval and trusted runner verification.
+
 ## January 1 ET · Option B Discover integration
 
 [Creator pages and ranking source](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8296964886) passed main CI and exact deployments. [#948 production install](https://github.com/kastnerjon/initial-baseball/issues/815#issuecomment-8296998082) followed isolated acceptance and explicit approval. One refresh matched two eligible signed finishes on one primary. The serving shortlist correctly used Recent. Keep the same scheduler and v1 rollback. No approval for the production web switch yet.

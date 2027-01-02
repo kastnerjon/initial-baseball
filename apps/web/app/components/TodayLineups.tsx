@@ -8,6 +8,7 @@ import { dailyResultPath } from '../dailyResultNavigation';
 import { PostgameHighlights } from './PostgameHighlights';
 import { parseFeaturedLineupReference, featuredLineupPath } from '../featuredLineup';
 import { getPacificDailyDateString } from '../getPacificDailyDateString';
+import { watchPacificDay } from '../watchPacificDay';
 import { datedMainPath } from '../officialMainNavigation';
 import { SIGNED_GAME_HISTORY_CHANGED } from '../signedGameCompletionOutbox';
 import { useLibrarySnapshot } from '../useGameLibrary';
@@ -58,29 +59,17 @@ function useCatalog(attempt: number) {
   const [result, setResult] = useState<Catalog | 'error' | null>(null);
   const [rollover, setRollover] = useState(0);
   useEffect(() => {
-    let current = '';
-    let timer: ReturnType<typeof setTimeout>;
     let timeout: ReturnType<typeof setTimeout>;
     let request: AbortController | undefined;
     function clear() {
-      clearTimeout(timer);
       clearTimeout(timeout);
       request?.abort();
-      current = '';
       setResult(null);
     }
-    function check(event?: Event) {
-      if (document.visibilityState === 'hidden') { clear(); return; }
-      const day = getPacificDailyDateString();
-      if (day === current) return;
+    return watchPacificDay((day, rolledOver, check) => {
       // DiscoverResults already revalidates on focus, visibility and persisted
       // pageshow. Only an in-place clock transition needs another account read.
-      if (current && !event) setRollover(n => n + 1);
-      clear();
-      current = day;
-      const seven = Date.parse(day + 'T07:00:00Z') + 86400000;
-      const midnight = getPacificDailyDateString(new Date(seven)) === day ? seven + 3600000 : seven;
-      timer = setTimeout(check, Math.max(1, midnight - Date.now()));
+      if (rolledOver) setRollover(n => n + 1);
       const controller = new AbortController();
       request = controller;
       timeout = setTimeout(() => { controller.abort(); setResult('error'); }, 6000);
@@ -93,19 +82,7 @@ function useCatalog(attempt: number) {
           setResult(catalog(day, data));
         }).catch(() => { if (!controller.signal.aborted) setResult('error'); })
         .finally(() => { if (request === controller) clearTimeout(timeout); });
-    }
-    check();
-    window.addEventListener('pagehide', clear);
-    window.addEventListener('pageshow', check);
-    window.addEventListener('focus', check);
-    document.addEventListener('visibilitychange', check);
-    return () => {
-      clear();
-      window.removeEventListener('pagehide', clear);
-      window.removeEventListener('pageshow', check);
-      window.removeEventListener('focus', check);
-      document.removeEventListener('visibilitychange', check);
-    };
+    }, clear);
   }, [attempt]);
   return { data: result, rollover };
 }

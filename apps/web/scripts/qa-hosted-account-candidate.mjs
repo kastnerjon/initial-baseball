@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { runRetirement } from './qa-hosted-retirement.mjs';
 import { runSyncSample } from './qa-hosted-sync-sample.mjs';
+import { admitTodayPair, publicationFields } from './qa-hosted-today-pair.mjs';
+import { runTodayJourney } from './qa-hosted-today-journey.mjs';
 import { runReadiness, runGameplay } from './qa-hosted-gameplay.mjs';
 import { awaitPausedDeployment, runAdmissionPause } from './qa-hosted-admission-pause.mjs';
 import { awaitComparisonAlias, runAccountComparison } from './qa-hosted-account-comparison.mjs';
@@ -13,7 +15,7 @@ import { REPO, BRANCH, ORIGIN, QA_DB, AUDIENCE, parseRequest, sameOrigin, assert
 const request=parseRequest(process.env.QA_REQUEST);
 if(request.mode==='comparison')assert.ok(request.sha===COMPARISON_SHA&&!isComparisonFixture(request),'Comparison starts on the current candidate');
 let bindingTarget=request;
-const gameplayModes=['retirement','gameplay','gameplay-webkit','gameplay-resilience','pause','comparison'];
+const gameplayModes=['today-pair','retirement','gameplay','gameplay-webkit','gameplay-resilience','pause','comparison'];
 const sampling=request.mode==='sample-on'||request.mode==='sample-off';
 const ownerEmail='qa-robot-owner-initial-baseball@example.com';
 const otherEmail='qa-robot-other-initial-baseball@example.com';
@@ -151,6 +153,17 @@ try{
   if(request.mode==='readiness') {
     stage='read-only exact original-primary admission';
     await runReadiness({request,browser,headers,binding});
+  } else if(request.mode==='today-pair') {
+    stage='verify exact published Today pair';
+    const probe=await context();
+    const feed=await json(probe,'/api/daily/today');
+    await probe.close();
+    const row=await admin.from('official_daily_publications').select(publicationFields)
+      .eq('puzzle_date',request.date).eq('puzzle_id',request.namedId).single();
+    assert.ok(!row.error,'QA edition unavailable');
+    const pair=admitTodayPair(request,feed,row.data);
+    await runTodayJourney({request,context,login,gameEmails,navigate,binding,wait,headers,json,pair,
+      setStage:value=>{stage=value;}});
   } else if(request.mode==='community') {
     stage='community synthetic ownership';
     const c=await context(), other=await context(true), guest=await context();
