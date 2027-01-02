@@ -2,6 +2,7 @@
 
 import { formatDailyNinePercentileOrdinal } from '../formatDailyNinePercentileOrdinal';
 import { useRouter } from 'next/navigation';
+import { useOfficialDateRefresh } from './useOfficialDateRefresh';
 import { MAIN_LINEUP_TITLE, primaryLineupTitle } from '../officialLineupDisplay';
 import { LineupRow } from '../components/presentation/LineupRow';
 import { lineupInitials, playCount } from '../lineupIdentity';
@@ -134,7 +135,7 @@ export function DiscoverScoreTable({ display, rows, history, saved, metrics = {}
       const previous = days.get(date);
       days.set(date, previous ? { ...previous, count: (previous.count ?? 1) + 1 } : { ...record, date });
     }
-    return <DailyDates key={display.month ?? 'recent'} today={display.today} earliest={display.earliest} month={display.month}
+    return <LiveDailyDates key={display.month ?? 'recent'} today={display.today} earliest={display.earliest} month={display.month}
       days={[...days.values()]} official={dated ? { selected, lineups } : undefined} />;
   }
   return <>
@@ -186,12 +187,19 @@ function legend() {
     <span key={level}><i data-difficulty={level} />{level}</span>)}</span>;
 }
 
-export function DailyDates({ days, today, month, earliest, official }: {
+function LiveDailyDates(props: React.ComponentProps<typeof DailyDates>) {
+  const stale = useOfficialDateRefresh(props.today);
+  return <DailyDates {...props} stale={stale} />;
+}
+
+export function DailyDates({ days, today: serverDay, stale, month, earliest, official }: {
+  stale?: boolean;
   days: readonly Day[]; today: string; month: string | undefined; earliest: string;
   official?: { selected: string | undefined; lineups: JSX.Element } | undefined;
 }): JSX.Element {
   const [selection, select] = useState<string | null>(null);
-  const current = today.slice(0,7);
+  const today = stale ? null : serverDay;
+  const current = serverDay.slice(0,7);
   const chosen = official ? days.find(day => day.date === official.selected)
     : days.find(day => day.date === selection) ?? days[0];
   const selectedLineups = official && chosen ? <>
@@ -199,7 +207,7 @@ export function DailyDates({ days, today, month, earliest, official }: {
     {official.lineups}
   </> : official?.selected ? <p role="status">No games available for {fullDate.format(Date.parse(official.selected))}.</p> : null;
   if (official && !month) {
-    const date = official.selected ?? today;
+    const date = official.selected ?? serverDay;
     return <>
       <div className="daily-dates-heading official-month">
         <h2>{monthLabel.format(Date.parse(date))}</h2>
@@ -223,7 +231,7 @@ export function DailyDates({ days, today, month, earliest, official }: {
   if (!month) return <>
     <div className="daily-dates-heading">
       <h2>Daily Nine</h2>
-      <strong>{monthLabel.format(Date.parse(today))}</strong>
+      <strong>{monthLabel.format(Date.parse(serverDay))}</strong>
     </div>
     <div className="daily-strip" role="group" aria-label="Recent Daily Nine games">
       {days.map(day => <a key={day.date} aria-current={day.date === today ? 'date' : undefined}
