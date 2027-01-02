@@ -282,3 +282,38 @@ it.each(['','invalid'])('keeps the original listing and Share without valid mana
     expect(host.querySelector('dialog')).toBeNull();
   }finally{act(()=>root.unmount());}
 });
+
+it.each([401,403,404,409])('closes every owner action on attribution denial %i',async status=>{
+  const write=status===403||status===404;
+  const fetcher=vi.fn().mockResolvedValueOnce(Response.json(status<404?report:summary,{headers:{'x-creator-management':context}}));
+  if(write)fetcher.mockResolvedValueOnce(Response.json({alias:'Ace'}));
+  fetcher.mockResolvedValueOnce(new Response(null,{status}));
+  vi.stubGlobal('fetch',fetcher);
+  const host=document.createElement('div');
+  const root=createRoot(host);
+  await act(async()=>root.render(<CreatorReport puzzleId={puzzle} attributionEnabled communityEnabled/>));
+  await act(async()=>host.querySelector<HTMLButtonElement>('.ib-action')!.click());
+  if(write)await act(async()=>host.querySelector<HTMLButtonElement>('.custom-creator-attribution button')!.click());
+  expect(host.textContent).toContain('Lineup unavailable');
+  expect(host.textContent).not.toMatch(/Lefties|First Batter|Share|Copy friend link|Manage|Top scores/);
+  expect(host.querySelector('a[href^="/custom/"]')).toBeNull();
+  act(()=>root.unmount());
+});
+
+it('ignores a late attribution denial after returning to a freshly verified page',async()=>{
+  let deny!:(response:Response)=>void;
+  const fetcher=vi.fn().mockResolvedValueOnce(Response.json(report))
+    .mockImplementationOnce(()=>new Promise(resolve=>{deny=resolve;}))
+    .mockResolvedValueOnce(Response.json(report));
+  vi.stubGlobal('fetch',fetcher);
+  const host=document.createElement('div');
+  const root=createRoot(host);
+  await act(async()=>root.render(<CreatorReport puzzleId={puzzle} attributionEnabled/>));
+  await act(async()=>host.querySelector<HTMLButtonElement>('.ib-action')!.click());
+  await act(async()=>{window.dispatchEvent(new Event('blur'));});
+  await act(async()=>{window.dispatchEvent(new Event('focus'));});
+  await act(async()=>deny(new Response(null,{status:401})));
+  expect(host.textContent).toContain('First Batter');
+  expect(host.textContent).not.toContain('Lineup unavailable');
+  act(()=>root.unmount());
+});

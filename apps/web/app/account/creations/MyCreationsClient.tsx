@@ -1,6 +1,6 @@
 'use client';
 import { CreatorAttributionEditor } from './CreatorAttributionEditor';
-import React, { useEffect, useRef, useState, type JSX } from 'react';
+import React, { useCallback, useEffect, useRef, useState, type JSX } from 'react';
 import { parseCustomLineupTitle } from '@initial-baseball/shared';
 import { parseAccountDraftSummaries, type AccountDraftSummary } from '../../accountCustomDraft';
 import { importGuestAccountDraft, verifyDraftSession, listDraftRecoveries, listDurableGuestDrafts, withAccountDraftDeadline, type DraftRecoverySummary } from '../../accountCustomDraftBrowser';
@@ -93,7 +93,8 @@ function Resume({item}:{item:{title:string;selected:number;slots:number;id?:stri
 }
 
 /** Safe, metadata-only row, also independently rendered in privacy regression tests. */
-export function CreationRow({ accountScope, creation, copyStatus, onCopy, attributionEnabled }: {
+export function CreationRow({ accountScope, creation, copyStatus, onCopy, attributionEnabled, onOwnerLost }: {
+  onOwnerLost?: () => void;
   accountScope?: string | null; creation: Creation; copyStatus: CopyStatus; onCopy: (id: string) => void; attributionEnabled?: boolean;
 }): JSX.Element {
   const [sharing,setSharing]=useState(false);
@@ -119,7 +120,7 @@ export function CreationRow({ accountScope, creation, copyStatus, onCopy, attrib
     </div>
     {attributionEnabled&&<>
       <button className="creator-account-secondary" type="button" aria-expanded={sharing} onClick={()=>setSharing(!sharing)}>Sharing settings</button>
-      {sharing&&<CreatorAttributionEditor puzzleId={creation.puzzleId}/>}
+      {sharing&&<CreatorAttributionEditor puzzleId={creation.puzzleId} onOwnerLost={onOwnerLost}/>}
     </>}
     {copyStatus?.id === creation.puzzleId ? (
       <span role="status">{copyStatus.ok
@@ -160,17 +161,23 @@ export default function MyCreationsClient({publicBrowse=false,initialTab='saved'
   const [olderError, setOlderError] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [copyStatus, setCopyStatus] = useState<CopyStatus>(null);
+  const active = useRef<AbortController | null>(null);
   const olderController = useRef<AbortController | null>(null);
 
-  function forgetOwner() {
+  const forgetOwner=useCallback(()=>{
     owner.current=null;
     setFilters(emptyFilters);setOldestFirst(false);setCreations(null);setAccountScope(null);setCopyStatus(null);
-  }
-  function endSession(reason:'sign-in'|'account-changed') {
-    olderController.current?.abort();discardController.current?.abort();
+  },[]);
+  const endSession=useCallback((reason:'sign-in'|'account-changed')=>{
+    active.current?.abort();olderController.current?.abort();discardController.current?.abort();
     forgetOwner();setNextCursor(null);setAccountDrafts([]);setLocalRecoveries([]);setGuestCopies([]);setDraft(null);
     setChecking(false);setError(reason);
-  }
+  },[forgetOwner]);
+  // The editor stays mounted while hidden. Only its own verified scope can be
+  // invalidated, including while an older focus refresh is still in flight.
+  const onOwnerLost=useCallback(()=>{
+    if(accountScope&&owner.current?.scope===accountScope)endSession('account-changed');
+  },[accountScope,endSession]);
   async function copyFriendLink(puzzleId: string): Promise<void> {
     const session=owner.current;
     const browser = globalThis as typeof globalThis & {
@@ -191,9 +198,8 @@ export default function MyCreationsClient({publicBrowse=false,initialTab='saved'
   }
 
   useEffect(() => {
-    let active: AbortController | null = null;
     function hide() {
-      active?.abort(); olderController.current?.abort(); discardController.current?.abort();
+      active.current?.abort(); olderController.current?.abort(); discardController.current?.abort();
       setChecking(true); setLoadingMore(false); setOlderError(false); setCopyStatus(null);
       setNextCursor(null); setError(null); setDraft(null);setDraftUnavailable(false);setAccountDrafts([]);setLocalRecoveries([]);setGuestCopies([]);setImportError(false);setDiscardConfirm(null);setDiscardBusy(false);setDiscardError(false);
     }
@@ -201,7 +207,7 @@ export default function MyCreationsClient({publicBrowse=false,initialTab='saved'
       hide();
       if (document.visibilityState === 'hidden') return;
       const controller = new AbortController();
-      active = controller;
+      active.current = controller;
       void (async()=>{
         try{
           const expectedAccount=cloudDraftsEnabled?await verifyDraftSession(controller.signal):null;
@@ -255,13 +261,13 @@ export default function MyCreationsClient({publicBrowse=false,initialTab='saved'
     window.addEventListener('pagehide', hide);
     window.addEventListener('pageshow', restored);
     return () => {
-      active?.abort(); olderController.current?.abort(); discardController.current?.abort();
+      active.current?.abort(); olderController.current?.abort(); discardController.current?.abort();
       document.removeEventListener('visibilitychange', visible);
       window.removeEventListener('focus', focus);
       window.removeEventListener('pagehide', hide);
       window.removeEventListener('pageshow', restored);
     };
-  }, [cloudDraftsEnabled]);
+  }, [cloudDraftsEnabled,endSession,forgetOwner]);
 
   async function loadOlder(): Promise<void> {
     const session=owner.current;
@@ -321,6 +327,12 @@ export default function MyCreationsClient({publicBrowse=false,initialTab='saved'
   const visibleGuestCopies=guestCopies.filter(matches);
   const filter=filters[tab];
   const locked=checking||error!==null;
+  function retryUnfiltered(){
+    if(!owner.current)return;
+    owner.current={...owner.current,query:''};
+    setFilters(current=>({...current,saved:emptySearch}));
+    refreshList.current();
+  }
   function updateSearch(input:string,submit:boolean){
     if(locked||!owner.current)return;
     const next=input.trim();
@@ -352,7 +364,10 @@ export default function MyCreationsClient({publicBrowse=false,initialTab='saved'
       {!locked&&filter.invalid && <p role="alert">Use a title search without asterisks or control characters.</p>}
       {checking ? <p role="status">Loading creations…</p> : error === 'sign-in' ? <p role="alert">Sign in to view your creations. <a href="/account">Sign in</a></p>
         : error === 'account-changed' ? <p role="alert">Your account changed. <a href="/account/creations">Reload your creations</a>.</p>
-        : error === 'unavailable' ? <p role="alert">Your creations are temporarily unavailable. <button type="button" className="creator-account-secondary" onClick={()=>refreshList.current()}>Retry</button></p>
+        : error === 'unavailable' ? <p role="alert">Your creations are temporarily unavailable.{' '}
+          <button type="button" className="creator-account-secondary" onClick={()=>refreshList.current()}>Retry</button>{' '}
+          {filters.saved.query&&<button type="button" className="creator-account-secondary" onClick={retryUnfiltered}>Retry without saved search</button>}
+        </p>
         : tab==='drafts'&&cloudDraftsEnabled?<>
           {draftUnavailable&&<p role="alert">Account drafts are temporarily unavailable. Saved lineups are still available. <button type="button" className="creator-account-secondary" onClick={()=>refreshList.current()}>Retry</button></p>}
           {importError&&<p role="alert">Your local draft could not be imported. Close other editing tabs, then retry, or choose the browser copy you want to import. <a href="/create">Resume or retry import</a>.</p>}
@@ -389,7 +404,7 @@ export default function MyCreationsClient({publicBrowse=false,initialTab='saved'
           {creations && creations.length > 0 && <>
             <ol className={reportsEnabled?'ib-list':'creator-account-creation-list'}>
             {(oldestFirst&&!nextCursor?[...creations].reverse():creations).map(creation => <CreationRow accountScope={reportsEnabled?accountScope:null} key={creation.puzzleId} creation={creation} copyStatus={copyStatus}
-              attributionEnabled={attributionEnabled} onCopy={id => { void copyFriendLink(id); }} />)}
+              attributionEnabled={attributionEnabled} onOwnerLost={onOwnerLost} onCopy={id => { void copyFriendLink(id); }} />)}
           </ol>
           {!nextCursor&&creations.length>1&&<div className="ib-between">
             <select aria-label="Sort saved lineups" value={oldestFirst?'oldest':'newest'} onChange={e=>setOldestFirst(e.target.value==='oldest')}>

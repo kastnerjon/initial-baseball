@@ -67,7 +67,7 @@ function readReport(value:unknown,context:string|null):PageReport{
   return {...r,management:context&&/^[0-9a-f]{64}$/.test(context)?context:undefined};
 }
 
-function FriendLink({puzzleId,attributionEnabled,report}:Props & {report:PageReport}){
+function FriendLink({puzzleId,attributionEnabled,report,onOwnerLost}:Props & {report:PageReport;onOwnerLost:()=>void}){
   const [copied,setCopied]=useState('');
   async function copy(){
     try{
@@ -82,7 +82,7 @@ function FriendLink({puzzleId,attributionEnabled,report}:Props & {report:PageRep
       <a href={'/custom/'+puzzleId}>Open friend link</a>
       <button type="button" onClick={()=>void copy()}>Copy friend link</button>
     </div><span role="status">{copied}</span>
-    {attributionEnabled&&<CreatorAttributionEditor puzzleId={puzzleId}/>}
+    {attributionEnabled&&<CreatorAttributionEditor puzzleId={puzzleId} onOwnerLost={onOwnerLost}/>}
   </div>;
 }
 
@@ -168,7 +168,8 @@ function PrivateReport({puzzleId,attributionEnabled=false,communityEnabled=false
         {report.listed!==undefined&&(report.listed?'Public · ':'Link only · ')}
         <time dateTime={report.issuedAt}>{new Date(report.issuedAt).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'})}</time>
       </small>}
-      {report&&sharing&&<FriendLink puzzleId={puzzleId} attributionEnabled={attributionEnabled} report={report}/>}
+      {report&&sharing&&<FriendLink puzzleId={puzzleId} attributionEnabled={attributionEnabled} report={report}
+        onOwnerLost={()=>finishDeletion(false)}/>}
       {!report||'kind' in report?<><p role="status">{status}</p>
         {retryable&&<button type="button" className="creator-account-secondary" onClick={reloadReport}>Try again</button>}
       </>:<>

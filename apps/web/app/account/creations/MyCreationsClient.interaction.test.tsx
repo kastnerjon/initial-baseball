@@ -161,3 +161,62 @@ it('retries failed reads, keeps direct-copy settings only for a verified owner a
   expect(host.textContent).not.toContain('Friend link shows Alex');
   expect(button('Sharing settings').getAttribute('aria-expanded')).toBe('false');
 });
+it.each(['a','b'])('recovers both tabs without reissuing a failed title query for owner %s',async id=>{
+  account('a',[saved],[draft]);await render({cloudDraftsEnabled:true,initialTab:'drafts'});
+  await search('Mets');
+  await act(async()=>button('Saved lineups').click());
+  mockFetch.mockResolvedValueOnce(Response.json({accountId:'a'})).mockResolvedValueOnce(new Response(null,{status:503}));
+  await search('red');
+  expect(mockFetch.mock.calls.at(-1)?.[0]).toBe('/api/account/creations?q=red');
+  expect(input().value).toBe('');expect(host.textContent).not.toContain(saved.title);
+  await act(async()=>button('Drafts').click());
+  expect(input().value).toBe('');expect(host.textContent).not.toContain(draft.title);
+  account(id,[saved],[draft]);
+  await act(async()=>button('Retry without saved search').click());
+  expect(mockFetch.mock.calls.slice(-3).map(call=>call[0])).toEqual([
+    '/api/account/session?view=identity','/api/account/creations','/api/account/drafts',
+  ]);
+  expect(input().value).toBe(id==='a'?'Mets':'');expect(input().readOnly).toBe(false);
+  expect(host.textContent).toContain(draft.title);
+  await act(async()=>button('Saved lineups').click());
+  expect(input().value).toBe('');expect(host.textContent).toContain(saved.title);
+});
+it('closes the whole legacy library on attribution denial and ignores a pending focus response',async()=>{
+  mockFetch.mockResolvedValueOnce(response([saved]));await render({reportsEnabled:false,attributionEnabled:true});
+  mockFetch.mockResolvedValueOnce(Response.json({alias:'Alex'}));
+  await act(async()=>button('Sharing settings').click());
+  let deny!:(r:Response)=>void,refresh!:(r:Response)=>void;
+  mockFetch.mockImplementationOnce(()=>new Promise(resolve=>{deny=resolve;}));
+  await act(async()=>button('Remove public name').click());
+  mockFetch.mockImplementationOnce(()=>new Promise(resolve=>{refresh=resolve;}));
+  await act(async()=>window.dispatchEvent(new Event('focus')));
+  const pending=mockFetch.mock.calls.at(-1)?.[1]?.signal;
+  await act(async()=>deny(new Response(null,{status:404})));
+  expect(pending?.aborted).toBe(true);
+  expect(host.textContent).toContain('Your account changed.');
+  expect(host.querySelector('li')).toBeNull();
+  await act(async()=>refresh(response([saved])));
+  expect(host.textContent).not.toContain(saved.title);
+  expect(button('Copy friend link')).toBeUndefined();
+});
+it('ignores a late sharing denial from a prior account after focus has verified a new one',async()=>{
+  mockFetch.mockResolvedValueOnce(response([saved]));await render({reportsEnabled:false,attributionEnabled:true});
+  let deny!:(r:Response)=>void;
+  mockFetch.mockImplementationOnce(()=>new Promise(resolve=>{deny=resolve;}));
+  await act(async()=>button('Sharing settings').click());
+  mockFetch.mockResolvedValueOnce(response([{...saved,title:'New lineup'}],'b'.repeat(64)));
+  await act(async()=>window.dispatchEvent(new Event('focus')));
+  await act(async()=>deny(new Response(null,{status:401})));
+  expect(host.textContent).toContain('New lineup');
+  expect(host.querySelector('[role="alert"]')).toBeNull();
+});
+it.each([401,403,404,409])('clears both tabs on a live sharing lookup denial (%i)',async status=>{
+  account('a',[saved],[draft]);await render({reportsEnabled:false,attributionEnabled:true,cloudDraftsEnabled:true});
+  await search('private title',false);
+  mockFetch.mockResolvedValueOnce(new Response(null,{status}));
+  await act(async()=>button('Sharing settings').click());
+  expect(host.textContent).toContain('Your account changed.');
+  expect(input().value).toBe('');expect(host.querySelector('li')).toBeNull();
+  await act(async()=>button('Drafts').click());
+  expect(host.textContent).not.toContain(draft.title);expect(input().readOnly).toBe(true);
+});
