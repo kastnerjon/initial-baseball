@@ -134,11 +134,18 @@ async function officialLibrary(query: Awaited<ArchivePageProps['searchParams']>,
   }
   // Do not read comparisons for games on dates that are not on screen.
   const selected = selectedDay ? official?.dates.find(d => d.puzzleDate === selectedDay) : official?.dates[0];
-  const metrics = !official || !selected ? undefined : await readDiscoverMetrics(status ? {
-    dates:official.dates.map(d=>({...d,editions:d.editions.filter(e=>e.kind==='current-primary')})),nextCursor:null
-  } : (recent&&!landing)||calendar ? {
-    dates:[{...selected,editions:selected.editions.slice(0,31)}],nextCursor:null
-  }:official);
+  // A single-game calendar cell shows progress even on a different day.
+  // Resolve its identity under the existing deadline, without reading its scores.
+  const currentDay = official?.dates.find(d => d.puzzleDate === today);
+  const statusOnly = status || (calendar && currentDay?.editions.length === 1 && selected !== currentDay)
+    ? currentDay?.editions.find(e => e.kind === 'current-primary') : undefined;
+  const visible: UnifiedArchivePage | undefined = !official ? undefined
+    : status || !selected ? {dates:[],nextCursor:null}
+    : (recent && !landing) || calendar
+      ? {dates:[{...selected,editions:selected.editions.slice(0,31)}],nextCursor:null}
+      : official;
+  const metrics = visible && (visible.dates.length || statusOnly)
+    ? await readDiscoverMetrics(visible, statusOnly) : undefined;
   return <>
     {calendar ? <a className="discover-reset" href="/archive">‹ Discover</a> : <DiscoverSearchControls controls={controls} status={selectedStatus} all={all} selectedDay={selectedDay ?? (recent && !all ? selected?.puzzleDate : undefined)} landing={recent} initialText={filter.title ?? (selectedDay===filter.date?'':filter.date) ?? ''}
       initialOrder={filter.order} initialLiteralTitle={filter.title !== undefined} fixedDate={filter.title && filter.date && filter.date!==selectedDay ? filter.date : undefined} />}

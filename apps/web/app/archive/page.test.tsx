@@ -210,7 +210,7 @@ describe('server calendar window', () => {
     expect(readDiscoverMetrics).toHaveBeenCalledWith({
       dates: [{ puzzleDate: day, editions: [expect.objectContaining({ kind: 'sealed-primary' }), expect.objectContaining({ puzzleId: ID })] }],
       nextCursor: null,
-    });
+    }, expect.objectContaining({ kind: 'current-primary', puzzleDate: '2027-01-08' }));
     const recent = await render({ tab: 'official', day: '2027-01-04' });
     expect(recent).toContain('Recent official dates');
     expect(recent).toContain('/archive/original/2027-01-04/');

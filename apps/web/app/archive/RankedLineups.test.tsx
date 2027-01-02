@@ -111,6 +111,14 @@ it('clears active rows on blur and ignores old replies after switching accounts 
   expect(feed).toHaveBeenCalledOnce();
 });
 
+it('does not treat missing guest shortcuts as a failure to check empty Unplayed storage',async()=>{
+  account.mockImplementation(async()=>guest());
+  await show('unplayed',{},true);
+  expect(links()).toEqual([main.href]);
+  expect(host.textContent).toContain('this browser');
+  expect(host.textContent).not.toContain('Try again');
+});
+
 it('requires verified Unplayed evidence and excludes named, started, blocked and finished games',async()=>{
   feed.mockResolvedValueOnce(hot(main,edition(2),primary(3),primary(2),primary(1),custom));
   scopedSignedGameStorage(localStorage,scope)!.setItem(
@@ -174,8 +182,8 @@ it('retires a timed-out request, retries, and never presents stale hourly counts
   expect(host.textContent).not.toMatch(/plays?|Updated hourly|24 hours|#1/);
 });
 
-it.each(['2027-01-04T16:59:59Z','2027-01-05T07:59:59Z'])(
-  'refreshes a response crossing the hour, including Pacific midnight, from %s',async start=>{
+it.each(['2027-01-04T16:04:59Z','2027-01-04T16:59:59Z','2027-01-05T07:59:59Z'])(
+  'refreshes a response crossing snapshot expiry, an hour or Pacific midnight, from %s',async start=>{
   vi.setSystemTime(new Date(start));
   let finish!:(value:Response)=>void;
   feed.mockReturnValueOnce(new Promise<Response>(resolve=>{finish=resolve;})).mockResolvedValueOnce(recent());

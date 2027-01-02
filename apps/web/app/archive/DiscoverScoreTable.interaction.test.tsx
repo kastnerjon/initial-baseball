@@ -100,6 +100,9 @@ describe('Discover row interactions', () => {
       expect(readCompleted.mock.calls[0]?.[0]).toMatchObject({ puzzleId: current.puzzleId, excludedResultId: 'verified-primary' });
       const cancelDraft = vi.fn();
       window.addEventListener('ib:official-day', cancelDraft, { once: true });
+      await act(async () => dates()[0]!.click());
+      expect(cancelDraft).not.toHaveBeenCalled();
+      expect(push).not.toHaveBeenCalled();
       await act(async () => dates()[1]!.click());
       expect(cancelDraft.mock.invocationCallOrder[0]).toBeLessThan(push.mock.invocationCallOrder[0]!);
       expect(push).toHaveBeenCalledWith('/archive?tab=official&day=' + yesterday, { scroll: false });

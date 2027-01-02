@@ -102,7 +102,7 @@ const normalize = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '')
 const averagePerAB = (row: CommunityListing) => row.average === null ? null : row.average / row.atBats;
 
 // One complete, bounded server snapshot fixes the clock and counts across all filters.
-export function communityRows(snapshot: Snapshot, search: string, order: Order, length: string) {
+export function communityRows(snapshot: Snapshot, search: string, order: Order, length: string, matchPublishedDate = false) {
   const match = normalize(search.trim());
   const asOf = Date.parse(snapshot.asOf);
   const midnight = asOf - asOf % 86400000;
@@ -113,7 +113,7 @@ export function communityRows(snapshot: Snapshot, search: string, order: Order, 
     const day=new Date(item.publishedAt);
     const localDate=(day.getUTCMonth()+1)+'/'+day.getUTCDate();
     return normalize(item.title).includes(match) || normalize(item.creator).includes(match)
-      || [localDate,localDate+'/'+day.getUTCFullYear(),day.toISOString().slice(0,10)].includes(match);
+      || (matchPublishedDate && [localDate,localDate+'/'+day.getUTCFullYear(),day.toISOString().slice(0,10)].includes(match));
   }).sort((a, b) => {
     // Stable sort keeps the RPC's microsecond publication order, then exact puzzle ID.
     if (order === 'This Week') return b.weekPlays - a.weekPlays || b.plays - a.plays;
@@ -228,7 +228,8 @@ function CommunityCollection({ data, creator, owner, query, controls }: {
   const local = useLocalOfficialHistory(noOfficialRows, !!status && !fresh && progress.guest);
   const pending = progress.pending || (!fresh && progress.guest && !local.history);
   if (mismatch) return <p role="status">Your account changed. <a href="/archive?tab=mine">Refresh My creations</a></p>;
-  const rows = communityRows(data, search, order, length).filter(row => fresh
+  // Only Community receives raw search text. All already separates dates from literal titles.
+  const rows = communityRows(data, search, order, length, true).filter(row => fresh
     ? !owner && !pending && !!row.creatorKey && unplayed.custom(row.puzzleId)
     : !status || (!pending && customStatus(row.puzzleId, local.history) === status));
   const render = (item: PublicListing) => <CommunityLineupRow key={item.puzzleId} item={item} order={order} creator={creator}

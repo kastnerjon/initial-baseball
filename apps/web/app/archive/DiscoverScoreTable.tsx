@@ -174,6 +174,7 @@ function OfficialDateLink({ href, ...props }: React.ComponentPropsWithoutRef<'a'
   return <a {...props} href={href} aria-busy={pending || undefined} onClick={event => {
     if (event.defaultPrevented || event.button !== 0 || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
     event.preventDefault();
+    if (props['aria-current'] === 'date') return;
     // Cancel the previous day's debounced text before starting server navigation.
     window.dispatchEvent(new Event('ib:official-day'));
     startTransition(() => router.push(href, { scroll: false }));

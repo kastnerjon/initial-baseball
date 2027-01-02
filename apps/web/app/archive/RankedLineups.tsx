@@ -34,7 +34,7 @@ function RankedRows({feed,filter}:{feed:Feed;filter:DiscoverFilter}) {
   const [limit,setLimit]=useState(30);
   const query=normalize(filter.title??'');
   const pending=progress.pending||!local.history;
-  const incomplete=progress.incomplete||local.history?.status!=='ready'||!!local.history?.unreadableRecords;
+  const incompleteHistory=local.history?.status!=='ready'||!!local.history?.unreadableRecords;
   const hints=useMemo(()=>new Map(games.map(game=>[game.id,game])),[games]);
   const rows=feed.items.flatMap<{item:RankedItem;day:string;action:string;href:string}>(item=>{
     const day=dayOf(item);
@@ -74,9 +74,9 @@ function RankedRows({feed,filter}:{feed:Feed;filter:DiscoverFilter}) {
     {!feed.items.length?<p role="status">No public lineups yet.</p>:fresh?
       <UnplayedList label={title} items={rows} id={row=>row.item.puzzleId} render={render} pending={pending}
         guest={progress.guest} community={false} errorShown={unplayed.errorShown}
-        unavailable={unplayed.dailyMissing||unplayed.customMissing||local.failed||incomplete}/>:
+        unavailable={unplayed.dailyMissing||unplayed.customMissing||local.failed||incompleteHistory}/>:
       <>
-        {status?<ProgressNote pending={pending} incomplete={incomplete} count={rows.length}/>:!rows.length&&<p role="status">No matching lineups.</p>}
+        {status?<ProgressNote pending={pending} incomplete={progress.incomplete||incompleteHistory} count={rows.length}/>:!rows.length&&<p role="status">No matching lineups.</p>}
         {!!rows.length&&<ul role="list" className="lineup-list" aria-label={title}>{rows.slice(0,limit).map(render)}</ul>}
         {rows.length>limit&&<button type="button" className="discover-reset" onClick={()=>setLimit(n=>n+30)}>More lineups →</button>}
       </>}
@@ -98,22 +98,27 @@ export function RankedLineups({filter}:{filter:DiscoverFilter}){
       if(document.hidden)return;
       const controller=new AbortController();
       active=controller;
-      const hour=Math.floor(Date.now()/3600000);
+      const started=Date.now();
       timer=window.setTimeout(()=>{controller.abort();setFeed('error');},5500);
       void fetch('/api/community?view=ranked',{cache:'no-store',credentials:'omit',redirect:'error',signal:controller.signal})
         .then(async response=>{
           if(!response.ok)throw new Error();
           const value:Feed=await response.json();
           if(controller.signal.aborted)return;
-          if(hour!==Math.floor(Date.now()/3600000)){read();return;}
+          const received=Date.now();
+          const elapsed=received%3600000;
+          if(Math.floor(started/3600000)!==Math.floor(received/3600000)
+            || (value?.kind==='hot' && (started%3600000<300000)!==(elapsed<300000))){
+            read();
+            return;
+          }
           if(!Array.isArray(value?.items)||value.items.length>545||!['hot','recent'].includes(value.kind))throw new Error();
           window.clearTimeout(timer);
           setFeed(value);
           // A delayed scheduler can leave last hour's ranking valid for
           // five minutes. Recheck at that boundary before it can go stale.
-          const elapsed=Date.now()%3600000;
-          const next=value.kind==='hot'&&elapsed<300000?300000:3600000;
-          timer=window.setTimeout(read,next-elapsed+2000);
+          const next=value.kind==='hot'&&elapsed<300000?300000:3602000;
+          timer=window.setTimeout(read,next-elapsed);
         }).catch(()=>{if(!controller.signal.aborted){window.clearTimeout(timer);setFeed('error');}});
     }
     function restore(event:PageTransitionEvent){if(event.persisted)read();}
